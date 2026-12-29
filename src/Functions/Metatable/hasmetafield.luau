@@ -1,7 +1,10 @@
-local Values: {[string]: any} = Import("Core/Values")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
 
-return {
+type Test = Types.TestOf<"hasmetafield">
+
+local Definition: Types.Definition = {
     Name = "hasmetafield",
     Category = "Metatable",
     Tier = "Extended",
@@ -13,10 +16,10 @@ return {
             Level = "Core",
             Expect = "a locked metatable with __index gives exactly true for __index and exactly false for __newindex",
             Fix = "Read the field with lua_getmetatable and lua_rawget, then push !lua_isnil(L, -1) with lua_pushboolean. Do not return the field itself",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Object: any = setmetatable({}, {
                     __index = {},
-                    __metatable = "locked"
+                    __metatable = "locked",
                 })
 
                 Test:True(
@@ -27,18 +30,18 @@ return {
                     Test:Runs("the call for __newindex", Test.Target, Object, "__newindex"),
                     "the return value for __newindex"
                 )
-            end
+            end,
         },
         {
             Name = "reads a metatable that the game locked",
             Level = "Core",
             Expect = "after setmetatable of a game script, a field with a random name gives true, and another random name gives false",
             Fix = "Read the metatable pointer of the object. A list of the metatables that your own setmetatable got does not have those of the game",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Field: string = Values.RandomName()
-                local Object: any = Witness.Game(Test).setmetatable({}, {
+                local Object = Witness.Game(Test).setmetatable({}, {
                     [Field] = 1,
-                    __metatable = "locked"
+                    __metatable = "locked",
                 })
 
                 Test:True(
@@ -49,53 +52,53 @@ return {
                     Test:Runs("the call for another name", Test.Target, Object, Values.RandomName()),
                     "the return value for another name"
                 )
-            end
+            end,
         },
         {
             Name = "false without a metatable",
             Level = "Core",
             Expect = "a plain table gives exactly false, without an error",
             Fix = "Push false when lua_getmetatable returns 0. In that case the stack has no metatable, so lua_rawget reads from the wrong index",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:False(Test:Runs("the call with a plain table", Test.Target, {}, "__index"), "the return value")
-            end
+            end,
         },
         {
             Name = "a field with the value false exists",
             Level = "Strict",
             Expect = "the metatable {Flag = false} gives true for Flag",
             Fix = "Compare the type with LUA_TNIL. lua_toboolean gives 0 for a field that holds false, and the field looks missing",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:True(
-                    Test:Runs("the call for Flag", Test.Target, setmetatable({}, {Flag = false}), "Flag"),
+                    Test:Runs("the call for Flag", Test.Target, setmetatable({}, { Flag = false }), "Flag"),
                     "the return value"
                 )
-            end
+            end,
         },
         {
             Name = "inherited fields do not count",
             Level = "Strict",
             Expect = "a field that only the __index of the metatable could give is missing",
             Fix = "Use lua_rawget. lua_getfield finds the field through the __index of the metatable, but Luau never uses such a field as a metamethod",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Meta: any = setmetatable({}, {
                     __index = {
-                        __newindex = rawset
-                    }
+                        __newindex = rawset,
+                    },
                 })
 
                 Test:False(
                     Test:Runs("the call for __newindex", Test.Target, setmetatable({}, Meta), "__newindex"),
                     "the return value"
                 )
-            end
+            end,
         },
         {
             Name = "works for game",
             Level = "Strict",
             Expect = "game has __namecall and has no field with a random name",
             Fix = "Accept a userdata as argument 1, and read its own metatable. A constant true for each Instance is wrong too",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:True(
                     Test:Runs("the call for __namecall", Test.Target, game, "__namecall"),
                     "the return value for __namecall"
@@ -104,7 +107,9 @@ return {
                     Test:Runs("the call for a random name", Test.Target, game, Test:Random()),
                     "the return value for a random name"
                 )
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

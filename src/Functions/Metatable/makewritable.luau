@@ -1,13 +1,16 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Reflection: {[string]: any} = Import("Support/Reflection")
-local Values: {[string]: any} = Import("Core/Values")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Env = require("@finalUNC/Core/Env")
+local Reflection = require("@finalUNC/Support/Reflection")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
 
-return {
+type Test = Types.TestOf<"makewritable">
+
+local Definition: Types.Definition = {
     Name = "makewritable",
     Category = "Metatable",
     Tier = "Extended",
-    Aliases = {"makewriteable"},
+    Aliases = { "makewriteable" },
     Purpose = "Makes a read-only table writable again",
     Signature = "makewritable(Table: {[any]: any}): ()",
     Cases = {
@@ -16,93 +19,98 @@ return {
             Level = "Core",
             Expect = "the frozen table itself can be changed, and table.isfrozen returns false",
             Fix = "Call lua_setreadonly(L, 1, false) on the argument. A clone from table.clone is writable, but the original table stays locked",
-            Run = function(Test: any)
-                local Table: any = table.freeze({Value = 1})
+            Run = function(Test: Test)
+                local Table = table.freeze({ Value = 1 })
 
                 Test:Runs("the call with a frozen table", Test.Target, Table)
                 Test:False(table.isfrozen(Table), "the result of table.isfrozen")
                 Test:True(Reflection.CanWrite(Table, "Value", 2), "whether a key can be changed")
                 Test:Equal(Table.Value, 2, "the value after the write")
-            end
+            end,
         },
         {
             Name = "unlocks a table that the game froze",
             Level = "Core",
             Expect = "after table.freeze of a game script, the table can be changed, and table.isfrozen of a game script gives false",
             Fix = "Clear the read-only state of the LuaTable with lua_setreadonly. Luau has no function for that, so a list of the tables that your own table.freeze got cannot work",
-            Run = function(Test: any)
-                local Game: any, Value: number = Witness.Game(Test), Values.RandomNumber()
-                local Table: any = Game.table.freeze({Value = 1})
+            Run = function(Test: Test)
+                local Game, Value: number = Witness.Game(Test), Values.RandomNumber()
+                local Table = Game.table.freeze({ Value = 1 })
 
                 Test:Runs("the call with a frozen table", Test.Target, Table)
                 Test:False(Game.table.isfrozen(Table), "the result of table.isfrozen in the game")
                 Test:Runs("a write to the table", Env.NewIndex, Table, "Value", Value)
                 Test:Equal(Table.Value, Value, "the value after the write")
-            end
+            end,
         },
         {
             Name = "array can grow after the unlock",
             Level = "Core",
             Expect = "table.insert adds a fourth value, and the first three values stay",
             Fix = "Let lua_setreadonly change the state. A direct write to the readonly byte can leave the array pointer in the wrong place, and the next resize then fails",
-            Run = function(Test: any)
-                local Table: any = table.freeze({1, 2, 3})
+            Run = function(Test: Test)
+                local Table = table.freeze({ 1, 2, 3 })
 
                 Test:Runs("the call with a frozen array", Test.Target, Table)
                 Test:Runs("table.insert after the unlock", table.insert, Table, 4)
-                Test:Same(Table, {1, 2, 3, 4}, "the content of the array")
-            end
+                Test:Same(Table, { 1, 2, 3, 4 }, "the content of the array")
+            end,
         },
         {
             Name = "unlocks a metatable with metamethods",
             Level = "Strict",
             Expect = "a new __index is used at once, and the array values of the metatable stay",
             Fix = "Do not use readonly &= ~1. A frozen metatable has the values 1 and 2 in that byte, and the cache of old metamethods must be removed by luaH_setreadonly",
-            Run = function(Test: any)
-                local Meta: any = table.freeze({
+            Run = function(Test: Test)
+                local Meta = table.freeze({
                     10,
                     20,
                     30,
                     __index = function()
                         return "old"
-                    end
+                    end,
                 })
                 local Object: any = setmetatable({}, Meta)
 
                 Test:Equal(Object.Missing, "old", "the metamethod result before the change")
                 Test:Runs("the call with a frozen metatable", Test.Target, Meta)
-                Test:True(Reflection.CanWrite(Meta, "__index", function()
-                    return "new"
-                end), "whether __index can be changed")
+                Test:True(
+                    Reflection.CanWrite(Meta, "__index", function()
+                        return "new"
+                    end),
+                    "whether __index can be changed"
+                )
                 Test:Equal(Object.Missing, "new", "the metamethod result after the change")
                 Test:Equal(table.concat(Meta, " "), "10 20 30", "the array values of the metatable")
-            end
+            end,
         },
         {
             Name = "accepts a writable table",
             Level = "Strict",
             Expect = "a table that is already writable stays writable, and there is no error",
             Fix = "Do not raise an error when the table is not frozen. The function has the same result as setreadonly(Table, false)",
-            Run = function(Test: any)
-                local Table: {[any]: any} = {}
+            Run = function(Test: Test)
+                local Table: { [any]: any } = {}
 
                 Test:Runs("the call with a writable table", Test.Target, Table)
                 Test:True(Reflection.CanWrite(Table, "New", 1), "whether a key can be added")
-            end
+            end,
         },
         {
             Name = "ignores a locked metatable",
             Level = "Strict",
             Expect = "a frozen table whose metatable has a __metatable field is unlocked",
             Fix = "Do not check the __metatable field of the metatable. Only the read-only state of the table matters",
-            Run = function(Test: any)
-                local Meta: {[any]: any} = {}
-                local Table: any = table.freeze(setmetatable({}, Meta))
+            Run = function(Test: Test)
+                local Meta: { [any]: any } = {}
+                local Table = table.freeze(setmetatable({}, Meta))
 
                 Meta.__metatable = "locked"
                 Test:Runs("the call with a locked metatable", Test.Target, Table)
                 Test:False(table.isfrozen(Table), "the result of table.isfrozen")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

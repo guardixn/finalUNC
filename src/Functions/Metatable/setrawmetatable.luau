@@ -1,11 +1,14 @@
-local Values: {[string]: any} = Import("Core/Values")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
 
-return {
+type Test = Types.TestOf<"setrawmetatable">
+
+local Definition: Types.Definition = {
     Name = "setrawmetatable",
     Category = "Metatable",
     Tier = "Standard",
-    Aliases = {"debug.setmetatable"},
+    Aliases = { "debug.setmetatable" },
     Purpose = "Replaces the metatable of a value, even when a __metatable field locks it",
     Signature = "setrawmetatable<T>(Object: T, Metatable: {[any]: any}): T",
     Cases = {
@@ -14,107 +17,107 @@ return {
             Level = "Core",
             Expect = "the table uses the new metatable, although the old one has a __metatable field",
             Fix = "Call lua_settop(L, 2) and lua_setmetatable(L, 1). The Luau global setmetatable refuses a table with a __metatable field",
-            Run = function(Test: any)
-                local Object: any = setmetatable({}, {__metatable = "locked"})
-                local New: {[any]: any} = {
+            Run = function(Test: Test)
+                local Object: any = setmetatable({}, { __metatable = "locked" })
+                local New: { [any]: any } = {
                     __index = {
-                        Answer = 7
-                    }
+                        Answer = 7,
+                    },
                 }
 
                 Test:Runs("the call with a locked table", Test.Target, Object, New)
                 Test:Equal(Object.Answer, 7, "a field that comes from the new metatable")
                 Test:True(rawequal(getmetatable(Object), New), "whether getmetatable returns the new metatable")
-            end
+            end,
         },
         {
             Name = "replaces a metatable that the game locked",
             Level = "Core",
             Expect = "after setmetatable of a game script with a lock, the table uses the new metatable",
             Fix = "Write the metatable pointer of the object. A list of the metatables that your own setmetatable got does not have those of the game",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Key: string, Value: string = Values.RandomName(), Values.RandomName()
-                local Object: any = Witness.Game(Test).setmetatable({}, {
-                    __metatable = "locked"
+                local Object = Witness.Game(Test).setmetatable({}, {
+                    __metatable = "locked",
                 })
 
                 Test:Runs("the call with a table of the game", Test.Target, Object, {
                     __index = {
-                        [Key] = Value
-                    }
+                        [Key] = Value,
+                    },
                 })
                 Test:Equal(Object[Key], Value, "a field that comes from the new metatable")
-            end
+            end,
         },
         {
             Name = "sets the metatable of a userdata",
             Level = "Core",
             Expect = "a userdata from newproxy(false) gets a __call metamethod and can be called",
             Fix = "Accept LUA_TUSERDATA. The Luau global setmetatable accepts only tables, but lua_setmetatable also writes the metatable pointer of a Udata",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Proxy: any = newproxy(false)
 
                 Test:Runs("the call with a userdata", Test.Target, Proxy, {
                     __call = function(_: any, Value: number)
                         return Value * 2
-                    end
+                    end,
                 })
                 Test:Equal(Test:Runs("a call of the userdata", Proxy, 21), 42, "the result of the __call metamethod")
-            end
+            end,
         },
         {
             Name = "uses the given table and not a copy",
             Level = "Core",
             Expect = "a change to the metatable after the call changes how the object behaves",
             Fix = "Store the pointer of the given table. Do not clone it, and do not merge its fields into the old metatable",
-            Run = function(Test: any)
-                local Object: any = setmetatable({}, {__metatable = "locked"})
-                local New: {[any]: any} = {}
+            Run = function(Test: Test)
+                local Object: any = setmetatable({}, { __metatable = "locked" })
+                local New: { [any]: any } = {}
 
                 Test:Runs("the call with an empty metatable", Test.Target, Object, New)
 
                 New.__index = {
-                    Answer = 19
+                    Answer = 19,
                 }
 
                 Test:Equal(Object.Answer, 19, "a field that comes from the __index that was added after the call")
-            end
+            end,
         },
         {
             Name = "returns the same object",
             Level = "Strict",
             Expect = "the result is the first argument, for a table and for a userdata",
             Fix = "Finish with lua_settop(L, 1) and return 1. Scripts use the result directly, so no result or a boolean breaks them",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Object: any, Proxy: any = {}, newproxy(false)
 
                 Test:True(rawequal(Test.Target(Object, {}), Object), "whether the result is the given table")
                 Test:True(rawequal(Test.Target(Proxy, {}), Proxy), "whether the result is the given userdata")
-            end
+            end,
         },
         {
             Name = "keeps the lock of the new metatable",
             Level = "Strict",
             Expect = "getmetatable returns the __metatable field of the new metatable",
             Fix = "Do not remove or skip the __metatable field of the given table. It is a normal field that getmetatable reads later",
-            Run = function(Test: any)
-                local Object: any = setmetatable({}, {__metatable = "first"})
+            Run = function(Test: Test)
+                local Object: any = setmetatable({}, { __metatable = "first" })
 
-                Test.Target(Object, {__metatable = "second"})
+                Test.Target(Object, { __metatable = "second" })
                 Test:Equal(getmetatable(Object), "second", "the result of getmetatable")
-            end
+            end,
         },
         {
             Name = "nil removes the metatable or is refused",
             Level = "Strict",
             Expect = "the metatable is gone, or the call raises an error and the old metatable stays",
             Fix = "Accept nil and pass it to lua_setmetatable, which clears the pointer. If you refuse nil, raise an error before you change the object",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Object: any = setmetatable({}, {
                     __metatable = "locked",
                     __index = {
-                        Answer = 3
-                    }
+                        Answer = 3,
+                    },
                 })
 
                 if pcall(Test.Target, Object, nil) then
@@ -125,15 +128,15 @@ return {
 
                 Test:Note("this executor raises an error for nil. Some executors use nil to remove the metatable")
                 Test:Equal(Object.Answer, 3, "a field from the old metatable, after the call was refused")
-            end
+            end,
         },
         {
             Name = "sets the metatable of strings",
             Level = "Strict",
             Expect = "a string uses the new __index, and the old metatable can be restored",
             Fix = "lua_setmetatable stores the metatable of a string in L->global->mt[LUA_TSTRING]. Accept every type of value",
-            Run = function(Test: any)
-                local Get: any = Test:Need("getrawmetatable")
+            Run = function(Test: Test)
+                local Get = Test:Need("getrawmetatable")
                 local Found: boolean, Original: any = pcall(Get, "")
 
                 if not Found or type(Original) ~= "table" then
@@ -143,7 +146,7 @@ return {
                 end
 
                 local Key: string = Test:Random()
-                local New: {[any]: any} = table.clone(Original)
+                local New: { [any]: any } = table.clone(Original)
 
                 New.__index = function(_: any, Name: any)
                     return Name == Key and 11 or string[Name]
@@ -170,7 +173,9 @@ return {
                     "whether the call that restores the metatable finished without an error"
                 )
                 Test:Equal(After, nil, "the same field after the old metatable is back")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
