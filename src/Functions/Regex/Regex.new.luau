@@ -1,10 +1,13 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Regex = require("@finalUNC/Support/Regex")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"Regex.new">
+type Matcher = (Object: ExecutorTypes.Regex, Text: string) -> unknown
+type Replacer = (Object: ExecutorTypes.Regex, Text: string, New: string) -> unknown
 
-local function Group(Test: Test, Pattern: string, Text: string, Match: string, Groups: { string }): ()
+local function CheckGroups(Test: Test, Pattern: string, Text: string, Match: string, Groups: { string }): ()
     local Found = Regex.Finds(Test, Test.Target, Pattern, Text, Match)
 
     for Number: number, v: string in Groups do
@@ -35,9 +38,9 @@ local Definition: Types.Definition = {
             Expect = "each pair of ( ) gives the text that it matched, in the order of the opening brackets",
             Fix = "Copy all submatches to the result: the full match first, then group 1, group 2 and so on. Push each one with lua_pushlstring",
             Run = function(Test: Test)
-                Group(Test, "d(e+)b", "xdeeeb", "deeeb", { "eee" })
-                Group(Test, "(\\d+)-(\\d+)", "call 555-0199 now", "555-0199", { "555", "0199" })
-                Group(Test, "((a)(b))c", "abc", "abc", { "ab", "a", "b" })
+                CheckGroups(Test, "d(e+)b", "xdeeeb", "deeeb", { "eee" })
+                CheckGroups(Test, "(\\d+)-(\\d+)", "call 555-0199 now", "555-0199", { "555", "0199" })
+                CheckGroups(Test, "((a)(b))c", "abc", "abc", { "ab", "a", "b" })
             end,
         },
         {
@@ -114,8 +117,9 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Object = Regex.Compile(Test, Test.Target, "de+b")
                 local Result: string = Regex.Replace(Test, Object, "deb deeb", "Z")
+                local ReplaceAll: Replacer? = Env.Read(Object, "ReplaceAll")
 
-                if Env.Read(Object, "ReplaceAll") == nil then
+                if not ReplaceAll then
                     Test:OneOf(Result, { "Z deeb", "Z Z" }, '"deb deeb" after Replace')
                     Test:Note(
                         `Replace changes {Result == "Z Z" and "every match" or "only the first match"} in this executor`
@@ -125,9 +129,7 @@ local Definition: Types.Definition = {
 
                 Test:Equal(Result, "Z deeb", '"deb deeb" after Replace')
                 Test:Equal(
-                    Test:Runs("Regex:ReplaceAll", function()
-                        return Object:ReplaceAll("deb deeb", "Z")
-                    end),
+                    Test:Runs("Regex:ReplaceAll", ReplaceAll, Object, "deb deeb", "Z"),
                     "Z Z",
                     '"deb deeb" after ReplaceAll'
                 )
@@ -152,9 +154,9 @@ local Definition: Types.Definition = {
             Expect = "an unused group keeps its number and has no text, and (?: ) has no number",
             Fix = "For a submatch with matched == false, push nil or false and keep the index of the next group. Do not change (?: to ( before you compile the pattern",
             Run = function(Test: Test)
-                Group(Test, "(a)?(b)", "b", "b", { "", "b" })
-                Group(Test, "(a)|(b)", "b", "b", { "", "b" })
-                Group(Test, "(?:x)(a)\\1", "xaa", "xaa", { "a" })
+                CheckGroups(Test, "(a)?(b)", "b", "b", { "", "b" })
+                CheckGroups(Test, "(a)|(b)", "b", "b", { "", "b" })
+                CheckGroups(Test, "(?:x)(a)\\1", "xaa", "xaa", { "a" })
             end,
         },
         {
@@ -181,7 +183,7 @@ local Definition: Types.Definition = {
             Fix = "Catch std::regex_error, or check the error code of pcre2_compile, then call luaL_error. A C++ exception that leaves the function closes the client",
             Run = function(Test: Test)
                 for _, Pattern: string in { "(abc", "abc)", "[a", "*a", "a{2,1}", "a\\", "(?", "[b-a]" } do
-                    Test:Rejects(`the pattern {Pattern}`, function()
+                    Test:Rejects(`the pattern {Pattern}`, function(): ...unknown
                         return Test.Target(Pattern):Match("abc")
                     end)
                 end
@@ -219,25 +221,13 @@ local Definition: Types.Definition = {
             Fix = "Return the result of the search as a boolean, for a match anywhere in the text",
             Run = function(Test: Test)
                 local Object = Regex.Compile(Test, Test.Target, "\\d+")
-
-                if Env.Read(Object, "Test") == nil then
-                    Test:Skip(
+                local Matches: Matcher = Env.Read(Object, "Test")
+                    or Test:Skip(
                         "the Regex object of this executor has no Test method, which only some executors document"
                     )
-                end
 
-                Test:True(
-                    Test:Runs("Regex:Test", function()
-                        return Object:Test("a1")
-                    end),
-                    'the result of Test for "a1"'
-                )
-                Test:False(
-                    Test:Runs("Regex:Test", function()
-                        return Object:Test("a")
-                    end),
-                    'the result of Test for "a"'
-                )
+                Test:True(Test:Runs("Regex:Test", Matches, Object, "a1"), 'the result of Test for "a1"')
+                Test:False(Test:Runs("Regex:Test", Matches, Object, "a"), 'the result of Test for "a"')
             end,
         },
     },
