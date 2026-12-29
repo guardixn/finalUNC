@@ -1,3 +1,4 @@
+--!strict
 type Spot = {
     X: number,
     Z: number,
@@ -10,6 +11,7 @@ local NearCount: number = 800
 local FarCell: number = 19
 local FarLimit: number = 640
 local FarCount: number = 380
+local ShadowReach: number = 130
 local Kinds: {{any}} = {
     {"PineB", 26, 46, 1},
     {"PineC", 22, 42, 0.8},
@@ -31,6 +33,10 @@ local Young: {Vector3} = {
     Vector3.new(48, 12, -284),
     Vector3.new(97, 15, -288)
 }
+
+local function CastsShadow(X: number, Z: number): boolean
+    return X * X + Z * Z < ShadowReach * ShadowReach
+end
 
 local function GetSpots(
     Random: Random,
@@ -101,7 +107,7 @@ return function(Outside: any): string
         local Position: Vector3 = Outside.GetGround(v.X, v.Z)
         local Base: CFrame = CFrame.new(Position - Vector3.new(0, Kind[4], 0)) * Lean(Generator, 4)
         local Tree: MeshPart = Outside.Place(Near, Kind[1], Height, Generator:NextNumber(0.85, 1.15), Base)
-        Tree.CastShadow = Close and v.Z < 0
+        Tree.CastShadow = Close and v.Z < 0 and CastsShadow(v.X, v.Z)
         if Index % 200 == 0 then
             task.wait()
         end
@@ -110,7 +116,8 @@ return function(Outside: any): string
     for Index, v: Vector3 in Young do
         local Position: Vector3 = Outside.GetGround(v.X, v.Z)
         local Base: CFrame = CFrame.new(Position - Vector3.new(0, 0.6, 0)) * Lean(Generator, 3)
-        Outside.Place(Near, Kinds[Index % 3 + 1][1], v.Y, Generator:NextNumber(1, 1.2), Base).CastShadow = true
+        Outside.Place(Near, Kinds[Index % 3 + 1][1], v.Y, Generator:NextNumber(1, 1.2), Base).CastShadow =
+            CastsShadow(v.X, v.Z)
     end
     task.wait()
 
