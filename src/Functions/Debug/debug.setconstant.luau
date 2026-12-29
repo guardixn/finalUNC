@@ -1,4 +1,6 @@
 local Debug = require("@finalUNC/Support/Debug")
+local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Memory = require("@finalUNC/Support/Memory")
@@ -7,15 +9,43 @@ local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"debug.setconstant">
 
-local function Swap(Test: Test, Target: any, Index: number, Old: any, New: any): ()
+local function Swap(Test: Test, Target: ExecutorTypes.Function, Index: number, Old: any, New: any): ()
     Test:Runs("a valid call", Test.Target, Target, Index, New)
     Test:Defer(function()
         Test.Target(Target, Index, Old)
     end)
 end
 
-local function NeedRead(Test: Test): any
-    return Test:Need("debug.getconstant")
+local function CheckDefault(Test: Test): ()
+    local Round = Judge.NeedDefault(Test, "CameraUtils", "CameraModule", "Round")
+    local Half: number = Debug.Find(Test:Need("debug.getconstants")(Round), 0.5)
+        or Test:Unproven("debug.getconstants does not find the constant 0.5 in the default function CameraUtils.Round")
+
+    Test:Defer(function(): ()
+        Test.Target(Round, Half, 0.5)
+    end)
+    Test.Target(Round, Half, 7.5)
+
+    local Result: unknown = Round(1, 0)
+
+    Test.Target(Round, Half, 0.5)
+    Test:Equal(
+        Result,
+        8,
+        "the result of the default function CameraUtils.Round for 1, with the constant 7.5 and not 0.5"
+    )
+end
+
+local function CheckLobby(Test: Test): ()
+    local Function, Old: string = Judge.Sealed(Test).Constant, "TestbedConstant"
+    local Success: boolean, List: unknown = pcall(Env.Find("debug.getconstants"), Function)
+    local Index: number = Success and Debug.Find(List, Old) or 1
+
+    Judge.CheckEffect(Test, "SetConstant", function(Mark: string): ()
+        Test.Target(Function, Index, Mark)
+    end, function(): ()
+        Test.Target(Function, Index, Old)
+    end)
 end
 
 local Definition: Types.Definition = {
@@ -45,43 +75,11 @@ local Definition: Types.Definition = {
             Expect = "in the finalUNC lobby, a game script gets the new text when it calls its own function. In other games, a default function of Roblox uses the new number",
             Fix = "Write to the Proto that Roblox loaded. All closures of the function and all threads of the game share it, so a changed copy of the function is not enough",
             Run = function(Test: Test)
-                local Read = Test:Need("debug.getconstants")
-
-                if not Lobby.Exists() then
-                    local Round = Judge.NeedDefault(Test, "CameraUtils", "CameraModule", "Round")
-                    local Half: number? = Debug.Find(Read(Round), 0.5)
-
-                    if not Half then
-                        Test:Unproven(
-                            "debug.getconstants does not find the constant 0.5 in the default function CameraUtils.Round"
-                        )
-                    end
-
-                    Test:Defer(function()
-                        Test.Target(Round, Half, 0.5)
-                    end)
-                    Test.Target(Round, Half, 7.5)
-
-                    local Result = Round(1, 0)
-
-                    Test.Target(Round, Half, 0.5)
-                    Test:Equal(
-                        Result,
-                        8,
-                        "the result of the default function CameraUtils.Round for 1, with the constant 7.5 and not 0.5"
-                    )
-                    return
+                if Lobby.Exists() then
+                    CheckLobby(Test)
+                else
+                    CheckDefault(Test)
                 end
-
-                local Function, Old: string = Judge.Sealed(Test).Constant, "TestbedConstant"
-                local Success: boolean, List: any = pcall(Read, Function)
-                local Index: number = Success and Debug.Find(List, Old) or 1
-
-                Judge.CheckEffect(Test, "SetConstant", function(Mark: string)
-                    Test.Target(Function, Index, Mark)
-                end, function()
-                    Test.Target(Function, Index, Old)
-                end)
             end,
         },
         {
@@ -115,7 +113,7 @@ local Definition: Types.Definition = {
             Fix = "Read and write the same Proto and use the same 1-based index in both functions",
             Run = function(Test: Test)
                 local Reply, Words = Debug.New(Test, "Reply")
-                local Read, Word: string = NeedRead(Test), Values.RandomName()
+                local Read, Word: string = Test:Need("debug.getconstant"), Values.RandomName()
 
                 Swap(Test, Reply, 1, Words.Text, Word)
                 Test:Equal(Read(Reply, 1), Word, "constant 1")
@@ -203,7 +201,7 @@ local Definition: Types.Definition = {
                 )
 
                 local function FindIndex(): number?
-                    local Success: boolean, List: any = pcall(Constants, 3)
+                    local Success: boolean, List: unknown = pcall(Constants, 3)
 
                     return Success and Debug.Find(List, Words.Text) or nil
                 end
@@ -228,7 +226,7 @@ local Definition: Types.Definition = {
             Fix = "Compare the type tags and raise an error before you write. Instructions such as GETTABLEKS read a constant without a type check",
             Run = function(Test: Test)
                 local Reply, Words = Debug.New(Test, "Reply")
-                local Read = NeedRead(Test)
+                local Read = Test:Need("debug.getconstant")
                 local Success: boolean = pcall(Test.Target, Reply, 1, 5.5)
 
                 Test:Defer(function()
@@ -244,7 +242,7 @@ local Definition: Types.Definition = {
             Fix = "Accept only a number, string, boolean or nil as argument 3. No other type is a documented constant",
             Run = function(Test: Test)
                 local Reply, Words = Debug.New(Test, "Reply")
-                local Read = NeedRead(Test)
+                local Read = Test:Need("debug.getconstant")
 
                 Test:Defer(function()
                     Test.Target(Reply, 1, Words.Text)

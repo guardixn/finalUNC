@@ -1,5 +1,7 @@
 local Debug = require("@finalUNC/Support/Debug")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
+local Protos = require("@finalUNC/Support/Protos")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
@@ -19,13 +21,13 @@ local Definition: Types.Definition = {
             Expect = "a function with two inner functions gives a list of 2, although one of them contains a third function",
             Fix = "Copy p[0] to p[sizep - 1] of the Proto. Do not add the protos of the inner functions",
             Run = function(Test: Test)
-                local function Outer(Seed: any, ...: any): (any, any)
-                    local function First(...: any): any
+                local function Outer(Seed: number, ...: any): (ExecutorTypes.Function, ExecutorTypes.Function)
+                    local function First(...: any): number
                         return Seed
                     end
 
-                    local function Second(...: any): any
-                        return function(...: any): any
+                    local function Second(...: any): ExecutorTypes.Function
+                        return function(...: any): number
                             return Seed
                         end
                     end
@@ -37,7 +39,7 @@ local Definition: Types.Definition = {
 
                 Test:Equal(#List, 2, "the number of protos")
 
-                for Position: number, v: any in List do
+                for Position: number, v: unknown in List do
                     Test:OneOf(type(v), { "function", "userdata" }, `the type of proto {Position}`)
                 end
             end,
@@ -45,17 +47,15 @@ local Definition: Types.Definition = {
         {
             Name = "reads the inner functions of the game",
             Level = "Core",
-            Expect = "in the finalUNC lobby, ten game functions give one proto each, and these have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text",
-            Fix = "Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let getconstants accept the value that you return",
+            Expect = "in the finalUNC lobby, ten game functions give one proto each, and their names or their constants have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text",
+            Fix = "Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let debug.info and getconstants accept the value that you return",
             Run = function(Test: Test)
-                local Constants = Test:Need("debug.getconstants")
-
-                Judge.CheckInnerText(Test, function(Page: any): any
+                Judge.CheckInnerText(Test, function(Page: ExecutorTypes.Function): unknown
                     local List = Test:Type(Test.Target(Page), "table", "the return value for a game function")
 
                     Test:Equal(#List, 1, "the number of protos of a game function")
 
-                    return Constants(List[1])
+                    return Protos.TextsOf(Test, List[1])
                 end)
             end,
         },
@@ -100,7 +100,9 @@ local Definition: Types.Definition = {
                 local Nest = Debug.New(Test, "Nest")
                 local List = Test:Type(Test.Target(Nest), "table", "the return value")
 
-                for Position: number, v: any in { Nest(Values.RandomNumber()) } do
+                local Closures: { ExecutorTypes.Function } = { Nest(Values.RandomNumber()) }
+
+                for Position: number, v: ExecutorTypes.Function in Closures do
                     Test:Equal(
                         Test:Runs(`debug.info for proto {Position}`, debug.info, List[Position], "n"),
                         debug.info(v, "n"),
@@ -141,7 +143,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Constants = Test:Need("debug.getconstants")
                 local Nest, Words = Debug.New(Test, "Nest")
-                local _, Second: any = Nest(Values.RandomNumber())
+                local _, Second = Nest(Values.RandomNumber())
                 local List = Test:Type(Test.Target(Second), "table", "the return value")
 
                 Test:Equal(#List, 1, "the number of protos")
@@ -161,7 +163,7 @@ local Definition: Types.Definition = {
                 Test:Equal(#List, 1, "the number of protos")
                 Test:False(rawequal(List[1], Real), "the inactive proto is the living closure")
 
-                local Success: boolean, Result: any = pcall(List[1])
+                local Success: boolean, Result: unknown = pcall(List[1])
 
                 Test:False(Success and Result == Words.Text, "the call ran the inner function")
             end,
@@ -172,12 +174,15 @@ local Definition: Types.Definition = {
             Expect = "level 1 gives the inner functions of the function that makes the call",
             Fix = "If the argument is a number, take the closure of L->ci - level. Level 0 is your own C function",
             Run = function(Test: Test)
-                local function Current(Seed: any, ...: any): (any, any, any)
-                    local function First(...: any): any
+                local function Current(
+                    Seed: number,
+                    ...: any
+                ): (unknown, ExecutorTypes.Function, ExecutorTypes.Function)
+                    local function First(...: any): number
                         return Seed
                     end
 
-                    local function Second(...: any): any
+                    local function Second(...: any): number
                         return Seed
                     end
 

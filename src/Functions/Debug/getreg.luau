@@ -1,15 +1,17 @@
+local Lobby = require("@finalUNC/Support/Lobby")
+local Threads = require("@finalUNC/Support/Threads")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"getreg">
 
-local function Wait(Test: Test, Tasks: any): thread
+local function Wait(Test: Test, Tasks: typeof(task)): thread
     local Thread: thread = Tasks.spawn(function(): ()
         Tasks.wait(60)
     end)
 
-    Test:Defer(function()
+    Test:Defer(function(): ()
         Tasks.cancel(Thread)
     end)
 
@@ -42,13 +44,24 @@ local Definition: Types.Definition = {
         {
             Name = "registry holds a thread that the game started",
             Level = "Core",
-            Expect = "a thread that waits after task.spawn and task.wait of a game script is a value in it too",
+            Expect = "a thread that waits after task.spawn and task.wait of a game script is a value in it too. In the finalUNC lobby, so is the thread of the script Waiting, which runs since the player joined",
             Fix = "Return the registry of the VM. A list of the threads that your own task library started does not have the threads of the game",
             Run = function(Test: Test)
+                local Waiting = Lobby.Find("Scripts", "Waiting")
+
                 Test:True(
                     Holds(Test, Wait(Test, Witness.Game(Test).task)),
                     "the thread that the task library of the game started is a value in the registry"
                 )
+
+                if Waiting then
+                    Test:True(
+                        Test:Until(function(): boolean
+                            return Threads.FindScript(Test, Test.Target(), Waiting) ~= nil
+                        end),
+                        "the thread of the lobby script Waiting is a value in the registry"
+                    )
+                end
             end,
         },
         {
@@ -73,12 +86,11 @@ local Definition: Types.Definition = {
             Expect = "the result is not getgenv() and not shared",
             Fix = "LUA_REGISTRYINDEX and LUA_GLOBALSINDEX are two different pseudo indexes. Use the first one",
             Run = function(Test: Test)
-                local Registry = Test:Type(Test.Target(), "table", "the return value")
-                local Globals = Test:Find("getgenv")
+                local Registry, Globals = Test:Type(Test.Target(), "table", "the return value"), Test:Find("getgenv")
 
                 Test:False(rawequal(Registry, shared), "the registry is the shared table")
 
-                if type(Globals) == "function" then
+                if Globals then
                     Test:False(rawequal(Registry, Globals()), "the registry is the table of getgenv")
                 end
             end,

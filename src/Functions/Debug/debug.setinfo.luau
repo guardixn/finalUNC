@@ -19,7 +19,7 @@ local Definition: Types.Definition = {
             Expect = "debug.info gives the new random name",
             Fix = "Write a new TString to Proto.debugname and call luaC_objbarrier. A change that only debug.getinfo shows is not enough",
             Run = function(Test: Test)
-                local Sample, Name: string = Debug.NewPair(Test), Values.RandomName()
+                local Sample, Name: string = Debug.NewSample(1), Values.RandomName()
 
                 Test.Target(Sample, {
                     name = Name,
@@ -33,16 +33,16 @@ local Definition: Types.Definition = {
             Expect = "debug.info of a game script gives the new name too",
             Fix = "Write a new TString to Proto.debugname. Each debug.info of the game reads this field, so a changed debug.info of your own is not enough",
             Run = function(Test: Test)
-                local Info, Name: string = Witness.Game(Test).debug.info, Values.RandomName()
-
-                local function Sample(...: any): any
-                    return ...
-                end
+                local Sample, Name: string = Debug.NewSample(1), Values.RandomName()
 
                 Test.Target(Sample, {
                     name = Name,
                 })
-                Test:Equal(Info(Sample, "n"), Name, "the name that debug.info of the game gives")
+                Test:Equal(
+                    Witness.Game(Test).debug.info(Sample, "n"),
+                    Name,
+                    "the name that debug.info of the game gives"
+                )
             end,
         },
         {
@@ -51,15 +51,18 @@ local Definition: Types.Definition = {
             Expect = 'after source = "@Folder/File.luau", debug.info gives Folder/File.luau, and an error message of the function starts with it',
             Fix = "Write the full text with its @ or = mark to Proto.source. Luau makes the short source from it, for debug.info and for each error message",
             Run = function(Test: Test)
-                local Sample = Debug.Compile(Test, "return function(Value) return Value + 1 end")
                 local Source: string = `{Values.RandomName()}/{Values.RandomName()}.luau`
+
+                local function Sample(...: any): never
+                    error("the lantern is out")
+                end
 
                 Test.Target(Sample, {
                     source = `@{Source}`,
                 })
                 Test:Equal(debug.info(Sample, "s"), Source, "the short source")
 
-                local _, Problem: any = pcall(Sample)
+                local _, Problem: unknown = pcall(Sample)
 
                 Test:Equal(
                     string.sub(tostring(Problem), 1, #Source + 1),
@@ -74,8 +77,8 @@ local Definition: Types.Definition = {
             Expect = "after a change of the name, the source, the line and the result of the function are the same as before",
             Fix = "Write only the fields that are in the table. Do not clear a field because its key is missing",
             Run = function(Test: Test)
-                local Sample, Name: string = Debug.NewPair(Test), Values.RandomName()
-                local OldSource, OldLine = debug.info(Sample, "sl")
+                local Sample, Name: string = Debug.NewSample(1), Values.RandomName()
+                local OldSource: string, OldLine: number = debug.info(Sample, "sl")
 
                 Test.Target(Sample, {
                     name = Name,
@@ -104,7 +107,7 @@ local Definition: Types.Definition = {
             Expect = "if both fields are given, the function gets the value of source",
             Fix = "Write short_src only if source is not in the table. A Proto has one source field for both",
             Run = function(Test: Test)
-                local Sample, Full: string = Debug.NewPair(Test), Values.RandomName()
+                local Sample, Full: string = Debug.NewSample(1), Values.RandomName()
 
                 Test.Target(Sample, {
                     source = `@{Full}`,
@@ -119,15 +122,15 @@ local Definition: Types.Definition = {
             Expect = "with short_src alone, the short source contains the new text",
             Fix = "A Proto has no short source field. Write the text to Proto.source, with the = mark so that Luau shows it unchanged",
             Run = function(Test: Test)
-                local Sample, Short: string = Debug.NewPair(Test), Values.RandomName()
+                local Sample, Short: string = Debug.NewSample(1), Values.RandomName()
 
                 Test.Target(Sample, {
                     short_src = Short,
                 })
 
-                local Found: number? = string.find(debug.info(Sample, "s"), Short, 1, true)
+                local Source: string = debug.info(Sample, "s")
 
-                Test:Differs(Found, nil, "the position of the new text in the short source")
+                Test:True(string.find(Source, Short, 1, true) ~= nil, "the short source contains the new text")
             end,
         },
         {
@@ -136,7 +139,7 @@ local Definition: Types.Definition = {
             Expect = 'after a new currentline, or linedefined in some executors, debug.info(Function, "l") gives this number',
             Fix = "Write the field currentline to Proto.linedefined. Leave the line table of the instructions unchanged",
             Run = function(Test: Test)
-                local Sample, Line: number = Debug.NewPair(Test), Values.RandomNumber(1000, 9999)
+                local Sample, Line: number = Debug.NewSample(1), Values.RandomNumber(1000, 9999)
 
                 for _, v: string in { "currentline", "linedefined" } do
                     if debug.info(Sample, "l") ~= Line then
@@ -153,8 +156,7 @@ local Definition: Types.Definition = {
             Expect = "a second closure of the same source function has the new name too",
             Fix = "Write to the Proto that all closures share. Do not keep the new facts in a table with the closure as key",
             Run = function(Test: Test)
-                local First, Second = Debug.NewPair(Test)
-                local Name: string = Values.RandomName()
+                local First, Second, Name: string = Debug.NewSample(1), Debug.NewSample(2), Values.RandomName()
 
                 Test.Target(First, {
                     name = Name,
@@ -165,18 +167,22 @@ local Definition: Types.Definition = {
         {
             Name = "other functions keep the same name",
             Level = "Strict",
-            Expect = "a different function with an equal name keeps its name",
+            Expect = "of two functions with an equal name, only the one that gets a new name changes",
             Fix = "Point debugname to a new TString. Do not write into the bytes of the old one, because Luau uses it for all equal strings",
             Run = function(Test: Test)
-                local First = Debug.NewPair(Test)
-                local Second = Debug.NewPair(Test)
-                local Name: string = Values.RandomName(6)
-                local Old = debug.info(Second, "n")
+                local First, Second = Debug.NewSample(1), Debug.NewTwin(2)
+                local Old: string, New: string = Values.RandomName(), Values.RandomName()
 
                 Test.Target(First, {
-                    name = Name,
+                    name = Old,
                 })
-                Test:Equal(debug.info(First, "n"), Name, "the name of the changed function")
+                Test.Target(Second, {
+                    name = Old,
+                })
+                Test.Target(First, {
+                    name = New,
+                })
+                Test:Equal(debug.info(First, "n"), New, "the name of the changed function")
                 Test:Equal(debug.info(Second, "n"), Old, "the name of the other function")
             end,
         },
@@ -186,8 +192,8 @@ local Definition: Types.Definition = {
             Expect = "a table as source raises an error, and the name in the same call does not change",
             Fix = "Check the types of all fields before you write the first one",
             Run = function(Test: Test)
-                local Sample = Debug.NewPair(Test)
-                local Old = debug.info(Sample, "n")
+                local Sample = Debug.NewSample(1)
+                local Old: string = debug.info(Sample, "n")
 
                 Test:Rejects("a table as source", Test.Target, Sample, {
                     name = Values.RandomName(),

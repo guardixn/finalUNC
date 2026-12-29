@@ -1,10 +1,21 @@
 local Debug = require("@finalUNC/Support/Debug")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"debug.getinfo">
+
+local Absolute: ExecutorTypes.Function = math.abs
+
+local function GameFunction(Test: Test): (ExecutorTypes.Function, number)
+    if Lobby.Exists() then
+        return Judge.Sealed(Test).Upvalues, 2
+    end
+
+    return Judge.NeedDefault(Test, "BaseOcclusion", "CameraModule", "new"), 1
+end
 
 local Definition: Types.Definition = {
     Name = "debug.getinfo",
@@ -20,7 +31,7 @@ local Definition: Types.Definition = {
             Expect = 'what is "Lua", name is the name that debug.info gives and func is the same function',
             Fix = 'Call lua_getinfo with "slnauf" and copy what, name and func. The "f" option pushes the function on the stack',
             Run = function(Test: Test)
-                local function Sample(First: any, Second: any, ...: any): any
+                local function Sample(First: unknown, Second: unknown, ...: any): (unknown, unknown)
                     return First, Second
                 end
 
@@ -37,11 +48,11 @@ local Definition: Types.Definition = {
             Expect = 'what is "C", short_src is "[C]" and func is the same function',
             Fix = "Accept C closures here. Unlike getconstants, this function does not need a proto",
             Run = function(Test: Test)
-                local Info = Test:Type(Test.Target(math.abs), "table", "the return value")
+                local Info = Test:Type(Test.Target(Absolute), "table", "the return value")
 
                 Test:Equal(Info.what, "C", "the field what")
                 Test:Equal(Info.short_src, "[C]", "the field short_src")
-                Test:Equal(Info.func, math.abs, "the field func")
+                Test:Equal(Info.func, Absolute, "the field func")
             end,
         },
         {
@@ -50,7 +61,7 @@ local Definition: Types.Definition = {
             Expect = "debug.getinfo(1).func is the function that runs now",
             Fix = "If the argument is a number, call lua_getinfo(L, level, ...). A Luau wrapper adds one frame, so it must add 1 to the level",
             Run = function(Test: Test)
-                local function Current(...: any): any
+                local function Current(...: any): ExecutorTypes.FunctionInfo
                     local Info = Test.Target(1)
 
                     return Info
@@ -83,13 +94,13 @@ local Definition: Types.Definition = {
             Expect = "debug.getinfo(2).func is the function that called the current function",
             Fix = "Pass the level to lua_getinfo without a change. Level 0 is the C function, level 1 is its caller",
             Run = function(Test: Test)
-                local function Leaf(...: any): any
+                local function Leaf(...: any): ExecutorTypes.FunctionInfo
                     local Info = Test.Target(2)
 
                     return Info
                 end
 
-                local function Middle(...: any): any
+                local function Middle(...: any): ExecutorTypes.FunctionInfo
                     local Info = Leaf()
 
                     return Info
@@ -106,8 +117,8 @@ local Definition: Types.Definition = {
             Expect = 'currentline is the line of the call, the same as debug.info(1, "l") on that line',
             Fix = "Copy ar.currentline after lua_getinfo with the level. Do not return linedefined for a level",
             Run = function(Test: Test)
-                local function Current(...: any): (any, any)
-                    local Info, Line = Test.Target(1), debug.info(1, "l")
+                local function Current(...: any): (ExecutorTypes.FunctionInfo, number)
+                    local Info, Line: number = Test.Target(1), debug.info(1, "l")
 
                     return Info, Line
                 end
@@ -139,11 +150,11 @@ local Definition: Types.Definition = {
             Expect = "numparams counts the fixed parameters, and is_vararg is 1 or 0 (UNC), or true or false",
             Fix = "Copy ar.nparams to numparams and ar.isvararg to is_vararg. Prefer the number: a script that compares is_vararg with 1 fails with a boolean",
             Run = function(Test: Test)
-                local function Variadic(First: any, Second: any, ...: any): any
+                local function Variadic(First: unknown, Second: unknown, ...: any): (unknown, unknown)
                     return First, Second
                 end
 
-                local function Fixed(First: any): any
+                local function Fixed(First: unknown): unknown
                     return First
                 end
 
@@ -176,15 +187,15 @@ local Definition: Types.Definition = {
             Expect = "source is a string, and it contains the chunk name that loadstring got",
             Fix = "Copy ar.source, the chunk name with its = or @ mark. It is not the text of the script",
             Run = function(Test: Test)
-                local Sample = Debug.Compile(Test, "return function(...) return 1 end")
+                local Sample: ExecutorTypes.Function = Debug.Compile(Test, "return function(...) return 1 end")
                 local Name: string = debug.info(Sample, "s")
                 local Info = Test:Type(Test.Target(Sample), "table", "the return value")
 
-                Test:Type(Info.source, "string", "the field source")
-                Test:Differs(
-                    string.find(Info.source, Name, 1, true),
-                    nil,
-                    `the position of {Name}, the short source from debug.info, in source`
+                local Source = Test:Type(Info.source, "string", "the field source")
+
+                Test:True(
+                    string.find(Source, Name, 1, true) ~= nil,
+                    `source contains {Name}, the short source from debug.info`
                 )
             end,
         },
@@ -211,13 +222,7 @@ local Definition: Types.Definition = {
             Expect = "in the finalUNC lobby, a game function with 2 captured variables has nups 2 and the source that debug.info gives. In other games, the default function BaseOcclusion.new has nups 1",
             Fix = "Read the same Proto fields for game functions. If only this check fails, you use an encoding that fits the scripts of the executor and not the ones that Roblox loaded",
             Run = function(Test: Test)
-                local Function: any, Captured: number = nil, 2
-
-                if Lobby.Exists() then
-                    Function = Judge.Sealed(Test).Upvalues
-                else
-                    Function, Captured = Judge.NeedDefault(Test, "BaseOcclusion", "CameraModule", "new"), 1
-                end
+                local Function: ExecutorTypes.Function, Captured: number = GameFunction(Test)
 
                 local Info = Test:Type(Test.Target(Function), "table", "the return value")
 

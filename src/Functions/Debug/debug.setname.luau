@@ -19,7 +19,7 @@ local Definition: Types.Definition = {
             Expect = "the function has the new random name, and it still returns the same value",
             Fix = "Write a new TString to Proto.debugname and call luaC_objbarrier",
             Run = function(Test: Test)
-                local Sample, Name: string = Debug.NewPair(Test), Values.RandomName()
+                local Sample, Name: string = Debug.NewSample(1), Values.RandomName()
 
                 Test.Target(Sample, Name)
                 Test:Equal(debug.info(Sample, "n"), Name, "the name of the function")
@@ -32,14 +32,30 @@ local Definition: Types.Definition = {
             Expect = "debug.info of a game script gives the new name too",
             Fix = "Write a new TString to Proto.debugname. Each debug.info of the game reads this field, so a changed debug.info of your own is not enough",
             Run = function(Test: Test)
-                local Info, Name: string = Witness.Game(Test).debug.info, Values.RandomName()
-
-                local function Sample(...: any): any
-                    return ...
-                end
+                local Sample, Name: string = Debug.NewSample(1), Values.RandomName()
 
                 Test.Target(Sample, Name)
-                Test:Equal(Info(Sample, "n"), Name, "the name that debug.info of the game gives")
+                Test:Equal(
+                    Witness.Game(Test).debug.info(Sample, "n"),
+                    Name,
+                    "the name that debug.info of the game gives"
+                )
+            end,
+        },
+        {
+            Name = "traceback shows the new name",
+            Level = "Core",
+            Expect = "debug.traceback of a game script contains the new name when the function calls it",
+            Fix = "Change the Proto and not only the result of debug.info. The traceback reads debugname from the Proto",
+            Run = function(Test: Test)
+                local Sample, Name: string = Debug.NewSample(1), Values.RandomName()
+                local ReadStack = Witness.Game(Test).debug.traceback
+
+                Test.Target(Sample, Name)
+
+                local _, Trace = Sample(ReadStack)
+
+                Test:True(string.find(Trace, Name, 1, true) ~= nil, "the traceback contains the new name")
             end,
         },
         {
@@ -59,28 +75,12 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "traceback shows the new name",
-            Level = "Strict",
-            Expect = "debug.traceback inside the function contains the new name",
-            Fix = "Change the Proto and not only the result of debug.info. The traceback reads debugname from the Proto",
-            Run = function(Test: Test)
-                local Sample, Name: string = Debug.NewPair(Test), Values.RandomName()
-
-                Test.Target(Sample, Name)
-
-                local _, Trace: any = Sample()
-
-                Test:True(string.find(Trace, Name, 1, true) ~= nil, "the traceback contains the new name")
-            end,
-        },
-        {
             Name = "changes all closures of the function",
             Level = "Strict",
             Expect = "a second closure of the same source function has the new name too",
             Fix = "Write to the Proto that all closures share. Do not keep the new name in a table with the closure as key",
             Run = function(Test: Test)
-                local First, Second = Debug.NewPair(Test)
-                local Name: string = Values.RandomName()
+                local First, Second, Name: string = Debug.NewSample(1), Debug.NewSample(2), Values.RandomName()
 
                 Test.Target(First, Name)
                 Test:Equal(debug.info(Second, "n"), Name, "the name of the second closure")
@@ -89,16 +89,16 @@ local Definition: Types.Definition = {
         {
             Name = "other functions keep the same name",
             Level = "Strict",
-            Expect = "a different function with an equal name keeps its name",
+            Expect = "of two functions with an equal name, only the one that gets a new name changes",
             Fix = "Point debugname to a new TString. Do not write into the bytes of the old one, because Luau uses it for all equal strings",
             Run = function(Test: Test)
-                local First = Debug.NewPair(Test)
-                local Second = Debug.NewPair(Test)
-                local Name: string = Values.RandomName(6)
-                local Old = debug.info(Second, "n")
+                local First, Second = Debug.NewSample(1), Debug.NewTwin(2)
+                local Old: string, New: string = Values.RandomName(), Values.RandomName()
 
-                Test.Target(First, Name)
-                Test:Equal(debug.info(First, "n"), Name, "the name of the changed function")
+                Test.Target(First, Old)
+                Test.Target(Second, Old)
+                Test.Target(First, New)
+                Test:Equal(debug.info(First, "n"), New, "the name of the changed function")
                 Test:Equal(debug.info(Second, "n"), Old, "the name of the other function")
             end,
         },

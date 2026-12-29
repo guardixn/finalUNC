@@ -1,16 +1,17 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 
 local Libraries: { string } =
     { "bit32", "buffer", "coroutine", "math", "os", "string", "table", "task", "utf8", "vector" }
 
-local function NeedLibrary(Test: Types.Test): any
+local function NeedLibrary(Test: Types.Test): ExecutorTypes.Table
     return Test:Type(Test:Find("debug"), "table", "the global debug")
 end
 
-local function FindMissing(Original: any, Copy: any): string
+local function FindMissing(Original: ExecutorTypes.Table, Copy: ExecutorTypes.Table): string
     local Missing: { string } = {}
 
-    for Name: any, v: any in next, Original do
+    for Name: unknown, v: unknown in next, Original do
         if type(v) == "function" and type(Copy[Name]) ~= "function" then
             table.insert(Missing, tostring(Name))
         end
@@ -21,7 +22,7 @@ local function FindMissing(Original: any, Copy: any): string
     return table.concat(Missing, ", ")
 end
 
-local function NeedGame(Test: Types.Test): any
+local function NeedGame(Test: Types.Test): ExecutorTypes.Table
     local Success: boolean, Game: any = pcall(Test:Need("getrenv"))
 
     if not Success or type(Game) ~= "table" then
@@ -104,7 +105,7 @@ local Definition: Types.Definition = {
                 local Game, Missing: { string } = NeedGame(Test), {}
 
                 for _, v: string in Libraries do
-                    local Original: any, Copy = Game[v], Test:Has(v)
+                    local Original: any, Copy: any = Game[v], Test:Has(v)
 
                     if type(Original) ~= "table" then
                         continue

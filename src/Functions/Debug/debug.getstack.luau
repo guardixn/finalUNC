@@ -1,8 +1,10 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"debug.getstack">
+type Table = ExecutorTypes.Table
 
 local Definition: Types.Definition = {
     Name = "debug.getstack",
@@ -18,7 +20,7 @@ local Definition: Types.Definition = {
             Expect = "slots 1 and 2 of level 1 are the first and the second parameter",
             Fix = "Read ci->base + index - 1. ci->func + index is wrong in a variadic function, because Luau moves its parameters",
             Run = function(Test: Test)
-                local function Frame(Alpha: any, Beta: any, ...: any): (any, any, any, any)
+                local function Frame(Alpha: Table, Beta: Table, ...: any): (unknown, unknown, Table, Table)
                     local First, Second = Test.Target(1, 1), Test.Target(1, 2)
 
                     return First, Second, Alpha, Beta
@@ -36,12 +38,14 @@ local Definition: Types.Definition = {
             Expect = "in the finalUNC lobby, level 2 is a game function that calls this check, and one of its local values is the text that the server knows",
             Fix = "Read the CallInfo of the level and copy its registers, whoever compiled the function. A value that you saved when the function was compiled is not on the stack of the game",
             Run = function(Test: Test)
-                local List: any = nil
+                local Result: unknown = nil
 
                 Judge.Sealed(Test).Call(function(): ()
-                    List = Test.Target(2)
+                    Result = Test.Target(2)
                 end)
-                Test:Type(List, "table", "the return value for level 2")
+
+                local List = Test:Type(Result, "table", "the return value for level 2")
+
                 Judge.CheckAnswer(Test, "Stack", Judge.Find(List, "Stack"), "the text from the stack")
             end,
         },
@@ -51,7 +55,7 @@ local Definition: Types.Definition = {
             Expect = "the result is a table, with parameter 1 at key 1 and parameter 2 at key 2",
             Fix = "If argument 2 is missing, make a table and copy each slot from ci->base to the end of the frame",
             Run = function(Test: Test)
-                local function Frame(Alpha: any, Beta: any, ...: any): (any, any, any)
+                local function Frame(Alpha: Table, Beta: Table, ...: any): (any, Table, Table)
                     local List = Test.Target(1)
 
                     return List, Alpha, Beta
@@ -70,8 +74,8 @@ local Definition: Types.Definition = {
             Expect = "a table in a local variable is in the list, and it is the same table",
             Fix = "Copy all registers of the frame, not only the numparams parameters. Do not clone the values",
             Run = function(Test: Test)
-                local function Frame(Alpha: any, ...: any): (any, any, any)
-                    local Box: any = {}
+                local function Frame(Alpha: string, ...: any): (any, Table, string)
+                    local Box: Table = {}
                     local List = Test.Target(1)
 
                     return List, Box, Alpha
@@ -88,13 +92,13 @@ local Definition: Types.Definition = {
             Expect = "slot 1 of level 2 is the first parameter of the function that called the current function",
             Fix = "Use L->ci - level. Level 0 is your C function, level 1 is its caller and level 2 is the next one",
             Run = function(Test: Test)
-                local function Leaf(Own: any, ...: any): (any, any)
+                local function Leaf(Own: Table, ...: any): (unknown, Table)
                     local Value = Test.Target(2, 1)
 
                     return Value, Own
                 end
 
-                local function Parent(Token: any, ...: any): (any, any)
+                local function Parent(Token: Table, ...: any): (unknown, Table)
                     local Value = Leaf({})
 
                     return Value, Token
@@ -121,7 +125,7 @@ local Definition: Types.Definition = {
             Expect = "if parameter 1 is nil, key 1 is empty and key 2 is still parameter 2",
             Fix = "Use lua_rawseti with the real slot number. A list made with table.insert moves the later entries down",
             Run = function(Test: Test)
-                local function Frame(Alpha: any, Beta: any, ...: any): (any, any, any)
+                local function Frame(Alpha: nil, Beta: Table, ...: any): (any, Table, nil)
                     local List = Test.Target(1)
 
                     return List, Beta, Alpha
@@ -158,13 +162,13 @@ local Definition: Types.Definition = {
             Expect = "in a new coroutine, level 1 is its body, and level 2 raises an error or gives nil",
             Fix = "Walk the CallInfo list of the thread that calls (L), not the list of the thread that resumed it",
             Run = function(Test: Test)
-                local function Body(Token: any, ...: any): (any, any)
+                local function Body(Token: Table, ...: any): (unknown, Table)
                     local Value = Test.Target(1, 1)
 
                     return Value, Token
                 end
 
-                local function Outside(...: any): any
+                local function Outside(...: any): unknown
                     return Test.Target(2)
                 end
 
@@ -172,13 +176,7 @@ local Definition: Types.Definition = {
 
                 Test:Equal(Value, Token, "slot 1 of level 1")
 
-                local Success: boolean, Result = coroutine.resume(coroutine.create(Outside))
-
-                Test:Equal(
-                    Success and Result or nil,
-                    nil,
-                    "the result for level 2 of a coroutine (an error is also correct)"
-                )
+                Test:GivesNone("level 2 of a coroutine", coroutine.wrap(Outside))
             end,
         },
         {
@@ -189,8 +187,8 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Last: number = Values.RandomNumber()
 
-                local function Climb(Depth: any, ...: any): (any, any)
-                    local List: any = nil
+                local function Climb(Depth: number, ...: any): ({ unknown }, number)
+                    local List: { unknown }
 
                     if Depth == Last then
                         List = { Test.Target(1, 1), Test.Target(2, 1), Test.Target(3, 1) }
@@ -210,16 +208,16 @@ local Definition: Types.Definition = {
             Expect = "if the executor accepts a thread as first argument, slot 1 of level 1 is the parameter of its suspended function",
             Fix = "Read the CallInfo list of the given thread, and take the level and the index from arguments 2 and 3",
             Run = function(Test: Test)
-                local Thread: thread, Token =
-                    coroutine.create(function(Value: any, ...: any): any
-                        coroutine.yield()
+                local Token: Table = {}
+                local Thread: thread = coroutine.create(function(Value: Table, ...: any): Table
+                    coroutine.yield()
 
-                        return Value
-                    end), {}
+                    return Value
+                end)
 
                 coroutine.resume(Thread, Token)
 
-                local Success: boolean, Value: any = pcall(Test.Target, Thread, 1, 1)
+                local Success: boolean, Value: unknown = Test:Try(Test.Target, Thread, 1, 1)
 
                 if not Success then
                     Test:Skip("this executor does not accept a thread here, which only some executors document")

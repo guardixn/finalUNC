@@ -1,9 +1,27 @@
 local Debug = require("@finalUNC/Support/Debug")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
+local Protos = require("@finalUNC/Support/Protos")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"debug.getproto">
+
+local function AskPage(Test: Test): (Page: ExecutorTypes.Function) -> unknown
+    return function(Page: ExecutorTypes.Function): unknown
+        local Closures = Test:Type(Test.Target(Page, 1, true), "table", "the active closures of a game function")
+
+        for _, v: unknown in next, Closures do
+            local Word: unknown = Page(v)
+
+            if Word then
+                return Word
+            end
+        end
+
+        return nil
+    end
+end
 
 local Definition: Types.Definition = {
     Name = "debug.getproto",
@@ -29,14 +47,21 @@ local Definition: Types.Definition = {
         {
             Name = "reads an inner function of the game",
             Level = "Core",
-            Expect = "in the finalUNC lobby, proto 1 of ten game functions has the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text",
-            Fix = "Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let getconstants accept the value that you return",
+            Expect = "in the finalUNC lobby, the names or the constants of proto 1 of ten game functions have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text",
+            Fix = "Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let debug.info and getconstants accept the value that you return",
             Run = function(Test: Test)
-                local Constants = Test:Need("debug.getconstants")
-
-                Judge.CheckInnerText(Test, function(Page: any): any
-                    return Constants(Test.Target(Page, 1))
+                Judge.CheckInnerText(Test, function(Page: ExecutorTypes.Function): unknown
+                    return Protos.TextsOf(Test, Test.Target(Page, 1))
                 end)
+            end,
+        },
+        {
+            Name = "active mode finds the closures of the game",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, ten game functions each give their word when they get their own inner function, and the server knows the ten words",
+            Fix = "Walk the whole heap, not only the closures of your scripts. Luau keeps the closure of an inner function that captures nothing in the constants of the outer Proto, and each call uses it again",
+            Run = function(Test: Test)
+                Judge.CheckPages(Test, Judge.PageFunctions(Test), AskPage(Test))
             end,
         },
         {
@@ -45,12 +70,12 @@ local Definition: Types.Definition = {
             Expect = "with true as third argument, the result is a table that contains the closure that the script holds",
             Fix = "Walk all objects of the garbage collector and collect each Luau closure whose l.p is this Proto. Do not create a new closure",
             Run = function(Test: Test)
-                local function Outer(Seed: any, ...: any): (any, any)
-                    local function First(...: any): any
+                local function Outer(Seed: number, ...: any): (ExecutorTypes.Function, ExecutorTypes.Function)
+                    local function First(...: any): number
                         return Seed
                     end
 
-                    local function Second(...: any): any
+                    local function Second(...: any): (number, ExecutorTypes.Function)
                         return Seed, First
                     end
 
@@ -102,7 +127,7 @@ local Definition: Types.Definition = {
                 Test:OneOf(type(Proto), { "function", "userdata" }, "the type of proto 1")
                 Test:False(rawequal(Proto, Real), "the inactive proto is the living closure")
 
-                local Success: boolean, Result: any = pcall(Proto)
+                local Success: boolean, Result: unknown = pcall(Proto)
 
                 Test:False(Success and Result == Words.Text, "the call ran the inner function")
             end,
@@ -143,15 +168,16 @@ local Definition: Types.Definition = {
             Fix = "Compare the Proto pointers. Do not compare names, lines or bytecode",
             Run = function(Test: Test)
                 local Nest = Debug.New(Test, "Nest")
-                local First, Second = Nest(Values.RandomNumber())
-                local List = Test.Target(Nest, 1, true)
+                local First: ExecutorTypes.Function, Second: ExecutorTypes.Function = Nest(Values.RandomNumber())
+                local Name: string, List = debug.info(First, "n"), Test.Target(Nest, 1, true)
 
                 Test:Contains(List, First, "the active closures")
                 Test:Lacks(List, Second, "the active closures")
 
-                for Key: any, v: any in next, List do
-                    Test:Type(v, "function", `entry {tostring(Key)}`)
-                    Test:Equal(debug.info(v, "n"), debug.info(First, "n"), `the name of entry {tostring(Key)}`)
+                for Key: unknown, v: unknown in next, List do
+                    local Closure = Test:Type(v, "function", `entry {tostring(Key)}`)
+
+                    Test:Equal(debug.info(Closure, "n"), Name, `the name of entry {tostring(Key)}`)
                 end
             end,
         },
@@ -174,8 +200,8 @@ local Definition: Types.Definition = {
             Expect = "level 1 finds an inner function of the function that makes the call",
             Fix = "If the argument is a number, take the closure of L->ci - level. Level 0 is your own C function",
             Run = function(Test: Test)
-                local function Current(Seed: any, ...: any): (any, any)
-                    local function Inner(...: any): any
+                local function Current(Seed: number, ...: any): (unknown, ExecutorTypes.Function)
+                    local function Inner(...: any): number
                         return Seed
                     end
 
@@ -202,7 +228,7 @@ local Definition: Types.Definition = {
                     Test:Skip("this executor returns functions, and only a ProtoProxy has a CodeHash")
                 end
 
-                local Success: boolean, Hash: any = pcall(function(): any
+                local Success: boolean, Hash: any = pcall(function(): unknown
                     return Proto.CodeHash
                 end)
 

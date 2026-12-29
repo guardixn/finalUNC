@@ -1,4 +1,5 @@
 local Debug = require("@finalUNC/Support/Debug")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
@@ -6,8 +7,9 @@ local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"debug.setproto">
+type Function = ExecutorTypes.Function
 
-local function NewPair(Test: Test): (any, any, any)
+local function NewPair(Test: Test): (Function, Function, Debug.Words)
     local Outer, Words = Debug.Build(
         Test,
         [[
@@ -32,7 +34,7 @@ local function NewPair(Test: Test): (any, any, any)
     return Outer, Make(5), Words
 end
 
-local function CanUndo(Test: Test, GetProto: any): boolean
+local function CanUndo(Test: Test, GetProto: Function): boolean
     local Outer, New, Words = NewPair(Test)
     local _, Old: any = pcall(GetProto, Outer, 1)
 
@@ -40,9 +42,51 @@ local function CanUndo(Test: Test, GetProto: any): boolean
     pcall(Test.Target, Outer, 1, Old)
 
     local _, First: any = pcall(Outer, 5)
-    local _, _, Text: any = pcall(First)
+    local _, _, Text: unknown = pcall(First)
 
     return Text == Words.First
+end
+
+local function CheckDefault(Test: Test, New: Function): ()
+    local GetFlag: Function = Judge.NeedDefault(Test, "FlagUtil", "CommonUtils", "getUserFlag")
+    local GetProto: Function, Word: string = Test:Need("debug.getproto"), Values.RandomName()
+
+    if not CanUndo(Test, GetProto) then
+        Test:Unproven(
+            "debug.setproto does not take the value of debug.getproto back, so finalUNC changes no function of this game"
+        )
+    end
+
+    local Inner = GetProto(GetFlag, 1)
+
+    Test:Defer(function(): ()
+        Test.Target(GetFlag, 1, Inner)
+    end)
+    Test.Target(GetFlag, 1, New)
+
+    local Result: unknown = GetFlag(Word)
+
+    Test.Target(GetFlag, 1, Inner)
+    Test:Equal(
+        Result,
+        Word,
+        "the result of the default function FlagUtil.getUserFlag with the new inner function, which gives its captured value"
+    )
+end
+
+local function CheckLobby(Test: Test, New: Function, Words: Debug.Words): ()
+    local Outer = Debug.GameFunction(Test, "Outer")
+    local Old: Function = Outer(5)
+
+    Test:Defer(function(): ()
+        Test.Target(Outer, 1, Old)
+    end)
+    Test.Target(Outer, 1, New)
+
+    local First: Function = Witness.Run(Test, Outer, 7)
+    local _, Text: unknown = First()
+
+    Test:Equal(Text, Words.New, "the text from the inner function that the game made")
 end
 
 local Definition: Types.Definition = {
@@ -61,16 +105,16 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Number: number = Values.RandomNumber()
 
-                local function Outer(Seed: any, ...: any): any
-                    local function Inner(...: any): any
+                local function Outer(Seed: number, ...: any): Function
+                    local function Inner(...: any): number
                         return Seed
                     end
 
                     return Inner
                 end
 
-                local function Make(Seed: any, ...: any): any
-                    local function New(...: any): any
+                local function Make(Seed: number, ...: any): Function
+                    local function New(...: any): number
                         return -Seed
                     end
 
@@ -92,48 +136,13 @@ local Definition: Types.Definition = {
             Expect = "in the finalUNC lobby, a game function makes the new inner function when a game script calls it. In other games, a default function of Roblox does the same",
             Fix = "Write to the array p of the Proto that Roblox loaded. A change that only your own compiled functions know has no effect here",
             Run = function(Test: Test)
-                local _, New: any, Words: any = NewPair(Test)
+                local _, New, Words = NewPair(Test)
 
-                if not Lobby.Exists() then
-                    local GetFlag = Judge.NeedDefault(Test, "FlagUtil", "CommonUtils", "getUserFlag")
-                    local GetProto, Word: string = Test:Need("debug.getproto"), Values.RandomName()
-
-                    if not CanUndo(Test, GetProto) then
-                        Test:Unproven(
-                            "debug.setproto does not take the value of debug.getproto back, so finalUNC changes no function of this game"
-                        )
-                    end
-
-                    local Inner = GetProto(GetFlag, 1)
-
-                    Test:Defer(function()
-                        Test.Target(GetFlag, 1, Inner)
-                    end)
-                    Test.Target(GetFlag, 1, New)
-
-                    local Result = GetFlag(Word)
-
-                    Test.Target(GetFlag, 1, Inner)
-                    Test:Equal(
-                        Result,
-                        Word,
-                        "the result of the default function FlagUtil.getUserFlag with the new inner function, which gives its captured value"
-                    )
-                    return
+                if Lobby.Exists() then
+                    CheckLobby(Test, New, Words)
+                else
+                    CheckDefault(Test, New)
                 end
-
-                local Outer = Debug.GameFunction(Test, "Outer")
-                local Old = Outer(5)
-
-                Test:Defer(function()
-                    Test.Target(Outer, 1, Old)
-                end)
-                Test.Target(Outer, 1, New)
-
-                local First = Witness.Run(Test, Outer, 7)
-                local _, Text: any = First()
-
-                Test:Equal(Text, Words.New, "the text from the inner function that the game made")
             end,
         },
         {
@@ -161,7 +170,7 @@ local Definition: Types.Definition = {
                 Test.Target(Outer, 2, New)
 
                 local First, Second = Outer(7)
-                local _, Text: any = Second()
+                local _, Text: unknown = Second()
 
                 Test:Equal(Text, Words.New, "the text from inner function 2")
                 Test:Same(table.pack(First()), table.pack(7, Words.First), "the results of inner function 1")

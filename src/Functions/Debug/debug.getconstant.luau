@@ -1,15 +1,16 @@
 local Debug = require("@finalUNC/Support/Debug")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"debug.getconstant">
 
-local function Lister(Test: Test): (any) -> { any }
-    return function(Target: any): { any }
-        local List: { any } = {}
+local function Lister(Test: Test): (ExecutorTypes.Function) -> { unknown }
+    return function(Target: ExecutorTypes.Function): { unknown }
+        local List: { unknown } = {}
 
         for Position = 1, 8 do
-            local Success: boolean, Value: any = pcall(Test.Target, Target, Position)
+            local Success: boolean, Value: unknown = pcall(Test.Target, Target, Position)
 
             List[Position] = Success and Value or nil
         end
@@ -110,11 +111,8 @@ local Definition: Types.Definition = {
                 local Sample, Words = Debug.Build(Test, `--!optimize 1\n{Debug.Mixed}`)
 
                 for _, v: string in { Words.Text, Words.KeyText, "abs" } do
-                    local Index: number? = Debug.Find(Constants(Sample), v)
-
-                    if not Index then
-                        Test:Skip(`debug.getconstants does not list "{v}", so there is no index to compare`)
-                    end
+                    local Index: number = Debug.Find(Constants(Sample), v)
+                        or Test:Skip(`debug.getconstants does not list "{v}", so there is no index to compare`)
 
                     Test:Equal(Test.Target(Sample, Index), v, `constant {Index}`)
                 end
@@ -140,10 +138,10 @@ local Definition: Types.Definition = {
                 local Sample, Words =
                     Debug.Build(Test, [[return function(Read, Position) return (Read(1, Position)), "$Text" end]])
 
-                local List: { any } = {}
+                local List: { unknown } = {}
 
                 for Position = 1, 5 do
-                    local Success: boolean, Value: any = pcall(Sample, Test.Target, Position)
+                    local Success: boolean, Value: unknown = pcall(Sample, Test.Target, Position)
 
                     List[Position] = Success and Value or nil
                 end

@@ -1,4 +1,5 @@
 local Debug = require("@finalUNC/Support/Debug")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Memory = require("@finalUNC/Support/Memory")
@@ -6,6 +7,35 @@ local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"debug.setupvalue">
+
+local function CheckDefault(Test: Test): ()
+    local New, Class = Judge.NeedDefault(Test, "BaseOcclusion", "CameraModule", "new")
+    local Other: { unknown } = {}
+
+    Test:Defer(function(): ()
+        Test.Target(New, 1, Class)
+    end)
+    Test.Target(New, 1, Other)
+
+    local Object: any = New()
+
+    Test.Target(New, 1, Class)
+    Test:Equal(
+        getmetatable(Object),
+        Other,
+        "the metatable that the default function BaseOcclusion.new gives, which is its upvalue 1"
+    )
+end
+
+local function CheckLobby(Test: Test): ()
+    local Function = Judge.Sealed(Test).Upvalue
+
+    Judge.CheckEffect(Test, "SetUpvalue", function(Mark: string): ()
+        Test.Target(Function, 1, Mark)
+    end, function(): ()
+        Test.Target(Function, 1, "Vault")
+    end)
+end
 
 local Definition: Types.Definition = {
     Name = "debug.setupvalue",
@@ -21,7 +51,7 @@ local Definition: Types.Definition = {
             Expect = "after the captured number changes, the function returns the new number",
             Fix = "Write to uprefs[index - 1] of the closure. If the slot holds an UpVal, write through its v pointer",
             Run = function(Test: Test)
-                local _, _, Peek: any = Debug.Capture(Values.RandomNumber())
+                local _, _, Peek = Debug.Capture(Values.RandomNumber())
                 local New: number = Values.RandomNumber()
 
                 Test.Target(Peek, 1, New)
@@ -34,33 +64,11 @@ local Definition: Types.Definition = {
             Expect = "in the finalUNC lobby, a game script gets the new value when it calls its own function. In other games, the default function BaseOcclusion.new uses the new value",
             Fix = "Write to the upvalue of the closure that you receive. A copy of the closure with a new upvalue changes nothing for the game",
             Run = function(Test: Test)
-                if not Lobby.Exists() then
-                    local New, Class = Judge.NeedDefault(Test, "BaseOcclusion", "CameraModule", "new")
-                    local Other: any = {}
-
-                    Test:Defer(function()
-                        Test.Target(New, 1, Class)
-                    end)
-                    Test.Target(New, 1, Other)
-
-                    local Object = New()
-
-                    Test.Target(New, 1, Class)
-                    Test:Equal(
-                        getmetatable(Object),
-                        Other,
-                        "the metatable that the default function BaseOcclusion.new gives, which is its upvalue 1"
-                    )
-                    return
+                if Lobby.Exists() then
+                    CheckLobby(Test)
+                else
+                    CheckDefault(Test)
                 end
-
-                local Function = Judge.Sealed(Test).Upvalue
-
-                Judge.CheckEffect(Test, "SetUpvalue", function(Mark: string)
-                    Test.Target(Function, 1, Mark)
-                end, function()
-                    Test.Target(Function, 1, "Vault")
-                end)
             end,
         },
         {
@@ -69,7 +77,7 @@ local Definition: Types.Definition = {
             Expect = "a second function that uses the same variable sees the new value, and both still share it after that",
             Fix = "Keep the UpVal in the slot and write through its v pointer. If you replace the UpVal, the two functions lose their link",
             Run = function(Test: Test)
-                local _, Bump: any, Peek: any = Debug.Capture(Values.RandomNumber())
+                local _, Bump, Peek = Debug.Capture(Values.RandomNumber())
                 local New: number = Values.RandomNumber()
 
                 Test.Target(Peek, 1, New)
@@ -94,12 +102,12 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local New: number = Values.RandomNumber()
 
-                local function Owner(Start: any, ...: any): (any, any)
-                    local Count: any = Start
+                local function Owner(Start: number, ...: any): (number, number)
+                    local Count: number = Start
 
                     Count += 1
 
-                    local function Read(...: any): any
+                    local function Read(...: any): number
                         return Count
                     end
 
@@ -117,12 +125,12 @@ local Definition: Types.Definition = {
             Expect = "a second closure that captured the same constant variable keeps the old value",
             Fix = "Luau copies a variable that is never assigned again into each closure. Write only to the slot of the given closure",
             Run = function(Test: Test)
-                local function Make(Seed: any, ...: any): (any, any)
-                    local function First(...: any): any
+                local function Make(Seed: number, ...: any): (ExecutorTypes.Function, ExecutorTypes.Function)
+                    local function First(...: any): number
                         return Seed
                     end
 
-                    local function Second(...: any): any
+                    local function Second(...: any): number
                         return Seed
                     end
 
@@ -156,8 +164,8 @@ local Definition: Types.Definition = {
             Expect = "the function calls the new function after the change",
             Fix = "Copy the TValue of argument 3 for each type. Do not accept only numbers and strings",
             Run = function(Test: Test)
-                local function Make(Action: any, ...: any): any
-                    local function Call(...: any): any
+                local function Make(Action: ExecutorTypes.Function, ...: any): ExecutorTypes.Function
+                    local function Call(...: any): unknown
                         return (Action())
                     end
 
@@ -178,13 +186,13 @@ local Definition: Types.Definition = {
             Expect = "a string or nil in place of a table is the new value, or raises an error and keeps the table",
             Fix = "Write the value and its type tag together. If you refuse other types, raise an error before you write",
             Run = function(Test: Test)
-                local Capture: any, New: string = Debug.Capture, Values.RandomName()
-                local Read, _, _, One = Capture(Values.RandomNumber())
+                local New: string = Values.RandomName()
+                local Read, _, _, One = Debug.Capture(Values.RandomNumber())
                 local Success: boolean = pcall(Test.Target, Read, 1, New)
 
                 Test:Equal((Read()), Success and New or One, "captured value 1 after the change to a string")
 
-                local Other, _, _, Two = Capture(Values.RandomNumber())
+                local Other, _, _, Two = Debug.Capture(Values.RandomNumber())
 
                 Success = pcall(Test.Target, Other, 1, nil)
                 Test:Equal((Other()), not Success and Two or nil, "captured value 1 after the change to nil")
@@ -198,8 +206,8 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local New: string = Values.RandomName()
 
-                local function Make(Value: any, ...: any): any
-                    local function Current(Write: any, Other: any, ...: any): any
+                local function Make(Value: string, ...: any): ExecutorTypes.Function
+                    local function Current(Write: typeof(Test.Target), Other: string, ...: any): string
                         Write(1, 1, Other)
 
                         return Value
@@ -236,10 +244,10 @@ local Definition: Types.Definition = {
             Expect = "tables that only the upvalues hold are still correct after three collections",
             Fix = "After the write, call luaC_barrier(L, uv, value) if the slot holds an UpVal, or luaC_barrier(L, closure, value) if not. lua_setupvalue makes only the second call",
             Run = function(Test: Test)
-                local Base: string, List: { any } = Values.RandomName(), {}
+                local Base: string, List: { ExecutorTypes.Function } = Values.RandomName(), {}
 
                 for Position = 1, 400 do
-                    local _, _, Peek: any = Debug.Capture(0)
+                    local _, _, Peek = Debug.Capture(0)
 
                     List[Position] = Peek
                 end

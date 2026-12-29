@@ -1,6 +1,10 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"debug.info">
+type Function = ExecutorTypes.Function
+
+local Absolute: Function = math.abs
 
 local Definition: Types.Definition = {
     Name = "debug.info",
@@ -15,7 +19,7 @@ local Definition: Types.Definition = {
             Expect = 'debug.info(1, "f") returns the function that runs now',
             Fix = "Put the function straight in the debug table. If a Luau wrapper replaces it, add 1 to the level, because the wrapper has its own CallInfo",
             Run = function(Test: Test)
-                local function Current(...: any): any
+                local function Current(...: any): Function
                     local Found = Test.Target(1, "f")
 
                     return Found
@@ -30,13 +34,13 @@ local Definition: Types.Definition = {
             Expect = 'debug.info(2, "f") returns the function that called the current function',
             Fix = "Level N is L->ci - N. Hide only the frames of the executor, never the frames of the script",
             Run = function(Test: Test)
-                local function Leaf(...: any): any
+                local function Leaf(...: any): Function
                     local Found = Test.Target(2, "f")
 
                     return Found
                 end
 
-                local function Middle(...: any): any
+                local function Middle(...: any): Function
                     local Found = Leaf()
 
                     return Found
@@ -51,7 +55,7 @@ local Definition: Types.Definition = {
             Expect = '"na" returns the name, the parameter count and the variadic flag, and "an" returns the last two first',
             Fix = 'Return all results of the original debug.info. A wrapper that keeps one result loses the second value of "a"',
             Run = function(Test: Test)
-                local function Sample(First: any, Second: any, ...: any): any
+                local function Sample(First: unknown, Second: unknown, ...: any): (unknown, unknown)
                     return First, Second
                 end
 
@@ -78,7 +82,7 @@ local Definition: Types.Definition = {
             Expect = 'debug.info(math.abs, "s") returns "[C]"',
             Fix = "Read short_src from lua_getinfo. Check isC before you read the proto, because a C closure has none",
             Run = function(Test: Test)
-                Test:Equal(Test.Target(math.abs, "s"), "[C]", "the source of math.abs")
+                Test:Equal(Test.Target(Absolute, "s"), "[C]", "the source of math.abs")
             end,
         },
         {
@@ -87,7 +91,7 @@ local Definition: Types.Definition = {
             Expect = "two calls on two lines that follow each other differ by 1, and the function itself gives the line of its definition",
             Fix = "For a level, get the line from savedpc with luaG_getline. For a function, return linedefined",
             Run = function(Test: Test)
-                local function Lines(...: any): (any, any)
+                local function Lines(...: any): (number, number)
                     local First = Test.Target(1, "l")
                     local Second = Test.Target(1, "l")
 
@@ -107,7 +111,7 @@ local Definition: Types.Definition = {
             Expect = "below pcall, level 1 is the function, level 2 is pcall and level 3 is the function that called pcall",
             Fix = "Do not skip C frames when you walk L->ci. Scripts count pcall when they choose a level",
             Run = function(Test: Test)
-                local function Inner(...: any): (any, any, any)
+                local function Inner(...: any): (Function, Function, Function)
                     local First = Test.Target(1, "f")
                     local Second = Test.Target(2, "f")
                     local Third = Test.Target(3, "f")
@@ -115,7 +119,7 @@ local Definition: Types.Definition = {
                     return First, Second, Third
                 end
 
-                local function Guard(...: any): any
+                local function Guard(...: any): { [any]: any }
                     local Results = table.pack(pcall(Inner))
 
                     return Results
@@ -130,7 +134,7 @@ local Definition: Types.Definition = {
             Expect = "in a new coroutine, level 1 is its body and level 2 does not exist",
             Fix = "Walk the CallInfo list of the thread that calls (L), not the list of the main thread or of the thread that resumed it",
             Run = function(Test: Test)
-                local function Body(...: any): (any, number)
+                local function Body(...: any): (Function, number)
                     local Found, Count: number = Test.Target(1, "f"), select("#", Test.Target(2, "f"))
 
                     return Found, Count

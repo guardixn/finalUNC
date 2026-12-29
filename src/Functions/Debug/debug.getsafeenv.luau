@@ -1,4 +1,5 @@
 local Debug = require("@finalUNC/Support/Debug")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
@@ -19,7 +20,7 @@ local Definition: Types.Definition = {
             Fix = "Return the safeenv field of the Luau table with lua_pushboolean. The VM reads this byte before it uses a built-in function without a lookup. Do not return a constant or a value from a list of your own",
             Run = function(Test: Test)
                 local Read, Write = Debug.FlagReader(Test), Test:Need("debug.setsafeenv")
-                local _, Space: { [any]: any }, UsesBuiltin: () -> boolean = Debug.NewEnvironment(Test)
+                local _, Space, UsesBuiltin = Debug.NewEnvironment(Test)
                 local Seen: { [boolean]: boolean } = {}
 
                 for _, State: boolean in Values.Shuffle({ true, false, true, false }) do
@@ -37,12 +38,23 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "gives a boolean",
+            Name = "knows the states that Luau gives",
             Level = "Core",
-            Expect = "the result for a new table is a boolean",
-            Fix = "Push the flag with lua_pushboolean. The field is a byte, so lua_pushinteger gives 0 or 1",
+            Expect = "exactly false for a new table, and exactly true for a function from a module of the game that just loaded",
+            Fix = "Push the safeenv field with lua_pushboolean, because it is a byte. Luau makes each table with 0 and turns the flag on for the globals of each new script, until something calls getfenv or setfenv",
             Run = function(Test: Test)
-                Test:Type(Debug.FlagReader(Test)({}), "boolean", "the return value")
+                local Read = Debug.FlagReader(Test)
+
+                Test:False(Read({}), "the flag of a new table")
+
+                local _, Fresh = Debug.GameTwins(Test)
+                local Success: boolean, State: unknown = pcall(Read, Fresh)
+
+                if not Success and string.find(Test.TargetName, "untouched", 1, true) then
+                    return
+                end
+
+                Test:True(State, "the flag of the environment of a new game function")
             end,
         },
         {
@@ -52,7 +64,7 @@ local Definition: Types.Definition = {
             Fix = "Read the flag of the table in argument 1. Do not read L->gt, the environment of the script that makes the call",
             Run = function(Test: Test)
                 local Read, Write = Debug.FlagReader(Test), Test:Need("debug.setsafeenv")
-                local Red: { [any]: any }, Blue: { [any]: any } = {}, {}
+                local Red: ExecutorTypes.Table, Blue: ExecutorTypes.Table = {}, {}
 
                 Write(Red, true)
                 Write(Blue, false)
@@ -67,11 +79,11 @@ local Definition: Types.Definition = {
             Fix = "If argument 1 is a function, read safeenv of cl->env",
             Run = function(Test: Test)
                 local Read, Write = Debug.FlagReader(Test), Test:Need("debug.setsafeenv")
-                local Sample, Space: { [any]: any } = Debug.NewEnvironment(Test)
+                local Sample, Space = Debug.NewEnvironment(Test)
 
                 Write(Space, true)
 
-                local Success: boolean, State: any = pcall(Read, Sample)
+                local Success: boolean, State: unknown = pcall(Read, Sample)
 
                 if not Success and string.find(Test.TargetName, "untouched", 1, true) then
                     Test:Skip("this function accepts only tables, and some executors document it in this way")

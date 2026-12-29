@@ -1,9 +1,13 @@
 local Debug = require("@finalUNC/Support/Debug")
+local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"debug.setstack">
+
+local SlotOfFixture: number = 3
 
 local Definition: Types.Definition = {
     Name = "debug.setstack",
@@ -21,7 +25,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local New: string = Values.RandomName()
 
-                local function Frame(Token: any, Other: any, ...: any): any
+                local function Frame(Token: string, Other: string, ...: any): string
                     Test.Target(1, 1, Other)
 
                     return Token
@@ -36,14 +40,13 @@ local Definition: Types.Definition = {
             Expect = "in the finalUNC lobby, a game function that calls this check has the new value in its local variable after that",
             Fix = "Write to the live registers of the CallInfo at the level, whoever compiled the function. Level 1 is the caller of debug.setstack, and level 2 is the game function here",
             Run = function(Test: Test)
-                local Read, Sealed = Test:Find("debug.getstack") or Test:Has("getstack"), Judge.Sealed(Test)
-                local SlotOfFixture: number = 3
+                local Call: ExecutorTypes.Function, Read: any = Judge.Sealed(Test).Call, Env.Find("debug.getstack")
 
                 Judge.CheckEffect(Test, "SetStack", function(Mark: string)
-                    Sealed.Call(function(): ()
-                        local _, Values: any = pcall(Read, 3)
+                    Call(function(): ()
+                        local _, Slots: unknown = pcall(Read, 3)
 
-                        Test.Target(2, Debug.Find(Values, "Vault") or SlotOfFixture, Mark)
+                        Test.Target(2, Debug.Find(Slots, "Vault") or SlotOfFixture, Mark)
                     end)
                 end)
             end,
@@ -62,7 +65,7 @@ local Definition: Types.Definition = {
                     return "done"
                 end
 
-                local function Host(Token: any, ...: any): (any, any)
+                local function Host(Token: string, ...: any): (string, string)
                     local Status = Poke()
 
                     return Token, Status
@@ -87,13 +90,12 @@ local Definition: Types.Definition = {
             Expect = "a local table is replaced at the index that debug.getstack shows",
             Fix = "Use the same base and the same 1-based index as debug.getstack",
             Run = function(Test: Test)
-                local Find: any = Debug.Find
-                local Read = Test:Need("debug.getstack")
+                local Find, Read: ExecutorTypes.Function = Debug.Find, Test:Need("debug.getstack")
 
-                local function Frame(Other: any, ...: any): (any, any)
-                    local Box: any = {}
-                    local _, Values: any = pcall(Read, 2)
-                    local Index = Find(Values, Box)
+                local function Frame(Other: { unknown }, ...: any): (number?, { unknown })
+                    local Box: { unknown } = {}
+                    local _, Slots: unknown = pcall(Read, 2)
+                    local Index: number? = Find(Slots, Box)
 
                     if Index then
                         Test.Target(1, Index, Other)
@@ -102,7 +104,7 @@ local Definition: Types.Definition = {
                     return Index, Box
                 end
 
-                local Other: any = {}
+                local Other: { unknown } = {}
                 local Index, Box = Frame(Other)
 
                 if not Index then
@@ -121,7 +123,7 @@ local Definition: Types.Definition = {
                 local One: string, Three: string, New: string =
                     Values.RandomName(), Values.RandomName(), Values.RandomName()
 
-                local function Frame(First: any, Second: any, Third: any, ...: any): (any, any, any)
+                local function Frame(First: string, Second: string, Third: string, ...: any): (string, string, string)
                     Test.Target(1, 2, New)
 
                     return First, Second, Third
@@ -142,8 +144,8 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local New: string = Values.RandomName()
 
-                local function Outer(Value: any, ...: any): (any, any)
-                    local function Read(...: any): any
+                local function Outer(Value: string, ...: any): (string, string)
+                    local function Read(...: any): string
                         return Value
                     end
 
@@ -162,8 +164,8 @@ local Definition: Types.Definition = {
             Expect = "the call gives zero results",
             Fix = 'Return 0 from the C function. Code such as return "text", debug.setstack(1, 1, "new") adds each result to its own results',
             Run = function(Test: Test)
-                local function Frame(Token: any, ...: any): (any, any)
-                    local Count: any = select("#", Test.Target(1, 1, Token))
+                local function Frame(Token: string, ...: any): (number, string)
+                    local Count: number = select("#", Test.Target(1, 1, Token))
 
                     return Count, Token
                 end
@@ -177,7 +179,7 @@ local Definition: Types.Definition = {
             Expect = "if the executor accepts a thread as first argument, the suspended function continues with the new value",
             Fix = "Write to the stack of the given thread, then call luaC_threadbarrier for that thread",
             Run = function(Test: Test)
-                local Thread: thread = coroutine.create(function(Value: any, ...: any): any
+                local Thread: thread = coroutine.create(function(Value: string, ...: any): string
                     coroutine.yield()
 
                     return Value
@@ -187,11 +189,11 @@ local Definition: Types.Definition = {
 
                 coroutine.resume(Thread, Values.RandomName())
 
-                if not pcall(Test.Target, Thread, 1, 1, New) then
+                if not Test:Try(Test.Target, Thread, 1, 1, New) then
                     Test:Skip("this executor does not accept a thread here, which only some executors document")
                 end
 
-                local _, Value: any = coroutine.resume(Thread)
+                local _, Value: unknown = coroutine.resume(Thread)
 
                 Test:Equal(Value, New, "the parameter of the suspended function")
             end,
@@ -203,10 +205,10 @@ local Definition: Types.Definition = {
             Expect = "index 0 and an index past the frame raise an error or have no effect",
             Fix = "Compare index - 1 with the size of the frame as unsigned numbers. A write past the frame damages the stack of another function",
             Run = function(Test: Test)
-                local function Frame(Token: any, ...: any): any
+                local function Frame(Token: string, ...: any): string
                     for _, Index: number in { 0, 260 } do
-                        pcall(function(...: any): any
-                            return Test.Target(3, Index, Values.RandomName())
+                        pcall(function(...: any): ()
+                            Test.Target(3, Index, Values.RandomName())
                         end)
                     end
 

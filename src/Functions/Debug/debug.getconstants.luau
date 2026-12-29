@@ -52,7 +52,7 @@ local Definition: Types.Definition = {
                     local Sample, Words = Debug.Build(Test, `--!optimize {Optimization}\n{Debug.Mixed}`)
                     local List = Test.Target(Sample)
 
-                    for _, v: any in { Words.Text, Words.Key, Words.KeyText, "math", "abs", Words.Number, "" } do
+                    for _, v: unknown in { Words.Text, Words.Key, Words.KeyText, "math", "abs", Words.Number, "" } do
                         Test:Contains(List, v, `the constants at optimization level {Optimization}`)
                     end
                 end
@@ -93,7 +93,7 @@ local Definition: Types.Definition = {
                 local Sample = Debug.Build(Test, `--!optimize 1\n{Debug.Mixed}`)
                 local List = Test:Type(Test.Target(Sample), "table", "the return value")
 
-                for Key: any, v: any in next, List do
+                for Key: unknown, v: unknown in next, List do
                     Test:OneOf(
                         type(v),
                         { "number", "string", "boolean", "vector" },
@@ -129,7 +129,7 @@ local Definition: Types.Definition = {
             Expect = "a function that only returns a captured variable has no constants",
             Fix = "Return a new empty table when sizek is 0. Do not return nil and do not add upvalues to the list",
             Run = function(Test: Test)
-                local _, _, Peek: any = Debug.Capture(Values.RandomNumber())
+                local _, _, Peek = Debug.Capture(Values.RandomNumber())
 
                 Test:Same(Test.Target(Peek), {}, "the constants")
             end,
@@ -160,9 +160,9 @@ local Definition: Types.Definition = {
                 local Body: string = table.concat(Lines, "\n")
                 local Sample = Debug.Compile(Test, `return function(Value, ...) local Last {Body} return Last end`)
                 local List = Test:Type(Test.Target(Sample), "table", "the return value")
-                local Seen: { [any]: number }, Total: number = {}, 0
+                local Seen: { [unknown]: number }, Total: number = {}, 0
 
-                for _, v: any in next, List do
+                for _, v: unknown in next, List do
                     Seen[v] = (Seen[v] or 0) + 1
                     Total += 1
                 end

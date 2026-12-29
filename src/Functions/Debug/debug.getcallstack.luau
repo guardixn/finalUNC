@@ -1,6 +1,8 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"debug.getcallstack">
+type Stack = { { func: ExecutorTypes.Function, currentline: number?, line: number? } }
 
 local Definition: Types.Definition = {
     Name = "debug.getcallstack",
@@ -16,13 +18,13 @@ local Definition: Types.Definition = {
             Expect = "entry 1 is the function that calls debug.getcallstack, and entry 2 is the function that called it",
             Fix = "Start at level 1, because level 0 is your own C function. Go from L->ci down to L->base_ci",
             Run = function(Test: Test)
-                local function Inner(...: any): any
+                local function Inner(...: any): Stack
                     local List = Test.Target()
 
                     return List
                 end
 
-                local function Outer(...: any): any
+                local function Outer(...: any): Stack
                     local List = Inner()
 
                     return List
@@ -42,8 +44,8 @@ local Definition: Types.Definition = {
             Expect = "currentline of entry 1 is the line of the call",
             Fix = 'Call lua_getinfo with "l" and the level, and copy ar.currentline. Do not return linedefined',
             Run = function(Test: Test)
-                local function Inner(...: any): (any, any)
-                    local List, Line = Test.Target(), debug.info(1, "l")
+                local function Inner(...: any): (Stack, number)
+                    local List, Line: number = Test.Target(), debug.info(1, "l")
 
                     return List, Line
                 end
@@ -61,28 +63,28 @@ local Definition: Types.Definition = {
             Expect = "below pcall, entry 1 is the function, entry 2 is pcall without a line, and entry 3 is the function that called pcall",
             Fix = "Add C frames too, but leave currentline empty for them, because they have no savedpc",
             Run = function(Test: Test)
-                local function Inner(...: any): any
+                local function Inner(...: any): Stack
                     local List = Test.Target()
 
                     return List
                 end
 
-                local function Guard(...: any): any
-                    local _, List: any = pcall(Inner)
+                local function Guard(...: any): unknown
+                    local _, List: unknown = pcall(Inner)
 
                     return List
                 end
 
                 local List = Test:Type(Guard(), "table", "the return value")
 
-                for Position: number, v: any in { Inner, pcall, Guard } do
+                local Functions: { ExecutorTypes.Function } = { Inner, pcall, Guard }
+
+                for Position: number, v: ExecutorTypes.Function in Functions do
                     Test:Type(List[Position], "table", `entry {Position}`)
                     Test:Equal(List[Position].func, v, `the field func of entry {Position}`)
                 end
 
-                local Line: any = List[2].currentline or List[2].line
-
-                Test:True(Line == nil or Line == -1, "the line of pcall is nil or -1")
+                Test:OneOf(List[2].currentline or List[2].line or -1, { -1 }, "the line of pcall, or -1 if it is nil")
             end,
         },
         {
@@ -91,7 +93,7 @@ local Definition: Types.Definition = {
             Expect = "in a new coroutine, the list has one entry, its body",
             Fix = "Walk the CallInfo list of the thread that calls (L). Do not add the frames of the thread that resumed it",
             Run = function(Test: Test)
-                local function Body(...: any): any
+                local function Body(...: any): Stack
                     local List = Test.Target()
 
                     return List
@@ -109,7 +111,7 @@ local Definition: Types.Definition = {
             Expect = "50 calls deep, entries 1 to 51 are all the recursive function",
             Fix = "Do not stop after a fixed number of levels, and set each entry in the table before you make the next one",
             Run = function(Test: Test)
-                local function Climb(Depth: any, ...: any): any
+                local function Climb(Depth: number, ...: any): Stack
                     if Depth == 0 then
                         return (Test.Target())
                     end
@@ -137,17 +139,17 @@ local Definition: Types.Definition = {
                 local Target = Test:Need("newcclosure")(function(...: any): string
                     return "original"
                 end)
-                local Functions: { any } = {}
+                local Functions: { ExecutorTypes.Function } = {}
 
                 local function Action(...: any): string
-                    for _, v: any in Test.Target() do
+                    for _, v in Test.Target() do
                         table.insert(Functions, v.func)
                     end
 
                     return "hooked"
                 end
 
-                local function Caller(...: any): any
+                local function Caller(...: any): string
                     local Result = Target()
 
                     return Result
@@ -176,8 +178,8 @@ local Definition: Types.Definition = {
                     coroutine.yield()
                 end
 
-                local function Current(Thread: any, ...: any): (any, any)
-                    local Success: boolean, List: any = pcall(Test.Target, Thread)
+                local function Current(Thread: thread, ...: any): (boolean, unknown)
+                    local Success: boolean, List: unknown = pcall(Test.Target, Thread)
 
                     return Success, List
                 end
@@ -186,15 +188,15 @@ local Definition: Types.Definition = {
 
                 coroutine.resume(Thread)
 
-                local Success: boolean, List = Current(Thread)
+                local Success: boolean, List: unknown = Current(Thread)
 
                 if not Success then
                     Test:Skip("this executor does not accept a thread here, which only some executors document")
                 end
 
-                local Functions: { any } = {}
+                local Functions: { unknown } = {}
 
-                for Position: number, v: any in Test:Type(List, "table", "the return value") do
+                for Position: number, v: unknown in Test:Type(List, "table", "the return value") do
                     Functions[Position] = Test:Type(v, "table", `entry {Position}`).func
                 end
 

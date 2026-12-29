@@ -20,9 +20,9 @@ local Definition: Types.Definition = {
             Expect = "indexes 1 to 4 give the captured table, number, text and function in the order in which the function uses them",
             Fix = "Read uprefs[index - 1] of the closure. The index starts at 1, and the first variable that the function uses has index 1",
             Run = function(Test: Test)
-                local Sample, Order: { any } = Debug.Shuffled(Test)
+                local Sample, Order = Debug.Shuffled(Test)
 
-                for Position: number, v: any in Order do
+                for Position: number, v: unknown in Order do
                     Test:Equal(Test.Target(Sample, Position), v, `upvalue {Position}`)
                 end
             end,
@@ -54,7 +54,7 @@ local Definition: Types.Definition = {
             Fix = "If the slot holds an UpVal, read the value through its v pointer. Read it at each call and do not keep a copy",
             Run = function(Test: Test)
                 local Number: number = Values.RandomNumber()
-                local _, Bump: any, Peek: any = Debug.Capture(Number)
+                local _, Bump, Peek = Debug.Capture(Number)
 
                 Test:Equal(Test.Target(Peek, 1), Number, "the shared variable before the change")
                 Bump()
@@ -90,7 +90,7 @@ local Definition: Types.Definition = {
             Fix = "Check isC before the range check and raise an error. If you accept C closures, read upvals of the C part of the Closure, because uprefs belongs to Luau closures",
             Run = function(Test: Test)
                 local Wrapped = coroutine.wrap(function(...: any): () end)
-                local Success: boolean, Value: any = pcall(Test.Target, Wrapped, 1)
+                local Success: boolean, Value: unknown = pcall(Test.Target, Wrapped, 1)
 
                 Test:OneOf(
                     Success and type(Value) or "error",
@@ -109,12 +109,12 @@ local Definition: Types.Definition = {
             Expect = "a variable that still lives on the stack of the function that declared it gives its value, and not nil",
             Fix = "An open UpVal has its value on the stack of the owner. Read through the v pointer in both states, and do not read u.value",
             Run = function(Test: Test)
-                local function Owner(Read: any, Start: any, ...: any): (any, any)
-                    local Count: any = Start
+                local function Owner(Read: typeof(Test.Target), Start: number, ...: any): (unknown, number)
+                    local Count: number = Start
 
                     Count += 1
 
-                    local function Inner(...: any): any
+                    local function Inner(...: any): number
                         return Count
                     end
 
@@ -156,9 +156,9 @@ local Definition: Types.Definition = {
             Expect = "level 1 reads an upvalue of the function that makes the call",
             Fix = "If the argument is a number, take the closure of L->ci - level. Level 0 is your own C function",
             Run = function(Test: Test)
-                local Box: any = {}
+                local Box: { unknown } = {}
 
-                local function Current(Read: any, ...: any): (any, any)
+                local function Current(Read: typeof(Test.Target), ...: any): (unknown, { unknown })
                     local Value = Read(1, 1)
 
                     return Value, Box

@@ -1,4 +1,5 @@
 local Debug = require("@finalUNC/Support/Debug")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
@@ -18,7 +19,7 @@ local Definition: Types.Definition = {
             Expect = "after true, a function with this environment calls the built-in math.abs, and after false it looks up math.abs in the environment",
             Fix = "Write argument 2 to the safeenv field of the Luau table, for example with lua_setsafeenv. The VM reads this byte before it uses a built-in function without a lookup",
             Run = function(Test: Test)
-                local _, Space: { [any]: any }, UsesBuiltin: () -> boolean = Debug.NewEnvironment(Test)
+                local _, Space, UsesBuiltin = Debug.NewEnvironment(Test)
 
                 for _, State: boolean in Values.Shuffle({ true, false, true, false }) do
                     Test.Target(Space, State)
@@ -32,7 +33,7 @@ local Definition: Types.Definition = {
             Expect = "debug.getsafeenv gives true after true, and false after false",
             Fix = "Read and write the same byte in both functions",
             Run = function(Test: Test)
-                local Read, Space: { [any]: any } = Debug.FlagReader(Test), {}
+                local Read, Space: ExecutorTypes.Table = Debug.FlagReader(Test), {}
 
                 Test.Target(Space, true)
                 Test:Equal(Read(Space), true, "the flag after true")
@@ -47,7 +48,7 @@ local Definition: Types.Definition = {
             Fix = "Write the flag of the table in argument 1. Do not write the flag of the global table",
             Run = function(Test: Test)
                 local Read = Debug.FlagReader(Test)
-                local Red: { [any]: any }, Blue: { [any]: any } = {}, {}
+                local Red: ExecutorTypes.Table, Blue: ExecutorTypes.Table = {}, {}
 
                 Test.Target(Red, true)
                 Test.Target(Blue, false)
@@ -62,8 +63,8 @@ local Definition: Types.Definition = {
             Fix = "If argument 1 is a function, write safeenv of cl->env. A closure has no flag of its own",
             Run = function(Test: Test)
                 local Read = Debug.FlagReader(Test)
-                local Sample, Space: { [any]: any } = Debug.NewEnvironment(Test)
-                local Success: boolean, Problem: any = pcall(Test.Target, Sample, true)
+                local Sample, Space = Debug.NewEnvironment(Test)
+                local Success: boolean, Problem: unknown = pcall(Test.Target, Sample, true)
 
                 if not Success and string.find(Test.TargetName, "untouched", 1, true) then
                     Test:Skip("this function accepts only tables, and some executors document it in this way")
@@ -82,7 +83,7 @@ local Definition: Types.Definition = {
             Fix = "Read and write the safeenv byte of the real table. Do not keep the flags in a list of your own",
             Run = function(Test: Test)
                 local Read = Debug.FlagReader(Test)
-                local Sample, Space: { [any]: any } = Debug.NewEnvironment(Test)
+                local Sample, Space = Debug.NewEnvironment(Test)
 
                 Test.Target(Space, true)
                 setfenv(Sample, Space)

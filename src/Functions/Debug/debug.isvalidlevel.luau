@@ -26,7 +26,7 @@ local Definition: Types.Definition = {
             Expect = "in a new coroutine, level 1 gives true and level 2 gives false",
             Fix = "Count the CallInfo entries of the thread that calls (L). Level 0 is your own C function, so do not count from 0",
             Run = function(Test: Test)
-                local First, Second = coroutine.wrap(function(...: any): (any, any)
+                local First, Second = coroutine.wrap(function(...: any): (boolean, boolean)
                     local First, Second = Test.Target(1), Test.Target(2)
 
                     return First, Second
@@ -57,7 +57,7 @@ local Definition: Types.Definition = {
             Expect = "five more nested calls make exactly five more valid levels",
             Fix = "Compute the limit from L->ci at each call. Do not use a fixed limit such as 200, and do not save the depth",
             Run = function(Test: Test)
-                local function Climb(Depth: any, ...: any): any
+                local function Climb(Depth: number, ...: any): number
                     if Depth > 0 then
                         return (Climb(Depth - 1))
                     end
@@ -80,7 +80,7 @@ local Definition: Types.Definition = {
             Expect = "level -1 gives false or an error",
             Fix = "Check that the level is not below 0. Without the check, L->ci - level points after the current CallInfo",
             Run = function(Test: Test)
-                local Success: boolean, Result: any = pcall(Test.Target, -1)
+                local Success: boolean, Result: unknown = Test:Try(Test.Target, -1)
 
                 Test:Equal(Success and Result, false, "the result for level -1 (an error is also correct)")
             end,

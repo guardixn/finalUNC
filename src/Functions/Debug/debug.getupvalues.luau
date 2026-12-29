@@ -20,7 +20,7 @@ local Definition: Types.Definition = {
             Expect = "keys 1 to 4 are the captured table, number, text and function in the order in which the function uses them",
             Fix = "Copy uprefs[0] to uprefs[nupvalues - 1] to the keys 1 to nupvalues. If a slot holds an UpVal, read through its v pointer",
             Run = function(Test: Test)
-                local Sample, Order: { any } = Debug.Shuffled(Test)
+                local Sample, Order = Debug.Shuffled(Test)
 
                 Test:Same(Test.Target(Sample), Order, "the upvalues")
             end,
@@ -60,7 +60,7 @@ local Definition: Types.Definition = {
             Fix = "Read the UpVal at each call. Do not keep a copy from the time when the closure was made",
             Run = function(Test: Test)
                 local Number: number = Values.RandomNumber()
-                local _, Bump: any, Peek: any = Debug.Capture(Number)
+                local _, Bump, Peek = Debug.Capture(Number)
 
                 Bump()
                 Test:Same(Test.Target(Peek), { Number + 1 }, "the upvalues")
@@ -72,7 +72,7 @@ local Definition: Types.Definition = {
             Expect = "debug.getupvalues(math.abs) raises an error (sUNC) or gives an empty table",
             Fix = "Check isC first and raise an error. The upvalues of a C closure can hold private objects of the engine",
             Run = function(Test: Test)
-                local Success: boolean, List: any = pcall(Test.Target, math.abs)
+                local Success: boolean, List: any = Test:Try(Test.Target, math.abs)
 
                 Test:True(
                     not Success or type(List) == "table" and next(List) == nil,
@@ -90,12 +90,12 @@ local Definition: Types.Definition = {
             Expect = "a variable that still lives on the stack of the function that declared it is in the list",
             Fix = "An open UpVal has its value on the stack of the owner. Read through the v pointer in both states, and do not read u.value",
             Run = function(Test: Test)
-                local function Owner(Read: any, Start: any, ...: any): (any, any)
-                    local Count: any = Start
+                local function Owner(Read: typeof(Test.Target), Start: number, ...: any): (unknown, number)
+                    local Count: number = Start
 
                     Count += 1
 
-                    local function Inner(...: any): any
+                    local function Inner(...: any): number
                         return Count
                     end
 
@@ -146,7 +146,7 @@ local Definition: Types.Definition = {
             Expect = "a function that captures 100 tables gives all of them in order",
             Fix = "Use nupvalues as the limit, and make space on the stack with lua_checkstack if you push more than one value",
             Run = function(Test: Test)
-                local Names: { string }, Captured: { any } = {}, {}
+                local Names: { string }, Captured: { { number } } = {}, {}
 
                 for Position = 1, 100 do
                     Names[Position], Captured[Position] = `V{Position}`, { Position }
@@ -168,9 +168,9 @@ local Definition: Types.Definition = {
             Expect = "level 1 gives the upvalues of the function that makes the call",
             Fix = "If the argument is a number, take the closure of L->ci - level. Level 0 is your own C function",
             Run = function(Test: Test)
-                local Box: any = {}
+                local Box: { unknown } = {}
 
-                local function Current(...: any): (any, any)
+                local function Current(...: any): ({ [number]: unknown }, { unknown })
                     local List = Test.Target(1)
 
                     return List, Box
