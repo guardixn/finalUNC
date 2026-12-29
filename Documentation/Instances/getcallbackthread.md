@@ -57,21 +57,22 @@ print(typeof(getcallbackthread(Bindable, "OnInvoke"))) --> thread
 
 Common mistakes:
 
-- The calling thread comes back for each object.
+- The calling thread or the newest thread comes back for each object.
 - The first result is kept, so a new assignment has no effect.
 - A thread of another Luau state is pushed. Compare the `global_State` first.
 
 ## What finalUNC checks
 
-One thread assigns the callback and another one asks for it, so a function that returns its own thread fails. The callback must not run.
+finalUNC makes eight objects and gives a callback to four of them, picked at random. Each callback comes from its own thread, and another thread asks. The function must give a thread for these four and nil for the others, and no callback may run.
+
+In the finalUNC lobby, the thread must also run the script of the game that assigned the callback.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| returns the thread of a callback | Core | a thread for a BindableFunction whose OnInvoke has a function. It is not the thread that asks, and the function does not run | The callback slot of the object holds a reference to the function and one to its thread. Push the second one with lua_getref |
-| returns nil without a callback | Core | nil for a new BindableFunction, although another one has a callback | If the slot is empty, call lua_pushnil and return 1. Do not return the calling thread as a default |
-| follows a new assignment | Strict | a thread for RemoteFunction.OnClientInvoke, and nil after OnClientInvoke = nil | Read the slot on each call, at the offset in the callback descriptor of the class. Do not keep the first result |
-| returns the thread of a game script | Strict | in the lobby, a thread for the BindableFunction Caller that runs no code of another script, and nil for Unset | Push the thread that assigned the callback, also when a script of the game did it |
+| returns the thread of a callback | Core | four of eight BindableFunctions, picked at random, have a function in OnInvoke. Each of them gives a thread that is not the thread that asks, each other one gives nil, and no function runs | The callback slot of the object holds a reference to the function and one to its thread. Push the second one with lua_getref. If the slot is empty, call lua_pushnil and return 1. Do not return the calling thread or the newest thread as a default |
+| follows a new assignment | Strict | a thread for RemoteFunction.OnClientInvoke, and nil after the RemoteFunction lost its callback | Read the slot on each call, at the offset in the callback descriptor of the class. Do not keep the first result |
+| returns the thread of a game script | Core | in the lobby, a thread that runs a script of the game for the BindableFunction Caller, and nil for Unset | Push the thread that assigned the callback, also when a script of the game did it. A new thread from lua_newthread has no stack, so it tells a script nothing |
 | rejects a value that is not an Instance | Strict | nil, a table and a string as the object each raise an error | Check the Instance tag of argument 1 before you read its pointer, and call luaL_argerror |
 <!-- checks:end -->
 

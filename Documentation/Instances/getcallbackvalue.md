@@ -76,6 +76,8 @@ Common mistakes:
 
 ## What finalUNC checks
 
+Eight objects get their callbacks in a random order, and each one must give its own function.
+
 In the finalUNC lobby, the callback of a game script writes a secret into a table, and only the server knows if the secret is right. So the result must be the real function. The check with a callback from an Actor runs only with `Crash = true`.
 
 <!-- checks:start -->
@@ -85,8 +87,8 @@ In the finalUNC lobby, the callback of a game script writes a secret into a tabl
 | returns nil when nothing is assigned | Core | nil and no error for a new BindableFunction, although another one has a callback | If the stored ref is empty, call lua_pushnil and return 1. Do not raise an error, and do not search other objects |
 | returns the function of OnClientInvoke | Core | nil before the assignment, and the same function after it, for RemoteFunction.OnClientInvoke | Get the member offset from the callback descriptor of the class. A fixed offset for OnInvoke does not work for RemoteFunction |
 | reads the callback of a game script | Core | in the lobby, the function that the script Vault gave to OnInvoke. It writes a secret into a table, and the server knows the secret. nil for Unset | Read the function reference in the object, whoever assigned it. Do not hook __newindex to keep a list, because the game assigns callbacks before your executor starts |
+| each object has its own value | Core | eight BindableFunctions that get their callbacks in a random order each give their own function | Read the ref from the object that you received. Do not search the garbage collector for a function that fits |
 | follows a new assignment | Strict | the second function after a second assignment, and nil after an assignment of nil | Read the ref from the object on each call. Do not keep the first result in a table |
-| each object has its own value | Strict | two BindableFunctions with two callbacks give two different functions | Read the ref from the object that you received. Do not search the garbage collector for a function that fits |
 | does not call or remove the callback | Strict | the callback does not run during the read, and Invoke still works after three reads | Only push the function. Do not call it, and do not release its ref with lua_unref |
 | callback keeps its rights after a read | Strict | after getcallbackvalue, OnInvoke of this script can still call GetDebugId when a thread with identity 2 calls Invoke | Do not assign the callback again to read it. The new owner would be another thread, and the engine takes the identity and the capabilities from the owner |
 | gives no function of another Luau state | Strict | nil or an error for a callback that code in an Actor assigned, if that Actor has its own Luau state | Compare the global_State of the stored reference with the one of the caller before you call lua_getref. A function of another state corrupts the garbage collector |

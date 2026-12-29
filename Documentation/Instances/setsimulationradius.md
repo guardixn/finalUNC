@@ -54,7 +54,7 @@ end
 
 1. Read argument 1 with `luaL_checknumber` and argument 2 with `luaL_optnumber`.
 2. Write `SimulationRadius`, and `MaximumSimulationRadius` if argument 2 is there, through the property descriptors of the local player.
-3. If you do not want this effect, accept all arguments and return nothing.
+3. If you do not want this effect, accept all arguments and return nothing. finalUNC then gives no point and no failure.
 
 Common mistakes:
 
@@ -64,13 +64,15 @@ Common mistakes:
 
 ## What finalUNC checks
 
-An empty function is a valid result, so these checks cannot prove an effect. A note says if the radius changed. finalUNC restores the old value.
+finalUNC asks for a random radius and reads `Player.SimulationRadius` right after the call. If it is the same number, the checks count.
+
+If the radius did not change, or if the thread of finalUNC cannot read it, all checks are skipped. An empty function is a valid result, because the docs of three executors describe it, but it does nothing that a check can prove. finalUNC restores the old value.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| accepts one radius and two radii | Core | (500) and (500, 1000) raise no error and return nothing. A note says if the radius changed | Read argument 1 with luaL_checknumber and argument 2 with luaL_optnumber. Write the members SimulationRadius and MaximumSimulationRadius of the local Player, or do nothing |
-| accepts math.huge | Core | math.huge raises no error, because many scripts pass it in each frame | Keep the value a float. A cast of infinity to an integer is undefined in C++ and can give a negative radius |
+| accepts one radius and two radii | Core | (500) and (500, 1000) raise no error and return nothing. A pass counts only if a random radius is in Player.SimulationRadius right after a call | Read argument 1 with luaL_checknumber and argument 2 with luaL_optnumber. Write the members SimulationRadius and MaximumSimulationRadius of the local Player |
+| accepts math.huge | Core | math.huge raises no error, because many scripts pass it in each frame, and the radius is not negative after it | Keep the value a float. A cast of infinity to an integer is undefined in C++ and can give a negative radius |
 <!-- checks:end -->
 
 ## See also

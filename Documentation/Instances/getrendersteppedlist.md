@@ -72,12 +72,14 @@ Common mistakes:
 
 ## What finalUNC checks
 
+A function that nobody bound must not be in the list, so a list of all functions in memory fails.
+
 In the finalUNC lobby, a game script has a binding from before your executor started. The list must have it too.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| finds a new binding | Core | the list has an entry whose Function is the function that was bound | Read the map of render step bindings in RunService and push the stored function with lua_getref. The connections of RenderStepped are a different list |
+| finds a new binding | Core | the list has an entry whose Function is the function that was bound, and no entry for a function that nobody bound | Read the map of render step bindings in RunService and push the stored function with lua_getref. The connections of RenderStepped are a different list, and so are the functions of the garbage collector |
 | entry has the name and the priority | Strict | Name is the name of the binding, and Priority is its number, for two bindings | Push the name string and the priority of each binding. The priority is a number and not an EnumItem |
 | finds the binding of a game script | Core | in the lobby, the list has TestbedRender with the function Render of the script Input | Read the bindings of the engine. A hook on BindToRenderStep misses each binding from before your executor started |
 | entry goes away after the unbind | Strict | the entry is not in a new list after UnbindFromRenderStep | Read the engine map on each call. Do not hook BindToRenderStep to fill a list of your own |

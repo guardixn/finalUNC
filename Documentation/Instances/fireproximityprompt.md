@@ -63,7 +63,7 @@ fireproximityprompt(Prompt) --> triggered true
 Common mistakes:
 
 - `InputHoldBegin`, a wait and `InputHoldEnd`. This is a real hold: it takes time, and it does nothing for a prompt that is not on the screen. We tried it in Studio.
-- `HoldDuration` is set to 0 and restored. A `Changed` handler sees both writes.
+- `HoldDuration` and the other limits are lowered, the camera turns to the prompt, and `InputHoldBegin` triggers it. In Studio, this works for a prompt at any distance, also on the server. But a `Changed` handler sees each write, and the user sees the camera jump.
 - `Enabled` is set to true for a disabled prompt.
 - The native function runs and the signal is fired too, so each connected function runs two times.
 
@@ -71,6 +71,8 @@ Common mistakes:
 > Do not write this function in Luau. The server gets nothing from a loop over `getconnections`, and game scripts can see property writes.
 
 ## What finalUNC checks
+
+One check fires a far prompt with a hold time of 60 seconds and watches its properties. A function that lowers the limits of the prompt first fails it.
 
 In the finalUNC lobby, the server counts the triggers of its own prompts and tells finalUNC the number. A note says if it also accepted a prompt with a hold time and one that is out of range.
 
@@ -80,11 +82,11 @@ In the finalUNC lobby, the server counts the triggers of its own prompts and tel
 | fires Triggered with the local player | Core | Triggered fires for a prompt near the player, and its argument is Players.LocalPlayer | Call the native function that the engine runs after a complete hold, RBX::ProximityPrompt::onTriggered. If the argument is nil, the function did not get the local player |
 | ignores HoldDuration | Core | Triggered fires in less than 3 seconds for a prompt with a HoldDuration of 60 seconds | Do not call InputHoldBegin and wait, because that is a real hold. Call the native function that runs after the hold |
 | ignores distance and line of sight | Core | Triggered fires for a prompt that is 10000 studs above the map, with MaxActivationDistance 1 and RequiresLineOfSight on | Do not move the camera or the character, and do not send a key press. Those paths need a prompt that is visible and in range |
+| writes no property | Core | the event fires for a far prompt with a HoldDuration of 60 seconds, and no property of the prompt changes, not even for a short time | Do not set HoldDuration, MaxActivationDistance, RequiresLineOfSight or Parent and then call InputHoldBegin. A Changed handler of the game sees each write, also when you restore the value, and your user sees the camera turn |
 | reaches the server | Core | in the lobby, the server counts a trigger of its own prompt that needs no hold | Use the trigger function of the engine, which also sends TriggeredActionReplicated. firesignal and a loop over getconnections run only the functions of the client |
 | one call fires one Triggered | Strict | the first call gives one event, and the second call gives one more | Use only one path to fire the event. A native call plus firesignal gives two events. Do not keep a flag that stops the second call |
 | fires PromptTriggered of the service | Strict | ProximityPromptService.PromptTriggered fires one time with the prompt and the local player, as it does for a real key | Call the trigger function of the engine. A game can handle all prompts in one function of ProximityPromptService, and firesignal(Prompt.Triggered) does not reach it |
 | wakes a thread that waits for the event | Strict | Triggered:Wait() returns Players.LocalPlayer | Fire the engine signal. A Luau loop that calls Connection.Function does not wake a waiting thread, and the server sees nothing |
-| writes no property | Strict | no property of the prompt changes during the call, not even for a short time | Do not set HoldDuration, MaxActivationDistance, RequiresLineOfSight or Parent. A Changed handler of the game sees each write, also when you restore the value |
 | leaves a disabled prompt disabled | Strict | Enabled stays false during and after the call. The event can fire or not, because no public source defines it | Do not set Enabled to true for the call. A Changed handler of the game sees it, and an error in between leaves the prompt enabled |
 | rejects a value that is not a ProximityPrompt | Strict | nil, a string and a table each raise an error | Check the userdata tag of argument 1 before you read the pointer, and call luaL_argerror |
 | rejects an Instance of a wrong class | Strict | a Part in place of the ProximityPrompt raises an error | Check IsA("ProximityPrompt") before you cast the pointer. The native function reads and calls members that a Part does not have, and that can crash the client |
