@@ -20,12 +20,13 @@ local Definition: Types.Definition = {
             Fix = "Write the saved c.f and c.cont back into the Closure object. For Text:reverse(), the VM reads the function from the metatable of strings, so a new function in a table does not reach this call",
             Run = function(Test: Test)
                 local Trap = Hooks.NewTrap()
+                local Original = Threads.OthHook(Test, Hooks.Method, Trap.Hook)
 
-                Trap.Original = Threads.OthHook(Test, Hooks.Method, Trap.Hook)
+                Trap.SetOriginal(Original)
 
                 local During = Trap.Read()
 
-                Test:Runs("oth.unhook for string.reverse", Test.Target, Hooks.Method, Trap.Original)
+                Test:Runs("oth.unhook for string.reverse", Test.Target, Hooks.Method, Original)
                 Test:Equal(During, Trap.Answer, "the result of Text:reverse() with the hook")
                 Test:Equal(Trap.Read(), Trap.Plain, "the result of Text:reverse() after oth.unhook")
             end,
@@ -61,7 +62,7 @@ local Definition: Types.Definition = {
             Fix = "Look the target up in your hook list. If it is not there, return false and do not write to the closure",
             Run = function(Test: Test)
                 local Target = Threads.OthTarget(Test)
-                local Success: boolean, Result: any = pcall(Test.Target, Target, Target)
+                local Success: boolean, Result: unknown = pcall(Test.Target, Target, Target)
 
                 Test:False(Success and Result == true, "oth.unhook of a function without a hook gives true")
                 Test:Same(table.pack(Target(1, 2)), table.pack("Original", 1, 2), "the results of the function")

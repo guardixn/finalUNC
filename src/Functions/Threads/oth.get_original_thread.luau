@@ -20,7 +20,7 @@ local Definition: Types.Definition = {
             Expect = "in the hook, the result is the thread of the check that called the target",
             Fix = "Save the lua_State that called the C function when your entry function starts, and push that thread. The current thread is the hook thread",
             Run = function(Test: Test)
-                local Seen = Threads.ReadInHook(Test, function(): any
+                local Seen = Threads.ReadInHook(Test, function(): thread?
                     return Test.Target()
                 end)
 
@@ -35,27 +35,28 @@ local Definition: Types.Definition = {
             Fix = "Save the caller for each call. Do not return the main thread of the script or the thread that installed the hook",
             Run = function(Test: Test)
                 local Target = Threads.OthTarget(Test)
-                local Seen: any = nil
+                local Seen: thread? = nil
 
                 Threads.OthHook(Test, Target, function(): ()
                     Seen = Test.Target()
                 end)
 
                 for Turn = 1, 2 do
-                    local Caller: any, Result: any = nil, nil
+                    local Caller: thread?, HasReturned: boolean = nil, false
 
+                    Seen = nil
                     task.spawn(function()
                         Caller = coroutine.running()
-                        Target()
-                        Result = { Seen }
+                        pcall(Target)
+                        HasReturned = true
                     end)
                     Test:True(
-                        Test:Until(function()
-                            return Result ~= nil
+                        Test:Until(function(): boolean
+                            return HasReturned
                         end),
                         `the call on new thread {Turn} returns`
                     )
-                    Test:Equal(Result[1], Caller, `the return value for new thread {Turn}`)
+                    Test:Equal(Seen, Caller, `the return value for new thread {Turn}`)
                 end
             end,
         },
@@ -66,12 +67,12 @@ local Definition: Types.Definition = {
             Fix = "Save the caller with each hook thread. One global variable has the wrong thread, or nil, after a hooked call inside a hook",
             Run = function(Test: Test)
                 local First, Second = Threads.OthTarget(Test), Threads.OthTarget(Test)
-                local Seen: any = nil
+                local Seen: thread? = nil
 
                 Threads.OthHook(Test, Second, function(): string
                     return "Second"
                 end)
-                Threads.OthHook(Test, First, function(): any
+                Threads.OthHook(Test, First, function(): unknown
                     local Result = Second()
 
                     Seen = Test.Target()
@@ -89,7 +90,7 @@ local Definition: Types.Definition = {
             Fix = "Save the lua_State of each call. A saved thread of the executor is wrong for calls of the game, and scripts use this thread to find the script that called",
             Run = function(Test: Test)
                 local Target = Threads.OthTarget(Test)
-                local Seen: any, Caller: any = nil, nil
+                local Seen: thread?, Caller: thread? = nil, nil
 
                 Threads.OthHook(Test, Target, function(): ()
                     Seen = Test.Target()
@@ -120,7 +121,7 @@ local Definition: Types.Definition = {
             Fix = "Remove the saved caller also on the error path, or keep it with the hook thread",
             Run = function(Test: Test)
                 local Target = Threads.OthTarget(Test)
-                local Seen: any = nil
+                local Seen: thread? = nil
 
                 Threads.OthHook(Test, Target, function(): ()
                     Seen = Test.Target()

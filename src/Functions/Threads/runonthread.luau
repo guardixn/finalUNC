@@ -26,14 +26,14 @@ local ReportSecret: string = [[
     end
 ]]
 
-local function ActorHandles(Test: Test): { any }
-    local Handles: { any } = {}
+local function ActorHandles(Test: Test): { unknown }
+    local Handles: { unknown } = {}
 
     for _, Name: string in { "getactorthreads", "getactorstates" } do
         local Success: boolean, List: any = pcall((Env.Find(Name)))
 
-        for _, v: any in Success and type(List) == "table" and List or {} do
-            Handles[#Handles + 1] = v
+        for _, v: unknown in Success and type(List) == "table" and List or {} do
+            table.insert(Handles, v)
         end
     end
 
@@ -76,11 +76,11 @@ local Definition: Types.Definition = {
 
                 local Folder, Source: string = Threads.Mailbox(Test)
 
-                for _, v: any in ActorHandles(Test) do
+                for _, v: unknown in ActorHandles(Test) do
                     pcall(Test.Target, v, `{Source} {ReportSecret}`)
                 end
 
-                Test:Until(function(): any
+                Test:Until(function(): unknown
                     return Folder:GetAttribute("Secret")
                 end)
                 Test:Type(Folder:GetAttribute("Secret"), "string", "the value that the source read from shared")

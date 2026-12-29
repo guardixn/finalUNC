@@ -5,6 +5,29 @@ local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"getallthreads">
 
+local function CheckCaller(Test: Test): thread
+    local Get, Thread: thread, List: unknown = Test.Target, coroutine.running(), nil
+
+    Witness.Run(Test, function(): ()
+        Thread, List = coroutine.running(), Get()
+    end)
+    Test:Contains(List, Thread, "the list of threads for a call on the thread of a game script")
+
+    return Thread
+end
+
+local function HasWaitingThread(Test: Test, Known: thread): boolean
+    local Game = Witness.Game(Test)
+
+    for _, v: thread in next, Test.Target() do
+        if v ~= Known and Witness.StartsInGame(Witness.Stack(Game, v)) then
+            return true
+        end
+    end
+
+    return false
+end
+
 local Definition: Types.Definition = {
     Name = "getallthreads",
     Category = "Threads",
@@ -23,12 +46,9 @@ local Definition: Types.Definition = {
                 local List = Test:Type(Test.Target(), "table", "the return value")
                 local Count: number = 0
 
-                for _, v: any in next, List do
+                for _, v: unknown in next, List do
                     Count += 1
-
-                    if type(v) ~= "thread" then
-                        Test:Type(v, "thread", `entry {Count} of the list`)
-                    end
+                    Test:Type(v, "thread", `entry {Count} of the list`)
                 end
 
                 Test:True(Count > 0, "the list has an entry")
@@ -74,31 +94,23 @@ local Definition: Types.Definition = {
         {
             Name = "contains threads of the game",
             Level = "Core",
-            Expect = "the list has the thread that calls the function for a game script, and a thread that waits in the code of a game script",
+            Expect = "the list has the thread that calls the function for a game script, and a thread that waits in the code of a game script. In the finalUNC lobby, this is the thread of the script Signals, which waits for an event since the player joined",
             Fix = "Walk the garbage collector pages of the Luau state of the game. Do not return only the threads that the executor started",
             Run = function(Test: Test)
-                local Game, Get: any = Witness.Game(Test), Test.Target
-                local Thread: any, List: any = nil, nil
-                local Waiting: number = 0
+                local Caller: thread, Script = CheckCaller(Test), Lobby.Find("Scripts", "Signals")
 
-                Witness.Run(Test, function(): ()
-                    Thread, List = coroutine.running(), Get()
-                end)
-                Test:Contains(List, Thread, "the list of threads for a call on the thread of a game script")
+                if Script then
+                    local Thread: thread? = Threads.FindScript(Test, Test.Target(), Script)
 
-                for _, v: any in next, Get() do
-                    if v ~= Thread and Witness.StartsInGame(Witness.Stack(Game, v)) then
-                        Waiting += 1
-                    end
+                    Test:True(Thread ~= nil, "whether the list has the thread of the lobby script Signals")
+                    return
                 end
 
-                if Waiting == 0 and not Lobby.Exists() then
+                if not HasWaitingThread(Test, Caller) then
                     Test:Unproven(
                         "no thread in the list waits in the code of a game script, and this game may have none"
                     )
                 end
-
-                Test:True(Waiting > 0, "whether a waiting thread in the list runs the code of a game script")
             end,
         },
         {
@@ -108,19 +120,10 @@ local Definition: Types.Definition = {
             Fix = "Walk only the pages of L->global. A value from another global_State crashes the client when a script uses it",
             Run = function(Test: Test)
                 local Worker = Lobby.Find("Scripts", "Actors.Parallel.Worker")
+                    or Test:Skip("this game has no Actor whose script finalUNC knows, as in the finalUNC lobby")
+                local Thread: thread? = Threads.FindScript(Test, Test.Target(), Worker)
 
-                if not Worker then
-                    Test:Skip("this game has no Actor whose script finalUNC knows, as in the finalUNC lobby")
-                end
-
-                local Game, Name: string = Witness.Game(Test), Worker:GetFullName()
-
-                for _, v: any in next, Test:Type(Test.Target(), "table", "the return value") do
-                    Test:False(
-                        table.find(Witness.Stack(Game, v), Name) ~= nil,
-                        "whether a thread in the list runs the script of an Actor"
-                    )
-                end
+                Test:Equal(Thread, nil, "the thread in the list that runs the script of an Actor")
             end,
         },
         {
@@ -129,13 +132,13 @@ local Definition: Types.Definition = {
             Expect = "500 suspended coroutines are all in the list",
             Fix = "Use a list that grows, not a buffer of fixed size. Collect the pointers first and push them later, because a push can start the garbage collector during the walk",
             Run = function(Test: Test)
-                local Added: { thread }, Found: { [any]: boolean } = {}, {}
+                local Added: { thread }, Found: { [thread]: boolean } = {}, {}
 
                 for _ = 1, 500 do
                     table.insert(Added, Threads.NewThread(Test))
                 end
 
-                for _, v: any in next, Test:Type(Test.Target(), "table", "the return value") do
+                for _, v: thread in next, Test:Type(Test.Target(), "table", "the return value") do
                     Found[v] = true
                 end
 

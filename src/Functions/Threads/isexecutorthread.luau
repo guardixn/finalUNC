@@ -43,10 +43,10 @@ local Definition: Types.Definition = {
             Expect = "exactly false for the thread of a script that belongs to the game",
             Fix = "Read the mark of the lua_State. The identity number is not enough, because core scripts also have a high identity",
             Run = function(Test: Test)
-                local Check: any = Test.Target
+                local Check = Test.Target
 
                 Test:False(
-                    Witness.Run(Test, function(): any
+                    Witness.Run(Test, function(): boolean
                         return (Check(coroutine.running()))
                     end),
                     "the result for the thread of a game script"
@@ -59,10 +59,10 @@ local Definition: Types.Definition = {
             Expect = "exactly true for the thread of this check, also when the call comes from the thread of a game script",
             Fix = "Read the mark of the thread in the argument with lua_tothread. The mark of L is the one of the thread that asks",
             Run = function(Test: Test)
-                local Check: any, Mine: thread = Test.Target, coroutine.running()
+                local Check, Mine: thread = Test.Target, coroutine.running()
 
                 Test:True(
-                    Witness.Run(Test, function(): any
+                    Witness.Run(Test, function(): boolean
                         return (Check(Mine))
                     end),
                     "the result for the thread of this check, asked on the thread of a game script"
@@ -76,13 +76,14 @@ local Definition: Types.Definition = {
             Fix = "Copy the mark from the parent thread in the callback L->global->cb.userthread. Do not look for functions of the game on the stack of the thread",
             Run = function(Test: Test)
                 local Create = Witness.Game(Test).coroutine.create
-                local Mine: thread, Others: any = Create(coroutine.yield), nil
+                local Mine: thread = Create(coroutine.yield)
+                local Other: thread = Create(coroutine.yield)
 
                 Witness.Run(Test, function(): ()
-                    Others = Create(coroutine.yield)
+                    Other = Create(coroutine.yield)
                 end)
                 Test:True(Test.Target(Mine), "the result for a coroutine of this script")
-                Test:False(Test.Target(Others), "the result for a coroutine of a game script")
+                Test:False(Test.Target(Other), "the result for a coroutine of a game script")
             end,
         },
         {
@@ -105,7 +106,7 @@ local Definition: Types.Definition = {
             Fix = "Check the argument with luaL_checktype(L, 1, LUA_TTHREAD). Do not use the running thread when the type is wrong",
             Run = function(Test: Test)
                 for _, v: any in { 1, {} } do
-                    local Success: boolean, Result: any = pcall(Test.Target, v)
+                    local Success: boolean, Result: unknown = pcall(Test.Target, v)
 
                     Test:False(Success and Result == true, `a {type(v)} gives true`)
                 end

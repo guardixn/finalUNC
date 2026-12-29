@@ -4,8 +4,8 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"oth.is_hook_thread">
 
-local function AskInHook(Test: Test): any
-    return Threads.ReadInHook(Test, function(): any
+local function AskInHook(Test: Test): unknown
+    return Threads.ReadInHook(Test, function(): boolean
         return Test.Target()
     end)
 end
@@ -53,13 +53,13 @@ local Definition: Types.Definition = {
             Expect = "exactly false on a coroutine from before the hook that runs while the hook runs",
             Fix = "Read the state of the current lua_State (L). A global flag or a counter of active hooks is true for every thread while one hook runs",
             Run = function(Test: Test)
-                local Other: any = nil
+                local Other: unknown = nil
                 local Thread: thread = coroutine.create(function(): ()
                     Other = Test.Target()
                 end)
 
                 Test:True(
-                    Threads.ReadInHook(Test, function(): any
+                    Threads.ReadInHook(Test, function(): boolean
                         coroutine.resume(Thread)
 
                         return Test.Target()
@@ -76,7 +76,7 @@ local Definition: Types.Definition = {
             Fix = "An error skips the code that clears a flag. Keep the state for each lua_State, or clear it also on the error path",
             Run = function(Test: Test)
                 local Target = Threads.OthTarget(Test)
-                local Fresh: any = nil
+                local Success: boolean, Fresh: unknown = false, nil
 
                 Threads.OthHook(Test, Target, function(): ()
                     error("the lantern is out")
@@ -84,8 +84,9 @@ local Definition: Types.Definition = {
                 pcall(Target)
                 Test:False(Test.Target(), "the result on the calling thread")
                 task.spawn(function()
-                    Fresh = Test.Target()
+                    Success, Fresh = pcall(Test.Target)
                 end)
+                Test:True(Success, "whether the call on a new thread works")
                 Test:False(Fresh, "the result on a new thread")
             end,
         },

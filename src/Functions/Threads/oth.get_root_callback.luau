@@ -1,9 +1,14 @@
 local Closures = require("@finalUNC/Support/Closures")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Threads = require("@finalUNC/Support/Threads")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"oth.get_root_callback">
+
+local function RootOf(Test: Test, Target: ExecutorTypes.Function): ExecutorTypes.Function
+    return Test:Type(Test.Target(Target), "function", "the return value in the hook")
+end
 
 local Definition: Types.Definition = {
     Name = "oth.get_root_callback",
@@ -20,10 +25,8 @@ local Definition: Types.Definition = {
             Expect = "the function runs the unhooked function with the arguments that it gets",
             Fix = "Save a copy of the C closure before the first hook, and return that copy. The patched closure would run the hook again",
             Run = function(Test: Test)
-                local Results = Threads.ReadInHook(Test, function(Target: any): any
-                    local Root = Test:Type(Test.Target(Target), "function", "the return value in the hook")
-
-                    return table.pack(Root(5, 6))
+                local Results = Threads.ReadInHook(Test, function(Target: ExecutorTypes.Function): { [any]: any }
+                    return table.pack(RootOf(Test, Target)(5, 6))
                 end)
 
                 Test:Same(Results, table.pack("Original", 5, 6), "the results of the root function in the hook")
@@ -41,7 +44,7 @@ local Definition: Types.Definition = {
                     return "First hook"
                 end)
                 Threads.OthHook(Test, Target, function(...: any): ...any
-                    return Test.Target(Target)(...)
+                    return RootOf(Test, Target)(...)
                 end)
                 Test:Equal(Target(1, 2), "Original", "the result of the root function with two hooks")
             end,
@@ -52,7 +55,7 @@ local Definition: Types.Definition = {
             Expect = "nil before a hooked call and after it",
             Fix = "Return nil if the current lua_State is not a hook thread. Do not keep the last target in a global variable",
             Run = function(Test: Test)
-                if not pcall(Test.Target) then
+                if not Test:Try(Test.Target) then
                     Test:Skip("this executor needs the hooked function as an argument, inside and outside of a hook")
                 end
 
@@ -71,12 +74,12 @@ local Definition: Types.Definition = {
                 local Second = Closures.Wrap(Test, Closures.Echo("Other"))
 
                 Threads.OthHook(Test, Second, function(...: any): ...any
-                    return Test.Target(Second)(...)
+                    return RootOf(Test, Second)(...)
                 end)
-                Threads.OthHook(Test, First, function(...: any): any
-                    local Result, Root = Second(), Test.Target(First)
+                Threads.OthHook(Test, First, function(...: any): string
+                    local Result = Second()
 
-                    return `{tostring(Result)}, {type(Root) == "function" and tostring((Root(...))) or "no root"}`
+                    return `{tostring(Result)}, {tostring((RootOf(Test, First)(...)))}`
                 end)
                 Test:Equal(Second(), "Other", "the root result of the second function")
                 Test:Equal(

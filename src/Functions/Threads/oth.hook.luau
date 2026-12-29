@@ -1,3 +1,4 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Filters = require("@finalUNC/Support/Filters")
 local Identity = require("@finalUNC/Support/Identity")
 local Threads = require("@finalUNC/Support/Threads")
@@ -19,12 +20,14 @@ local Definition: Types.Definition = {
             Expect = "with a hook on string.reverse, Text:reverse() gives the result of the hook, and the original still reverses text",
             Fix = "For Text:reverse(), the VM reads the function from the metatable of strings, which no script can change. Only a change of c.f in the Closure object reaches this call",
             Run = function(Test: Test)
-                local Trap = Threads.SetOthTrap(Test)
+                local Trap, During, Result = Threads.TryOthTrap(Test)
 
-                Test:Equal(Trap.During, Trap.Answer, "the result of Text:reverse() with the hook")
-                Test:Type(Trap.Original, "function", "the return value of oth.hook")
+                Test:Equal(During, Trap.Answer, "the result of Text:reverse() with the hook")
+
+                local Original = Test:Type(Result, "function", "the return value of oth.hook")
+
                 Test:Equal(
-                    Test:Runs("a call of the original", Trap.Original, "abc"),
+                    Test:Runs("a call of the original", Original, "abc"),
                     "cba",
                     "the result of the original for the text abc"
                 )
@@ -39,7 +42,7 @@ local Definition: Types.Definition = {
                 local Target = Threads.OthTarget(Test)
 
                 Test:Same(table.pack(Target(1, 2)), table.pack("Original", 1, 2), "the results before the hook")
-                Threads.OthHook(Test, Target, function(A: any, B: any): (any, any, any)
+                Threads.OthHook(Test, Target, function(A: number, B: number): (string, number, number)
                     return "Hooked", B, A
                 end)
                 Test:Same(table.pack(Target(1, 2)), table.pack("Hooked", 2, 1), "the results after the hook")
@@ -51,7 +54,7 @@ local Definition: Types.Definition = {
             Expect = "coroutine.running in the hook gives a thread that is not the caller",
             Fix = "Do not make oth.hook an alias of hookfunction. The hook must run on a thread from lua_newthread, so its frames are not on the stack of the caller",
             Run = function(Test: Test)
-                local Seen = Threads.ReadInHook(Test, function(): any
+                local Seen = Threads.ReadInHook(Test, function(): thread
                     return coroutine.running()
                 end)
 
@@ -66,10 +69,10 @@ local Definition: Types.Definition = {
             Fix = "Copy c.f, c.cont and the upvalues of the target to a new C closure before you patch the target, and return the copy",
             Run = function(Test: Test)
                 local Target = Threads.OthTarget(Test)
-                local Original: any = nil
+                local Original: ExecutorTypes.Function
 
-                Original = Threads.OthHook(Test, Target, function(A: any, B: any): (any, any, any, any)
-                    return "Hooked", Original(A, B)
+                Original = Threads.OthHook(Test, Target, function(...: any): ...any
+                    return "Hooked", Original(...)
                 end)
                 Test:Same(
                     table.pack(Target(1, 2)),
@@ -90,7 +93,7 @@ local Definition: Types.Definition = {
             Fix = "Move lua_gettop values to the hook thread, call with LUA_MULTRET, and move lua_gettop values back",
             Run = function(Test: Test)
                 local Target = Threads.OthTarget(Test)
-                local Seen: any = nil
+                local Seen: { n: number, [number]: any }? = nil
 
                 Threads.OthHook(Test, Target, function(...: any): (nil, number, nil)
                     Seen = table.pack(...)
@@ -111,7 +114,7 @@ local Definition: Types.Definition = {
             Fix = "Keep a list of hooks for each target. The function that you return must continue with the next older hook, and only the last one runs the C function",
             Run = function(Test: Test)
                 local Target = Threads.OthTarget(Test)
-                local First: any, Second: any = nil, nil
+                local First: ExecutorTypes.Function, Second: ExecutorTypes.Function
 
                 First = Threads.OthHook(Test, Target, function(...: any): string
                     return `{First(...)}+1`
@@ -152,7 +155,7 @@ local Definition: Types.Definition = {
                 local IsCaller = Test:Need("checkcaller")
 
                 Test:True(
-                    Threads.ReadInHook(Test, function(): any
+                    Threads.ReadInHook(Test, function(): unknown
                         return IsCaller()
                     end),
                     "the result of checkcaller in the hook"
@@ -165,11 +168,11 @@ local Definition: Types.Definition = {
             Expect = "a call that a thread of your script may make, such as Folder:GetDebugId(), also works in the hook",
             Fix = "lua_newthread gives a thread without your identity. Copy the identity and the capabilities of the calling thread to it before you start the hook",
             Run = function(Test: Test)
-                local Folder: Folder = Test:Make("Folder")
+                local Folder = Test:Make("Folder")
 
                 Identity.CheckRights(
                     Test,
-                    Threads.ReadInHook(Test, function(): any
+                    Threads.ReadInHook(Test, function(): boolean
                         return Identity.CanReadId(Folder)
                     end),
                     "the hook"
@@ -183,10 +186,10 @@ local Definition: Types.Definition = {
             Fix = "Evaluate the filter on the calling thread, before you make the hook thread. A call that does not match goes to the next older hook or to the original",
             Run = function(Test: Test)
                 local Filter = Filters.Make(Test, "ArgumentFilter.new", 1, "a")
-                local Target = Threads.OthTarget(Test)
+                local Target, Unhook = Threads.OthTarget(Test), Test:Need("oth.unhook")
 
                 Test:Defer(function()
-                    pcall(Test:Find("oth.unhook"), Target)
+                    Test:Try(Unhook, Target)
                 end)
                 Test:Runs("oth.hook with a filter", Test.Target, Target, function(...: any): ...any
                     return "Hooked", ...
