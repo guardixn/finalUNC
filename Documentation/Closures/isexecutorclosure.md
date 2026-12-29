@@ -56,7 +56,7 @@ print(isexecutorclosure(math.abs)) --> false
 > Common mistakes:
 >
 > - Each Luau function counts as yours.
-> - The function compares `getfenv(Target)` with `getgenv()`, which breaks after `setfenv`.
+> - The function compares `getfenv(Target)` with `getgenv()`, which breaks after `setfenv`. finalUNC asks about a function of your script with an empty environment, and in the lobby also about one of the game.
 > - The function compares chunk names, although a script can give `loadstring` any name. finalUNC loads a chunk with the name of a real game script and asks about both functions.
 
 ## What finalUNC checks
@@ -71,7 +71,7 @@ print(isexecutorclosure(math.abs)) --> false
 | false for functions of the game | Core | false for a Luau function that a script of the game made | Do not return true for each Luau function. Read the mark of the proto that you set at load time |
 | ignores the chunk name | Strict | true for a loadstring function and for the functions inside it, although the chunk has the name of a game script. The function of that game script still gives false | Mark the main proto and all child protos when you load the chunk. Do not compare source names, because a script can choose them |
 | true for getscriptclosure functions | Strict | true for the function that getscriptclosure makes from a script of the game | getscriptclosure loads the bytecode again, so the new protos belong to the executor. Mark them like the protos of loadstring |
-| ignores the environment | Strict | true for a function of the script after setfenv gave it an empty environment | Do not compare getfenv(Target) with getgenv(). A script can change the environment of its functions |
+| ignores the environment | Strict | true for a function of the script after setfenv gave it an empty environment. In the finalUNC lobby, false for a function of the game with an empty environment | Do not compare getfenv(Target) with getgenv(). A script can change the environment of its functions |
 | never true for other values | Strict | false or an error for nil, a number, a string and a table | Check the type before you read the closure. sUNC does not define the result, so luaL_checktype and a plain false are both correct |
 <!-- checks:end -->
 

@@ -65,13 +65,13 @@ print(pcall(getfunctionhash, string.rep) == false) --> true
 sUNC suggests [one implementation](https://rubis.app/view?scrap=mwDweOS6zirsPJtc&type=cpp), so that a hash stays the same when a user changes the executor. It reads `Closure.l.p`, adds these parts to one buffer, hashes it with SHA-384 and writes the result as hex:
 
 1. One byte for `is_vararg` and one byte for `numparams`.
-2. The value of each constant in `k`, without its type. A string gives `len` bytes from the `TString`, a number 8 bytes, a boolean 1 byte and `nil` a zero byte. A Luau function gives all bytes of its proto.
+2. The value of each constant in `k`, without its type. A string gives `len` bytes from the `TString`, a number 8 bytes, a boolean 1 byte and `nil` a zero byte. A Luau function gives the bytes of its own proto, made with the same steps.
 3. Each child proto in `p`, with the same steps.
 4. The `code` array, `sizecode * sizeof(Instruction)` bytes.
 
 The linked code shows the bytes for vectors, tables and C functions. finalUNC does not compare your hash with this implementation.
 
-Read the proto and never run the function. In the finalUNC lobby, ten functions of the game differ in only one text and must have ten hashes. Nobody but the game compiled them, so a table with data about your own scripts does not help.
+Read the proto and never run the function. In the finalUNC lobby, ten functions of the game differ in only one text and must have ten hashes. Nobody but the game compiled them, so a table with data about your own scripts does not help. finalUNC also copies a module of the game, gives the copy another name and loads it. The same function of both modules must have one hash.
 
 > [!WARNING]
 > Common mistakes:
@@ -90,6 +90,7 @@ Read the proto and never run the function. In the finalUNC lobby, ten functions 
 | same code gives the same hash | Core | two functions with the same code on different lines have the same hash | Hash the data in Closure.l.p. The address of the closure, the debug name, the source and the lines must not be in it |
 | reads the function without a call | Core | two functions that store another number and return nothing have different hashes, and neither of them runs | Hash the arrays code and k of the Proto. Never call the function to find out what it does |
 | tells functions of the game apart | Core | ten functions of the lobby that differ only in one text have ten different hashes, and each hash is the same in a second call | Read the Proto of the function that you get. A table with data about the scripts that you compiled has nothing about a function of the game |
+| gives a copy of a game script the same hash | Core | a function of a game module has the hash of the same function from a copy of the module with another name and no parent, and another function of the game has another hash | Hash the code and the constants of the Proto. A number for each closure, or a hash of its address or its source name, is different for the copy |
 | sees a different instruction | Core | functions that return 1 and 2 have different hashes | Hash the code array with sizecode * sizeof(Instruction) bytes. Small whole numbers are in the instruction LOADN and not in the constants |
 | sees a different string constant | Core | functions that return different strings have different hashes | Add each constant in k to the hash. The code array holds only the index of a constant |
 | sees a variable argument list | Core | an empty function with () and an empty function with (...) have different hashes | Add is_vararg and numparams to the hash, and use every instruction. A (...) function starts with PREPVARARGS |

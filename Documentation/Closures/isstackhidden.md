@@ -51,7 +51,7 @@ print(isstackhidden(Secret)) --> false
 
 Read the mark that `setstackhidden` writes, with the same key. If one function marks the closure and the other reads the proto, the result is always `false`. Push a boolean also when there is no mark. Clear the mark on `false`, or read its value and not only if it exists.
 
-finalUNC first proves that `setstackhidden` hides a function from the `debug.info` of a game script, and skips the checks if it does not.
+finalUNC first proves that `setstackhidden` hides a function from the `debug.traceback` of a game script, and skips the checks if it does not.
 
 ## What finalUNC checks
 

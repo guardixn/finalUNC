@@ -66,7 +66,7 @@ C function: allocate with `luaF_newCclosure` and copy `c.f`, `c.cont`, `c.debugn
 
 Hooked function: the copy does what the original does at this moment. If your C handler finds the hook by the `Closure` pointer, copy the entry of the hook map too.
 
-finalUNC looks at the copy of `string.reverse` with the `debug.info` of a game script. That function comes from Roblox and not from the executor, so a Luau wrapper shows itself there.
+finalUNC looks at the copy of `string.reverse` with the `debug.info` of a game script. That function comes from Roblox and not from the executor, so a Luau wrapper shows itself there. The copy of a Luau function asks the same `debug.info` which function runs at level 1. A real copy gets itself, and a wrapper gets the original.
 
 > [!WARNING]
 > Common mistakes:
@@ -82,6 +82,7 @@ finalUNC looks at the copy of `string.reverse` with the `debug.info` of a game s
 | copy gives the same results | Core | the copy of a Luau function, a C function and a newcclosure function returns the same values as the original | Make a new closure from the same proto (Luau) or the same C function (C), then copy each upvalue. A newcclosure function also needs an entry for the copy in the wrapper map |
 | copy is a different function | Core | the copy is not equal to the original, and two copies are not equal to each other | Allocate a new closure object on each call. Do not return the closure that you received, and do not cache the copy |
 | copy has the same type | Core | a copy of a C function is a C function, and a copy of a Luau function is a Luau function | Allocate the copy with luaF_newCclosure for a C function and with luaF_newLclosure for a Luau function. A Luau function that calls the original is not a copy |
+| copy runs its own code | Core | while the copy of a Luau function runs, debug.info of a game script gives the copy at level 1 and not the original | Make a new closure from the same proto with luaF_newLclosure. If a wrapper calls the original, the original is at level 1 and the wrapper at level 2 |
 | copy of a native function is native | Core | the copy of string.reverse gives the same results, also after an error, and debug.info of a game script shows a C function | Make a new C closure and copy c.f, c.cont, c.debugname, nupvalues and c.upvals. A Luau function that calls the original is not a copy, because each script can see the difference |
 | a hook on the original does not reach the copy | Core | the copy keeps the old behavior after hookfunction on the original | Copy the closure itself. If the copy calls the original, or if both share one entry in your hook map, the hook changes both |
 | copy keeps the environment | Core | the copy reads globals from the environment of the original, also when setfenv changed it | Copy cl->env to the new closure. The VM function lua_clonefunction uses the globals of the calling thread instead, so set env after that call |

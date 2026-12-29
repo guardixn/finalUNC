@@ -84,7 +84,7 @@ Run the call on a separate `lua_State`, so the real stack stays safe. Give that 
 3. Call `Target` with `lua_pcall` and `LUA_MULTRET`. Move the results to the caller with `lua_xmove`.
 4. Remove the frames and restore the old context for both results.
 
-`Target` asks the `debug.info` of a game script who called it, because that is what a function of the game does.
+`Target` asks the `debug.info` of a game script who called it, because that is what a function of the game does. The name, the line and the function itself must be those of the entry. A new Luau function with the same name is another function.
 
 > [!WARNING]
 > Common mistakes:
@@ -100,10 +100,10 @@ Run the call on a separate `lua_State`, so the real stack stays safe. Give that 
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | returns true and all results | Core | true and then each result, with nil in the middle and at the end | Pass the extra arguments with their real count, call with LUA_MULTRET, and put true in front of the results |
-| shows the fake caller | Core | in the function, debug.info(2, "nl") of a game script gives the name and the line of the first entry | Push a CallInfo for the entry before you call the function, and make its savedpc give the line in currentline. A plain pcall shows the real caller |
+| shows the fake caller | Core | in the function, debug.info(2, "nlf") of a game script gives the name, the line and the function of the first entry | Push a CallInfo for the entry before you call the function, set its func to the closure of the entry, and make its savedpc give the line in currentline. A plain pcall shows the real caller, and a new function with the same name is not the function of the entry |
 | returns false and the error | Core | an error in the function gives false and the same error value, a table or a string | Run the function with lua_pcall and return the error object from the stack. Do not raise it again and do not turn it into a string |
 | keeps the order of the callers | Strict | the first entry is at level 2 and the second entry is at level 3 | The first entry is the direct caller. Push the CallInfo entries from the last entry to the first |
-| the fake caller is only shown | Strict | debug.info(2, "f") gives the function of the entry, and that function never runs | Set ci->func to the closure of the entry. Do not call it to get it on the stack |
+| the fake caller is only shown | Strict | the function of the entry never runs | Set ci->func to the closure of the entry. Do not call it to get it on the stack |
 | calls C functions | Strict | math.abs with -5 gives true and 5 | Use the normal call path of the VM for the function. Code that reads l.p breaks with a C closure |
 | uses the identity only for the call | Strict | the function sees the identity from the options, and the caller keeps its own, also after an error | Set the identity on the thread of the call. If you use the current thread, save the old identity and write it back after lua_pcall, for both results |
 | sets the thread environment | Strict | getfenv(0) in the function gives the table from the env option | Write the table to L->gt of the thread that runs the function. Do not change env of the function itself, because other callers use it too |
