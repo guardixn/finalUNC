@@ -1,19 +1,22 @@
-local Compile: {[string]: any} = Import("Support/Compile")
-local Environment: {[string]: any} = Import("Support/Environment")
-local Values: {[string]: any} = Import("Core/Values")
+local Compile = require("@finalUNC/Support/Compile")
+local Environment = require("@finalUNC/Support/Environment")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local IgnoreNames: {string} = {"IgnoreExecutor", "IgnoreSyn", "IgnoreVolcano"}
-local FoundNames: {[any]: string} = {}
+type Test = Types.TestOf<"filtergc">
 
-local function Change(Options: {[string]: any}, Key: string, Value: any): {[string]: any}
-    local Copy: {[string]: any} = table.clone(Options)
+local IgnoreNames: { string } = { "IgnoreExecutor", "IgnoreSyn", "IgnoreVolcano" }
+local FoundNames: { [any]: string } = {}
+
+local function Change(Options: { [string]: any }, Key: string, Value: any): { [string]: any }
+    local Copy: { [string]: any } = table.clone(Options)
 
     Copy[Key] = Value
 
     return Copy
 end
 
-local function FindIgnoreName(Test: any, Probe: any, Options: {[string]: any}): string
+local function FindIgnoreName(Test: Test, Probe: any, Options: { [string]: any }): string
     if FoundNames[Test.Target] then
         return FoundNames[Test.Target]
     end
@@ -31,38 +34,39 @@ local function FindIgnoreName(Test: any, Probe: any, Options: {[string]: any}): 
     return IgnoreNames[1]
 end
 
-local function IncludeOwn(Test: any, Probe: any, Options: {[string]: any}): {[string]: any}
+local function IncludeOwn(Test: Test, Probe: any, Options: { [string]: any }): { [string]: any }
     return Change(Options, FindIgnoreName(Test, Probe, Options), false)
 end
 
-local function MakeProbe(Test: any): ((...any) -> ...any, {[string]: any})
+local function MakeProbe(Test: Test): ((...any) -> ...any, { [string]: any })
     local Secret: string = Test:Random()
     local function Reply(): string
         return Secret
     end
 
-    return Reply, IncludeOwn(Test, Reply, {
-        Name = Environment.CheckName(Test, Reply),
-        Upvalues = {Secret}
-    })
+    return Reply,
+        IncludeOwn(Test, Reply, {
+            Name = Environment.CheckName(Test, Reply),
+            Upvalues = { Secret },
+        })
 end
 
-local function LoadPair(Test: any): ((...any) -> ...any, string, string)
+local function LoadPair(Test: Test): ((...any) -> ...any, string, string)
     local Name: string, First: string, Second: string = Values.RandomName(), Values.RandomName(), Values.RandomName()
     local Code: string = `local function {Name}() return "{First}", "{Second}" end return {Name}`
 
     return Compile.Need(Test, Code)(), First, Second
 end
 
-local function CheckFound(Test: any, Kind: string, Options: {[string]: any}, Value: any, What: string): ()
+local function CheckFound(Test: Test, Kind: string, Options: { [string]: any }, Value: any, What: string): ()
     Test:True(Environment.Finds(Test, Kind, Options, Value), What)
 end
 
-local function CheckMissing(Test: any, Kind: string, Options: {[string]: any}, Value: any, What: string): ()
+local function CheckMissing(Test: Test, Kind: string, Options: { [string]: any }, Value: any, What: string): ()
     Test:False(Environment.Finds(Test, Kind, Options, Value, 1), What)
 end
 
-local function FindOne(Test: any, Kind: string, Options: {[string]: any}, Value: any): ()
+local function FindOne(Test: Test, Kind: string, Options: { [string]: any }, Value: any): ()
     local Result: any = nil
 
     for Try = 1, 3 do
@@ -80,134 +84,142 @@ local function FindOne(Test: any, Kind: string, Options: {[string]: any}, Value:
     Test:Equal(Result, Value, `the result for the only matching {Kind}`)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "filtergc",
     Category = "Environment",
     Tier = "Standard",
     Timeout = 30,
     Purpose = "Searches the live Luau heap for functions or tables that match each given condition",
-    Signature = "filtergc(FilterType: \"function\" | \"table\", Options: {[string]: any}, ReturnOne: boolean?): any",
+    Signature = 'filtergc(FilterType: "function" | "table", Options: {[string]: any}, ReturnOne: boolean?): any',
     Cases = {
         {
             Name = "gives a list of matches",
             Level = "Core",
             Expect = "without ReturnOne the result is a list that has the matching function, and an empty list if nothing matches",
             Fix = "Make the result table before the search and return it in each case, also when it is empty. Skip an object only if isdead(g, o) is true, because a new object is white and still alive",
-            Run = function(Test: any)
-                local Probe: any, Options: {[string]: any} = MakeProbe(Test)
+            Run = function(Test: Test)
+                local Probe, Options: { [string]: any } = MakeProbe(Test)
 
                 CheckFound(Test, "function", Options, Probe, "the list has the function")
 
-                for _, v: string in {"function", "table"} do
-                    local Nothing: {[string]: any} = v == "table" and {
-                        Keys = {Test:Random()}
-                    } or Change(Options, "Upvalues", {Test:Random()})
-                    local Result: any = Test:Type(Test.Target(v, Nothing), "table", `the result for no matching {v}`)
+                for _, v: string in { "function", "table" } do
+                    local Nothing: { [string]: any } = v == "table"
+                            and {
+                                Keys = { Test:Random() },
+                            }
+                        or Change(Options, "Upvalues", { Test:Random() })
+                    local Result = Test:Type(Test.Target(v, Nothing), "table", `the result for no matching {v}`)
 
                     Test:Equal(next(Result), nil, `the first key in the list for no matching {v}`)
                 end
-            end
+            end,
         },
         {
             Name = "gives the match itself with ReturnOne",
             Level = "Core",
             Expect = "with true as the third argument the result is the matching function or table, or nil if nothing matches",
             Fix = "If ReturnOne is true, push the first match and stop the search. Do not put it into a list, and push nil if the search ends without a match",
-            Run = function(Test: any)
-                local Probe: any, Options: {[string]: any} = MakeProbe(Test)
+            Run = function(Test: Test)
+                local Probe, Options: { [string]: any } = MakeProbe(Test)
                 local Key: string = Test:Random()
-                local Object: {[string]: number} = {
-                    [Key] = 1
+                local Object: { [string]: number } = {
+                    [Key] = 1,
                 }
 
                 FindOne(Test, "function", Options, Probe)
                 FindOne(Test, "table", {
-                    Keys = {Key}
+                    Keys = { Key },
                 }, Object)
                 Test:Equal(
-                    Test.Target("function", Change(Options, "Upvalues", {Test:Random()}), true),
+                    Test.Target("function", Change(Options, "Upvalues", { Test:Random() }), true),
                     nil,
                     "the result for no matching function"
                 )
-                Test:Equal(Test.Target("table", {
-                    Keys = {Test:Random()}
-                }, true), nil, "the result for no matching table")
-            end
+                Test:Equal(
+                    Test.Target("table", {
+                        Keys = { Test:Random() },
+                    }, true),
+                    nil,
+                    "the result for no matching table"
+                )
+            end,
         },
         {
             Name = "each function condition must match",
             Level = "Core",
             Expect = "a function is a result only if its exact name and its upvalues match",
             Fix = "Reject the function at the first condition that fails. Compare the whole name, with upper and lower case. Do not accept a function because one of the conditions matches",
-            Run = function(Test: any)
-                local Probe: any, Options: {[string]: any} = MakeProbe(Test)
+            Run = function(Test: Test)
+                local Probe, Options: { [string]: any } = MakeProbe(Test)
 
                 CheckFound(Test, "function", Options, Probe, "the list has the function when each condition matches")
 
-                for What: string, v: any in {
-                    ["a different name"] = Change(Options, "Name", Values.RandomName()),
-                    ["a part of the name"] = Change(Options, "Name", string.sub(Options.Name, 1, -2)),
-                    ["the name in lower case"] = Change(Options, "Name", string.lower(Options.Name)),
-                    ["a different upvalue"] = Change(Options, "Upvalues", {Test:Random()})
-                } do
+                for What: string, v: any in
+                    {
+                        ["a different name"] = Change(Options, "Name", Values.RandomName()),
+                        ["a part of the name"] = Change(Options, "Name", string.sub(Options.Name, 1, -2)),
+                        ["the name in lower case"] = Change(Options, "Name", string.lower(Options.Name)),
+                        ["a different upvalue"] = Change(Options, "Upvalues", { Test:Random() }),
+                    }
+                do
                     CheckMissing(Test, "function", v, Probe, `the list has the function for {What}`)
                 end
-            end
+            end,
         },
         {
             Name = "finds a function of the game",
             Level = "Core",
             Expect = "a search by name finds a function of a game script, without IgnoreExecutor. In the finalUNC lobby it is one that no global and no module leads to",
             Fix = "Search all objects of the Luau state, not only those that executor threads made. If the list is empty, check how you read the name of a Proto",
-            Run = function(Test: any)
-                Environment.FindsGameFunction(Test, function(Options: {[string]: any}): any
+            Run = function(Test: Test)
+                Environment.FindsGameFunction(Test, function(Options: { [string]: any }): any
                     return Test.Target("function", Options)
                 end)
-            end
+            end,
         },
         {
             Name = "finds a table of the game",
             Level = "Core",
             Expect = "a search by key or by value finds a table that the executor did not see. In the finalUNC lobby only an upvalue of a game script holds it",
             Fix = "Walk the whole heap of the Luau state. A hook on setmetatable or on require sees only a few of the tables",
-            Run = function(Test: any)
-                Environment.FindsGameTable(Test, function(Options: {[string]: any}): any
+            Run = function(Test: Test)
+                Environment.FindsGameTable(Test, function(Options: { [string]: any }): any
                     return Test.Target("table", Options)
                 end)
-            end
+            end,
         },
         {
             Name = "each listed upvalue must match",
             Level = "Strict",
             Expect = "a function that has only one of two listed upvalues is not a result",
             Fix = "For each item of Upvalues search all slots of uprefs, and reject the function if one item is missing. Do not stop at the first item that matches",
-            Run = function(Test: any)
-                local Probe: any, Options: {[string]: any} = MakeProbe(Test)
+            Run = function(Test: Test)
+                local Probe, Options: { [string]: any } = MakeProbe(Test)
 
                 CheckFound(Test, "function", Options, Probe, "the list has the function for its upvalue")
                 CheckMissing(
                     Test,
                     "function",
-                    Change(Options, "Upvalues", {Options.Upvalues[1], Test:Random()}),
+                    Change(Options, "Upvalues", { Options.Upvalues[1], Test:Random() }),
                     Probe,
                     "the list has the function for one correct and one wrong upvalue"
                 )
-            end
+            end,
         },
         {
             Name = "skips executor functions by default",
             Level = "Strict",
             Expect = "a function of an executor script is a result only with IgnoreExecutor = false",
             Fix = "Read the option by the name IgnoreExecutor of sUNC. Treat a missing option as true, and use the same test as isexecutorclosure. lua_toboolean gives false for nil, so check for nil first",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Secret: string = Test:Random()
                 local function Reply(): string
                     return Secret
                 end
 
-                local Options: {[string]: any} = {
+                local Options: { [string]: any } = {
                     Name = Environment.CheckName(Test, Reply),
-                    Upvalues = {Secret}
+                    Upvalues = { Secret },
                 }
 
                 CheckFound(
@@ -225,15 +237,15 @@ return {
                     Reply,
                     "the list has the function with IgnoreExecutor = true"
                 )
-            end
+            end,
         },
         {
             Name = "finds functions of the engine",
             Level = "Strict",
             Expect = "a search for the name of math.noise finds that C function, without IgnoreExecutor",
             Fix = "For a C function read the name from c.debugname. A C function has no Proto, so do not read l.p, and do not skip all functions with isC",
-            Run = function(Test: any)
-                local IsExecutor: any = Test:Find("isexecutorclosure")
+            Run = function(Test: Test)
+                local IsExecutor = Test:Find("isexecutorclosure")
                 local Success: boolean, Owned: any = pcall(IsExecutor, math.noise)
                 local Name: string = Environment.CheckName(Test, math.noise)
 
@@ -241,99 +253,106 @@ return {
                     Test:Skip("math.noise is a function of the executor here, so the default search leaves it out")
                 end
 
-                CheckFound(Test, "function", {Name = Name}, math.noise, "the list has math.noise")
-            end
+                CheckFound(Test, "function", { Name = Name }, math.noise, "the list has math.noise")
+            end,
         },
         {
             Name = "each table option finds a table",
             Level = "Core",
             Expect = "Keys, Values, KeyValuePairs and Metatable each find a table that matches",
             Fix = "Read each option by its documented name. For Values look in the array part and in the hash part of the LuaTable. For Metatable compare its metatable pointer",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Key: string, Value: string = Test:Random(), Test:Random()
-                local Meta: {[string]: any} = {}
+                local Meta: { [string]: any } = {}
                 local Object: any = setmetatable({
-                    [Key] = Value
+                    [Key] = Value,
                 }, Meta)
-                local List: {string} = {Value}
-                local Missed: {string} = {}
+                local List: { string } = { Value }
+                local Missed: { string } = {}
 
-                for Name: string, v: any in {
-                    Keys = {Key},
-                    Values = {Value},
-                    KeyValuePairs = {
-                        [Key] = Value
-                    },
-                    Metatable = Meta
-                } do
-                    if not Environment.Finds(Test, "table", {
-                        [Name] = v
-                    }, Object) then
+                for Name: string, v: any in
+                    {
+                        Keys = { Key },
+                        Values = { Value },
+                        KeyValuePairs = {
+                            [Key] = Value,
+                        },
+                        Metatable = Meta,
+                    }
+                do
+                    if
+                        not Environment.Finds(Test, "table", {
+                            [Name] = v,
+                        }, Object)
+                    then
                         table.insert(Missed, Name)
                     end
                 end
 
-                if not Environment.Finds(Test, "table", {
-                    Values = {Value}
-                }, List) then
+                if
+                    not Environment.Finds(Test, "table", {
+                        Values = { Value },
+                    }, List)
+                then
                     table.insert(Missed, "Values (array part)")
                 end
 
                 table.sort(Missed)
                 Test:Equal(table.concat(Missed, ", "), "", "the options that did not find the table")
-            end
+            end,
         },
         {
             Name = "each table condition must match",
             Level = "Core",
             Expect = "a table is a result only if it has all listed keys and values and matches each other option",
             Fix = "Reject the table at the first item or option that fails. Do not accept a table because one key or one option matches",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local First: string, Second: string = Test:Random(), Test:Random()
-                local Both: {[string]: number}, Single: {[string]: number} = {
-                    [First] = 1,
-                    [Second] = 1
-                }, {
-                    [First] = 1
-                }
+                local Both: { [string]: number }, Single: { [string]: number } =
+                    {
+                        [First] = 1,
+                        [Second] = 1,
+                    }, {
+                        [First] = 1,
+                    }
 
-                CheckFound(Test, "table", {Keys = {First, Second}}, Both, "the list has the table with both keys")
+                CheckFound(Test, "table", { Keys = { First, Second } }, Both, "the list has the table with both keys")
                 CheckMissing(
                     Test,
                     "table",
-                    {Keys = {First, Second}},
+                    { Keys = { First, Second } },
                     Single,
                     "the list has the table with only one of two keys"
                 )
                 CheckMissing(
                     Test,
                     "table",
-                    {KeyValuePairs = {[First] = 2}},
+                    { KeyValuePairs = { [First] = 2 } },
                     Single,
                     "the list has a table with the right key and a different value"
                 )
                 CheckMissing(
                     Test,
                     "table",
-                    {Keys = {First}, Metatable = {}},
+                    { Keys = { First }, Metatable = {} },
                     Single,
                     "the list has a table with the right key and a different metatable"
                 )
                 CheckMissing(
                     Test,
                     "table",
-                    {Keys = {First}, Values = {Test:Random()}},
+                    { Keys = { First }, Values = { Test:Random() } },
                     Single,
                     "the list has a table with the right key and without the listed value"
                 )
-            end
+            end,
         },
         {
             Name = "reads the current upvalue",
             Level = "Strict",
             Expect = "if a captured variable changed, the new value matches and the old value does not",
             Fix = "A captured variable that can change is an UpVal object. If ttype of the slot in uprefs is LUA_TUPVAL, compare the value at upval->v",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Old: string, New: string = Test:Random(), Test:Random()
                 local Value: string = Old
                 local function Current(): string
@@ -342,73 +361,80 @@ return {
 
                 Value = New
 
-                local Options: {[string]: any} = IncludeOwn(Test, Current, {
+                local Options: { [string]: any } = IncludeOwn(Test, Current, {
                     Name = Environment.CheckName(Test, Current),
-                    Upvalues = {New}
+                    Upvalues = { New },
                 })
 
                 CheckFound(Test, "function", Options, Current, "the list has the function for the new value")
                 CheckMissing(
                     Test,
                     "function",
-                    Change(Options, "Upvalues", {Old}),
+                    Change(Options, "Upvalues", { Old }),
                     Current,
                     "the list has the function for the old value"
                 )
-            end
+            end,
         },
         {
             Name = "a key exists while its value is not nil",
             Level = "Strict",
             Expect = "a key with the value false matches, and a key that was set to nil does not",
             Fix = "A removed key stays in its LuaNode with a nil value until the next rehash. Require ttisnil to be false for the value, and do not use lua_toboolean because false is a value",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Key: string = Test:Random()
-                local Object: {[string]: any}, Removed: {[string]: any} = {
-                    [Key] = false
-                }, {
-                    [Key] = true
-                }
+                local Object: { [string]: any }, Removed: { [string]: any } =
+                    {
+                        [Key] = false,
+                    }, {
+                        [Key] = true,
+                    }
 
                 Removed[Key] = nil
                 CheckFound(
                     Test,
                     "table",
-                    {Keys = {Key}},
+                    { Keys = { Key } },
                     Object,
                     "the list for Keys has the table with the value false"
                 )
                 CheckFound(
                     Test,
                     "table",
-                    {KeyValuePairs = {[Key] = false}},
+                    { KeyValuePairs = { [Key] = false } },
                     Object,
                     "the list for KeyValuePairs has the table with the value false"
                 )
-                CheckMissing(Test, "table", {Keys = {Key}}, Removed, "the list for Keys has the table without the key")
                 CheckMissing(
                     Test,
                     "table",
-                    {KeyValuePairs = {[Key] = false}},
+                    { Keys = { Key } },
+                    Removed,
+                    "the list for Keys has the table without the key"
+                )
+                CheckMissing(
+                    Test,
+                    "table",
+                    { KeyValuePairs = { [Key] = false } },
                     Removed,
                     "the list for KeyValuePairs has the table without the key"
                 )
-            end
+            end,
         },
         {
             Name = "searches raw data without metamethods",
             Level = "Strict",
             Expect = "inherited keys do not match, objects are equal only by identity, and no metamethod runs",
             Fix = "Read with luaH_get and compare with luaO_rawequalObj. lua_getfield and lua_equal call __index and __eq of tables that belong to the game",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Key: string = Test:Random()
                 local Child: any = setmetatable({}, {
                     __index = {
-                        [Key] = 1
-                    }
+                        [Key] = 1,
+                    },
                 })
                 local Calls: number = 0
-                local Meta: {[string]: any} = {
+                local Meta: { [string]: any } = {
                     __index = function()
                         Calls += 1
 
@@ -418,66 +444,73 @@ return {
                         Calls += 1
 
                         return true
-                    end
+                    end,
                 }
                 local First: any, Second: any = setmetatable({}, Meta), setmetatable({}, Meta)
-                local Holder: {[string]: any} = {
-                    [Key] = First
+                local Holder: { [string]: any } = {
+                    [Key] = First,
                 }
 
-                CheckMissing(Test, "table", {Keys = {Key}}, Child, "the list has a table that only inherits the key")
+                CheckMissing(
+                    Test,
+                    "table",
+                    { Keys = { Key } },
+                    Child,
+                    "the list has a table that only inherits the key"
+                )
                 CheckFound(
                     Test,
                     "table",
-                    {KeyValuePairs = {[Key] = First}},
+                    { KeyValuePairs = { [Key] = First } },
                     Holder,
                     "the list has the table for the same object"
                 )
                 CheckMissing(
                     Test,
                     "table",
-                    {KeyValuePairs = {[Key] = Second}},
+                    { KeyValuePairs = { [Key] = Second } },
                     Holder,
                     "the list has the table for a different object with __eq"
                 )
                 Test:Equal(Calls, 0, "the number of metamethod calls")
-            end
+            end,
         },
         {
             Name = "leaves out its own option tables",
             Level = "Strict",
             Expect = "the KeyValuePairs table of the call is not a result, although it has all pairs",
             Fix = "Skip the pointers of the options table and of the tables in it. If not, a search with ReturnOne can return the KeyValuePairs table that the script passed",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Key: string, Value: string = Test:Random(), Test:Random()
-                local Object: {[string]: string}, Pairs: {[string]: string} = {
-                    [Key] = Value
-                }, {
-                    [Key] = Value
-                }
-                local Options: {[string]: any} = {
-                    KeyValuePairs = Pairs
+                local Object: { [string]: string }, Pairs: { [string]: string } =
+                    {
+                        [Key] = Value,
+                    }, {
+                        [Key] = Value,
+                    }
+                local Options: { [string]: any } = {
+                    KeyValuePairs = Pairs,
                 }
 
                 CheckFound(Test, "table", Options, Object, "the list has the matching table")
                 CheckMissing(Test, "table", Options, Pairs, "the list has the KeyValuePairs table of the call")
                 FindOne(Test, "table", Options, Object)
-            end
+            end,
         },
         {
             Name = "finds a table from a table literal",
             Level = "Strict",
             Expect = "with ReturnOne the result is a table that a script made, not the hidden template that the compiler stores for the literal",
             Fix = "Skip each table in the constants of a Proto (l.p->k). LOP_DUPTABLE copies such a template for each run of the literal, so a script that changes the template changes all later tables",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Key: string, Owner: string = Values.RandomName(), Values.RandomName()
-                local Make: any = Compile.Need(Test, `return \{{Key} = 5}`)
-                local Copy: {[string]: any} = Make()
+                local Make = Compile.Need(Test, `return \{{Key} = 5}`)
+                local Copy: { [string]: any } = Make()
 
                 Copy[Owner] = true
 
-                local Options: {[string]: any} = {
-                    Keys = {Key}
+                local Options: { [string]: any } = {
+                    Keys = { Key },
                 }
                 local Templates: number = 0
 
@@ -493,58 +526,58 @@ return {
                     Test:Note(`the list also has {Templates} hidden table templates. Do not change them`)
                 end
 
-                local Result: any = Test:Type(Test.Target("table", Options, true), "table", "the result with ReturnOne")
+                local Result = Test:Type(Test.Target("table", Options, true), "table", "the result with ReturnOne")
 
                 Test:Equal(rawget(Result, Owner), true, "the mark of the script in the result with ReturnOne")
                 Test:Equal(Make()[Key], 5, "the value in a new table from the literal")
-            end
+            end,
         },
         {
             Name = "finds a function by its constants",
             Level = "Strict",
             Expect = "all listed constants must be in the function, in any order, and the function can have more",
             Fix = "Search each item in l.p->k[0 .. sizek-1]. Do not compare positions and do not require the same number of constants",
-            Run = function(Test: any)
-                local Pair: any, First: string, Second: string = LoadPair(Test)
-                local Options: {[string]: any} = IncludeOwn(Test, Pair, {
+            Run = function(Test: Test)
+                local Pair, First: string, Second: string = LoadPair(Test)
+                local Options: { [string]: any } = IncludeOwn(Test, Pair, {
                     Name = Environment.CheckName(Test, Pair),
-                    Constants = {First}
+                    Constants = { First },
                 })
 
                 CheckFound(Test, "function", Options, Pair, "the list has the function for one of its two constants")
                 CheckFound(
                     Test,
                     "function",
-                    Change(Options, "Constants", {Second, First}),
+                    Change(Options, "Constants", { Second, First }),
                     Pair,
                     "the list has the function for both constants in another order"
                 )
                 CheckMissing(
                     Test,
                     "function",
-                    Change(Options, "Constants", {First, Values.RandomName()}),
+                    Change(Options, "Constants", { First, Values.RandomName() }),
                     Pair,
                     "the list has the function for one correct and one wrong constant"
                 )
-            end
+            end,
         },
         {
             Name = "finds a function by its hash",
             Level = "Strict",
             Expect = "the hash from getfunctionhash finds the function, and a different hash does not",
             Fix = "Compute the hash of each Luau function with the same code as getfunctionhash, and compare the complete text",
-            Run = function(Test: any)
-                local GetHash: any = Test:Need("getfunctionhash")
-                local Pair: any = LoadPair(Test)
+            Run = function(Test: Test)
+                local GetHash = Test:Need("getfunctionhash")
+                local Pair = LoadPair(Test)
                 local Success: boolean, Hash: any = pcall(GetHash, Pair)
 
                 if not Success or type(Hash) ~= "string" then
                     Test:Skip("getfunctionhash gives no hash for a Luau function")
                 end
 
-                local Options: {[string]: any} = IncludeOwn(Test, Pair, {
+                local Options: { [string]: any } = IncludeOwn(Test, Pair, {
                     Name = Environment.CheckName(Test, Pair),
-                    Hash = Hash
+                    Hash = Hash,
                 })
 
                 CheckFound(Test, "function", Options, Pair, "the list has the function for its hash")
@@ -555,32 +588,32 @@ return {
                     Pair,
                     "the list has the function for a different hash"
                 )
-            end
+            end,
         },
         {
             Name = "rejects wrong arguments",
             Level = "Strict",
             Expect = "an unknown filter type and options that are not a table raise an error",
             Fix = "Compare the first argument with the two valid names and call luaL_checktype(L, 2, LUA_TTABLE) before the search. An empty result hides a typing mistake from the script author",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:Rejects("a call with an unknown filter type", Test.Target, Values.RandomName(), {})
                 Test:Rejects("a call with a number as the options", Test.Target, "table", 5)
-            end
+            end,
         },
         {
             Name = "extra options filter too",
             Level = "Strict",
             Expect = "if the executor has UpvalueCount, ConstantCount, ProtoCount, ParameterCount, IsVariadic, IsCClosure, StartLine, Source or Environment, the correct value finds the function",
-            Fix = "Compare with isC, nupvalues and env of the closure, and with sizek, sizep, numparams, is_vararg, linedefined and the short source of its Proto. debug.info(Function, \"sla\") gives the correct source, start line and parameters",
-            Run = function(Test: any)
+            Fix = 'Compare with isC, nupvalues and env of the closure, and with sizek, sizep, numparams, is_vararg, linedefined and the short source of its Proto. debug.info(Function, "sla") gives the correct source, start line and parameters',
+            Run = function(Test: Test)
                 local First: string, Second: string = Test:Random(), Test:Random()
                 local function Shape(_: number): (string, string, string)
                     return First, Second, "third"
                 end
 
-                local Options: {[string]: any} = IncludeOwn(Test, Shape, {
+                local Options: { [string]: any } = IncludeOwn(Test, Shape, {
                     Name = Environment.CheckName(Test, Shape),
-                    Upvalues = {First, Second}
+                    Upvalues = { First, Second },
                 })
 
                 local function Matches(Name: string, Value: any): (boolean, boolean)
@@ -590,7 +623,7 @@ return {
                 end
 
                 local Accepted: boolean, Ignored: boolean = Matches(Values.RandomName(), 1)
-                local Known: {string}, Missed: {string} = {}, {}
+                local Known: { string }, Missed: { string } = {}, {}
 
                 if Accepted and not Ignored then
                     Test:Skip(
@@ -598,17 +631,19 @@ return {
                     )
                 end
 
-                for Name: string, v: any in {
-                    UpvalueCount = {2, 200},
-                    ConstantCount = {1, 100000},
-                    ProtoCount = {0, 200},
-                    ParameterCount = {1, 200},
-                    IsVariadic = {false, true},
-                    IsCClosure = {false, true},
-                    StartLine = {debug.info(Shape, "l"), 999999},
-                    Source = {debug.info(Shape, "s"), Test:Random()},
-                    Environment = {getfenv(Shape), {}}
-                } do
+                for Name: string, v: any in
+                    {
+                        UpvalueCount = { 2, 200 },
+                        ConstantCount = { 1, 100000 },
+                        ProtoCount = { 0, 200 },
+                        ParameterCount = { 1, 200 },
+                        IsVariadic = { false, true },
+                        IsCClosure = { false, true },
+                        StartLine = { debug.info(Shape, "l"), 999999 },
+                        Source = { debug.info(Shape, "s"), Test:Random() },
+                        Environment = { getfenv(Shape), {} },
+                    }
+                do
                     local Success: boolean, Found: boolean = Matches(Name, v[2])
 
                     if not Success or Found then
@@ -636,7 +671,9 @@ return {
                     "",
                     "the options that did not find the function with the correct value"
                 )
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

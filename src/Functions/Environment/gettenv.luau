@@ -1,9 +1,12 @@
-local Values: {[string]: any} = Import("Core/Values")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
 
-local function MakeThread(Test: any): (thread, any)
+type Test = Types.TestOf<"gettenv">
+
+local function MakeThread(Test: Test): (thread, any)
     local Own: any = setmetatable({}, {
-        __index = getfenv(0)
+        __index = getfenv(0),
     })
 
     local Thread: thread = coroutine.create(function()
@@ -19,11 +22,11 @@ local function MakeThread(Test: any): (thread, any)
     return Thread, Own
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "gettenv",
     Category = "Environment",
     Tier = "Extended",
-    Aliases = {"getstateenv"},
+    Aliases = { "getstateenv" },
     Purpose = "Returns the global table of one thread",
     Signature = "gettenv(Thread: thread?): {[any]: any}?",
     Cases = {
@@ -32,35 +35,35 @@ return {
             Level = "Core",
             Expect = "gettenv(coroutine.running()) is the table that getfenv(0) gives",
             Fix = "Push the gt field of the thread. This is the same as lua_getfenv on a thread value",
-            Run = function(Test: any)
-                local Result: any = Test:Type(
-                    Test.Target(coroutine.running()),
-                    "table",
-                    "the globals of the current thread"
-                )
+            Run = function(Test: Test)
+                local Result = Test:Type(Test.Target(coroutine.running()), "table", "the globals of the current thread")
 
                 Test:Equal(Result, getfenv(0), "the table, compared with getfenv(0)")
-            end
+            end,
         },
         {
             Name = "gives the globals of another thread",
             Level = "Core",
             Expect = "a thread that changed its globals with setfenv(0, Table) gives that table, and the calling thread keeps its own",
             Fix = "Read gt from the thread in the first argument (lua_tothread(L, 1)->gt). If you use L->gt or getfenv of the caller, each thread gives the same table",
-            Run = function(Test: any)
-                local Thread: thread, Own: any = MakeThread(Test)
+            Run = function(Test: Test)
+                local Thread: thread, Own = MakeThread(Test)
 
-                Test:Equal(Test.Target(Thread), Own, "the globals of the other thread, compared with the table that it set")
+                Test:Equal(
+                    Test.Target(Thread),
+                    Own,
+                    "the globals of the other thread, compared with the table that it set"
+                )
                 Test:Differs(Test.Target(coroutine.running()), Own, "the globals of the current thread")
-            end
+            end,
         },
         {
             Name = "gives the globals of a game thread",
             Level = "Core",
             Expect = "for a running thread of a game script, the result is the table that getfenv(0) of a game function gives in this thread",
             Fix = "Do not replace the result with an executor table for threads that the executor did not make. Return gt of each thread of this Luau state",
-            Run = function(Test: any)
-                local Game: any, Result: any, Want: any = Witness.Game(Test), nil, nil
+            Run = function(Test: Test)
+                local Game, Result: any, Want: any = Witness.Game(Test), nil, nil
                 local Reader: thread = coroutine.create(function(Thread: thread)
                     Result = table.pack(pcall(Test.Target, Thread))
                 end)
@@ -72,56 +75,58 @@ return {
 
                 Test:True(Result ~= nil and Result[1], "gettenv returned without an error")
                 Test:Equal(Result[2], Want, "the globals of the game thread, compared with its getfenv(0)")
-            end
+            end,
         },
         {
             Name = "works on a thread that has not started",
             Level = "Core",
             Expect = "a new coroutine has the globals of the thread that made it",
             Fix = "Do not read the environment from the call stack, because a new thread has no call frame yet. lua_newthread already sets gt",
-            Run = function(Test: any)
-                local Thread: thread = coroutine.create(function()
-                end)
+            Run = function(Test: Test)
+                local Thread: thread = coroutine.create(function() end)
 
-                Test:Equal(Test.Target(Thread), getfenv(0), "the globals of the new thread, compared with those of its creator")
-            end
+                Test:Equal(
+                    Test.Target(Thread),
+                    getfenv(0),
+                    "the globals of the new thread, compared with those of its creator"
+                )
+            end,
         },
         {
             Name = "ignores the environment of the function",
             Level = "Strict",
             Expect = "setfenv on the function of a thread does not change the globals of the thread",
             Fix = "Return gt of the thread, not env of the closure that the thread runs. They are two different fields",
-            Run = function(Test: any)
-                local Action: any = setfenv(function()
-                end, {})
+            Run = function(Test: Test)
+                local Action: any = setfenv(function() end, {})
 
                 Test:Equal(
                     Test.Target(coroutine.create(Action)),
                     getfenv(0),
                     "the globals of the new thread, compared with those of its creator"
                 )
-            end
+            end,
         },
         {
             Name = "gives the live table",
             Level = "Strict",
             Expect = "a value that is written to the result is in the globals of the thread",
             Fix = "Push the table itself. A copy with the same content loses each write",
-            Run = function(Test: any)
-                local Thread: thread, Own: any = MakeThread(Test)
+            Run = function(Test: Test)
+                local Thread: thread, Own = MakeThread(Test)
                 local Key: string, Value: string = Values.RandomName(), Values.RandomName()
-                local Result: any = Test:Type(Test.Target(Thread), "table", "the globals of the other thread")
+                local Result = Test:Type(Test.Target(Thread), "table", "the globals of the other thread")
 
                 Result[Key] = Value
                 Test:Equal(rawget(Own, Key), Value, "the value in the globals of the thread")
-            end
+            end,
         },
         {
             Name = "uses the current thread without an argument",
             Level = "Strict",
             Expect = "a call without an argument gives the globals of the current thread. An error is also correct, because some executors need the argument",
             Fix = "If the first argument is missing, use L itself. If you want to require it, raise an argument error and do not return nil",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Success: boolean, Result: any = pcall(Test.Target)
 
                 if not Success then
@@ -130,15 +135,15 @@ return {
                 end
 
                 Test:Equal(Result, getfenv(0), "the result without an argument, compared with getfenv(0)")
-            end
+            end,
         },
         {
             Name = "gives no table from the Luau state of an Actor",
             Level = "Strict",
             Expect = "for a thread of an Actor the call returns nil or raises an error",
             Fix = "Compare Thread->global with L->global. If they differ, push nil. A table from another Luau state must not get into this one, because the two garbage collectors then damage each other",
-            Run = function(Test: any)
-                local GetThreads: any = Test:Need("getactorthreads")
+            Run = function(Test: Test)
+                local GetThreads = Test:Need("getactorthreads")
                 local Success: boolean, Threads: any = pcall(GetThreads)
 
                 if not Success or type(Threads) ~= "table" or type(Threads[1]) ~= "thread" then
@@ -146,7 +151,9 @@ return {
                 end
 
                 Test:GivesNone("a thread of an Actor", Test.Target, Threads[1])
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
