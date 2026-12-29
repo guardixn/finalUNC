@@ -3,6 +3,7 @@ local GuiService: GuiService = game:GetService("GuiService")
 local RunService: RunService = game:GetService("RunService")
 local TweenService: TweenService = game:GetService("TweenService")
 
+local Mark = require(script.Parent:WaitForChild("Mark"))
 local Paint = require(script.Parent:WaitForChild("Paint"))
 
 type Flake = {
@@ -23,6 +24,8 @@ export type Screen = {
 local BulbCount: number = 11
 local FlakeCount: number = 26
 local FadeTime: number = 0.6
+local MarkShare: number = 0.055
+local MarkGap: number = 0.05
 local Wood: Color3 = Color3.fromRGB(104, 64, 38)
 local Unlit: Color3 = Color3.fromRGB(74, 48, 34)
 local Cream: Color3 = Color3.fromRGB(255, 236, 206)
@@ -39,11 +42,14 @@ local Screen = {}
 local function AddWindow(Card: Frame): Frame
     local Glass: Frame = Paint.Box(Card, 0.5, 0.36, 0.94, 0.62, Color3.new(1, 1, 1), 2)
     Glass.ClipsDescendants = true
-    Paint.Shade(Glass, ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(14, 24, 58)),
-        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(52, 70, 128)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 128, 164))
-    }))
+    Paint.Shade(
+        Glass,
+        ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(14, 24, 58)),
+            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(52, 70, 128)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 128, 164))
+        })
+    )
 
     Paint.Dot(Glass, 0.76, 0.24, 0.17, Color3.fromRGB(240, 238, 220), 2)
     Paint.Round(Paint.Box(Glass, 0.2, 1.1, 0.9, 0.7, Color3.fromRGB(150, 172, 214), 2), 0.5)
@@ -53,7 +59,10 @@ local function AddWindow(Card: Frame): Frame
         Paint.Box(Glass, X, 0.78 - Height / 4, 0.012, Height, Color3.fromRGB(30, 46, 66), 3)
         for Row = 1, 3 do
             local Width: number = 0.02 + Row * 0.018
-            Paint.Round(Paint.Box(Glass, X, 0.78 - Height * (0.86 - Row * 0.2), Width, 0.07, Color3.fromRGB(34, 60, 74), 3), 0.5)
+            Paint.Round(
+                Paint.Box(Glass, X, 0.78 - Height * (0.86 - Row * 0.2), Width, 0.07, Color3.fromRGB(34, 60, 74), 3),
+                0.5
+            )
         end
     end
 
@@ -73,6 +82,16 @@ local function AddFrame(Glass: Frame): ()
     Border.Thickness = 9
     Border.LineJoinMode = Enum.LineJoinMode.Miter
     Border.Parent = Glass
+end
+
+local function AddMark(Curtain: Instance): ()
+    local Camera: Camera? = workspace.CurrentCamera
+    local Height: number = Camera and Camera.ViewportSize.Y or 720
+    local Gap: number = Height * MarkGap
+    local Logo: Frame =
+        Mark.New(Curtain, Height * MarkShare / Mark.Size.Y, Cream:Lerp(Wood, 0.45), Mark.Amber:Lerp(Wood, 0.3))
+    Logo.AnchorPoint = Vector2.new(1, 1)
+    Logo.Position = UDim2.new(1, -Gap, 1, -Gap)
 end
 
 local function AddBulbs(Card: Frame): {Frame}
@@ -132,6 +151,7 @@ function Screen.New(Parent: Instance): Screen
     local Glass: Frame = AddWindow(Card)
     AddFrame(Glass)
     Paint.Text(Card, 0.86, 0.12, Cream, Title, "finalUNC")
+    AddMark(Curtain)
 
     local Result: Screen = {
         Gui = Gui,
