@@ -1,4 +1,6 @@
+--!strict
 local Kit = require(script.Parent.Kit)
+local Rig = require(script.Parent.Rig)
 
 local View: number = 30
 local Slack: number = 0.165
@@ -36,7 +38,7 @@ local function Mound(Parent: Instance, Size: Vector3, Position: Vector3, Color: 
 end
 
 local function Prop(Parent: Instance, Store: Instance, Name: string, CF: CFrame, Scale: number): Model
-    local Object: Model = Store:FindFirstChild(Name):Clone()
+    local Object: Model = (Store:FindFirstChild(Name) :: Model):Clone()
     Object:ScaleTo(Scale)
     Object:PivotTo(CF)
     Object.Parent = Parent
@@ -51,7 +53,7 @@ function Scenery.View(
     Light: Color3,
     Direction: Vector3
 ): (ViewportFrame, WorldModel, Camera)
-    local Window: ViewportFrame = Kit.Make("ViewportFrame", Parent, {
+    local Window: ViewportFrame = Kit.Make(Instance.new("ViewportFrame"), Parent, {
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
         Ambient = Ambient,
@@ -59,10 +61,10 @@ function Scenery.View(
         LightDirection = Direction,
         ZIndex = Layer
     })
-    local Camera: Camera = Kit.Make("Camera", Window, {FieldOfView = View})
+    local Camera: Camera = Kit.Make(Instance.new("Camera"), Window, {FieldOfView = View})
     Window.CurrentCamera = Camera
 
-    return Window, Kit.Make("WorldModel", Window, {}), Camera
+    return Window, Kit.Make(Instance.new("WorldModel"), Window, {}), Camera
 end
 
 function Scenery.Aim(Camera: Camera, Target: Vector3, Height: number, Side: number, Rise: number, Covered: number): ()
@@ -73,12 +75,12 @@ function Scenery.Aim(Camera: Camera, Target: Vector3, Height: number, Side: numb
 end
 
 function Scenery.Sky(Parent: Instance, Layer: number): Frame
-    local Sky: Frame = Kit.Make("Frame", Parent, {
+    local Sky: Frame = Kit.Make(Instance.new("Frame"), Parent, {
         Size = UDim2.fromScale(1, 1),
         BackgroundColor3 = Kit.Colors.White,
         ZIndex = Layer
     })
-    Kit.Make("UIGradient", Sky, {
+    Kit.Make(Instance.new("UIGradient"), Sky, {
         Rotation = 90,
         Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 24, 66)),
@@ -89,30 +91,16 @@ function Scenery.Sky(Parent: Instance, Layer: number): Frame
         })
     })
 
-    local Random: Random = Random.new(5)
+    local Dice: Random = Random.new(5)
     for _ = 1, 26 do
-        local Star: ImageLabel = Kit.Disc(Sky, Random:NextNumber(2, 5), Kit.Colors.White, Random:NextNumber(0.1, 0.6))
-        Star.Position = UDim2.fromScale(Random:NextNumber(), Random:NextNumber(0, 0.34))
+        local Star: ImageLabel = Kit.Disc(Sky, Dice:NextNumber(2, 5), Kit.Colors.White, Dice:NextNumber(0.1, 0.6))
+        Star.Position = UDim2.fromScale(Dice:NextNumber(), Dice:NextNumber(0, 0.34))
     end
 
     return Sky
 end
 
-function Scenery.Village(World: Instance, Camera: Camera, Store: Instance, Seed: number, Close: number): ()
-    local Random: Random = Random.new(Seed)
-    Camera.CFrame = CFrame.lookAt(Vector3.new(0, 7, -40), Vector3.new(0, 8.5, 20))
-
-    for Index = 0, 2 do
-        Prop(
-            World,
-            Store,
-            "Mountain",
-            CFrame.new(Index * 52 - 52, 9 + Random:NextNumber(0, 5), 120 + Index % 2 * 14)
-                * CFrame.Angles(0, Random:NextNumber(-0.3, 0.3), 0),
-            Random:NextNumber(5, 6.2)
-        )
-    end
-
+local function AddHills(World: Instance): ()
     for Index = 0, 4 do
         Mound(
             World,
@@ -128,29 +116,33 @@ function Scenery.Village(World: Instance, Camera: Camera, Store: Instance, Seed:
         )
         Mound(World, Vector3.new(60, 7, 30), Vector3.new(Index * 32 - 64, -4 - Index % 2, 6), Snow)
     end
+end
 
+local function AddTrees(World: Instance, Store: Instance, Dice: Random): ()
     for Index = 1, 26 do
-        local Depth: number = Random:NextNumber(26, 72)
-        local X: number = Random:NextNumber(-1, 1) * (18 + Depth * 0.7)
-        local Kind: string = `Pine{Index % 3 + 1}`
-        local Size: number = Random:NextNumber(1.7, 2.7)
-        Prop(
-            World,
-            Store,
-            Kind,
-            CFrame.new(X, Size * 2 + Depth * 0.02 - 0.6, Depth) * CFrame.Angles(0, Random:NextNumber(0, 6), 0),
-            Size
-        )
+        local Depth: number = Dice:NextNumber(26, 72)
+        local X: number = Dice:NextNumber(-1, 1) * (18 + Depth * 0.7)
+        local Size: number = Dice:NextNumber(1.7, 2.7)
+        local Place: CFrame = CFrame.new(X, Size * 2 + Depth * 0.02 - 0.6, Depth)
+        Prop(World, Store, `Pine{Index % 3 + 1}`, Place * CFrame.Angles(0, Dice:NextNumber(0, 6), 0), Size)
+    end
+end
+
+function Scenery.Village(World: Instance, Camera: Camera, Store: Instance, Seed: number, Close: number): ()
+    local Dice: Random = Random.new(Seed)
+    Camera.CFrame = CFrame.lookAt(Vector3.new(0, 7, -40), Vector3.new(0, 8.5, 20))
+
+    for Index = 0, 2 do
+        local Place: CFrame = CFrame.new(Index * 52 - 52, 9 + Dice:NextNumber(0, 5), 120 + Index % 2 * 14)
+        local Turn: CFrame = CFrame.Angles(0, Dice:NextNumber(-0.3, 0.3), 0)
+        Prop(World, Store, "Mountain", Place * Turn, Dice:NextNumber(5, 6.2))
     end
 
-    for Index, X: number in {-17, -7.5, 6.5, 16} do
-        Prop(
-            World,
-            Store,
-            "House",
-            CFrame.new(X, 2.3, 22 + Index % 2 * 8) * CFrame.Angles(0, Random:NextNumber(-0.5, 0.5), 0),
-            1.35
-        )
+    AddHills(World)
+    AddTrees(World, Store, Dice)
+    for Index: number, X: number in {-17, -7.5, 6.5, 16} do
+        local Turn: CFrame = CFrame.Angles(0, Dice:NextNumber(-0.5, 0.5), 0)
+        Prop(World, Store, "House", CFrame.new(X, 2.3, 22 + Index % 2 * 8) * Turn, 1.35)
     end
 
     for Index = 1, Close do
@@ -189,8 +181,12 @@ function Scenery.Studio(World: Instance, Store: Instance): ()
     end
 end
 
-function Scenery.Podium(World: Instance, Store: Instance, Tint: Color3): {Part}
-    local Base: Part = Disc(World, 0.5, 6.6, Vector3.new(0, -2.62, 0), Tint)
+function Scenery.Podium(World: Instance, Store: Instance, Tint: Color3): Part
+    local Stand: Model = Instance.new("Model")
+    local Base: Part = Disc(Stand, 0.5, 6.6, Vector3.new(0, -2.62, 0), Tint)
+    Rig.Add(Stand)
+    Stand.Parent = World
+
     Disc(World, 0.34, 6, Vector3.new(0, -2.2, 0), Snow)
     for Index = 1, 7 do
         local Angle: number = Index * 0.9
@@ -200,71 +196,10 @@ function Scenery.Podium(World: Instance, Store: Instance, Tint: Color3): {Part}
     Prop(World, Store, "Pine1", CFrame.new(2.5, -0.9, 1.5), 0.62)
     Prop(World, Store, "Pine2", CFrame.new(-2.6, -1.15, 1.2), 0.5)
 
-    return {Base}
-end
-
-function Scenery.Clouds(World: Instance): (Time: number) -> ()
-    local Random: Random = Random.new(11)
-    local Clouds: {{Puffs: {Part}, Offsets: {Vector3}, Flakes: {Part}, Phase: number, Depth: number, Height: number}} =
-        {}
-    for Index = 1, 4 do
-        local Cloud = {
-            Puffs = {},
-            Offsets = {},
-            Flakes = {},
-            Phase = Index / 4 + 0.09,
-            Depth = Index % 2 * 3.4 - 1.4,
-            Height = 4.6 + Index % 3 * 0.5
-        }
-        for Puff = 1, 5 do
-            local Size: number = Random:NextNumber(0.8, 1.3) - math.abs(Puff - 3) * 0.16
-            local Ball: Part =
-                Block(World, Vector3.new(Size * 1.3, Size * 0.85, Size), CFrame.identity, Color3.fromRGB(244, 247, 255))
-            local Shape: SpecialMesh = Instance.new("SpecialMesh")
-            Shape.MeshType = Enum.MeshType.Sphere
-            Shape.Parent = Ball
-            table.insert(Cloud.Puffs, Ball)
-            table.insert(
-                Cloud.Offsets,
-                Vector3.new((Puff - 3) * 0.55, Random:NextNumber(-0.1, 0.22), Random:NextNumber(-0.25, 0.25))
-            )
-        end
-
-        for _ = 1, 6 do
-            table.insert(
-                Cloud.Flakes,
-                Block(World, Vector3.one * 0.09, CFrame.identity, Kit.Colors.White, Enum.Material.Neon)
-            )
-        end
-
-        table.insert(Clouds, Cloud)
-    end
-
-    return function(Time: number)
-        for _, v in Clouds do
-            local Center: Vector3 = Vector3.new(7.5 - (v.Phase + Time * 0.012) % 1 * 15, v.Height, v.Depth)
-            local Size: number = math.clamp((7.5 - math.abs(Center.X)) / 1.2, 0.02, 1)
-            for Index, Puff: Part in v.Puffs do
-                Puff.CFrame = CFrame.new(Center + v.Offsets[Index] * Size)
-                Puff.Transparency = Size > 0.3 and 0 or 1
-            end
-
-            for Index, Flake: Part in v.Flakes do
-                local Fall: number = (Time * 0.4 + Index / 6) % 1
-                Flake.CFrame = CFrame.new(
-                    Center
-                        + Vector3.new(
-                            (Index - 3.5) * 0.36 + math.sin(Time + Index) * 0.1,
-                            -0.4 - Fall * 2,
-                            math.sin(Index * 2.1) * 0.3
-                        )
-                )
-                Flake.Transparency = Size > 0.3 and Fall * 0.7 or 1
-            end
-        end
-    end
+    return Base
 end
 
 Scenery.Prop = Prop
+Scenery.Block = Block
 
 return Scenery
