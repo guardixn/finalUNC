@@ -4,12 +4,15 @@ local Threads = require("@finalUNC/Support/Threads")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
-local function NeedRights(Test: Types.Test): any
+type Rights = Compatibility.Rights
+type Seen = { [string]: Rights }
+
+local function NeedRights(Test: Types.Test): Rights
     if not Compatibility.Rights().IsRoblox then
         pcall(Test:Has("setthreadidentity"), 8)
     end
 
-    local Rights = Compatibility.Rights()
+    local Rights: Rights = Compatibility.Rights()
 
     if not Rights.Identity and not Rights.IsRoblox then
         Test:Skip(
@@ -20,13 +23,13 @@ local function NeedRights(Test: Types.Test): any
     return Rights
 end
 
-local function KeepsRights(Rights: any, Result: any): boolean
+local function KeepsRights(Rights: Rights, Result: Rights): boolean
     return Result.Identity == Rights.Identity and (Result.IsRoblox or not Rights.IsRoblox)
 end
 
-local function NeedStart(Test: Types.Test, Rights: any, Seen: { [string]: any }): ()
-    Test:Until(function()
-        return Seen.Start
+local function NeedStart(Test: Types.Test, Rights: Rights, Seen: Seen): ()
+    Test:Until(function(): boolean
+        return Seen.Start ~= nil
     end)
 
     if not Seen.Start or not KeepsRights(Rights, Seen.Start) then
@@ -36,8 +39,8 @@ local function NeedStart(Test: Types.Test, Rights: any, Seen: { [string]: any })
     end
 end
 
-local function Compare(Test: Types.Test, Rights: any, Seen: { [string]: any }, Ways: { string }): ()
-    Test:Until(function()
+local function Compare(Test: Types.Test, Rights: Rights, Seen: Seen, Ways: { string }): ()
+    Test:Until(function(): boolean
         for _, v: string in Ways do
             if not Seen[v] then
                 return false
@@ -50,7 +53,7 @@ local function Compare(Test: Types.Test, Rights: any, Seen: { [string]: any }, W
     local Lost: { string } = {}
 
     for _, v: string in Ways do
-        local Result: any = Seen[v]
+        local Result: Rights = Seen[v]
 
         if not Result then
             Test:Fail(`the function for {v}`, "a function that ran", "a function that never ran")
@@ -71,11 +74,15 @@ end
 local function FindWait(Test: Types.Test): () -> ...any
     local Read, Request = Test:Find("readfileasync"), Test:Find("request")
 
-    if not Read and not Request then
-        Test:Skip("this executor has no function that waits, such as readfileasync or request")
-    end
+    if Read then
+        local Path: string = Test:Path(".txt")
 
-    if not Read then
+        Test:Runs("writefile, which this check needs", Test:Need("writefile"), Path, Path)
+
+        return function(): ...any
+            return Read(Path)
+        end
+    elseif Request then
         return function(): ...any
             return Request({
                 Url = `{EchoServers.Hosts[1]}/get`,
@@ -84,13 +91,7 @@ local function FindWait(Test: Types.Test): () -> ...any
         end
     end
 
-    local Path: string = Test:Path(".txt")
-
-    Test:Runs("writefile, which this check needs", Test:Need("writefile"), Path, Path)
-
-    return function(): ...any
-        return Read(Path)
-    end
+    return Test:Skip("this executor has no function that waits, such as readfileasync or request")
 end
 
 local Definition: Types.Definition = {
@@ -107,7 +108,7 @@ local Definition: Types.Definition = {
             Expect = "the identity and the access to Roblox methods are the same in task.spawn, task.defer, task.delay and coroutine.wrap",
             Fix = "Copy the identity and the capabilities from the parent thread in the userthread callback of Luau. A new lua_State without them gets the rights of a game script",
             Run = function(Test: Types.Test)
-                local Rights, Seen: { [string]: any } = NeedRights(Test), {}
+                local Rights: Rights, Seen: Seen = NeedRights(Test), {}
 
                 local function Save(Name: string): ()
                     Seen[Name] = Compatibility.Rights()
@@ -126,14 +127,11 @@ local Definition: Types.Definition = {
             Expect = "the identity and the access to Roblox methods are the same in Connect, Once, after Wait and in a function that Roblox calls on each frame",
             Fix = "Roblox starts each event function in a new thread from the thread that connected it. Set the identity and the capabilities on your script thread before it runs its first line, not after it",
             Run = function(Test: Types.Test)
-                local Rights, Seen: { [string]: any } = NeedRights(Test), {}
+                local Rights: Rights, Seen: Seen = NeedRights(Test), {}
                 local Event = Test:Make("BindableEvent")
-                local Heartbeat: RBXScriptConnection = game:GetService("RunService").Heartbeat:Connect(function()
-                    Seen.Heartbeat = Seen.Heartbeat or Compatibility.Rights()
-                end)
 
-                Test:Defer(function()
-                    Heartbeat:Disconnect()
+                Test:Connect(game:GetService("RunService").Heartbeat, function(): ()
+                    Seen.Heartbeat = Seen.Heartbeat or Compatibility.Rights()
                 end)
                 Event.Event:Connect(function()
                     Seen.Connect = Compatibility.Rights()
@@ -155,7 +153,7 @@ local Definition: Types.Definition = {
             Expect = "the identity and the access to Roblox methods are still the same after task.wait in an event function",
             Fix = "Keep the identity in the data of the thread and set the capabilities each time the thread continues. A global value belongs to the thread that ran last",
             Run = function(Test: Types.Test)
-                local Rights, Seen: { [string]: any } = NeedRights(Test), {}
+                local Rights: Rights, Seen: Seen = NeedRights(Test), {}
                 local Event = Test:Make("BindableEvent")
 
                 Event.Event:Connect(function()
@@ -174,7 +172,7 @@ local Definition: Types.Definition = {
             Expect = "OnInvoke and a connected function have the rights of the script that made them, also if the caller has only identity 2",
             Fix = "Take the rights from the thread that set the callback, not from the thread that calls Invoke or Fire. Remote spies call their own BindableFunction from the thread of the game and need this",
             Run = function(Test: Types.Test)
-                local Rights, Seen: { [string]: any } = NeedRights(Test), {}
+                local Rights: Rights, Seen: Seen = NeedRights(Test), {}
                 local Event, Callback = Test:Make("BindableEvent"), Test:Make("BindableFunction")
 
                 Event.Event:Connect(function()

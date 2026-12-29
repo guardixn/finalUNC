@@ -86,8 +86,8 @@ local Key = ...
 return shared[Key], _G[Key]
 ]]
 
-local function WorksDirectly(Test: Types.Test, What: string, Action: () -> any): ()
-    local Success: boolean, Result: any = pcall(Action)
+local function WorksDirectly(Test: Types.Test, What: string, Action: () -> boolean): ()
+    local Success: boolean, Result: unknown = pcall(Action)
 
     if not Success or not Result then
         Test:Skip(`{What} does not work in a plain call either, and its own entry reports that`)
@@ -152,13 +152,14 @@ local Definition: Types.Definition = {
             Expect = "the usual code for a window runs in a loaded library, and the ScreenGui with its Frame has a parent after it",
             Fix = "Run each loaded chunk with the identity of the script that loads it. The window code reads CoreGui or gethui, and both need the rights of the executor",
             Run = function(Test: Types.Test)
-                local GetHui, Holder: any = Test:Has("gethui"), nil
-
                 WorksDirectly(Test, "the container for hidden windows", function(): boolean
-                    local Window = Test:Make("ScreenGui")
+                    local Window, GetHui: (() -> Instance)? = Test:Make("ScreenGui"), Test:Has("gethui")
 
-                    Holder = GetHui and GetHui() or game:GetService("CoreGui")
-                    Window.Parent = Holder
+                    if GetHui then
+                        Window.Parent = GetHui()
+                    else
+                        Window.Parent = game:GetService("CoreGui")
+                    end
 
                     return Values.TypeOf(Window.Parent) == "Instance"
                 end)
@@ -189,7 +190,7 @@ local Definition: Types.Definition = {
 
                 local Folder: string = Test:Path()
                 local File: string = `{Folder}/{Folder}-settings.json`
-                local Settings: any = {
+                local Settings: { [string]: unknown } = {
                     Theme = Test:Random(),
                     Speed = 16.5,
                     Enabled = false,

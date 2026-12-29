@@ -1,3 +1,4 @@
+local Env = require("@finalUNC/Core/Env")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
@@ -43,15 +44,15 @@ local Definition: Types.Definition = {
                 local Game, Lost: { string } = Witness.Game(Test), {}
 
                 for _, Name: string in Libraries do
-                    local Own: any = getfenv()[Name]
+                    local Own: unknown = getfenv()[Name]
 
-                    for Key: any, Value: any in next, Game[Name] or {} do
+                    for Key: string, Value: unknown in next, Game[Name] or {} do
                         if type(Value) ~= "function" or Name == "debug" and table.find(DebugNames, Key) then
                             continue
                         end
 
-                        if type(Own) ~= "table" or type(Own[Key]) ~= "function" then
-                            table.insert(Lost, `{Name}.{tostring(Key)}`)
+                        if type(Env.Read(Own, Key)) ~= "function" then
+                            table.insert(Lost, `{Name}.{Key}`)
                         end
                     end
                 end

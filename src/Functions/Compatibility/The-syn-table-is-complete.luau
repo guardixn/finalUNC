@@ -1,4 +1,5 @@
 local Compatibility = require("@finalUNC/Support/Compatibility")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 
 local Functions: { { string } } = {
@@ -18,7 +19,7 @@ local Libraries: { { string } } = {
     { "syn.websocket.connect", "WebSocket.connect" },
 }
 
-local function NeedTable(Test: Types.Test): any
+local function NeedTable(Test: Types.Test): ExecutorTypes.Table
     if type(Test:Has("syn")) ~= "table" then
         Test:Skip("this executor has no syn table. That is correct too, because scripts then use the normal names")
     end
@@ -44,7 +45,7 @@ local function FindMissing(Test: Types.Test, Rows: { { string } }): string
     return table.concat(Missing, ", ")
 end
 
-local function NeedProtect(Test: Types.Test): any
+local function NeedProtect(Test: Types.Test): ExecutorTypes.Function
     NeedTable(Test)
 
     local Protect = Test:Has("syn.protect_gui")
@@ -174,7 +175,7 @@ local Definition: Types.Definition = {
                     Test:Skip("this executor has no syn.crypto")
                 end
 
-                for Key: any, Value: any in next, Test:Type(Table.crypt, "table", "syn.crypt") do
+                for Key: unknown, Value: unknown in next, Test:Type(Table.crypt, "table", "syn.crypt") do
                     Test:Equal(Table.crypto[Key], Value, `syn.crypto.{tostring(Key)}`)
                 end
             end,
@@ -187,7 +188,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Types.Test)
                 NeedTable(Test)
 
-                local _, Version: any = Test:Runs("identifyexecutor", Test:Need("identifyexecutor"))
+                local _, Version: unknown = Test:Runs("identifyexecutor", Test:Need("identifyexecutor"))
 
                 if type(Version) ~= "string" or not string.find(string.lower(Version), "^v3") then
                     Test:Skip("the version of this executor does not start with v3")
