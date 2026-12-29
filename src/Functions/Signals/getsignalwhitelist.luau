@@ -1,19 +1,22 @@
-local Signals: {[string]: any} = Import("Support/Signals")
+local Signals = require("@finalUNC/Support/Signals")
+local Types = require("@finalUNC/Types")
 
-local Known: {string} = {
+type Test = Types.TestOf<"getsignalwhitelist">
+
+local Known: { string } = {
     "Kill",
     "MouseWheelForward",
     "MouseActionReplicated",
     "TriggeredActionReplicated",
     "MouseButton1Click",
-    "OnServerEvent"
+    "OnServerEvent",
 }
 
-return {
+local Definition: Types.Definition = {
     Name = "getsignalwhitelist",
     Category = "Signals",
     Tier = "Extended",
-    Aliases = {"get_signal_whitelist"},
+    Aliases = { "get_signal_whitelist" },
     Lane = "Testbed",
     Purpose = "Returns the list of events that the client can send to the server",
     Signature = "getsignalwhitelist(): {{Parent: string, Event: string}}",
@@ -23,40 +26,40 @@ return {
             Level = "Core",
             Expect = "an array with at least one entry",
             Fix = "Collect all event descriptors that allow client to server replication, and add them at the indexes 1, 2, 3. Do not use class names as keys",
-            Run = function(Test: any)
-                local List: any = Test:Type(Test.Target(), "table", "the return value")
+            Run = function(Test: Test)
+                local List = Test:Type(Test.Target(), "table", "the return value")
 
                 Test:True(#List > 0, "the list has at least one entry")
                 Signals.NeedReplication(Test)
-            end
+            end,
         },
         {
             Name = "each entry has Parent and Event",
             Level = "Core",
             Expect = "Parent and Event are strings with text in each entry",
             Fix = "Make a table with two fields for each event: Parent is the class that owns the event, and Event is its name. One text such as Player.Kill is wrong",
-            Run = function(Test: any)
-                local List: any = Test:Type(Test.Target(), "table", "the return value")
+            Run = function(Test: Test)
+                local List = Test:Type(Test.Target(), "table", "the return value")
 
                 Test:True(#List > 0, "the list has at least one entry")
 
                 for Index: number, v: any in List do
-                    for _, Key: string in {"Parent", "Event"} do
+                    for _, Key: string in { "Parent", "Event" } do
                         Test:Type(v[Key], "string", `{Key} of entry {Index}`)
                         Test:Differs(v[Key], "", `{Key} of entry {Index}`)
                     end
                 end
 
                 Signals.NeedReplication(Test)
-            end
+            end,
         },
         {
             Name = "has only events that can go to the server",
             Level = "Core",
             Expect = "at least one of Kill, MouseWheelForward, MouseActionReplicated, TriggeredActionReplicated, MouseButton1Click and OnServerEvent is in the list. ChildAdded and Heartbeat are not",
             Fix = "Read the replication flag of the event descriptors. Check the bit that you test, because a wrong bit gives a list of other events",
-            Run = function(Test: any)
-                local Found: boolean, Events: {string} = false, {}
+            Run = function(Test: Test)
+                local Found: boolean, Events: { string } = false, {}
 
                 for _, v: any in Test.Target() do
                     Found = Found or table.find(Known, v.Event) ~= nil
@@ -67,15 +70,15 @@ return {
                 Test:Lacks(Events, "ChildAdded", "the Event fields")
                 Test:Lacks(Events, "Heartbeat", "the Event fields")
                 Signals.NeedReplication(Test)
-            end
+            end,
         },
         {
             Name = "agrees with cansignalreplicate",
             Level = "Strict",
             Expect = "if GuiObject.MouseWheelForward is in the list, cansignalreplicate gives true for it",
             Fix = "Use the same data in both functions",
-            Run = function(Test: any)
-                local CanReplicate: any = Test:Need("cansignalreplicate")
+            Run = function(Test: Test)
+                local CanReplicate = Test:Need("cansignalreplicate")
 
                 for _, v: any in Test.Target() do
                     if v.Event ~= "MouseWheelForward" then
@@ -87,7 +90,9 @@ return {
                 end
 
                 Test:Skip("the list of this executor does not have MouseWheelForward")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

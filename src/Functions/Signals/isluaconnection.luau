@@ -1,10 +1,13 @@
-local Signals: {[string]: any} = Import("Support/Signals")
+local Signals = require("@finalUNC/Support/Signals")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"isluaconnection">
+
+local Definition: Types.Definition = {
     Name = "isluaconnection",
     Category = "Signals",
     Tier = "Extended",
-    Aliases = {"is_lua_connection"},
+    Aliases = { "is_lua_connection" },
     Purpose = "Tells you if Luau code made a connection",
     Signature = "isluaconnection(Connection: Connection): boolean",
     Cases = {
@@ -13,32 +16,32 @@ return {
             Level = "Core",
             Expect = "a connection that this script made gives exactly true",
             Fix = "Compare the C++ type of the slot with the type that calls Luau functions, and push a boolean",
-            Run = function(Test: any)
-                local Link: any = Signals.Link(Test)
-                local Result: any = Signals.Call(Test, "isluaconnection on a script connection", Test.Target, Link)
+            Run = function(Test: Test)
+                local Link = Signals.Link(Test)
+                local Result = Signals.Call(Test, "isluaconnection on a script connection", Test.Target, Link)
 
                 Test:True(Result, "the result for a script connection")
                 Signals.NeedConnections(Test)
-            end
+            end,
         },
         {
             Name = "is true for a connected C function",
             Level = "Strict",
             Expect = "Connect(print) gives exactly true, because a script called Connect",
             Fix = "Look at the slot, not at the closure. print is a C function, but its slot is a Luau slot",
-            Run = function(Test: any)
-                local Link: any = Signals.Link(Test, print)
-                local Result: any = Signals.Call(Test, "isluaconnection on Connect(print)", Test.Target, Link)
+            Run = function(Test: Test)
+                local Link = Signals.Link(Test, print)
+                local Result = Signals.Call(Test, "isluaconnection on Connect(print)", Test.Target, Link)
 
                 Test:True(Result, "the result for Connect(print)")
-            end
+            end,
         },
         {
             Name = "is false for an engine connection",
             Level = "Core",
             Expect = "a connection that C++ code made gives exactly false",
             Fix = "Return false for all other slot types. Do not return true for each valid Connection object",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 for _, v: any in Signals.Engine(Test, Signals.NeedEntry(Test)) do
                     if v.LuaConnection == false then
                         Test:False(Test.Target(v), "the result for an engine connection")
@@ -47,7 +50,9 @@ return {
                 end
 
                 Test:Skip("the engine signals of this game have no C++ connection now")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

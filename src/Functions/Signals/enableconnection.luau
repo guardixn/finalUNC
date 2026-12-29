@@ -1,7 +1,10 @@
-local Signals: {[string]: any} = Import("Support/Signals")
-local Values: {[string]: any} = Import("Core/Values")
+local Signals = require("@finalUNC/Support/Signals")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-return {
+type Test = Types.TestOf<"enableconnection">
+
+local Definition: Types.Definition = {
     Name = "enableconnection",
     Category = "Signals",
     Tier = "Extended",
@@ -13,8 +16,8 @@ return {
             Level = "Core",
             Expect = "a disabled connection gets the next real event one time, with the event value",
             Fix = "Write the original call back to the slot that disableconnection changed. Do not connect the function a second time",
-            Run = function(Test: any)
-                local Link: any = Signals.Link(Test)
+            Run = function(Test: Test)
+                local Link = Signals.Link(Test)
 
                 Signals.Disable(Test, Link)
                 Signals.Call(Test, "enableconnection", Test.Target, Link)
@@ -26,15 +29,15 @@ return {
 
                 Test:Equal(Link.Record.Count, 1, "the number of calls for one event after enableconnection")
                 Test:Equal(Link.Record.Values[1], Value, "the value that the function got")
-            end
+            end,
         },
         {
             Name = "undoes two disable calls",
             Level = "Strict",
             Expect = "one enableconnection call is enough after two disable calls",
             Fix = "The state is a flag, not a counter. The second disable call must not save the replaced call as the original",
-            Run = function(Test: any)
-                local Link: any = Signals.Link(Test)
+            Run = function(Test: Test)
+                local Link = Signals.Link(Test)
 
                 Signals.Disable(Test, Link)
                 Signals.Disable(Test, Link)
@@ -42,21 +45,23 @@ return {
                 Link.Object.Value += 1
                 Signals.Settle(Test)
                 Test:Equal(Link.Record.Count, 1, "the number of calls for one event")
-            end
+            end,
         },
         {
             Name = "changes nothing for an enabled connection",
             Level = "Strict",
             Expect = "a connection that was never disabled still runs one time for each event",
             Fix = "Do nothing when the slot has no saved call. Without this check, you write a null pointer or add a second call",
-            Run = function(Test: any)
-                local Link: any = Signals.Link(Test)
+            Run = function(Test: Test)
+                local Link = Signals.Link(Test)
 
                 Signals.Call(Test, "enableconnection on an enabled connection", Test.Target, Link)
                 Link.Object.Value = 1
                 Signals.Settle(Test)
                 Test:Equal(Link.Record.Count, 1, "the number of calls for one event")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
