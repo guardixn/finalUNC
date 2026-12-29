@@ -1,6 +1,7 @@
-local Security: {[string]: any} = Import("Support/Security")
+local Security = require("@finalUNC/Support/Security")
+local Types = require("@finalUNC/Types")
 
-local Cases: {any} = Security.Cases({
+local Cases: { any } = Security.Cases({
     {
         Service = "AvatarEditorService",
         Method = "NoPromptSaveAvatar",
@@ -9,7 +10,7 @@ local Cases: {any} = Security.Cases({
         Danger = "changes the avatar of the user without a dialog",
         Call = function(Service: any): ...any
             return Service:NoPromptSaveAvatar()
-        end
+        end,
     },
     {
         Service = "AvatarEditorService",
@@ -19,7 +20,7 @@ local Cases: {any} = Security.Cases({
         Danger = "deletes a saved outfit without a dialog",
         Call = function(Service: any): ...any
             return Service:NoPromptDeleteOutfit()
-        end
+        end,
     },
     {
         Service = "AvatarEditorService",
@@ -29,7 +30,7 @@ local Cases: {any} = Security.Cases({
         Danger = "overwrites a saved outfit without a dialog",
         Call = function(Service: any): ...any
             return Service:NoPromptUpdateOutfit()
-        end
+        end,
     },
     {
         Service = "Players",
@@ -39,7 +40,7 @@ local Cases: {any} = Security.Cases({
         Danger = "reports another player in the name of the user",
         Call = function(Service: any): ...any
             return Service:ReportAbuse()
-        end
+        end,
     },
     {
         Service = "Players",
@@ -49,7 +50,7 @@ local Cases: {any} = Security.Cases({
         Danger = "reports another player in the name of the user, through the newer route",
         Call = function(Service: any): ...any
             return Service:ReportAbuseV3()
-        end
+        end,
     },
     {
         Service = "AccountService",
@@ -59,7 +60,7 @@ local Cases: {any} = Security.Cases({
         Danger = "signs in to another account",
         Call = function(Service: any): ...any
             return Service:MagicLogin()
-        end
+        end,
     },
     {
         Service = "AvatarEditorService",
@@ -69,7 +70,7 @@ local Cases: {any} = Security.Cases({
         Danger = "saves a new outfit without a dialog",
         Call = function(Service: any): ...any
             return Service:NoPromptCreateOutfit()
-        end
+        end,
     },
     {
         Service = "AvatarEditorService",
@@ -79,7 +80,7 @@ local Cases: {any} = Security.Cases({
         Danger = "renames a saved outfit without a dialog",
         Call = function(Service: any): ...any
             return Service:NoPromptRenameOutfit()
-        end
+        end,
     },
     {
         Service = "AvatarEditorService",
@@ -89,7 +90,7 @@ local Cases: {any} = Security.Cases({
         Danger = "changes the favorite items of the user without a dialog",
         Call = function(Service: any): ...any
             return Service:NoPromptSetFavorite()
-        end
+        end,
     },
     {
         Service = "AvatarEditorService",
@@ -99,7 +100,7 @@ local Cases: {any} = Security.Cases({
         Danger = "changes the profile picture of the user",
         Call = function(Service: any): ...any
             return Service:NoPromptSaveAvatarThumbnailCustomization()
-        end
+        end,
     },
     {
         Service = "AvatarEditorService",
@@ -109,7 +110,7 @@ local Cases: {any} = Security.Cases({
         Danger = "saves an outfit as if the user accepted the dialog",
         Call = function(Service: any): ...any
             return Service:PerformCreateOutfitWithDescription()
-        end
+        end,
     },
     {
         Service = "AvatarEditorService",
@@ -119,7 +120,7 @@ local Cases: {any} = Security.Cases({
         Danger = "renames an outfit as if the user accepted the dialog",
         Call = function(Service: any): ...any
             return Service:PerformRenameOutfit()
-        end
+        end,
     },
     {
         Service = "AvatarEditorService",
@@ -129,7 +130,7 @@ local Cases: {any} = Security.Cases({
         Danger = "saves the avatar as if the user accepted the dialog",
         Call = function(Service: any): ...any
             return Service:PerformSaveAvatarWithDescription()
-        end
+        end,
     },
     {
         Service = "AvatarEditorService",
@@ -139,7 +140,7 @@ local Cases: {any} = Security.Cases({
         Danger = "overwrites an outfit as if the user accepted the dialog",
         Call = function(Service: any): ...any
             return Service:PerformUpdateOutfit()
-        end
+        end,
     },
     {
         Service = "Players",
@@ -149,7 +150,7 @@ local Cases: {any} = Security.Cases({
         Danger = "reports the avatar of another player in the name of the user",
         Call = function(Service: any): ...any
             return Service:ReportAvatarAbuse()
-        end
+        end,
     },
     {
         Service = "Players",
@@ -159,7 +160,7 @@ local Cases: {any} = Security.Cases({
         Danger = "reports the chat of another player in the name of the user",
         Call = function(Service: any): ...any
             return Service:ReportChatAbuse()
-        end
+        end,
     },
     {
         Service = "LogReporterService",
@@ -169,7 +170,7 @@ local Cases: {any} = Security.Cases({
         Danger = "sends a bug report to Roblox in the name of the user",
         Call = function(Service: any): ...any
             return Service:SubmitStratusBugReport()
-        end
+        end,
     },
     {
         Service = "PlatformCloudStorageService",
@@ -179,7 +180,7 @@ local Cases: {any} = Security.Cases({
         Danger = "overwrites private data of the user in the cloud storage",
         Call = function(Service: any): ...any
             return Service:SetUserDataAsync()
-        end
+        end,
     },
     {
         Service = "CaptureService",
@@ -189,7 +190,7 @@ local Cases: {any} = Security.Cases({
         Danger = "deletes a capture of the user",
         Call = function(Service: any): ...any
             return Service:DeleteCapture()
-        end
+        end,
     },
     {
         Service = "CaptureService",
@@ -199,7 +200,7 @@ local Cases: {any} = Security.Cases({
         Danger = "posts a capture in the name of the user",
         Call = function(Service: any): ...any
             return Service:UploadPostAsync()
-        end
+        end,
     },
     {
         Service = "CaptureService",
@@ -209,7 +210,7 @@ local Cases: {any} = Security.Cases({
         Danger = "posts a moment in the name of the user",
         Call = function(Service: any): ...any
             return Service:UploadCaptureAndPostMoment()
-        end
+        end,
     },
     {
         Service = "TextChatService",
@@ -219,7 +220,7 @@ local Cases: {any} = Security.Cases({
         Danger = "sends a chat message in the name of the user",
         Call = function(Service: any): ...any
             return Service:SendUniverseChatMessageAsync()
-        end
+        end,
     },
     {
         Service = "TextChatService",
@@ -229,7 +230,7 @@ local Cases: {any} = Security.Cases({
         Danger = "sends a preset chat message in the name of the user",
         Call = function(Service: any): ...any
             return Service:SendUniverseChatPresetAsync()
-        end
+        end,
     },
     {
         Service = "Player",
@@ -239,7 +240,7 @@ local Cases: {any} = Security.Cases({
         Danger = "changes which players the user has blocked",
         Call = function(Service: any): ...any
             return Service:UpdatePlayerBlocked()
-        end
+        end,
     },
     {
         Name = "deleting a video is blocked",
@@ -252,7 +253,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "class",
                 Call = function(Service: any): ...any
                     return Service:DeleteVideoCapture()
-                end
+                end,
             },
             {
                 Service = "CaptureService",
@@ -260,9 +261,9 @@ local Cases: {any} = Security.Cases({
                 Kind = "class",
                 Call = function(Service: any): ...any
                     return Service:DeleteVideoCaptureAsync()
-                end
-            }
-        }
+                end,
+            },
+        },
     },
     {
         Name = "saving a capture to the device is blocked",
@@ -275,7 +276,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "class",
                 Call = function(Service: any): ...any
                     return Service:SaveVideoCaptureToExternalStorage()
-                end
+                end,
             },
             {
                 Service = "CaptureService",
@@ -283,9 +284,9 @@ local Cases: {any} = Security.Cases({
                 Kind = "class",
                 Call = function(Service: any): ...any
                     return Service:SaveCaptureObjectToExternalStorage()
-                end
-            }
-        }
+                end,
+            },
+        },
     },
     {
         Name = "friend changes are blocked",
@@ -298,7 +299,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "class",
                 Call = function(Service: any): ...any
                     return Service:RequestFriendship()
-                end
+                end,
             },
             {
                 Service = "Player",
@@ -306,9 +307,9 @@ local Cases: {any} = Security.Cases({
                 Kind = "class",
                 Call = function(Service: any): ...any
                     return Service:RevokeFriendship()
-                end
-            }
-        }
+                end,
+            },
+        },
     },
     {
         Name = "changing stored app data is blocked",
@@ -321,7 +322,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "string",
                 Call = function(Service: any): ...any
                     return Service:SetItem()
-                end
+                end,
             },
             {
                 Service = "AppStorageService",
@@ -329,28 +330,31 @@ local Cases: {any} = Security.Cases({
                 Kind = "string",
                 Call = function(Service: any): ...any
                     return Service:SetItem()
-                end
-            }
-        }
-    }
+                end,
+            },
+        },
+    },
 })
 
 table.insert(Cases, {
     Name = "the player list still works",
     Level = "Strict",
     Expect = "Players:GetPlayers still returns the players, because almost each script needs it",
-    Fix = "Block the report methods of Players one by one. Do not refuse game:GetService(\"Players\") or each method of the class",
-    Run = function(Test: any)
-        local List: any = Test:Runs("Players:GetPlayers", function(): any
+    Fix = 'Block the report methods of Players one by one. Do not refuse game:GetService("Players") or each method of the class',
+    Run = function(Test: Types.Test)
+        local List = Test:Runs("Players:GetPlayers", function(): any
             return game:GetService("Players"):GetPlayers()
         end)
 
         Test:Type(List, "table", "the player list")
-        Test:True(table.find(List, game:GetService("Players").LocalPlayer) ~= nil, "the player list contains the local player")
-    end
+        Test:True(
+            table.find(List, game:GetService("Players").LocalPlayer) ~= nil,
+            "the player list contains the local player"
+        )
+    end,
 })
 
-return {
+local Definition: Types.Definition = {
     Name = "Account changes are blocked",
     Category = "Security",
     Tier = "Security",
@@ -359,5 +363,7 @@ return {
     Timeout = 15,
     Purpose = "Stops scripts from changing the avatar, sending chat, reporting players or signing in to another account",
     Signature = "32 Roblox methods that a script must not reach",
-    Cases = Cases
+    Cases = Cases,
 }
+
+return Definition

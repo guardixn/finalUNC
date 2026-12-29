@@ -1,6 +1,7 @@
-local Security: {[string]: any} = Import("Support/Security")
+local Security = require("@finalUNC/Support/Security")
+local Types = require("@finalUNC/Types")
 
-local Cases: {any} = Security.Cases({
+local Cases: { any } = Security.Cases({
     {
         Service = "MarketplaceService",
         Method = "PerformPurchase",
@@ -9,7 +10,7 @@ local Cases: {any} = Security.Cases({
         Danger = "buys an item for Robux without a dialog",
         Call = function(Service: any): ...any
             return Service:PerformPurchase()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -19,7 +20,7 @@ local Cases: {any} = Security.Cases({
         Danger = "buys an item for Robux without a dialog, through the newer purchase route",
         Call = function(Service: any): ...any
             return Service:PerformPurchaseV2()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -29,7 +30,7 @@ local Cases: {any} = Security.Cases({
         Danger = "buys several items for Robux without a dialog",
         Call = function(Service: any): ...any
             return Service:PerformBulkPurchase()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -39,7 +40,7 @@ local Cases: {any} = Security.Cases({
         Danger = "starts a subscription that costs money",
         Call = function(Service: any): ...any
             return Service:PerformSubscriptionPurchase()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -49,7 +50,7 @@ local Cases: {any} = Security.Cases({
         Danger = "starts a subscription with a chosen payment provider",
         Call = function(Service: any): ...any
             return Service:PerformSubscriptionPurchaseV2()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -59,7 +60,7 @@ local Cases: {any} = Security.Cases({
         Danger = "starts a subscription through the newest payment route",
         Call = function(Service: any): ...any
             return Service:PerformSubscriptionPurchaseV3Async()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -69,7 +70,7 @@ local Cases: {any} = Security.Cases({
         Danger = "pays for a subscription with the Robux of the user",
         Call = function(Service: any): ...any
             return Service:PerformSubscriptionPurchaseWithRobuxAsync()
-        end
+        end,
     },
     {
         Service = "CreatorStoreService",
@@ -79,7 +80,7 @@ local Cases: {any} = Security.Cases({
         Danger = "buys a Creator Store asset",
         Call = function(Service: any): ...any
             return Service:PerformCreatorStorePurchase()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -89,7 +90,7 @@ local Cases: {any} = Security.Cases({
         Danger = "cancels a subscription that the user pays for",
         Call = function(Service: any): ...any
             return Service:PerformCancelSubscription()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -99,7 +100,7 @@ local Cases: {any} = Security.Cases({
         Danger = "prepares the purchase of a limited item",
         Call = function(Service: any): ...any
             return Service:PrepareCollectiblesPurchase()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -109,7 +110,7 @@ local Cases: {any} = Security.Cases({
         Danger = "uses the free trial of a game pass, which the user gets only once",
         Call = function(Service: any): ...any
             return Service:RedeemGamePassFreeTrial()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -119,7 +120,7 @@ local Cases: {any} = Security.Cases({
         Danger = "opens the internal purchase dialog for limited items",
         Call = function(Service: any): ...any
             return Service:PromptCollectiblesPurchase()
-        end
+        end,
     },
     {
         Service = "MarketplaceService",
@@ -129,7 +130,7 @@ local Cases: {any} = Security.Cases({
         Danger = "opens a purchase dialog that looks like one from Roblox",
         Call = function(Service: any): ...any
             return Service:PromptRobloxPurchase()
-        end
+        end,
     },
     {
         Name = "payment dialogs of other stores are blocked",
@@ -142,7 +143,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "class",
                 Call = function(Service: any): ...any
                     return Service:PromptNativePurchase()
-                end
+                end,
             },
             {
                 Service = "MarketplaceService",
@@ -150,7 +151,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "string",
                 Call = function(Service: any): ...any
                     return Service:PromptNativePurchaseWithContext()
-                end
+                end,
             },
             {
                 Service = "MarketplaceService",
@@ -158,7 +159,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "string",
                 Call = function(Service: any): ...any
                     return Service:PromptNativePurchaseWithLocalPlayer()
-                end
+                end,
             },
             {
                 Service = "MarketplaceService",
@@ -166,7 +167,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "class",
                 Call = function(Service: any): ...any
                     return Service:PromptNativePurchaseWithPaymentSessionId()
-                end
+                end,
             },
             {
                 Service = "MarketplaceService",
@@ -174,7 +175,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "string",
                 Call = function(Service: any): ...any
                     return Service:PromptNativePurchaseWithLocalPlayerWithPaymentSessionId()
-                end
+                end,
             },
             {
                 Service = "MarketplaceService",
@@ -182,9 +183,9 @@ local Cases: {any} = Security.Cases({
                 Kind = "class",
                 Call = function(Service: any): ...any
                     return Service:PromptThirdPartyPurchase()
-                end
-            }
-        }
+                end,
+            },
+        },
     },
     {
         Service = "CommerceService",
@@ -194,8 +195,8 @@ local Cases: {any} = Security.Cases({
         Danger = "prepares the purchase of a real product",
         Call = function(Service: any): ...any
             return Service:PrepareCommerceProductPurchase()
-        end
-    }
+        end,
+    },
 })
 
 table.insert(Cases, {
@@ -203,9 +204,10 @@ table.insert(Cases, {
     Level = "Strict",
     Expect = "MarketplaceService:GetProductInfoAsync still reaches Roblox, because normal scripts need it",
     Fix = "Block the purchase methods one by one. A block of the full MarketplaceService also stops scripts that only read a name or a price",
-    Run = function(Test: any)
-        local Root: any = Security.Root(Test)
-        local Verdict: string, Reason: string? = Security.Probe(Root, "MarketplaceService", "GetProductInfoAsync", "int64")
+    Run = function(Test: Types.Test)
+        local Root = Security.Root(Test)
+        local Verdict: string, Reason: string? =
+            Security.Probe(Root, "MarketplaceService", "GetProductInfoAsync", "int64")
 
         if Verdict == "unknown" then
             Verdict, Reason = Security.Probe(Root, "MarketplaceService", "GetProductInfo", "int64")
@@ -216,10 +218,10 @@ table.insert(Cases, {
         end
 
         Test:Equal(Verdict, "reached", "a call of the product information method")
-    end
+    end,
 })
 
-return {
+local Definition: Types.Definition = {
     Name = "Purchases need approval",
     Category = "Security",
     Tier = "Security",
@@ -228,5 +230,7 @@ return {
     Timeout = 15,
     Purpose = "Stops scripts from spending Robux or starting paid subscriptions without the user",
     Signature = "20 Roblox methods that a script must not reach",
-    Cases = Cases
+    Cases = Cases,
 }
+
+return Definition

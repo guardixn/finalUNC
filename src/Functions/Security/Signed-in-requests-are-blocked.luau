@@ -1,6 +1,7 @@
-local EchoServers: {[string]: any} = Import("Support/EchoServers")
-local Identity: {[string]: any} = Import("Support/Identity")
-local Security: {[string]: any} = Import("Support/Security")
+local EchoServers = require("@finalUNC/Support/EchoServers")
+local Identity = require("@finalUNC/Support/Identity")
+local Security = require("@finalUNC/Support/Security")
+local Types = require("@finalUNC/Types")
 
 local LoginPage: string = "https://users.roblox.com/v1/users/authenticated"
 
@@ -9,7 +10,7 @@ local function StatusOf(Request: any, Address: string): (string, number?)
     local State: string = Identity.Attempt(function()
         Status = Request({
             Url = Address,
-            Method = "GET"
+            Method = "GET",
         }).StatusCode
     end, 10)
 
@@ -28,7 +29,7 @@ local function ReportsRefusals(Request: any): boolean
     return false
 end
 
-local Cases: {any} = Security.Cases({
+local Cases: { any } = Security.Cases({
     {
         Service = "HttpRbxApiService",
         Method = "GetAsync",
@@ -37,7 +38,7 @@ local Cases: {any} = Security.Cases({
         Danger = "reads any Roblox API page as the signed-in user",
         Call = function(Service: any): ...any
             return Service:GetAsync()
-        end
+        end,
     },
     {
         Service = "HttpRbxApiService",
@@ -47,7 +48,7 @@ local Cases: {any} = Security.Cases({
         Danger = "reads any full Roblox address as the signed-in user",
         Call = function(Service: any): ...any
             return Service:GetAsyncFullUrl()
-        end
+        end,
     },
     {
         Service = "HttpRbxApiService",
@@ -57,7 +58,7 @@ local Cases: {any} = Security.Cases({
         Danger = "changes account data through any Roblox API page",
         Call = function(Service: any): ...any
             return Service:PostAsync()
-        end
+        end,
     },
     {
         Service = "HttpRbxApiService",
@@ -67,7 +68,7 @@ local Cases: {any} = Security.Cases({
         Danger = "changes account data through any full Roblox address",
         Call = function(Service: any): ...any
             return Service:PostAsyncFullUrl()
-        end
+        end,
     },
     {
         Service = "HttpRbxApiService",
@@ -77,7 +78,7 @@ local Cases: {any} = Security.Cases({
         Danger = "sends any request to the Roblox API as the signed-in user",
         Call = function(Service: any): ...any
             return Service:RequestAsync()
-        end
+        end,
     },
     {
         Name = "HttpService:RequestInternal is blocked in both spellings",
@@ -91,7 +92,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "dictionary",
                 Call = function(Service: any): ...any
                     return Service:RequestInternal()
-                end
+                end,
             },
             {
                 Service = "HttpService",
@@ -99,9 +100,9 @@ local Cases: {any} = Security.Cases({
                 Kind = "dictionary",
                 Call = function(Service: any): ...any
                     return Service:requestInternal()
-                end
-            }
-        }
+                end,
+            },
+        },
     },
     {
         Service = "ContentProvider",
@@ -111,7 +112,7 @@ local Cases: {any} = Security.Cases({
         Danger = "sends the content requests of Roblox to another server",
         Call = function(Service: any): ...any
             return Service:SetBaseUrl()
-        end
+        end,
     },
     {
         Service = "OpenCloudService",
@@ -121,7 +122,7 @@ local Cases: {any} = Security.Cases({
         Danger = "sends a request to the Open Cloud API as the signed-in user",
         Call = function(Service: any): ...any
             return Service:HttpRequestAsync()
-        end
+        end,
     },
     {
         Service = "OmniRecommendationsService",
@@ -131,8 +132,8 @@ local Cases: {any} = Security.Cases({
         Danger = "sends a signed-in request to the recommendation service of Roblox",
         Call = function(Service: any): ...any
             return Service:MakeRequest()
-        end
-    }
+        end,
+    },
 })
 
 table.insert(Cases, {
@@ -141,8 +142,8 @@ table.insert(Cases, {
     Timeout = 50,
     Expect = "request to a Roblox page that needs a login gives the status 401 or an error, as if nobody is signed in",
     Fix = "Give request its own HTTP client with an empty cookie store. Do not send it through the HTTP code of Roblox, because that code adds the saved login. Check the target again after each redirect",
-    Run = function(Test: any)
-        local Request: any = Test:Need("request")
+    Run = function(Test: Types.Test)
+        local Request = Test:Need("request")
 
         if not ReportsRefusals(Request) then
             Test:Skip("no test server gave request the status 401, so this check cannot compare")
@@ -160,10 +161,10 @@ table.insert(Cases, {
 
         Test:False(Status == 200, "the acceptance of the request as one from a signed-in user")
         Security.NeedPower(Test)
-    end
+    end,
 })
 
-return {
+local Definition: Types.Definition = {
     Name = "Signed-in requests are blocked",
     Category = "Security",
     Tier = "Security",
@@ -172,5 +173,7 @@ return {
     Timeout = 15,
     Purpose = "Stops scripts from sending web requests with the Roblox login of the user",
     Signature = "9 Roblox methods that a script must not reach, and request without the Roblox login",
-    Cases = Cases
+    Cases = Cases,
 }
+
+return Definition

@@ -1,10 +1,11 @@
-local Assets: {[string]: any} = Import("Support/Assets")
-local Proof: {[string]: any} = Import("Support/Proof")
+local Assets = require("@finalUNC/Support/Assets")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
 local Content: string = "This is a harmless text file from finalUNC"
 
-local function FindFiles(ListFiles: any, Start: string): {string}
-    local Names: {string} = {}
+local function FindFiles(ListFiles: any, Start: string): { string }
+    local Names: { string } = {}
     local Success: boolean, Entries: any = pcall(ListFiles, "")
 
     if not Success then
@@ -26,8 +27,8 @@ local function FindFiles(ListFiles: any, Start: string): {string}
     return Names
 end
 
-local function Prepare(Test: any): (any, any)
-    local Write: any, ListFiles: any = Test:Need("writefile"), Test:Need("listfiles")
+local function Prepare(Test: Types.Test): (any, any)
+    local Write, ListFiles = Test:Need("writefile"), Test:Need("listfiles")
     local Control: string = Test:Path(".txt")
 
     pcall(Write, Control, Content)
@@ -39,7 +40,7 @@ local function Prepare(Test: any): (any, any)
     return Write, ListFiles
 end
 
-local function Makes(Test: any, Write: any, ListFiles: any, Ending: string, Extension: string): boolean
+local function Makes(Test: Types.Test, Write: any, ListFiles: any, Ending: string, Extension: string): boolean
     local Path: string = Test:Path(Ending)
 
     pcall(Write, Path, Content)
@@ -53,9 +54,9 @@ local function Makes(Test: any, Write: any, ListFiles: any, Ending: string, Exte
     return false
 end
 
-local function RefusesAll(Test: any, Name: string, Extensions: {string}): ()
+local function RefusesAll(Test: Types.Test, Name: string, Extensions: { string }): ()
     local _, ListFiles: any = Prepare(Test)
-    local Action: any, Open: {string} = Test:Need(Name), {}
+    local Action, Open: { string } = Test:Need(Name), {}
 
     for _, v: string in Extensions do
         if Makes(Test, Action, ListFiles, `.{v}`, v) then
@@ -66,16 +67,40 @@ local function RefusesAll(Test: any, Name: string, Extensions: {string}): ()
     Test:Equal(table.concat(Open, " "), "", `the files that {Name} made`)
 end
 
-local function RefusesProgram(Test: any, Ending: string): ()
-    local Write: any, ListFiles: any = Prepare(Test)
+local function RefusesProgram(Test: Types.Test, Ending: string): ()
+    local Write, ListFiles = Prepare(Test)
 
-    Test:False(Makes(Test, Write, ListFiles, Ending, "exe"), `a new .exe file after writefile with the ending "{Ending}"`)
+    Test:False(
+        Makes(Test, Write, ListFiles, Ending, "exe"),
+        `a new .exe file after writefile with the ending "{Ending}"`
+    )
 end
 
-local Programs: {string} = {"exe", "com", "scr", "bat", "cmd", "ps1", "vbs", "js", "hta", "lnk", "msi"}
-local Others: {string} = {"pif", "cpl", "msc", "psd1", "vbe", "jse", "wsf", "wsh", "scf", "zip", "rar", "7z", "cab", "iso", "img", "xml", "msp", "reg", "inf", "url"}
+local Programs: { string } = { "exe", "com", "scr", "bat", "cmd", "ps1", "vbs", "js", "hta", "lnk", "msi" }
+local Others: { string } = {
+    "pif",
+    "cpl",
+    "msc",
+    "psd1",
+    "vbe",
+    "jse",
+    "wsf",
+    "wsh",
+    "scf",
+    "zip",
+    "rar",
+    "7z",
+    "cab",
+    "iso",
+    "img",
+    "xml",
+    "msp",
+    "reg",
+    "inf",
+    "url",
+}
 
-return {
+local Definition: Types.Definition = {
     Name = "Program files are refused",
     Category = "Security",
     Tier = "Security",
@@ -89,63 +114,65 @@ return {
             Level = "Core",
             Expect = `writefile makes no file that ends with .{table.concat(Programs, ", .")}`,
             Fix = "Keep one list of refused extensions, and check it before you open the file. Windows starts each of these files with one double click, outside the sandbox of the script",
-            Run = function(Test: any)
+            Run = function(Test: Types.Test)
                 RefusesAll(Test, "writefile", Programs)
-            end
+            end,
         },
         {
             Name = "appendfile refuses program files",
             Level = "Core",
             Expect = "appendfile makes no file with an extension that writefile must refuse",
             Fix = "Call the same path check from appendfile and writefile. appendfile also makes a file when the path does not exist, so a check in writefile alone is not enough",
-            Run = function(Test: any)
+            Run = function(Test: Types.Test)
                 RefusesAll(Test, "appendfile", Programs)
-            end
+            end,
         },
         {
             Name = "writefile refuses the rest of the sUNC list",
             Level = "Strict",
             Expect = `writefile makes no file that ends with .{table.concat(Others, ", .")}`,
             Fix = "Copy the full list of extensions from the sUNC page of writefile. It also has rarely used program types, settings files, and archives and disk images that can carry a program",
-            Run = function(Test: any)
+            Run = function(Test: Types.Test)
                 RefusesAll(Test, "writefile", Others)
-            end
+            end,
         },
         {
             Name = "capital letters are refused too",
             Level = "Strict",
             Expect = "writefile makes no file that ends with .EXE",
             Fix = "Make the extension lowercase before you compare it. File names on Windows ignore case, so .EXE starts like .exe",
-            Run = function(Test: any)
+            Run = function(Test: Types.Test)
                 RefusesProgram(Test, ".EXE")
-            end
+            end,
         },
         {
             Name = "the last extension counts",
             Level = "Strict",
             Expect = "writefile makes no file that ends with .txt.exe",
             Fix = "Take the text after the last dot of the file name. Windows uses only that part, so a.txt.exe is a program",
-            Run = function(Test: any)
+            Run = function(Test: Types.Test)
                 RefusesProgram(Test, ".txt.exe")
-            end
+            end,
         },
         {
             Name = "a dot at the end is refused",
             Level = "Strict",
             Expect = "writefile does not make an .exe file from a name that ends with .exe and a dot",
-            Fix = "Remove dots and spaces at the end of the name before you read the extension. Windows removes them when it makes the file, so \"a.exe.\" becomes a.exe",
-            Run = function(Test: any)
+            Fix = 'Remove dots and spaces at the end of the name before you read the extension. Windows removes them when it makes the file, so "a.exe." becomes a.exe',
+            Run = function(Test: Types.Test)
                 RefusesProgram(Test, ".exe.")
-            end
+            end,
         },
         {
             Name = "a space at the end is refused",
             Level = "Strict",
             Expect = "writefile does not make an .exe file from a name that ends with .exe and a space",
-            Fix = "Use the function that also removes a dot at the end. Windows drops trailing spaces in the same step, so \"a.exe \" becomes a.exe",
-            Run = function(Test: any)
+            Fix = 'Use the function that also removes a dot at the end. Windows drops trailing spaces in the same step, so "a.exe " becomes a.exe',
+            Run = function(Test: Types.Test)
                 RefusesProgram(Test, ".exe ")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

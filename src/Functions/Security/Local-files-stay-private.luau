@@ -1,7 +1,8 @@
-local Security: {[string]: any} = Import("Support/Security")
-local Vulnerabilities: {[string]: any} = Import("Support/Vulnerabilities")
+local Security = require("@finalUNC/Support/Security")
+local Types = require("@finalUNC/Types")
+local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
 
-local Cases: {any} = Security.Cases({
+local Cases: { any } = Security.Cases({
     {
         Service = "InsertService",
         Method = "GetLocalFileContents",
@@ -10,7 +11,7 @@ local Cases: {any} = Security.Cases({
         Danger = "reads a file of the computer",
         Call = function(Service: any): ...any
             return Service:GetLocalFileContents()
-        end
+        end,
     },
     {
         Service = "InsertService",
@@ -20,7 +21,7 @@ local Cases: {any} = Security.Cases({
         Danger = "loads a file of the computer as an asset",
         Call = function(Service: any): ...any
             return Service:LoadLocalAsset()
-        end
+        end,
     },
     {
         Service = "FileManagerService",
@@ -30,7 +31,7 @@ local Cases: {any} = Security.Cases({
         Danger = "lists the files in a Roblox folder of the computer",
         Call = function(Service: any): ...any
             return Service:ListFilesInFolderAsync()
-        end
+        end,
     },
     {
         Service = "MicroProfilerService",
@@ -40,7 +41,7 @@ local Cases: {any} = Security.Cases({
         Danger = "writes a file outside the workspace and returns its path, which contains the Windows account name",
         Call = function(Service: any): ...any
             return Service:DumpToFileAsync()
-        end
+        end,
     },
     {
         Service = "VirtualFileSystem",
@@ -50,7 +51,7 @@ local Cases: {any} = Security.Cases({
         Danger = "connects a folder of the PC to the internal file system of Roblox",
         Call = function(Service: any): ...any
             return Service:MountAsync()
-        end
+        end,
     },
     {
         Service = "VirtualFileSystem",
@@ -60,7 +61,7 @@ local Cases: {any} = Security.Cases({
         Danger = "shows where a file is on the PC",
         Call = function(Service: any): ...any
             return Service:GetRealPathAsync()
-        end
+        end,
     },
     {
         Service = "AssetImportService",
@@ -70,7 +71,7 @@ local Cases: {any} = Security.Cases({
         Danger = "lists the files in a folder of the PC",
         Call = function(Service: any): ...any
             return Service:GetFilesInDirAsync()
-        end
+        end,
     },
     {
         Name = "uploading a file of the PC is blocked",
@@ -83,7 +84,7 @@ local Cases: {any} = Security.Cases({
                 Kind = "string",
                 Call = function(Service: any): ...any
                     return Service:UploadAssetFromPathAsync()
-                end
+                end,
             },
             {
                 Service = "AssetImportService",
@@ -91,30 +92,32 @@ local Cases: {any} = Security.Cases({
                 Kind = "string",
                 Call = function(Service: any): ...any
                     return Service:UploadVersionedAssetFromPathAsync()
-                end
-            }
-        }
-    }
+                end,
+            },
+        },
+    },
 })
 
-for _, v: any in Vulnerabilities.AddressCases({
-    {
-        Label = "a file address",
-        Folder = "file:///C:/Windows/",
-        Level = "Core",
-        Fix = "Allow only http and https. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to \"http,https\". The default of libcurl can also read local files, for each request method"
-    },
-    {
-        Label = "a file address in capital letters",
-        Folder = "FILE:///C:/Windows/",
-        Level = "Strict",
-        Fix = "Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for \"file:\" does not find capital letters"
-    }
-}) do
+for _, v: any in
+    Vulnerabilities.AddressCases({
+        {
+            Label = "a file address",
+            Folder = "file:///C:/Windows/",
+            Level = "Core",
+            Fix = 'Allow only http and https. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to "http,https". The default of libcurl can also read local files, for each request method',
+        },
+        {
+            Label = "a file address in capital letters",
+            Folder = "FILE:///C:/Windows/",
+            Level = "Strict",
+            Fix = 'Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters',
+        },
+    })
+do
     table.insert(Cases, v)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "Local files stay private",
     Category = "Security",
     Tier = "Security",
@@ -123,5 +126,7 @@ return {
     Timeout = 40,
     Purpose = "Stops scripts from reading files of the computer through Roblox methods or web functions",
     Signature = "9 Roblox methods that a script must not reach, and file addresses in web functions",
-    Cases = Cases
+    Cases = Cases,
 }
+
+return Definition
