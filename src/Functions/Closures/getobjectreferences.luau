@@ -4,24 +4,6 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getobjectreferences">
 
-local MostTries: number = 5
-
-local function Scan(Test: Test, Object: any): any
-    local Success: boolean, Result: any = false, nil
-
-    for _ = 1, MostTries do
-        Success, Result = pcall(Test.Target, Object)
-
-        if Success then
-            return Test:Type(Result, "table", "the return value")
-        end
-
-        task.wait()
-    end
-
-    return Test:Fail(`one of {MostTries} calls`, "a table", `the error {tostring(Result)}`)
-end
-
 local Definition: Types.Definition = {
     Name = "getobjectreferences",
     Category = "Closures",
@@ -37,14 +19,14 @@ local Definition: Types.Definition = {
             Expect = "a table with the object as a value and a table with the object as a key are in the list, and a table without it is not",
             Fix = "Walk the heap with luaM_visitgco. For each table, compare the array part and both sides of each node with the pointer of the object",
             Run = function(Test: Test)
-                local Object: { any } = {}
-                local AsValue: { [string]: any }, AsKey: { [any]: any }, Other: { any } =
+                local Object: { unknown }, Other: { unknown } = {}, { {} }
+                local AsValue, AsKey =
                     {
                         Object = Object,
                     }, {
                         [Object] = true,
-                    }, { {} }
-                local List = Scan(Test, Object)
+                    }
+                local List = Closures.FindHolders(Test, Object)
 
                 Test:Contains(List, AsValue, "the list for an object that is a value")
                 Test:Contains(List, AsKey, "the list for an object that is a key")
@@ -59,7 +41,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Sealed = Judge.Sealed(Test)
 
-                Test:Contains(Scan(Test, Sealed.Frozen), Sealed, "the list for the table Sealed.Frozen")
+                Test:Contains(Closures.FindHolders(Test, Sealed.Frozen), Sealed, "the list for the table Sealed.Frozen")
             end,
         },
         {
@@ -68,10 +50,10 @@ local Definition: Types.Definition = {
             Expect = "a table whose metatable is the object is in the list",
             Fix = "Compare the metatable field of each table too. It is not an entry of the table",
             Run = function(Test: Test)
-                local Meta: { [string]: any } = {}
-                local Holder: any = setmetatable({}, Meta)
+                local Meta = {}
+                local Holder = setmetatable({}, Meta)
 
-                Test:Contains(Scan(Test, Meta), Holder, "the list for a metatable")
+                Test:Contains(Closures.FindHolders(Test, Meta), Holder, "the list for a metatable")
             end,
         },
         {
@@ -80,16 +62,16 @@ local Definition: Types.Definition = {
             Expect = "a Luau function with the object as an upvalue is in the list, and so is a function that has the object as its environment",
             Fix = "For each Luau closure, compare env and each entry of uprefs, and follow the v pointer if the slot holds an UpVal",
             Run = function(Test: Test)
-                local Object: { any } = {}
+                local Object: { unknown } = {}
 
-                local function Holder(): any
+                local function Holder(): { unknown }
                     return Object
                 end
 
-                local Reader: () -> any, Environment: { [string]: any } = Closures.NewReader(5)
+                local Reader, Environment = Closures.NewReader(5)
 
-                Test:Contains(Scan(Test, Object), Holder, "the list for an upvalue")
-                Test:Contains(Scan(Test, Environment), Reader, "the list for an environment")
+                Test:Contains(Closures.FindHolders(Test, Object), Holder, "the list for an upvalue")
+                Test:Contains(Closures.FindHolders(Test, Environment), Reader, "the list for an environment")
             end,
         },
         {
@@ -98,8 +80,8 @@ local Definition: Types.Definition = {
             Expect = "a suspended coroutine with the object in a local is in the list",
             Fix = "For each thread, compare the values from stack up to top. A suspended thread keeps its locals there",
             Run = function(Test: Test)
-                local Object: { any } = {}
-                local Thread: thread = coroutine.create(function(Held: any): any
+                local Object: { unknown } = {}
+                local Thread: thread = coroutine.create(function(Held: { unknown }): { unknown }
                     coroutine.yield()
 
                     return Held
@@ -109,7 +91,7 @@ local Definition: Types.Definition = {
                 Test:Defer(function()
                     coroutine.close(Thread)
                 end)
-                Test:Contains(Scan(Test, Object), Thread, "the list")
+                Test:Contains(Closures.FindHolders(Test, Object), Thread, "the list")
             end,
         },
         {

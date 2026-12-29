@@ -40,12 +40,12 @@ local Definition: Types.Definition = {
             Expect = "the same table matches. A table that is only equal through __eq does not",
             Fix = "Do not use lua_equal, because it calls __eq. lua_rawequal compares tables by their address",
             Run = function(Test: Test)
-                local Meta: { [string]: any } = {
+                local Meta = {
                     __eq = function(): boolean
                         return true
                     end,
                 }
-                local Value: any, Other: any = setmetatable({}, Meta), setmetatable({}, Meta)
+                local Value, Other = setmetatable({}, Meta), setmetatable({}, Meta)
                 local Route = Filters.Route(Test, Test:Runs("ArgumentFilter.new", Test.Target, 1, Value))
 
                 Filters.Goes(Test, Route, "hook", "the table of the filter", Value)

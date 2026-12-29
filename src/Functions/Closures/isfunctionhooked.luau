@@ -21,14 +21,14 @@ local Definition: Types.Definition = {
     Lane = "Hooks",
     Purpose = "Tells whether a function has a hook at this moment",
     Signature = "isfunctionhooked(Target: (...any) -> ...any): boolean",
-    Cases = Proof.BeforeEach(Hooks.Need, {
+    Cases = Proof.BeforeEach(Hooks.Prove, {
         {
             Name = "false for a function without a hook",
             Level = "Core",
             Expect = "false for a Luau function, a C function and a newcclosure function that never had a hook",
             Fix = "Look up the Closure pointer in the hook map and push a boolean. Do not return nil when there is no entry",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
+                for _, v in Closures.Kinds(Test) do
                     Test:False(
                         Test.Target(v.Make(Test, Closures.Echo("old"))),
                         `the result for {v.Name} without a hook`
@@ -60,8 +60,8 @@ local Definition: Types.Definition = {
             Expect = "true for each type of function after hookfunction",
             Fix = "Write to the same map in every path of hookfunction. The paths for Luau, C and newcclosure targets are often separate, and one of them does not register the hook",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
 
                     Hooks.Replace(Test, Target, Closures.NewHook("new"))
                     Hooks.NeedResult(Test, Target, 5, "new")
@@ -77,8 +77,8 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Restore = Test:Need("restorefunction")
 
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
 
                     Hooks.Replace(Test, Target, Closures.NewHook("hook 1"))
                     Hooks.Replace(Test, Target, Closures.NewHook("hook 2"))
@@ -97,8 +97,8 @@ local Definition: Types.Definition = {
             Expect = "true after a second hook on the same function",
             Fix = "Set the state on a hook, do not toggle it. If the second hook replaces the entry, keep it marked as hooked",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
 
                     Hooks.Replace(Test, Target, Closures.NewHook("hook 1"))
                     Hooks.Replace(Test, Target, Closures.NewHook("hook 2"))
@@ -113,10 +113,10 @@ local Definition: Types.Definition = {
             Expect = "false for the hook function and for a second function from the same source line",
             Fix = "Use the Closure pointer as the key. A key from the proto or from the C function pointer marks all similar functions",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
-                    local Sibling: (...any) -> ...any = v.Make(Test, Closures.Echo("sibling"))
-                    local Hook: (...any) -> ...any = Closures.NewHook("new")
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
+                    local Sibling = v.Make(Test, Closures.Echo("sibling"))
+                    local Hook = Closures.NewHook("new")
 
                     Hooks.Replace(Test, Target, Hook)
                     Hooks.NeedResult(Test, Target, 5, "new")
@@ -131,7 +131,7 @@ local Definition: Types.Definition = {
             Expect = "false when hookfunction raised an error because of a bad hook argument",
             Fix = "In hookfunction, check all arguments first and write to the hook map last",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("old")
+                local Target = Closures.Echo("old")
 
                 if pcall(Hooks.Need(Test), Target, 1) then
                     Hooks.Restore(Target)
@@ -153,7 +153,7 @@ local Definition: Types.Definition = {
                 Memory.Collect(Test)
 
                 for _ = 1, 1000 do
-                    for _, v: (...any) -> ...any in { Closures.Echo("free"), Closures.NewHook("free") } do
+                    for _, v in { Closures.Echo("free"), Closures.NewHook("free") } do
                         if Test.Target(v) ~= false then
                             Wrong += 1
                         end

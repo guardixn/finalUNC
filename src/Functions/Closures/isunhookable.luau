@@ -1,11 +1,13 @@
 local Closures = require("@finalUNC/Support/Closures")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Hooks = require("@finalUNC/Support/Hooks")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"isunhookable">
+type Function = ExecutorTypes.Function
 
-local function Protect(Test: Test, Target: (...any) -> ...any): ()
+local function Protect(Test: Test, Target: Function): ()
     local Success: boolean = pcall(Test:Need("makeunhookable"), Target)
 
     pcall(Hooks.Need(Test), Target, Closures.NewHook("new"))
@@ -21,7 +23,7 @@ local Definition: Types.Definition = {
     Tier = "Extended",
     Purpose = "Tells whether makeunhookable protects a function from hooks",
     Signature = "isunhookable(Target: (...any) -> ...any): boolean",
-    Cases = Proof.BeforeEach(Hooks.Need, {
+    Cases = Proof.BeforeEach(Hooks.Prove, {
         {
             Name = "false for a normal function",
             Level = "Core",
@@ -37,8 +39,8 @@ local Definition: Types.Definition = {
             Expect = "true for a Luau function and for a C function after makeunhookable",
             Fix = "Use one set for both functions and the Closure pointer as the key. A key from the proto does not exist for a C function",
             Run = function(Test: Test)
-                for _, v: any in { Closures.Luau, Closures.Native } do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("value"))
+                for _, v in { Closures.Luau, Closures.Native } do
+                    local Target = v.Make(Test, Closures.Echo("value"))
 
                     Protect(Test, Target)
                     Test:True(Test.Target(Target), `the result for {v.Name} after makeunhookable`)
@@ -51,8 +53,8 @@ local Definition: Types.Definition = {
             Expect = "false for a second function from the same source line",
             Fix = "Do not use the proto as the key, because all functions of one source line share it",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
-                local Sibling: (...any) -> ...any = Closures.Echo("sibling")
+                local Target = Closures.Echo("value")
+                local Sibling = Closures.Echo("sibling")
 
                 Protect(Test, Target)
                 Test:False(Test.Target(Sibling), "the result for the second function")

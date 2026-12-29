@@ -1,11 +1,45 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
+type Function = ExecutorTypes.Function
+
 type Entry = {
     Name: string,
-    Function: (...any) -> ...any,
+    Function: Function,
 }
+
+type Trial = {
+    Name: string,
+    Wrong: unknown,
+    Right: unknown,
+}
+
+local Trials: { Trial } = {
+    { Name = "clonefunction", Wrong = 5, Right = print },
+    { Name = "newcclosure", Wrong = 5, Right = function(): () end },
+    { Name = "iscclosure", Wrong = 5, Right = print },
+    { Name = "islclosure", Wrong = 5, Right = print },
+    { Name = "isexecutorclosure", Wrong = 5, Right = print },
+    { Name = "debug.getinfo", Wrong = "finalUNC", Right = print },
+    { Name = "isreadonly", Wrong = 5, Right = {} },
+    { Name = "getrawmetatable", Wrong = nil, Right = "" },
+    { Name = "loadstring", Wrong = {}, Right = "return 1" },
+    { Name = "isfile", Wrong = {}, Right = "finalUNC" },
+}
+
+local function WorksAfterErrors(Trial: Trial, Target: Function): boolean
+    for _ = 1, 2 do
+        if pcall(Target, Trial.Wrong) then
+            return false
+        end
+    end
+
+    local Success: boolean, Result: unknown = pcall(Target, Trial.Right)
+
+    return Success and Result ~= nil
+end
 
 local function ExecutorFunctions(Test: Types.Test): { Entry }
     local List: { Entry } = {}
@@ -26,15 +60,15 @@ local function ExecutorFunctions(Test: Types.Test): { Entry }
     return List
 end
 
-local function IsNative(Target: (...any) -> ...any): boolean
+local function IsNative(Target: Function): boolean
     return debug.info(Target, "s") == "[C]"
 end
 
-local function PrivateKey(Environment: any, Public: { any }): string?
-    for Key: any in next, Environment do
+local function PrivateKey(Environment: ExecutorTypes.Table, Public: { ExecutorTypes.Table }): string?
+    for Key: unknown in next, Environment do
         local IsKnown: boolean = false
 
-        for _, v: any in Public do
+        for _, v: ExecutorTypes.Table in Public do
             IsKnown = IsKnown or v[Key] ~= nil
         end
 
@@ -57,16 +91,20 @@ local Definition: Types.Definition = {
         {
             Name = "has native functions",
             Level = "Core",
-            Expect = "for debug.info of a game script, at least one function of the executor is a C function",
-            Fix = "Register the functions of the executor with lua_pushcclosurek. getfenv shows the environment of each Luau function, and only a C function has nothing to show. A list of Luau wrappers around the functions of Roblox is not an executor",
+            Expect = "at least one common function, such as clonefunction or loadstring, is a C function for debug.info of a game script, raises an error for a wrong argument each time, and still works after that",
+            Fix = "Register the functions of the executor with lua_pushcclosurek, and check the arguments with luaL_checktype. getfenv shows the environment of each Luau function, and only a C function has nothing to show. A list of Luau wrappers around the functions of Roblox is not an executor. A function from coroutine.wrap is a C function too, but it ends with its first error",
             Run = function(Test: Types.Test)
                 local Game, Natives: number = Witness.Game(Test), 0
 
-                for _, v: Entry in ExecutorFunctions(Test) do
-                    Natives += Witness.IsNative(Game, v.Function) and 1 or 0
+                for _, v: Trial in Trials do
+                    local Target: any = Env.Find(v.Name)
+
+                    if Witness.IsNative(Game, Target) and WorksAfterErrors(v, Target) then
+                        Natives += 1
+                    end
                 end
 
-                Test:True(Natives > 0, "whether a function of the executor is a C function for a game script")
+                Test:True(Natives > 0, "whether a common function of the executor is a real C function")
             end,
         },
         {
@@ -76,11 +114,12 @@ local Definition: Types.Definition = {
             Fix = "A script that gets your private environment can read and replace your internal functions. Register native C functions, or set the environment of each Luau function to the table that getgenv returns",
             Run = function(Test: Types.Test)
                 local GetGame = Test:Find("getrenv")
-                local Public: { any } = { getfenv(), getfenv(0), Test:Need("getgenv")(), GetGame and GetGame() or {} }
+                local Public: { ExecutorTypes.Table } =
+                    { getfenv(), getfenv(0), Test:Need("getgenv")(), GetGame and GetGame() or {} }
                 local Luau: number = 0
 
                 for _, v: Entry in ExecutorFunctions(Test) do
-                    local Environment: any = getfenv(v.Function)
+                    local Environment = getfenv(v.Function)
 
                     Luau += IsNative(v.Function) and 0 or 1
                     Test:Equal(PrivateKey(Environment, Public), nil, `the first unknown key in getfenv({v.Name})`)

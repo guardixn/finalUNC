@@ -1,5 +1,6 @@
 local Compile = require("@finalUNC/Support/Compile")
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Memory = require("@finalUNC/Support/Memory")
@@ -9,6 +10,7 @@ local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"hookproto">
+type Function = ExecutorTypes.Function
 
 local Definition: Types.Definition = {
     Name = "hookproto",
@@ -25,8 +27,8 @@ local Definition: Types.Definition = {
             Expect = "a closure that is made after the hook runs the code of the hook with the arguments of the call",
             Fix = "Copy code, codeentry, k, p, sizecode, sizek, sizep, numparams, is_vararg, maxstacksize and the line data from the proto of the hook into the target proto. New Luau versions also need feedbackvec and feedbackvecsize, because the instruction CALLFB uses them",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(A: any, _: any): (any, any, any)
+                local function Outer(Value: unknown): Function
+                    return function(A: unknown, _: unknown): (string, unknown, unknown)
                         return "Original", Value, A
                     end
                 end
@@ -38,7 +40,7 @@ local Definition: Types.Definition = {
                     table.pack("Original", 5, 7),
                     "the results before the hook"
                 )
-                Test:Runs("hookproto", Test.Target, Proto, function(A: any, B: any): (any, any, any)
+                Test:Runs("hookproto", Test.Target, Proto, function(A: unknown, B: unknown): (string, unknown, unknown)
                     return "Hooked", B, A
                 end)
                 Test:Same(
@@ -82,19 +84,19 @@ local Definition: Types.Definition = {
             Expect = "a second nested function of the same outer function still runs its own code",
             Fix = "Change only the proto that the handle stands for. Do not change the child list or the code of the outer proto",
             Run = function(Test: Test)
-                local function Outer(Value: any): (any, any)
-                    local function First(): (any, any)
+                local function Outer(Value: unknown): (Function, Function)
+                    local function First(): (string, unknown)
                         return "First", Value
                     end
 
-                    local function Second(): (any, any)
+                    local function Second(): (string, unknown)
                         return "Second", Value
                     end
 
                     return First, Second
                 end
 
-                Test:Runs("hookproto", Test.Target, Protos.GetProto(Test, Outer, 1), function(): any
+                Test:Runs("hookproto", Test.Target, Protos.GetProto(Test, Outer, 1), function(): string
                     return "Hooked"
                 end)
 
@@ -110,8 +112,8 @@ local Definition: Types.Definition = {
             Expect = "a closure from before the hook also runs the code of the hook",
             Fix = "Patch the fields inside the Proto object. A new pointer in the p array of the outer proto changes only the closures that are made later",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(A: any, _: any): (any, any, any)
+                local function Outer(Value: unknown): Function
+                    return function(A: unknown, _: unknown): (string, unknown, unknown)
                         return "Original", Value, A
                     end
                 end
@@ -119,7 +121,7 @@ local Definition: Types.Definition = {
                 local Proto, Existing = Protos.GetProto(Test, Outer, 1), Protos.Call(Outer, 5)
 
                 Test:Equal(Existing(7, 8), "Original", "the first result before the hook")
-                Test:Runs("hookproto", Test.Target, Proto, function(A: any, B: any): (any, any, any)
+                Test:Runs("hookproto", Test.Target, Proto, function(A: unknown, B: unknown): (string, unknown, unknown)
                     return "Hooked", B, A
                 end)
                 Test:Same(table.pack(Existing(7, 8)), table.pack("Hooked", 8, 7), "the results after the hook")
@@ -131,8 +133,8 @@ local Definition: Types.Definition = {
             Expect = "a hook with ... gets every argument of the call, also when the original has two parameters",
             Fix = "Move numparams and is_vararg together with the code. The VM reads them from the proto when it makes the call frame",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(_: any, _: any): any
+                local function Outer(Value: unknown): Function
+                    return function(_: unknown, _: unknown): unknown
                         return Value
                     end
                 end
@@ -153,14 +155,14 @@ local Definition: Types.Definition = {
             Expect = "a hook that makes its own nested function and uses text works in the target",
             Fix = "Replace k and p together with code. Instructions such as LOADK and NEWCLOSURE hold indexes into these arrays",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end
 
-                Test:Runs("hookproto", Test.Target, Protos.GetProto(Test, Outer, 1), function(A: any): any
-                    local function Join(B: any): any
+                Test:Runs("hookproto", Test.Target, Protos.GetProto(Test, Outer, 1), function(A: string): string
+                    local function Join(B: string): string
                         return `{A}-{B}`
                     end
 
@@ -175,19 +177,19 @@ local Definition: Types.Definition = {
             Expect = "the second hook replaces the first, or the call raises an error and the first hook stays",
             Fix = "Save the original fields only on the first hook. For a second hook, write the new fields or raise an error, but do not change half of them",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end
 
                 local Proto = Protos.GetProto(Test, Outer, 1)
 
-                Test:Runs("the first hookproto", Test.Target, Proto, function(): any
+                Test:Runs("the first hookproto", Test.Target, Proto, function(): string
                     return "First hook"
                 end)
 
-                local Success: boolean = pcall(Test.Target, Proto, function(): any
+                local Success: boolean = pcall(Test.Target, Proto, function(): string
                     return "Second hook"
                 end)
 
@@ -204,8 +206,8 @@ local Definition: Types.Definition = {
             Expect = "string.rep as the hook raises an error, and the nested function still works",
             Fix = "A C closure has no proto to copy from. Check isC on the hook and raise an error before you read l.p",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end
@@ -225,7 +227,7 @@ local Definition: Types.Definition = {
             Expect = "a number in place of the proto raises an error",
             Fix = "Check the type of the first argument before you read a proto pointer from it",
             Run = function(Test: Test)
-                Test:Rejects("hookproto with a number", Test.Target, 1, function(): any
+                Test:Rejects("hookproto with a number", Test.Target, 1, function(): string
                     return "Hooked"
                 end)
             end,
@@ -237,8 +239,8 @@ local Definition: Types.Definition = {
             Expect = "a closure from before the hook gives all 60 results of a hook that needs more registers",
             Fix = "Each Closure has its own copy of maxstacksize in stacksize. Set it on every living closure of the proto, or the hook writes outside its stack frame",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end
@@ -263,8 +265,8 @@ local Definition: Types.Definition = {
             Expect = "a hook from loadstring still works after a garbage collection, although no script holds it",
             Fix = "The target proto now uses arrays that belong to the proto of the hook. Keep the hook in the registry until restoreproto swaps the arrays back",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end

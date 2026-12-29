@@ -1,8 +1,10 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Protos = require("@finalUNC/Support/Protos")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"isprotohooked">
+type Function = ExecutorTypes.Function
 
 local Definition: Types.Definition = {
     Name = "isprotohooked",
@@ -19,8 +21,8 @@ local Definition: Types.Definition = {
             Expect = "exactly false for a nested function that nobody hooked",
             Fix = "Push a boolean with lua_pushboolean. Look the proto up in your hook list and return false if it is not there",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end
@@ -34,8 +36,8 @@ local Definition: Types.Definition = {
             Expect = "exactly true after hookproto",
             Fix = "Let hookproto write to the list that isprotohooked reads",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end
@@ -63,8 +65,8 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Restore = Test:Need("restoreproto")
 
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end
@@ -86,12 +88,12 @@ local Definition: Types.Definition = {
             Expect = "false for the second nested function while the first is hooked",
             Fix = "Use the Proto pointer of the nested function as the key, not the outer function",
             Run = function(Test: Test)
-                local function Outer(Value: any): (any, any)
-                    local function First(): any
+                local function Outer(Value: unknown): (Function, Function)
+                    local function First(): unknown
                         return Value
                     end
 
-                    local function Second(): (any, any)
+                    local function Second(): (unknown, unknown)
                         return Value, Value
                     end
 
@@ -108,8 +110,8 @@ local Definition: Types.Definition = {
             Expect = "a second result of debug.getproto for the same nested function also gives true",
             Fix = "Each debug.getproto call can make a new handle. Keep the state by the Proto pointer and not by the handle",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end
@@ -124,7 +126,7 @@ local Definition: Types.Definition = {
             Expect = "a number gives an error or false",
             Fix = "Check the type of the argument first. Raise an argument error if it is not a proto",
             Run = function(Test: Test)
-                local Success: boolean, Result: any = pcall(Test.Target, 1)
+                local Success: boolean, Result: unknown = pcall(Test.Target, 1)
 
                 Test:False(Success and Result == true, "isprotohooked(1) gives true")
             end,

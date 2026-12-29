@@ -1,12 +1,15 @@
 local Closures = require("@finalUNC/Support/Closures")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"setstackhidden">
+type Function = ExecutorTypes.Function
 
-local function NewStack(Inner: () -> ...any): { [string]: (...any) -> ...any }
+local MostLevels: number = 12
+
+local function NewStack(Inner: Function): { Hidden: Function, Outer: Function }
     local Calls: number = 0
-    local Stack: { [string]: (...any) -> ...any } = {}
 
     local function FinalHiddenFrame(): ...any
         Calls += 1
@@ -19,31 +22,32 @@ local function NewStack(Inner: () -> ...any): { [string]: (...any) -> ...any }
     local function FinalOuterFrame(): ...any
         Calls += 1
 
-        local Results = table.pack(Stack.Hidden())
+        local Results = table.pack(FinalHiddenFrame())
 
         return table.unpack(Results, 1, Results.n)
     end
 
-    Stack.Hidden, Stack.Outer = FinalHiddenFrame, FinalOuterFrame
-
-    return Stack
+    return {
+        Hidden = FinalHiddenFrame,
+        Outer = FinalOuterFrame,
+    }
 end
 
-local function ReadLevels(Info: any): { any }
-    local Found: { any } = {}
+local function ReadLevels(Info: (Level: number, Options: string) -> ...any): { Function }
+    local Found: { Function } = {}
 
-    for Level = 1, 12 do
-        local Function = Info(Level, "f")
+    for Level = 1, MostLevels do
+        local Running: Function? = Info(Level, "f")
 
-        if Function then
-            table.insert(Found, Function)
+        if Running then
+            table.insert(Found, Running)
         end
     end
 
     return Found
 end
 
-local function Hide(Test: Test, Target: (...any) -> ...any): ()
+local function Hide(Test: Test, Target: Function): ()
     Test:Defer(function()
         pcall(Test.Target, Target, false)
     end)
@@ -65,8 +69,8 @@ local Definition: Types.Definition = {
             Fix = "Mark the closure and skip marked frames where lua_getinfo looks up a level. Keep the mark after the call ends",
             Run = function(Test: Test)
                 local Info = Witness.Game(Test).debug.info
-                local Stack = NewStack(function(): { any }
-                    local Found: { any } = ReadLevels(Info)
+                local Stack = NewStack(function(): { Function }
+                    local Found: { Function } = ReadLevels(Info)
 
                     return Found
                 end)
@@ -90,7 +94,7 @@ local Definition: Types.Definition = {
             Fix = "Read the second argument and clear the mark when it is false",
             Run = function(Test: Test)
                 local Info = Witness.Game(Test).debug.info
-                local Stack = NewStack(function(): any
+                local Stack = NewStack(function(): Function
                     return (Info(2, "f"))
                 end)
 
@@ -129,19 +133,17 @@ local Definition: Types.Definition = {
             Expect = "level 1 is the running function and level 2 is the caller of the hidden function",
             Fix = "Count only visible frames when you look up a level. If you return nothing for the hidden level, the hole shows that something is hidden",
             Run = function(Test: Test)
-                local State: { [string]: any } = {}
-
-                State.Inner = function(): ...any
+                local function Inner(): (Function, Function)
                     return debug.info(1, "f"), (debug.info(2, "f"))
                 end
 
-                local Stack = NewStack(State.Inner)
+                local Stack = NewStack(Inner)
 
                 Hide(Test, Stack.Hidden)
                 Closures.Gives(
                     Test,
                     "the functions at level 1 and level 2",
-                    table.pack(State.Inner, Stack.Outer),
+                    table.pack(Inner, Stack.Outer),
                     Stack.Outer
                 )
             end,
@@ -152,11 +154,11 @@ local Definition: Types.Definition = {
             Expect = "getfenv(2) does not give the environment of the hidden function",
             Fix = "getfenv finds its level with lua_getinfo. Put the filter there and not in a hook on debug.info",
             Run = function(Test: Test)
-                local Stack = NewStack(function(): any
+                local Stack = NewStack(function(): Closures.Environment
                     return getfenv(2)
                 end)
 
-                local Environment: { [string]: any } = setmetatable({}, {
+                local Environment: Closures.Environment = setmetatable({}, {
                     __index = getfenv(),
                 })
 
@@ -195,18 +197,20 @@ local Definition: Types.Definition = {
             Expect = "setstackhidden(1, true) hides the function that calls it, or the caller of that function in executors that count from 0",
             Fix = "Accept a number as the first argument and find the function with lua_getinfo. Luau counts the caller of a C function as level 1. Athena counts it as level 0. Say in your docs which rule you use",
             Run = function(Test: Test)
-                local Set: any = Test.Target
-                local Inner: (...any) -> ...any = function(): { any }
+                local Set, Missing: number = Test.Target, 0
+
+                local function Inner(): { Function }
                     Set(1, true)
 
-                    local Found: { any } = ReadLevels(debug.info)
+                    local Found: { Function } = ReadLevels(debug.info)
 
                     return Found
                 end
-                local Stack = NewStack(Inner)
-                local Missing: number = 0
 
-                for _, v: (...any) -> ...any in { Inner, Stack.Hidden } do
+                local Stack = NewStack(Inner)
+                local Candidates: { Function } = { Inner, Stack.Hidden }
+
+                for _, v: Function in Candidates do
                     Test:Defer(function()
                         pcall(Set, v, false)
                     end)
@@ -214,7 +218,7 @@ local Definition: Types.Definition = {
 
                 local Found = Test:Runs("a function that calls setstackhidden(1, true)", Stack.Outer)
 
-                for _, v: (...any) -> ...any in { Inner, Stack.Hidden } do
+                for _, v: Function in Candidates do
                     Missing += table.find(Found, v) and 0 or 1
                 end
 
@@ -228,8 +232,8 @@ local Definition: Types.Definition = {
             Expect = "no stack level gives a hidden function that newcclosure made",
             Fix = "Store the mark for each Closure pointer, so it works without a proto. C frames are visible in debug.info too",
             Run = function(Test: Test)
-                local Wrapped: (...any) -> ...any = Closures.Wrap(Test, function(): { any }
-                    local Found: { any } = ReadLevels(debug.info)
+                local Wrapped = Closures.Wrap(Test, function(): { Function }
+                    local Found: { Function } = ReadLevels(debug.info)
 
                     return Found
                 end)
@@ -248,10 +252,10 @@ local Definition: Types.Definition = {
             Expect = "arguments, results, yields and errors of a hidden function do not change",
             Fix = "Change only the code that looks up stack levels. Do not remove the CallInfo of the function and do not wrap the function",
             Run = function(Test: Test)
-                local Object: { any } = {}
+                local Object: { unknown } = {}
                 local Calls: number = 0
 
-                local function Target(First: any, ...: any): ...any
+                local function Target(First: unknown, ...: any): ...any
                     Calls += 1
 
                     if First == Object then
@@ -289,7 +293,7 @@ local Definition: Types.Definition = {
             Expect = "the call has no return value",
             Fix = "Return 0 from the C function",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
 
                 Closures.Gives(
                     Test,

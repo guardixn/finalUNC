@@ -1,36 +1,43 @@
 local Closures = require("@finalUNC/Support/Closures")
 local Compile = require("@finalUNC/Support/Compile")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local GameModules = require("@finalUNC/Support/GameModules")
+local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"isexecutorclosure">
+type Function = ExecutorTypes.Function
 
 local MostLevels: number = 20
 
 local function GameFunction(Test: Test): (any, string)
     local Info = Witness.Game(Test).debug.info
-    local Function: any, Source: string = nil, ""
+    local Found: any, Source: string = nil, ""
 
     Witness.Run(Test, function(): ()
         for Level = 2, MostLevels do
             Source = Info(Level, "s") or ""
 
             if Witness.IsGameSource(Source) then
-                Function = Info(Level, "f")
+                Found = Info(Level, "f")
                 break
             end
         end
     end)
 
-    return Function, Source
+    return Found, Source
 end
 
 local function CandidateScripts(): { Instance }
-    local Fixture = Lobby.Find("Scripts", "Waiting")
-    local Folder: Instance? = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerScripts")
+    local Fixture, Folder = Lobby.Find("Scripts", "Waiting"), GameModules.PlayerScripts()
 
-    return Fixture and { Fixture } or Folder and Folder:GetDescendants() or {}
+    if Fixture then
+        return { Fixture }
+    end
+
+    return Folder and Folder:GetDescendants() or {}
 end
 
 local Definition: Types.Definition = {
@@ -85,9 +92,9 @@ local Definition: Types.Definition = {
             Expect = "false for a Luau function that a script of the game made",
             Fix = "Do not return true for each Luau function. Read the mark of the proto that you set at load time",
             Run = function(Test: Test)
-                local Function, Source: string = GameFunction(Test)
+                local Found, Source: string = GameFunction(Test)
 
-                Test:False(Test.Target(Function), `the result for a function of {Source}`)
+                Test:False(Test.Target(Found), `the result for a function of {Source}`)
             end,
         },
         {
@@ -96,13 +103,13 @@ local Definition: Types.Definition = {
             Expect = "true for a loadstring function and for the functions inside it, although the chunk has the name of a game script. The function of that game script still gives false",
             Fix = "Mark the main proto and all child protos when you load the chunk. Do not compare source names, because a script can choose them",
             Run = function(Test: Test)
-                local Function, Source: string = GameFunction(Test)
+                local Found, Source: string = GameFunction(Test)
                 local Chunk = Compile.Need(Test, "return function() return function() end end", `={Source}`)
 
                 Test:True(Test.Target(Chunk), "the result for the function from loadstring")
                 Test:True(Test.Target(Chunk()), "the result for a function that the chunk made")
                 Test:True(Test.Target(Chunk()()), "the result for a function two levels deep")
-                Test:False(Test.Target(Function), `the result for a function of {Source}`)
+                Test:False(Test.Target(Found), `the result for a function of {Source}`)
             end,
         },
         {
@@ -118,10 +125,10 @@ local Definition: Types.Definition = {
                         continue
                     end
 
-                    local Success: boolean, Function: any = pcall(GetClosure, v)
+                    local Success: boolean, Closure: any = pcall(GetClosure, v)
 
-                    if Success and type(Function) == "function" then
-                        Test:True(Test.Target(Function), "the result for a function from getscriptclosure")
+                    if Success and type(Closure) == "function" then
+                        Test:True(Test.Target(Closure), "the result for a function from getscriptclosure")
                         return
                     end
                 end
@@ -132,13 +139,20 @@ local Definition: Types.Definition = {
         {
             Name = "ignores the environment",
             Level = "Strict",
-            Expect = "true for a function of the script after setfenv gave it an empty environment",
+            Expect = "true for a function of the script after setfenv gave it an empty environment. In the finalUNC lobby, false for a function of the game with an empty environment",
             Fix = "Do not compare getfenv(Target) with getgenv(). A script can change the environment of its functions",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
 
                 setfenv(Target, {})
                 Test:True(Test.Target(Target), "the result for a function with an empty environment")
+
+                if Lobby.Exists() then
+                    Test:False(
+                        Test.Target(Judge.Sealed(Test).Function),
+                        "the result for a function of the game with an empty environment"
+                    )
+                end
             end,
         },
         {

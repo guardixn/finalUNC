@@ -19,7 +19,7 @@ local Definition: Types.Definition = {
             Expect = "true for a direct call and for a call inside pcall",
             Fix = "Mark the thread of each script when you start it, and read the mark from the lua_State of the call. Push a boolean",
             Run = function(Test: Test)
-                local Success: boolean, Result: any = pcall(Test.Target)
+                local Success: boolean, Result: unknown = pcall(Test.Target)
 
                 Test:True(Test.Target(), "the result of a direct call")
                 Test:True(Success, "whether checkcaller works inside pcall")
@@ -42,12 +42,12 @@ local Definition: Types.Definition = {
             Expect = "true in a new thread that your script starts with task.spawn",
             Fix = "Copy the mark to child threads. The callback L->global->cb.userthread runs for each new thread and gives you its parent",
             Run = function(Test: Test)
-                local State: { [string]: any } = {}
+                local Success: boolean, Result: unknown = false, nil
 
                 task.spawn(function()
-                    State.Success, State.Result = pcall(Test.Target)
+                    Success, Result = pcall(Test.Target)
                 end)
-                Test:True(State.Success and State.Result, "the result in the new thread")
+                Test:True(Success and Result, "the result in the new thread")
             end,
         },
         {
@@ -56,9 +56,8 @@ local Definition: Types.Definition = {
             Expect = "a hook sees true when your own script calls the hooked function",
             Fix = "Ask about the lua_State that runs the hook. If your C handler runs the hook on another thread, that thread needs the mark of the caller",
             Run = function(Test: Test)
-                for _, v: any in { Closures.Luau, Closures.Native } do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
-                    local Check: any = Test.Target
+                for _, v in { Closures.Luau, Closures.Native } do
+                    local Target, Check = v.Make(Test, Closures.Echo("old")), Test.Target
 
                     Hooks.Replace(Test, Target, function(): ...any
                         return "new", Check()
@@ -80,10 +79,10 @@ local Definition: Types.Definition = {
             Expect = "a function of your script sees false when a script of the game calls it, as in a hook",
             Fix = "Decide by the thread and not by the running function. A hook is always executor code, so its proto or its environment tells you nothing about the caller",
             Run = function(Test: Test)
-                local Check: any = Test.Target
+                local Check = Test.Target
 
                 Test:False(
-                    Witness.Run(Test, function(): any
+                    Witness.Run(Test, function(): boolean
                         return (Check())
                     end),
                     "the result on the thread of a game script"
@@ -96,11 +95,11 @@ local Definition: Types.Definition = {
             Expect = "in a coroutine that only runs a function of your script, true if your script made the coroutine, and false if a script of the game made it",
             Fix = "Copy the mark from the parent thread in the callback L->global->cb.userthread. Do not look for functions of the game on the stack or in the globals of the thread",
             Run = function(Test: Test)
-                local Game, Globals: any, Check: any = Witness.Game(Test), getfenv(0), Test.Target
+                local Game, Globals, Check = Witness.Game(Test), getfenv(0), Test.Target
 
                 Test:True(Closures.AskInCoroutine(Game, Globals, Check), "the result in a coroutine of this script")
                 Test:False(
-                    Witness.Run(Test, function(): any
+                    Witness.Run(Test, function(): unknown
                         return Closures.AskInCoroutine(Game, Globals, Check)
                     end),
                     "the result in a coroutine of a game script"
@@ -113,10 +112,10 @@ local Definition: Types.Definition = {
             Expect = "true in coroutine.create, coroutine.wrap, task.defer and task.delay",
             Fix = "Copy the mark in the userthread callback of the VM, because it runs for all these functions. A hook on task.spawn alone misses the others",
             Run = function(Test: Test)
-                local Results: { [string]: any } = {}
+                local Results: { [string]: unknown } = {}
 
                 local function Write(Name: string): ()
-                    local Success: boolean, Result: any = pcall(Test.Target)
+                    local Success: boolean, Result: unknown = pcall(Test.Target)
 
                     Results[Name] = Success and Result
                 end
@@ -136,26 +135,24 @@ local Definition: Types.Definition = {
         },
         {
             Name = "true in a signal callback",
-            Level = "Strict",
-            Expect = "true in a function that your script connected to a signal",
-            Fix = "The engine runs the callback on another thread than the one that called Connect. Copy the mark from the parent thread in the userthread callback of the VM",
+            Level = "Core",
+            Expect = "true in a function that your script connected to RunService.Heartbeat, which the engine calls",
+            Fix = "The engine runs the callback on another thread than the one that called Connect. Copy the mark from the parent thread in the userthread callback of the VM. Do not look for the thread that resumed the callback, because there is none",
             Run = function(Test: Test)
-                local Event: BindableEvent = Test:Make("BindableEvent")
-                local State: { [string]: any } = {}
+                local HasRun: boolean, Success: boolean, Result: unknown = false, false, nil
 
-                Event.Event:Connect(function()
-                    State.Success, State.Result = pcall(Test.Target)
-                    State.Done = true
+                Test:Connect(game:GetService("RunService").Heartbeat, function(): ()
+                    Success, Result = pcall(Test.Target)
+                    HasRun = true
                 end)
-                Event:Fire()
 
-                if not Test:Until(function(): boolean?
-                    return State.Done
+                if not Test:Until(function(): boolean
+                    return HasRun
                 end) then
-                    Test:Skip("the BindableEvent did not call its function in 3 seconds")
+                    Test:Skip("RunService.Heartbeat did not call its function in 3 seconds")
                 end
 
-                Test:True(State.Success and State.Result, "the result in the callback")
+                Test:True(Success and Result, "the result in the callback")
             end,
         },
         {
@@ -164,32 +161,27 @@ local Definition: Types.Definition = {
             Expect = "20 threads that wait at the same time get true each of five times",
             Fix = "Do not keep only the last started thread. Each thread needs its own mark, for example in its thread userdata",
             Run = function(Test: Test)
-                local State: { [string]: number } = {
-                    Done = 0,
-                    Wrong = 0,
-                }
+                local Finished: number, Wrong: number = 0, 0
 
                 for _ = 1, 20 do
                     task.spawn(function()
                         for _ = 1, 5 do
                             task.wait()
 
-                            local Success: boolean, Result: any = pcall(Test.Target)
+                            local Success: boolean, Result: unknown = pcall(Test.Target)
 
-                            if not Success or Result ~= true then
-                                State.Wrong += 1
-                            end
+                            Wrong += Success and Result == true and 0 or 1
                         end
 
-                        State.Done += 1
+                        Finished += 1
                     end)
                 end
 
                 Test:Until(function(): boolean
-                    return State.Done == 20
+                    return Finished == 20
                 end, 8)
-                Test:Equal(State.Done, 20, "the number of threads that finished")
-                Test:Equal(State.Wrong, 0, "the number of wrong results")
+                Test:Equal(Finished, 20, "the number of threads that finished")
+                Test:Equal(Wrong, 0, "the number of wrong results")
             end,
         },
         {

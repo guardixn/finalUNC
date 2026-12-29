@@ -33,7 +33,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Mine = Filters.Route(Test, Test:Runs("CallerFilter.new(false)", Test.Target, false))
                 local Others = Filters.Route(Test, Test:Runs("CallerFilter.new(true)", Test.Target, true))
-                local Game, Globals: any = Witness.Game(Test), getfenv(0)
+                local Game, Globals = Witness.Game(Test), getfenv(0)
 
                 Test:Equal(
                     (Witness.Run(Test, Mine)),
@@ -46,7 +46,7 @@ local Definition: Types.Definition = {
                     "the function that runs for a game call and Invert = true"
                 )
                 Test:Equal(
-                    Witness.Run(Test, function(): any
+                    Witness.Run(Test, function(): unknown
                         return Closures.AskInCoroutine(Game, Globals, Mine)
                     end),
                     "original",

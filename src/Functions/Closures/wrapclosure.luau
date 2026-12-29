@@ -1,11 +1,13 @@
 local Closures = require("@finalUNC/Support/Closures")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Hooks = require("@finalUNC/Support/Hooks")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"wrapclosure">
+type Function = ExecutorTypes.Function
 
-local function Wrap(Test: Test, Target: (...any) -> ...any, What: string): (...any) -> ...any
+local function Wrap(Test: Test, Target: Function, What: string): Function
     return Test:Type(Test:Runs(`wrapclosure with {What}`, Test.Target, Target), "function", `the wrapper of {What}`)
 end
 
@@ -60,7 +62,7 @@ local Definition: Types.Definition = {
             Expect = "the wrapper of a Luau function is not the function itself",
             Fix = "Do not return the argument, because a hook on the wrapper would then also change the function",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
 
                 Test:Differs(Wrap(Test, Target, "a Luau function"), Target, "the wrapper")
             end,
@@ -71,7 +73,7 @@ local Definition: Types.Definition = {
             Expect = "task.wait works in a wrapped Luau function, and the results arrive after the wait",
             Fix = "A Luau wrapper that calls its target with a normal CALL instruction can yield without more code",
             Run = function(Test: Test)
-                local Wrapped = Wrap(Test, function(Value: any): (any, string)
+                local Wrapped = Wrap(Test, function(Value: unknown): (unknown, string)
                     task.wait()
 
                     return Value, "after"

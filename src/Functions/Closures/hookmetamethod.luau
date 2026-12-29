@@ -1,4 +1,5 @@
 local Closures = require("@finalUNC/Support/Closures")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Filters = require("@finalUNC/Support/Filters")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
@@ -7,17 +8,27 @@ local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"hookmetamethod">
+type Function = ExecutorTypes.Function
+
+type Operator = {
+    Name: string,
+    Label: string,
+    Operands: { any },
+    Replies: { any },
+    Result: unknown,
+    Run: (A: any, B: any) -> unknown,
+}
 
 local WarmCalls: number = 200
 local PrivateName: string = "TestbedPrivate"
 
-local Operators: { any } = {
+local Operators: { Operator } = {
     {
         Name = "__newindex",
         Label = "A.New = 5",
         Operands = { "A", "New", 5 },
         Replies = {},
-        Run = function(A: any): any
+        Run = function(A: any): unknown
             A.New = 5
 
             return rawget(A, "New")
@@ -29,7 +40,7 @@ local Operators: { any } = {
         Operands = { "A", 1 },
         Replies = { "Hooked" },
         Result = "Hooked",
-        Run = function(A: any): any
+        Run = function(A: any): unknown
             return A + 1
         end,
     },
@@ -39,7 +50,7 @@ local Operators: { any } = {
         Operands = { 1, "A" },
         Replies = { "Hooked" },
         Result = "Hooked",
-        Run = function(A: any): any
+        Run = function(A: any): unknown
             return 1 - A
         end,
     },
@@ -49,7 +60,7 @@ local Operators: { any } = {
         Operands = { "A", 2 },
         Replies = { "Hooked" },
         Result = "Hooked",
-        Run = function(A: any): any
+        Run = function(A: any): unknown
             return A // 2
         end,
     },
@@ -59,7 +70,7 @@ local Operators: { any } = {
         Operands = { "A", "x" },
         Replies = { "Hooked" },
         Result = "Hooked",
-        Run = function(A: any): any
+        Run = function(A: any): unknown
             return A .. "x"
         end,
     },
@@ -69,7 +80,7 @@ local Operators: { any } = {
         Operands = { "A" },
         Replies = { "Hooked" },
         Result = "Hooked",
-        Run = function(A: any): any
+        Run = function(A: any): unknown
             return -A
         end,
     },
@@ -79,7 +90,7 @@ local Operators: { any } = {
         Operands = { "A" },
         Replies = { 7 },
         Result = 7,
-        Run = function(A: any): any
+        Run = function(A: any): unknown
             return #A
         end,
     },
@@ -89,7 +100,7 @@ local Operators: { any } = {
         Operands = { "A", "B" },
         Replies = { 5 },
         Result = true,
-        Run = function(A: any, B: any): any
+        Run = function(A: any, B: any): unknown
             return A == B
         end,
     },
@@ -99,7 +110,7 @@ local Operators: { any } = {
         Operands = { "B", "A" },
         Replies = { 5 },
         Result = true,
-        Run = function(A: any, B: any): any
+        Run = function(A: any, B: any): unknown
             return A > B
         end,
     },
@@ -109,7 +120,7 @@ local Operators: { any } = {
         Operands = { "A", "B" },
         Replies = { 5 },
         Result = true,
-        Run = function(A: any, B: any): any
+        Run = function(A: any, B: any): unknown
             return A <= B
         end,
     },
@@ -121,10 +132,10 @@ local Operators: { any } = {
             Key = 1,
         } },
         Result = "Key=1;",
-        Run = function(A: any): any
+        Run = function(A: any): unknown
             local Text: string = ""
 
-            for Key: any, Value: any in A do
+            for Key: unknown, Value: unknown in A do
                 Text = `{Text}{Key}={Value};`
             end
 
@@ -137,15 +148,15 @@ local Operators: { any } = {
         Operands = { "A" },
         Replies = { "Hooked" },
         Result = "Hooked",
-        Run = function(A: any): any
+        Run = function(A: any): unknown
             return tostring(A)
         end,
     },
 }
 
 local function ProveByReads(Test: Test): ()
-    local Mark: () -> (), WasHeard: () -> boolean = Witness.Listen(Test)
-    local Restore: () -> () = Metamethods.HookGame(Test, "__index", nil, function(Original: any, ...: any): ...any
+    local Mark, WasHeard = Witness.Listen(Test)
+    local Restore: () -> () = Metamethods.HookGame(Test, "__index", nil, function(Original: Function, ...: any): ...any
         Mark()
 
         return Original(...)
@@ -167,7 +178,7 @@ local function ProveByJudge(Test: Test): ()
         Test,
         "HookIndex",
         "__index",
-        function(Original: any, Self: any, Key: any): any
+        function(Original: Function, Self: Instance, Key: string): unknown
             if Key == "Value" and Original(Self, "Name") == PrivateName then
                 return Text
             end
@@ -183,9 +194,9 @@ local function ProveByJudge(Test: Test): ()
     )
 end
 
-local function NewObject(Function: any): (any, any)
-    local Metatable: { [string]: any } = {
-        __index = Function,
+local function NewObject(Index: Function): (any, { [string]: unknown })
+    local Metatable: { [string]: unknown } = {
+        __index = Index,
     }
 
     return setmetatable({}, Metatable), Metatable
@@ -209,7 +220,7 @@ local Definition: Types.Definition = {
                 local Object = NewObject(Metamethods.NewMetamethod("Original"))
 
                 Test:Equal(Object.Missing, "Original:Missing", "the field before the hook")
-                Metamethods.Hook(Test, Object, "__index", function(_: any, Key: any): string
+                Metamethods.Hook(Test, Object, "__index", function(_: unknown, Key: string): string
                     return `Hooked:{Key}`
                 end)
                 Test:Equal(Object.Missing, "Hooked:Missing", "the field after the hook")
@@ -277,7 +288,7 @@ local Definition: Types.Definition = {
                     Name = "Other",
                 })
 
-                local function Hook(Original: any, Self: any, Key: any): any
+                local function Hook(Original: Function, Self: Instance, Key: string): unknown
                     if Key == "Name" then
                         return "Hooked"
                     end
@@ -287,7 +298,7 @@ local Definition: Types.Definition = {
 
                 local Restore: () -> () = Metamethods.HookGame(Test, "__index", Folder, Hook)
 
-                local Name: any, Class: any, Second: any = Folder.Name, Folder.ClassName, Other.Name
+                local Name: string, Class: string, Second: string = Folder.Name, Folder.ClassName, Other.Name
 
                 Restore()
                 Test:Equal(Name, "Hooked", "the Name of the filtered Folder during the hook")
@@ -323,11 +334,11 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Method = Test:Need("getnamecallmethod")
                 local Folder = Test:Make("Folder")
-                local Seen: any = nil
+                local Seen: string? = nil
 
                 Folder:SetAttribute("Key", 25)
 
-                local function Hook(Original: any, ...: any): ...any
+                local function Hook(Original: Function, ...: any): ...any
                     Seen = Method()
 
                     return Original(...)
@@ -335,13 +346,13 @@ local Definition: Types.Definition = {
 
                 local Restore: () -> () = Metamethods.HookGame(Test, "__namecall", Folder, Hook)
 
-                local Results = table.pack(pcall(function(): any
+                local _, Result: unknown = pcall(function(): unknown
                     return Folder:GetAttribute("Key")
-                end))
+                end)
 
                 Restore()
                 Test:Equal(Seen, "GetAttribute", "the result of getnamecallmethod in the hook")
-                Test:Equal(Results[2], 25, "the result of the original method")
+                Test:Equal(Result, 25, "the result of the original method")
             end,
         },
         {
@@ -353,18 +364,18 @@ local Definition: Types.Definition = {
                 local Folder = Test:Make("Folder", {
                     Name = "Real",
                 })
-                local Sites: { [string]: (any) -> any } = {
-                    Read = function(Object: any): any
-                        return Object.Name
-                    end,
-                    Method = function(Object: any): any
-                        return Object:IsA("Folder")
-                    end,
-                }
+
+                local function ReadName(Object: Instance): string
+                    return Object.Name
+                end
+
+                local function CallIsA(Object: Instance): boolean
+                    return Object:IsA("Folder")
+                end
 
                 for _ = 1, WarmCalls do
-                    Sites.Read(Folder)
-                    Sites.Method(Folder)
+                    ReadName(Folder)
+                    CallIsA(Folder)
                 end
 
                 local function Hooked(): string
@@ -372,18 +383,18 @@ local Definition: Types.Definition = {
                 end
 
                 local Restore: () -> () = Metamethods.HookGame(Test, "__index", Folder, Hooked)
-                local Name = Sites.Read(Folder)
+                local Name: string = ReadName(Folder)
 
                 Restore()
                 Restore = Metamethods.HookGame(Test, "__namecall", Folder, Hooked)
 
-                local Result = Sites.Method(Folder)
+                local Result: boolean = CallIsA(Folder)
 
                 Restore()
                 Test:Equal(Name, "Hooked", "the property read during the hook")
                 Test:Equal(Result, "Hooked", "the method call during the hook")
-                Test:Equal(Sites.Read(Folder), "Real", "the property read after the restore")
-                Test:Equal(Sites.Method(Folder), true, "the method call after the restore")
+                Test:Equal(ReadName(Folder), "Real", "the property read after the restore")
+                Test:Equal(CallIsA(Folder), true, "the method call after the restore")
             end,
         },
         {
@@ -392,9 +403,9 @@ local Definition: Types.Definition = {
             Expect = "nil values and the exact number of values stay the same for __call and for __namecall",
             Fix = "Forward lua_gettop values to the hook and return LUA_MULTRET results. Do not stop at the first nil and do not remove nil values at the end",
             Run = function(Test: Test)
-                local Seen: any = nil
+                local Seen: { n: number, [number]: any }? = nil
 
-                local function Record(_: any, ...: any): (number, nil, number, nil)
+                local function Record(_: unknown, ...: any): (number, nil, number, nil)
                     Seen = table.pack(...)
 
                     return 1, nil, 3, nil
@@ -425,15 +436,15 @@ local Definition: Types.Definition = {
             Expect = "operators, comparisons, loops, tostring and field writes give their operands to the hook and use its result",
             Fix = "Accept each metamethod name, not only __index and __namecall. The metatable field with that name holds a normal closure",
             Run = function(Test: Test)
-                for _, v: any in Operators do
-                    local Metatable: { [string]: any } = {
+                for _, v: Operator in Operators do
+                    local Metatable: { [string]: Function } = {
                         [v.Name] = Metamethods.NewMetamethod("Original"),
                     }
                     local Objects: { [string]: any } = {
                         A = setmetatable({}, Metatable),
                         B = setmetatable({}, Metatable),
                     }
-                    local Seen: any = nil
+                    local Seen: { n: number, [number]: any }? = nil
 
                     Metamethods.Hook(Test, Objects.A, v.Name, function(...: any): ...any
                         Seen = table.pack(...)
@@ -443,11 +454,12 @@ local Definition: Types.Definition = {
 
                     local Result = Test:Runs(v.Label, v.Run, Objects.A, Objects.B)
 
-                    Test:Type(Seen, "table", `the arguments of the {v.Name} hook, which must run for {v.Label}`)
+                    local Given =
+                        Test:Type(Seen, "table", `the arguments of the {v.Name} hook, which must run for {v.Label}`)
 
                     for Position: number, Operand: any in v.Operands do
                         Test:True(
-                            rawequal(Seen[Position], Objects[Operand] or Operand),
+                            rawequal(Given[Position], Objects[Operand] or Operand),
                             `operand {Position} of {v.Label} is correct in the {v.Name} hook`
                         )
                     end
@@ -485,7 +497,7 @@ local Definition: Types.Definition = {
             Fix = "Clone the present behavior for each new hook. Do not keep one original for each function, because the second hook then skips the first",
             Run = function(Test: Test)
                 local Object = NewObject(Metamethods.NewMetamethod("Original"))
-                local First: any, Second: any = nil, nil
+                local First: Function, Second: Function
 
                 First = Metamethods.Hook(Test, Object, "__index", function(...: any): string
                     return `{First(...)}+1`
@@ -506,15 +518,16 @@ local Definition: Types.Definition = {
             Expect = "a newcclosure result works as the metamethod and as the hook",
             Fix = "For a C target, replace c.f and c.cont. For a Luau target with a C hook, make a small Luau closure that calls the hook. Never copy fields between the l and c parts of a Closure",
             Run = function(Test: Test)
-                for _, v: any in { { "C", "Luau" }, { "C", "C" }, { "Luau", "C" } } do
-                    local Function, Hook = Metamethods.NewMetamethod("Original"), Closures.Echo("Hooked")
-                    local Label: string = `a {v[1]} metamethod with a {v[2]} hook`
+                local Pairs: { { Closures.Kind } } = {
+                    { Closures.Wrapped, Closures.Luau },
+                    { Closures.Wrapped, Closures.Wrapped },
+                    { Closures.Luau, Closures.Wrapped },
+                }
 
-                    Function = v[1] == "C" and Closures.Wrap(Test, Function) or Function
-                    Hook = v[2] == "C" and Closures.Wrap(Test, Hook) or Hook
-
-                    local Object = NewObject(Function)
-                    local Original = Metamethods.Hook(Test, Object, "__index", Hook)
+                for _, v: { Closures.Kind } in Pairs do
+                    local Label: string = `{v[1].Name} as the metamethod and {v[2].Name} as the hook`
+                    local Object = NewObject(v[1].Make(Test, Metamethods.NewMetamethod("Original")))
+                    local Original = Metamethods.Hook(Test, Object, "__index", v[2].Make(Test, Closures.Echo("Hooked")))
 
                     Test:Equal(Object.Key, "Hooked", `the field for {Label}`)
                     Test:Equal(Original(Object, "Key"), "Original:Key", `the returned function for {Label}`)
@@ -528,9 +541,9 @@ local Definition: Types.Definition = {
             Fix = "Give the C function that you install a continuation (cont), and return the yield status of the call. Without it, methods such as Invoke and WaitForChild fail or return too early",
             Run = function(Test: Test)
                 local Proxy: any = newproxy(true)
-                local Original: any = nil
+                local Original: Function
 
-                local function Wait(_: any, Value: number): (number, nil, string)
+                local function Wait(_: unknown, Value: number): (number, nil, string)
                     task.wait()
 
                     return Value + 1, nil, "End"
@@ -538,7 +551,7 @@ local Definition: Types.Definition = {
 
                 getmetatable(Proxy).__namecall = Closures.Wrap(Test, Wait)
 
-                local Success: boolean, Result: any = pcall(function(): any
+                local Success: boolean, Result: unknown = pcall(function(): unknown
                     return (Proxy:Anything(4))
                 end)
 
@@ -565,11 +578,9 @@ local Definition: Types.Definition = {
             Fix = "Remote spies turn their hook on and off like this. Do not keep a layer when a script puts the original back, and let the clone find the wrapped function",
             Run = function(Test: Test)
                 local Object = NewObject(Metamethods.NewMetamethod("Original"))
-                local State: { [string]: number } = {
-                    Runs = 0,
-                }
+                local Runs: number = 0
                 local Hook = Closures.Wrap(Test, function(): string
-                    State.Runs += 1
+                    Runs += 1
 
                     return "Hooked"
                 end)
@@ -582,7 +593,7 @@ local Definition: Types.Definition = {
                     Test:Equal(Object.Key, "Original:Key", `the field after round {Round}`)
                 end
 
-                Test:Equal(State.Runs, 3, "the runs of the hook")
+                Test:Equal(Runs, 3, "the runs of the hook")
             end,
         },
         {
@@ -612,7 +623,7 @@ local Definition: Types.Definition = {
                         Test,
                         "HookNewIndex",
                         "__newindex",
-                        function(Original: any, Self: any, Key: any, Value: any): ()
+                        function(Original: Function, Self: Instance, Key: string, Value: unknown): ()
                             Original(Self, Key, Key == "Value" and Self.Name == PrivateName and Written or Value)
                         end
                     ),
@@ -623,7 +634,7 @@ local Definition: Types.Definition = {
                         Test,
                         "HookNamecall",
                         "__namecall",
-                        function(Original: any, Self: any, ...: any): ...any
+                        function(Original: Function, Self: Instance, ...: any): ...any
                             if (...) == "Secret" and Self.Name == PrivateName then
                                 return Given
                             end
@@ -663,10 +674,10 @@ local Definition: Types.Definition = {
             Fix = "Check with luaL_checktype that the hook is a function, and raise an error if lua_getmetatable finds nothing",
             Run = function(Test: Test)
                 local Object = NewObject(Metamethods.NewMetamethod("Original"))
-                local Success: boolean, Result: any = pcall(Test.Target, {}, "__index", Closures.Echo("Hooked"))
+                local Success: boolean, Result: unknown = Test:Try(Test.Target, {}, "__index", Closures.Echo("Hooked"))
 
                 Test:False(Success and type(Result) == "function", "a table without a metatable gives a function")
-                Success, Result = pcall(Test.Target, Object, "__index", 5)
+                Success, Result = Test:Try(Test.Target, Object, "__index", 5)
                 Test:False(Success and type(Result) == "function", "a number as the hook gives a function")
                 Test:Equal(Object.Key, "Original:Key", "the field after the refused hook")
             end,

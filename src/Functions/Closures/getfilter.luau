@@ -1,11 +1,13 @@
 local Closures = require("@finalUNC/Support/Closures")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Filters = require("@finalUNC/Support/Filters")
 local Memory = require("@finalUNC/Support/Memory")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getfilter">
+type Function = ExecutorTypes.Function
 
-local function Join(Test: Test, Original: any, Hook: any): (...any) -> ...any
+local function Join(Test: Test, Original: Function, Hook: Function): Function
     local Filter = Filters.Make(Test, "ArgumentFilter.new", 1, "a")
 
     return Test:Type(
@@ -76,7 +78,7 @@ local Definition: Types.Definition = {
             Expect = "task.wait works in the hook and in the original, and the results arrive after the wait",
             Fix = "Give the C closure a continuation that returns the results of the finished call. Without it, a yield raises an error",
             Run = function(Test: Test)
-                local function Slow(Label: string): (...any) -> ...any
+                local function Slow(Label: string): Function
                     return function(...: any): ...any
                         task.wait()
 
@@ -96,7 +98,7 @@ local Definition: Types.Definition = {
             Expect = "a table that one of the functions raises arrives as the same table",
             Fix = "Do not catch the error. If you must, raise the same value again with lua_error and do not turn it into a string",
             Run = function(Test: Test)
-                local Object: { any } = {}
+                local Object: { unknown } = {}
 
                 local function Raise(): never
                     error(Object)
@@ -122,7 +124,7 @@ local Definition: Types.Definition = {
             Expect = "after a garbage collection, the route still runs both functions, although the script holds only the route",
             Fix = "Hold the filter and both functions in upvalues of the C closure or in registry references. The collector does not see a raw pointer",
             Run = function(Test: Test)
-                local Routes: { any } = {}
+                local Routes: { Function } = {}
 
                 for _ = 1, 100 do
                     table.insert(Routes, Join(Test, Closures.Echo("original"), Closures.Echo("hook")))
@@ -130,7 +132,7 @@ local Definition: Types.Definition = {
 
                 Memory.Collect(Test)
 
-                for _, v: any in Routes do
+                for _, v: Function in Routes do
                     Closures.Gives(Test, "the results of the hook after a collection", table.pack("hook", "a"), v, "a")
                     Closures.Gives(
                         Test,

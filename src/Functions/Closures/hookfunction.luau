@@ -1,5 +1,7 @@
 local Closures = require("@finalUNC/Support/Closures")
 local Compile = require("@finalUNC/Support/Compile")
+local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Filters = require("@finalUNC/Support/Filters")
 local Hooks = require("@finalUNC/Support/Hooks")
 local Judge = require("@finalUNC/Support/Judge")
@@ -8,24 +10,25 @@ local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"hookfunction">
+type Function = ExecutorTypes.Function
 
 local WarmCalls: number = 200
 
-local function CheckPair(Test: Test, Kind: any, Hook: any): ()
+local function CheckPair(Test: Test, Kind: Closures.Kind, Hook: Closures.HookKind): ()
     local Pair: string = `{Kind.Name} with {Hook.Name}`
-    local Target: (...any) -> ...any = Kind.Make(Test, Closures.Echo("old"))
-    local Original: (...any) -> ...any = Hooks.Replace(Test, Target, Hook.Make(Test), Pair)
+    local Target = Kind.Make(Test, Closures.Echo("old"))
+    local Original = Hooks.Replace(Test, Target, Hook.Make(Test), Pair)
     local Input: number = Closures.PairInput
 
     Closures.Gives(Test, `the results of {Pair}`, Hook.Results, Target, Input)
     Closures.Gives(Test, `the results of the returned original for {Pair}`, table.pack("old", Input), Original, Input)
 end
 
-local function Suspend(Test: Test): (thread, (...any) -> ...any, { any })
+local function Suspend(Test: Test): (thread, Function, { string })
     local Count: number = 10
-    local Fixed: { any } = { "fixed" }
+    local Fixed: { string } = { "fixed" }
 
-    local function Target(First: any): ...any
+    local function Target(First: unknown): ...any
         local Second = coroutine.yield(First)
 
         Count += 1
@@ -42,15 +45,14 @@ local function Suspend(Test: Test): (thread, (...any) -> ...any, { any })
     return Thread, Target, Fixed
 end
 
-local function HookIsLoaded(Test: Test, Word: string, Hook: (...any) -> ...any): any
-    local IsLoaded = game.IsLoaded
-    local IsHooked = Test:Find("isfunctionhooked")
-    local Known: boolean, WasHooked: any = pcall(IsHooked, IsLoaded)
+local function HookIsLoaded(Test: Test, Word: string, Hook: Function): Function
+    local IsLoaded: Function = game.IsLoaded
+    local Known: boolean, WasHooked: unknown = pcall(Env.Find("isfunctionhooked"), IsLoaded)
     local Unused: boolean = Known and WasHooked == false
     local Original: any = nil
 
     local function IsActive(): boolean
-        local Success: boolean, Result: any = pcall(IsLoaded, game)
+        local Success: boolean, Result: unknown = pcall(IsLoaded, game)
 
         return Success and Result == Word
     end
@@ -61,7 +63,7 @@ local function HookIsLoaded(Test: Test, Word: string, Hook: (...any) -> ...any):
         end
 
         if type(Original) == "function" and (not Unused or IsActive()) then
-            pcall(Test.Target, IsLoaded, Original)
+            Test:Try(Test.Target, IsLoaded, Original)
         end
 
         if IsActive() then
@@ -73,11 +75,11 @@ local function HookIsLoaded(Test: Test, Word: string, Hook: (...any) -> ...any):
     return Test:Type(Original, "function", "the return value of hookfunction for game.IsLoaded")
 end
 
-local function HookMany(Test: Test, Kind: any): { (...any) -> ...any }
-    local Targets: { (...any) -> ...any } = {}
+local function HookMany(Test: Test, Kind: Closures.Kind): { Function }
+    local Targets: { Function } = {}
 
     for Index = 1, 40 do
-        local Target: (...any) -> ...any = Kind.Make(Test, Closures.Echo("old"))
+        local Target = Kind.Make(Test, Closures.Echo("old"))
         local Value: { number } = { Index }
 
         Hooks.Replace(Test, Target, function(): { number }
@@ -105,12 +107,13 @@ local Definition: Types.Definition = {
             Fix = "For Text:reverse(), the VM reads the function from the metatable of strings, which no script can change. Only a change in the Closure object reaches this call. A new function in the global environment or in a table does not",
             Run = function(Test: Test)
                 local Trap = Hooks.NewTrap()
+                local Original = Hooks.Replace(Test, Hooks.Method, Trap.Hook, "string.reverse")
 
-                Trap.Original = Hooks.Replace(Test, Hooks.Method, Trap.Hook, "string.reverse")
+                Trap.SetOriginal(Original)
 
                 local During = Trap.Read()
-                local HasOld: boolean, Old: any = pcall(Trap.Original, "abc")
-                local IsUndone: boolean = pcall(Test.Target, Hooks.Method, Trap.Original)
+                local HasOld: boolean, Old: unknown = pcall(Original, "abc")
+                local IsUndone: boolean = Test:Try(Test.Target, Hooks.Method, Original)
                 local After = Trap.Read()
 
                 Test:Equal(During, Trap.Answer, "the result of Text:reverse() with the hook")
@@ -125,8 +128,8 @@ local Definition: Types.Definition = {
             Expect = "a table field and an upvalue that got the function before the hook both run the hook, also in code that called the function 200 times before",
             Fix = "Change the Closure object in place. If you only write a new function to a global or to a table field, all copies of the reference keep the old code",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("old")
-                local Saved: { [string]: any } = {
+                local Target = Closures.Echo("old")
+                local Saved: { Call: Function } = {
                     Call = Target,
                 }
 
@@ -155,7 +158,7 @@ local Definition: Types.Definition = {
             Expect = "the returned function is not the target, runs the old code, and does not enter the hook again",
             Fix = "Before you change the target, make a new closure with the old proto (Luau) or the old C function (C) and return it. If you return the target itself, a hook that calls the original never ends",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("old")
+                local Target = Closures.Echo("old")
                 local State: { [string]: any } = {
                     Depth = 0,
                 }
@@ -221,7 +224,7 @@ local Definition: Types.Definition = {
             Expect = "the hook gets each argument and the caller gets each result, with nil in the middle and at the end, and also with no values. A target without parameters still gives all arguments to the hook",
             Fix = "Use the real stack size (lua_gettop) for the arguments and LUA_MULTRET for the results. A fixed count, or a count that stops at nil, loses values. The stub of a Luau target must be vararg, whatever the target was",
             Run = function(Test: Test)
-                local Bare: (...any) -> ...any = Closures.NewSum(1, 2, 3, 4, 5)
+                local Bare = Closures.NewSum(1, 2, 3, 4, 5)
 
                 Hooks.Replace(Test, Bare, Closures.NewHook("new"), "a Luau function without parameters")
                 Closures.Gives(
@@ -233,10 +236,10 @@ local Definition: Types.Definition = {
                     nil
                 )
 
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
-                    local Silent: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
-                    local Original: (...any) -> ...any = Hooks.Replace(Test, Target, function(...: any): ...any
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
+                    local Silent = v.Make(Test, Closures.Echo("old"))
+                    local Original = Hooks.Replace(Test, Target, function(...: any): ...any
                         return select("#", ...), ...
                     end, v.Name)
 
@@ -276,10 +279,10 @@ local Definition: Types.Definition = {
             Expect = "the target runs the second hook, the second original runs the first hook, and the first original runs the real function",
             Fix = "On each hook, save the behavior that the target has at that moment. If you always save the first state, the second original skips the first hook",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
+                for _, v in Closures.Kinds(Test) do
                     local Calls: number = 0
                     local State: { [string]: any } = {}
-                    local Target: (...any) -> ...any = v.Make(Test, function(Value: string): string
+                    local Target = v.Make(Test, function(Value: string): string
                         Calls += 1
 
                         return `{Value}o`
@@ -316,9 +319,9 @@ local Definition: Types.Definition = {
             Expect = "after hookfunction(Target, Original), the target gives its old results",
             Fix = "Accept the returned original as a hook. Look up what it runs when you store it. If the original only points at the target, the two call each other without an end",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
-                    local Original: (...any) -> ...any = Hooks.Replace(Test, Target, Closures.NewHook("new"), v.Name)
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
+                    local Original = Hooks.Replace(Test, Target, Closures.NewHook("new"), v.Name)
 
                     Closures.Gives(Test, `the results of {v.Name} with the hook`, table.pack("new", 5), Target, 5)
                     Test:Runs(`the hookfunction call for {v.Name} and its original`, Test.Target, Target, Original)
@@ -338,9 +341,9 @@ local Definition: Types.Definition = {
             Expect = "a Luau target with two upvalues accepts a newcclosure hook whose function has five upvalues",
             Fix = "Count the upvalues of the wrapper, which are zero. Keep the wrapped function in a registry reference or a side map, so its upvalues never touch the target",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("old")
-                local Hook: (...any) -> ...any = Closures.Wrap(Test, Closures.NewSum(1, 2, 4, 8, 16))
-                local Original: (...any) -> ...any = Hooks.Replace(Test, Target, Hook)
+                local Target = Closures.Echo("old")
+                local Hook = Closures.Wrap(Test, Closures.NewSum(1, 2, 4, 8, 16))
+                local Original = Hooks.Replace(Test, Target, Hook)
 
                 Closures.Gives(Test, "the sum of the five upvalues of the hook", table.pack(31), Target)
                 Closures.Gives(Test, "the results of the original", table.pack("old", 5), Original, 5)
@@ -352,9 +355,8 @@ local Definition: Types.Definition = {
             Expect = "a C target accepts a Luau hook with more upvalues than the target has",
             Fix = "Do not apply the upvalue limit to C targets. Keep the hook closure in a side map and call it from the C handler, so nothing is copied into c.upvals",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Native.Make(Test, Closures.Echo("old"))
-                local Original: (...any) -> ...any =
-                    Hooks.Replace(Test, Target, Closures.NewSum(1, 2, 4, 8, 16), Closures.Native.Name)
+                local Target = Closures.Native.Make(Test, Closures.Echo("old"))
+                local Original = Hooks.Replace(Test, Target, Closures.NewSum(1, 2, 4, 8, 16), Closures.Native.Name)
 
                 Closures.Gives(Test, "the sum of the five upvalues of the hook", table.pack(31), Target)
                 Closures.Gives(Test, "the results of the original", table.pack("old", 5), Original, 5)
@@ -366,8 +368,8 @@ local Definition: Types.Definition = {
             Expect = "a Luau hook with more upvalues than its Luau target works fully, or hookfunction raises an error and the target stays as it was",
             Fix = "A closure is allocated for the upvalue count that it had at its creation. Never write more entries into uprefs and never change nupvalues. Use a stub proto that calls the hook, or check the count before you change anything",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("old")
-                local Success: boolean, Original: any = pcall(Test.Target, Target, Closures.NewSum(1, 2, 4, 8, 16))
+                local Target = Closures.Echo("old")
+                local Success: boolean, Original: any = Test:Try(Test.Target, Target, Closures.NewSum(1, 2, 4, 8, 16))
                 local IsHooked = Test:Find("isfunctionhooked")
 
                 Test:Defer(function()
@@ -405,9 +407,9 @@ local Definition: Types.Definition = {
                     Values[Index] = Index
                 end
 
-                for _, v: any in Closures.Kinds(Test) do
+                for _, v in Closures.Kinds(Test) do
                     local State: { [string]: any } = {}
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                    local Target = v.Make(Test, Closures.Echo("old"))
 
                     State.Original = Hooks.Replace(Test, Target, function(...: any): ...any
                         return State.Original(...)
@@ -428,7 +430,7 @@ local Definition: Types.Definition = {
             Expect = "a function that calls itself runs the hook at each level, also when the original starts the recursion",
             Fix = "A recursive function reaches itself through an upvalue, which still holds the target. Hook the closure for all calls, and do not switch the hook off while it runs",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
+                for _, v in Closures.Kinds(Test) do
                     if v == Closures.Native then
                         continue
                     end
@@ -470,7 +472,7 @@ local Definition: Types.Definition = {
             Expect = "a call that waits in the target during the hook ends with the old constants, upvalues and inner functions, and the next call runs the hook",
             Fix = "A running frame keeps its old proto, but it reads upvalues from the closure. Do not overwrite l.uprefs, nupvalues or env of the target. Change only the entry point, and keep the old proto alive while a frame uses it",
             Run = function(Test: Test)
-                local Thread: thread, Target: (...any) -> ...any, Fixed: { any } = Suspend(Test)
+                local Thread: thread, Target, Fixed = Suspend(Test)
 
                 Hooks.Replace(Test, Target, Closures.Echo("new"))
                 Closures.Gives(Test, "the results of a new call", table.pack("new", 5), Target, 5)
@@ -489,11 +491,10 @@ local Definition: Types.Definition = {
             Fix = "Do not replace the code or the upvalues of a frame that runs now. Leave l.uprefs alone and let only new calls enter the hook",
             Run = function(Test: Test)
                 local Count: number = 10
-                local Fixed: { any } = { "fixed" }
-                local State: { [string]: any } = {}
+                local Fixed: { string } = { "fixed" }
 
-                State.Target = function(): ...any
-                    Hooks.Replace(Test, State.Target, Closures.Echo("new"))
+                local function Target(): ...any
+                    Hooks.Replace(Test, Target, Closures.Echo("new"))
                     Count += 1
 
                     return "old", Count, Fixed
@@ -503,9 +504,9 @@ local Definition: Types.Definition = {
                     Test,
                     "the results of the call that hooks its own function",
                     table.pack("old", 11, Fixed),
-                    State.Target
+                    Target
                 )
-                Closures.Gives(Test, "the results of the next call", table.pack("new", 5), State.Target, 5)
+                Closures.Gives(Test, "the results of the next call", table.pack("new", 5), Target, 5)
             end,
         },
         {
@@ -514,7 +515,7 @@ local Definition: Types.Definition = {
             Expect = "a call that waits in the wrapper during the hook ends with its own results, and the next call runs the hook",
             Fix = "When a thread resumes a C frame, the VM reads c.cont from the closure at that moment. Use one continuation that finishes the frame that it gets, and do not free the old wrapper entry while a thread is inside",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Wrap(Test, function(First: any): ...any
+                local Target = Closures.Wrap(Test, function(First: unknown): ...any
                     return "old", (coroutine.yield(First))
                 end)
 
@@ -542,14 +543,14 @@ local Definition: Types.Definition = {
             Expect = "coroutine.yield and task.wait work in a hook, the hook gets the values of the resume, and its results reach the caller",
             Fix = "Give the C handler a continuation (c.cont) that returns the results of the finished call, and return -1 from the handler when lua_call comes back with a yield. Without the continuation, a yield raises the error for a yield across a C-call boundary",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
+                for _, v in Closures.Kinds(Test) do
                     local State: { [string]: any } = {}
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                    local Target = v.Make(Test, Closures.Echo("old"))
                     local Thread: thread = coroutine.create(function(...: any): ...any
                         return Target(...)
                     end)
 
-                    State.Original = Hooks.Replace(Test, Target, function(Value: any): ...any
+                    State.Original = Hooks.Replace(Test, Target, function(Value: unknown): ...any
                         if Value == "engine" then
                             task.wait()
 
@@ -585,14 +586,14 @@ local Definition: Types.Definition = {
             Expect = "one call can wait in the hook and then in the original, and each resume reaches the right place",
             Fix = "The original needs the continuation of the old function. For a newcclosure target, copy c.cont and the wrapper entry together",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
+                for _, v in Closures.Kinds(Test) do
                     if v == Closures.Native then
                         continue
                     end
 
                     local Calls: number = 0
                     local State: { [string]: any } = {}
-                    local Target: (...any) -> ...any = v.Make(Test, function(Value: any): ...any
+                    local Target = v.Make(Test, function(Value: unknown): ...any
                         Calls += 1
 
                         return coroutine.yield("old", Value), Calls
@@ -632,8 +633,8 @@ local Definition: Types.Definition = {
             Expect = "a thread that waited before the hook runs the hook on its own thread, although the thread that made the hook has ended",
             Fix = "Store hooks for each Closure and not for each lua_State, and call the hook on the lua_State that called the target. A new thread for the hook gives a wrong coroutine.running() and breaks yields",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
                     local Thread: thread = coroutine.create(function(...: any): ...any
                         coroutine.yield()
 
@@ -660,8 +661,8 @@ local Definition: Types.Definition = {
             Expect = "each thread keeps its own values, also when the second thread ends first",
             Fix = "Keep all state of a call on the stack of its lua_State. A single slot for the current target or the current hook mixes the two calls",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
                     local First: thread = coroutine.create(function(): ...any
                         return Target("a")
                     end)
@@ -670,7 +671,7 @@ local Definition: Types.Definition = {
                         return Target("b")
                     end)
 
-                    Hooks.Replace(Test, Target, function(Value: any): ...any
+                    Hooks.Replace(Test, Target, function(Value: unknown): ...any
                         return Value, (coroutine.yield())
                     end, v.Name)
                     coroutine.resume(First)
@@ -694,20 +695,17 @@ local Definition: Types.Definition = {
             Expect = "three rounds of hookfunction with a clone of one newcclosure hook, and then with the original, run the hook three times",
             Fix = "Remote spies turn their hook on and off like this. Let the clone share the wrapped function of the newcclosure, and do not keep a layer when a script puts the original back",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local State: { [string]: number } = {
-                        Runs = 0,
-                    }
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
-                    local Hook: (...any) -> ...any = Closures.Wrap(Test, function(...: any): ...any
-                        State.Runs += 1
+                for _, v in Closures.Kinds(Test) do
+                    local Runs: number = 0
+                    local Target = v.Make(Test, Closures.Echo("old"))
+                    local Hook = Closures.Wrap(Test, function(...: any): ...any
+                        Runs += 1
 
                         return "new", ...
                     end)
 
                     for Round = 1, 3 do
-                        local Original: (...any) -> ...any =
-                            Hooks.Replace(Test, Target, Closures.Copy(Test, Hook), v.Name)
+                        local Original = Hooks.Replace(Test, Target, Closures.Copy(Test, Hook), v.Name)
 
                         Closures.Gives(
                             Test,
@@ -731,7 +729,7 @@ local Definition: Types.Definition = {
                         )
                     end
 
-                    Test:Equal(State.Runs, 3, `the runs of the hook on {v.Name}`)
+                    Test:Equal(Runs, 3, `the runs of the hook on {v.Name}`)
                 end
             end,
         },
@@ -741,8 +739,8 @@ local Definition: Types.Definition = {
             Expect = "a call on the thread of a game script gives the results of the hook",
             Fix = "Hook the closure itself, so the hook works for every thread of the Luau state and not only for the threads of the executor",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
 
                     Hooks.Replace(Test, Target, Closures.NewHook("new"), v.Name)
 
@@ -759,8 +757,8 @@ local Definition: Types.Definition = {
             Fix = "A function of the game is not different from a function of your script. Look it up by its Closure pointer, and do not depend on code that you add when a script is compiled",
             Run = function(Test: Test)
                 local Sealed, Text: string = Judge.Sealed(Test), Judge.Mark(Test, "HookFunction")
-                local Hook: (...any) -> ...any = Closures.NewAnswer(Test, Text)
-                local Original: (...any) -> ...any = Hooks.Replace(Test, Sealed.Function, Hook)
+                local Hook = Closures.NewAnswer(Test, Text)
+                local Original = Hooks.Replace(Test, Sealed.Function, Hook)
 
                 Test:True(Judge.Seen(Test, "HookFunction"), "whether the game script got the text of the hook")
                 Test:Runs("hookfunction with the original", Test.Target, Sealed.Function, Original)
@@ -774,7 +772,7 @@ local Definition: Types.Definition = {
             Fix = "Install the function that getfilter would make from the filter, the original and the hook. If you ignore the third argument, the hook gets every call",
             Run = function(Test: Test)
                 local Filter = Filters.Make(Test, "ArgumentFilter.new", 1, "a")
-                local Target: (...any) -> ...any = Closures.Native.Make(Test, Closures.Echo("old"))
+                local Target = Closures.Native.Make(Test, Closures.Echo("old"))
 
                 Test:Defer(function()
                     Hooks.Restore(Target)
@@ -790,9 +788,9 @@ local Definition: Types.Definition = {
             Expect = "a hook on one of two functions from the same source line or from the same C function does not change the other one",
             Fix = "Use the Closure pointer as the key. A patch in Proto->code reaches each closure of that proto, and a detour of the native code at c.f reaches each closure of that C function",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
-                    local Sibling: (...any) -> ...any = v.Make(Test, Closures.Echo("sibling"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
+                    local Sibling = v.Make(Test, Closures.Echo("sibling"))
 
                     Hooks.Replace(Test, Target, Closures.NewHook("new"), v.Name)
                     Closures.Gives(Test, `the results of {v.Name} with the hook`, table.pack("new", 5), Target, 5)
@@ -812,12 +810,12 @@ local Definition: Types.Definition = {
             Expect = "both targets run the hook, each original runs its own function, and the hook function itself does not change",
             Fix = "Do not swap the contents of the target and the hook. Read the hook, leave it as it is, and make a new closure for each original",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local First: (...any) -> ...any = v.Make(Test, Closures.Echo("first"))
-                    local Second: (...any) -> ...any = v.Make(Test, Closures.Echo("second"))
-                    local Hook: (...any) -> ...any = Closures.NewHook("new")
-                    local OldFirst: (...any) -> ...any = Hooks.Replace(Test, First, Hook, v.Name)
-                    local OldSecond: (...any) -> ...any = Hooks.Replace(Test, Second, Hook, v.Name)
+                for _, v in Closures.Kinds(Test) do
+                    local First = v.Make(Test, Closures.Echo("first"))
+                    local Second = v.Make(Test, Closures.Echo("second"))
+                    local Hook = Closures.NewHook("new")
+                    local OldFirst = Hooks.Replace(Test, First, Hook, v.Name)
+                    local OldSecond = Hooks.Replace(Test, Second, Hook, v.Name)
 
                     Closures.Gives(Test, `the results of the first target, {v.Name}`, table.pack("new", 5), First, 5)
                     Closures.Gives(Test, `the results of the second target, {v.Name}`, table.pack("new", 5), Second, 5)
@@ -833,11 +831,11 @@ local Definition: Types.Definition = {
             Expect = "a counter goes on from its last value when the original changes it, and other functions see the change",
             Fix = "Copy the entries of l.uprefs with their UpVal pointers. A copy of the values gives the original its own counter",
             Run = function(Test: Test)
-                local Target: () -> number, Read: () -> number = Closures.NewCounter()
+                local Target, Read = Closures.NewCounter()
 
                 Test:Equal(Target(), 1, "the count before the hook")
 
-                local Original: (...any) -> ...any = Hooks.Replace(Test, Target, function(): string
+                local Original = Hooks.Replace(Test, Target, function(): string
                     return "new"
                 end)
 
@@ -851,9 +849,9 @@ local Definition: Types.Definition = {
             Expect = "the hook reads globals from its own environment, the original reads them from the environment of the target, and getfenv(Target) stays the same",
             Fix = "Each Closure has its own env field, and GETGLOBAL and GETIMPORT use it. Do not copy env between the target and the hook",
             Run = function(Test: Test)
-                local Target: () -> any, Environment: { [string]: any } = Closures.NewReader("target")
-                local Hook: () -> any = Closures.NewReader("hook")
-                local Original: () -> any = Hooks.Replace(Test, Target, Hook)
+                local Target, Environment = Closures.NewReader("target")
+                local Hook = Closures.NewReader("hook")
+                local Original = Hooks.Replace(Test, Target, Hook)
 
                 Closures.Gives(Test, "the global that the hook reads", table.pack("hook"), Target)
                 Closures.Gives(Test, "the global that the original reads", table.pack("target"), Original)
@@ -866,13 +864,13 @@ local Definition: Types.Definition = {
             Expect = "pcall gets the same table, and a string of 1200 bytes with zero bytes arrives in full",
             Fix = "Let the error go through, or pass the original value to lua_error. A trip through a C string or luaL_error turns tables into strings and cuts each string at its first zero byte",
             Run = function(Test: Test)
-                local Object: { any } = {}
+                local Object: { unknown } = {}
                 local Text: string = string.rep("a\0b", 400)
 
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
 
-                    Hooks.Replace(Test, Target, function(Problem: any): never
+                    Hooks.Replace(Test, Target, function(Problem: unknown): never
                         error(Problem, 0)
                     end, v.Name)
                     Test:Equal(
@@ -896,12 +894,12 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local IsC = Test:Find("iscclosure")
 
-                for _, v: any in Closures.Kinds(Test) do
+                for _, v in Closures.Kinds(Test) do
                     if v == Closures.Luau then
                         continue
                     end
 
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                    local Target = v.Make(Test, Closures.Echo("old"))
 
                     Hooks.Replace(Test, Target, Closures.NewHook("new"), v.Name)
                     Test:Equal(debug.info(Target, "s"), "[C]", `the source of {v.Name} with a Luau hook`)
@@ -918,7 +916,7 @@ local Definition: Types.Definition = {
             Expect = "a call without two functions raises an error, and the target keeps its behavior",
             Fix = "Check both arguments with luaL_checktype(L, Index, LUA_TFUNCTION) before the first change",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("old")
+                local Target = Closures.Echo("old")
 
                 Test:Defer(function()
                     Hooks.Restore(Target)
@@ -937,9 +935,9 @@ local Definition: Types.Definition = {
             Expect = "after a garbage collection, 40 targets of each type still run their own hooks, although the script keeps only the targets",
             Fix = "Hold the hook in a registry reference (lua_ref), or in a table that the collector marks. A raw pointer in a C++ map does not keep a Luau object alive",
             Run = function(Test: Test)
-                local Groups: { any } = {}
+                local Groups: { { Name: string, Targets: { Function } } } = {}
 
-                for _, v: any in Closures.Kinds(Test) do
+                for _, v in Closures.Kinds(Test) do
                     table.insert(Groups, {
                         Name = v.Name,
                         Targets = HookMany(Test, v),
@@ -948,8 +946,8 @@ local Definition: Types.Definition = {
 
                 Memory.Collect(Test)
 
-                for _, Group: any in Groups do
-                    for Index: number, Target: any in Group.Targets do
+                for _, Group in Groups do
+                    for Index: number, Target: Function in Group.Targets do
                         Closures.Gives(
                             Test,
                             `the result of target {Index}, {Group.Name}`,
@@ -966,17 +964,15 @@ local Definition: Types.Definition = {
             Expect = "a saved game.IsLoaded runs the hook with game as its argument, and the original still gives a boolean",
             Fix = "Engine methods are C closures with upvalues and a continuation, and Roblox keeps c.f and c.cont encoded in memory. Use the accessors of the client to read and write them",
             Run = function(Test: Test)
-                local IsLoaded = game.IsLoaded
-                local Word: string = Test:Random()
-                local State: { [string]: any } = {}
-                local Original = HookIsLoaded(Test, Word, function(Object: any): string
-                    State.Object = Object
+                local Word: string, Given: unknown = Test:Random(), nil
+                local Original = HookIsLoaded(Test, Word, function(Object: unknown): string
+                    Given = Object
 
                     return Word
                 end)
 
-                Closures.Gives(Test, "the result of the hooked game.IsLoaded", table.pack(Word), IsLoaded, game)
-                Test:Equal(State.Object, game, "the argument that the hook got")
+                Closures.Gives(Test, "the result of the hooked game.IsLoaded", table.pack(Word), game.IsLoaded, game)
+                Test:Equal(Given, game, "the argument that the hook got")
                 Test:Type(
                     Test:Runs("a call of the original game.IsLoaded", Original, game),
                     "boolean",
@@ -991,7 +987,7 @@ local Definition: Types.Definition = {
             Expect = "a call that waits in the target during the hook and a garbage collection still ends with its old values",
             Fix = "The collector marks the closures on a stack, but it does not mark ci->p. Keep a reference to the old proto or to the original until no CallInfo uses it. Freed code crashes the client",
             Run = function(Test: Test)
-                local Thread: thread, Target: (...any) -> ...any, Fixed: { any } = Suspend(Test)
+                local Thread: thread, Target, Fixed = Suspend(Test)
 
                 Hooks.Replace(Test, Target, Closures.Echo("new"))
                 Memory.Collect(Test)
@@ -1009,7 +1005,7 @@ local Definition: Types.Definition = {
             Expect = "a hook that calls its own target raises an error that pcall can catch",
             Fix = "Enter the hook with lua_call or lua_pcall, so the VM counts the nested C calls and raises an error at its limit. A direct native call overflows the stack of the process",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
+                for _, v in Closures.Kinds(Test) do
                     local State: { [string]: any } = {
                         Target = v.Make(Test, Closures.Echo("old")),
                     }
@@ -1044,8 +1040,8 @@ local Definition: Types.Definition = {
                         return Made, "after"
                     end
                 ]]
-                local Make = Compile.Need(Test, Source)()
-                local Target = Make()
+                local Make: Function = Compile.Need(Test, Source)()
+                local Target: Function = Make()
                 local Label: string = Test:Random()
 
                 Hooks.Replace(Test, Target, function(): string

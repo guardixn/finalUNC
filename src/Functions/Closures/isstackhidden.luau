@@ -1,43 +1,52 @@
 local Closures = require("@finalUNC/Support/Closures")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"isstackhidden">
+type Function = ExecutorTypes.Function
 
-local Proven: { [any]: boolean } = {}
+local Proven: { [Function]: boolean } = {}
 
-local function ProveHiding(Test: Test): ()
-    local Change, Info = Test:Need("setstackhidden"), Witness.Game(Test).debug.info
-    local Stack: { [string]: () -> any } = {}
+local function CanHide(Change: Function, ReadStack: () -> string): boolean
+    local function FinalSecretFrame(): string
+        local Trace: string = ReadStack()
 
-    function Stack.ReadCaller(): any
-        return (Info(2, "f"))
+        return Trace
     end
 
-    function Stack.Hidden(): any
-        local Caller = Stack.ReadCaller()
-
-        return Caller
+    local function IsShown(): boolean
+        return string.find(FinalSecretFrame(), "FinalSecretFrame", 1, true) ~= nil
     end
 
-    if not Proven[Change] then
-        local Before = Stack.Hidden()
+    local WasShown: boolean = IsShown()
 
-        pcall(Change, Stack.Hidden, true)
-        Proven[Change] = Before == Stack.Hidden and Stack.Hidden() ~= Stack.Hidden
-        pcall(Change, Stack.Hidden, false)
+    pcall(Change, FinalSecretFrame, true)
+
+    local IsHidden: boolean = not IsShown()
+
+    pcall(Change, FinalSecretFrame, false)
+
+    return WasShown and IsHidden
+end
+
+local function ProveHiding(Test: Types.Test): ()
+    local Change: Function = Test:Need("setstackhidden")
+
+    if Proven[Change] == nil then
+        Proven[Change] = CanHide(Change, Witness.Game(Test).debug.traceback)
     end
 
     if not Proven[Change] then
         Test:Skip(
-            "setstackhidden does not hide a function from a game script, so this check proves nothing. See its own result"
+            "setstackhidden does not hide a function from debug.traceback of a game script, so this check proves nothing. See its own result"
         )
     end
 end
 
-local function Set(Test: Test, Target: (...any) -> ...any, Hidden: boolean): ()
-    local Change = Test:Need("setstackhidden")
+local function Set(Test: Test, Target: Function, Hidden: boolean): ()
+    local Change: Function = Test:Need("setstackhidden")
 
     Test:Defer(function()
         pcall(Change, Target, false)
@@ -71,7 +80,7 @@ local Definition: Types.Definition = {
             Expect = "true after setstackhidden(Function, true)",
             Fix = "Use the same key in both functions. If setstackhidden marks the closure and isstackhidden reads the proto, the result is always false",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
 
                 Set(Test, Target, true)
                 Test:True(Test.Target(Target), "the result for a hidden function")
@@ -83,7 +92,7 @@ local Definition: Types.Definition = {
             Expect = "false after setstackhidden(Function, false)",
             Fix = "Clear the mark in setstackhidden when its second argument is false. Read the value of the mark, not only if an entry exists",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
 
                 Set(Test, Target, true)
                 Set(Test, Target, false)

@@ -7,9 +7,10 @@ type Test = Types.TestOf<"getfunctionbytecode">
 local OldestVersion: number = 3
 local NewestVersion: number = 31
 
-local function Contains(Test: Test, Data: any, Marker: string, What: string): ()
-    Test:Type(Data, "string", "the bytecode")
-    Test:True(string.find(Data, Marker, 1, true) ~= nil, What)
+local function Contains(Test: Test, Data: unknown, Marker: string, What: string): ()
+    local Text = Test:Type(Data, "string", "the bytecode")
+
+    Test:True(string.find(Text, Marker, 1, true) ~= nil, What)
 end
 
 local Definition: Types.Definition = {

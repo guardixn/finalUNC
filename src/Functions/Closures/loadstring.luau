@@ -1,15 +1,24 @@
 local Closures = require("@finalUNC/Support/Closures")
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local GameModules = require("@finalUNC/Support/GameModules")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"loadstring">
+type Function = ExecutorTypes.Function
 
+type Syntax = {
+    Name: string,
+    Source: string,
+    Want: unknown,
+}
+
+local MostScripts: number = 3
 local BytecodeOfReturn1: string =
     "0e0300000124010000010a00034100000005000000160002000102000000000000f03f0001000000000000"
 
-local Common: { any } = {
+local Common: { Syntax } = {
     {
         Name = "compound assignment",
         Source = "local A = 7 A += 3 A -= 1 A *= 4 A /= 2 A //= 5 A %= 2 A ^= 3 return A",
@@ -47,7 +56,7 @@ local Common: { any } = {
     },
 }
 
-local Modern: { any } = {
+local Modern: { Syntax } = {
     {
         Name = "number forms",
         Source = "return 0b1011 + 0xFF + 1_000",
@@ -86,7 +95,7 @@ local Modern: { any } = {
     },
 }
 
-local Recent: { any } = {
+local Recent: { Syntax } = {
     {
         Name = "while local",
         Source = "local T = {3, 4} local S = 0 while local V = table.remove(T) do S += V end return S",
@@ -127,52 +136,49 @@ local Recent: { any } = {
     },
 }
 
-local function Load(Test: Test, Text: string, Name: string?): any
-    local Function, Problem = Test.Target(Text, Name)
+local function Load(Test: Test, Text: string, Name: string?, What: string?): Function
+    local Chunk, Problem = Test.Target(Text, Name)
 
-    if type(Function) ~= "function" then
-        Test:Fail(
-            "the first return value for good source",
-            "a function",
-            `{type(Function)}, with the message {tostring(Problem)}`
-        )
+    if type(Chunk) == "function" then
+        return Chunk
     end
 
-    return Function
+    return Test:Fail(
+        What or "the first return value for good source",
+        "a function",
+        `{type(Chunk)}, with the message {tostring(Problem)}`
+    )
 end
 
-local function Evaluate(Test: Test, List: { any }): ()
-    for _, v: any in List do
-        local Function, Problem = Test.Target(v.Source, Test:Random())
+local function Evaluate(Test: Test, List: { Syntax }): ()
+    for _, v: Syntax in List do
+        local Chunk = Load(Test, v.Source, Test:Random(), `the syntax "{v.Name}"`)
 
-        if type(Function) ~= "function" then
-            Test:Fail(`the syntax "{v.Name}"`, "a function", `{type(Function)}, with the message {tostring(Problem)}`)
-        end
-
-        Test:Equal(Function(), v.Want, `the result of the syntax "{v.Name}"`)
+        Test:Equal(Chunk(), v.Want, `the result of the syntax "{v.Name}"`)
     end
 end
 
-local function EvaluateRecent(Test: Test, Release: string, Item: any): ()
-    local Function, Problem = Test.Target(Item.Source, Test:Random())
+local function EvaluateRecent(Test: Test, Release: string, Item: Syntax): ()
+    local Chunk, Problem = Test.Target(Item.Source, Test:Random())
 
-    if type(Function) ~= "function" then
-        Test:Note(`the message of the compiler was: {tostring(Problem)}`)
-        Test:Skip(`the compiler does not know {Item.Name}, which Luau has since release {Release}. The score stays`)
+    if type(Chunk) == "function" then
+        Test:Equal(Chunk(), Item.Want, `the result of the syntax "{Item.Name}"`)
+        return
     end
 
-    Test:Equal(Function(), Item.Want, `the result of the syntax "{Item.Name}"`)
+    Test:Note(`the message of the compiler was: {tostring(Problem)}`)
+    Test:Skip(`the compiler does not know {Item.Name}, which Luau has since release {Release}. The score stays`)
 end
 
-local function HasText(Value: any, Part: string): boolean
-    return type(Value) == "string" and string.find(Value, Part, 1, true) ~= nil
+local function HasText(Text: string, Part: string): boolean
+    return string.find(Text, Part, 1, true) ~= nil
 end
 
-local function Includes(Test: Test, Value: any, Part: string, What: string): ()
-    Test:Type(Value, "string", What)
+local function Includes(Test: Test, Value: unknown, Part: string, What: string): ()
+    local Text = Test:Type(Value, "string", What)
 
-    if not HasText(Value, Part) then
-        Test:Fail(What, `a string that contains {Part}`, `"{string.sub(Value, 1, 200)}"`)
+    if not HasText(Text, Part) then
+        Test:Fail(What, `a string that contains {Part}`, `"{string.sub(Text, 1, 200)}"`)
     end
 end
 
@@ -182,29 +188,22 @@ local function ReadBytecode(): { string }
             return string.char(tonumber(Byte, 16) or 0)
         end)),
     }
-    local FromFunction: any, FromScript: any = Env.Find("getfunctionbytecode"), Env.Find("getscriptbytecode")
-    local Real: { any } = {}
+    local FromScript: any = Env.Find("getscriptbytecode")
 
-    if FromFunction then
-        local Success: boolean, Data: any = pcall(FromFunction, Closures.Echo("Real"))
-
-        table.insert(Real, Success and Data or nil)
+    local function Add(Success: boolean, Data: unknown): ()
+        if Success and type(Data) == "string" and HasText(Data, "\0") and not string.find(Data, "^%s*\0") then
+            table.insert(Result, Data)
+        end
     end
 
-    for Position: number, v: any in (FromScript and GameModules.RunningScripts() or {}) do
-        if Position > 3 then
+    Add(pcall(Env.Find("getfunctionbytecode"), Closures.Echo("Real")))
+
+    for Position: number, v: LuaSourceContainer in (FromScript and GameModules.RunningScripts() or {}) do
+        if Position > MostScripts then
             break
         end
 
-        local Success: boolean, Data: any = pcall(FromScript, v)
-
-        table.insert(Real, Success and Data or nil)
-    end
-
-    for _, v: any in Real do
-        if HasText(v, "\0") and not string.find(v, "^%s*\0") then
-            table.insert(Result, v)
-        end
+        Add(pcall(FromScript, v))
     end
 
     return Result
@@ -224,11 +223,11 @@ local Definition: Types.Definition = {
             Expect = "the function runs the source, takes its arguments from ... and returns all values",
             Fix = "Compile the source with luau_compile, load it with luau_load, and return the closure without calling it",
             Run = function(Test: Test)
-                local Results = table.pack(Test.Target("return 1 + 2"))
+                local Result, Problem = Test.Target("return 1 + 2")
+                local Chunk = Test:Type(Result, "function", "the first return value")
 
-                Test:Type(Results[1], "function", "the first return value")
-                Test:Equal(Results[2], nil, "the second return value for good source")
-                Test:Equal(Results[1](), 3, "the result of 1 + 2")
+                Test:Equal(Problem, nil, "the second return value for good source")
+                Test:Equal(Chunk(), 3, "the result of 1 + 2")
                 Test:Same(
                     table.pack(Load(Test, "return select('#', ...), ...")(1, nil, 3, nil)),
                     table.pack(4, 1, nil, 3, nil),
@@ -245,9 +244,9 @@ local Definition: Types.Definition = {
                 local Name: string = Test:Random()
 
                 for _, v: string in { "x x", "Example = ", "return 1 != 2", "break" } do
-                    local Function, Problem = Test:Runs(`loadstring("{v}")`, Test.Target, v, Name)
+                    local Chunk, Problem = Test:Runs(`loadstring("{v}")`, Test.Target, v, Name)
 
-                    Test:Equal(Function, nil, `the first return value for "{v}"`)
+                    Test:Equal(Chunk, nil, `the first return value for "{v}"`)
                     Includes(
                         Test,
                         Problem,
@@ -263,22 +262,19 @@ local Definition: Types.Definition = {
             Expect = "the source sees game, and the caller sees a global that the source sets",
             Fix = "Give the new closure the globals of the calling thread (L->gt). Do not make a private environment for it",
             Run = function(Test: Test)
-                local Key: string = Values.RandomName()
-                local Shared: any = Env.Find("getgenv")
+                local Key: string, GetShared: any = Values.RandomName(), Env.Find("getgenv")
 
                 Test:Defer(function()
                     getfenv()[Key] = nil
-
-                    if Shared then
-                        Shared()[Key] = nil
-                    end
+                    pcall(function(): ()
+                        GetShared()[Key] = nil
+                    end)
                 end)
                 Test:True(rawequal(Load(Test, "return game")(), game), "the source gets the same game object")
                 Load(Test, `{Key} = \{'Example'}`)()
 
-                local Value: any = getfenv()[Key]
+                local Value = Test:Type(getfenv()[Key], "table", "the global that the source set, read by the caller")
 
-                Test:Type(Value, "table", "the global that the source set, read by the caller")
                 Test:Equal(Value[1], "Example", "the first entry of the global")
             end,
         },
@@ -291,7 +287,7 @@ local Definition: Types.Definition = {
                 local List: { string } = ReadBytecode()
 
                 for _, v: string in List do
-                    local Success: boolean, Result: any = pcall(Test.Target, v, Test:Random())
+                    local Success: boolean, Result: unknown = Test:Try(Test.Target, v, Test:Random())
 
                     Test:False(
                         Success and type(Result) == "function",
@@ -388,11 +384,11 @@ local Definition: Types.Definition = {
             Fix = 'Give the second argument to luau_load as the chunk name. Luau writes [string "Name"], or only Name if the chunk name starts with = or @',
             Run = function(Test: Test)
                 local Name: string = Test:Random()
-                local _, Problem: any = Test.Target("local a = 1\nlocal b = 2\nlocal = 3", Name)
+                local _, Problem = Test.Target("local a = 1\nlocal b = 2\nlocal = 3", Name)
 
                 Includes(Test, Problem, `[string "{Name}"]:3:`, "the compile error for bad source on line 3")
 
-                local Success: boolean, Message: any = pcall(Load(Test, "\n\nerror('boom')", Name))
+                local Success: boolean, Message: unknown = pcall(Load(Test, "\n\nerror('boom')", Name))
 
                 Test:False(Success, "the source with error('boom') runs without an error")
 
@@ -428,16 +424,16 @@ local Definition: Types.Definition = {
                     table.insert(Arguments, "Source()")
                 end
 
-                for Label: string, v: string in
-                    {
-                        ["201 locals"] = table.concat(Lines, "\n"),
-                        ["300 arguments"] = `return Source({table.concat(Arguments, ", ")})`,
-                        ["2000 brackets"] = `return {string.rep("(", 2000)}1{string.rep(")", 2000)}`,
-                    }
-                do
-                    local Function, Problem = Test:Runs(`loadstring with {Label}`, Test.Target, v, Test:Random())
+                local Sources: { [string]: string } = {
+                    ["201 locals"] = table.concat(Lines, "\n"),
+                    ["300 arguments"] = `return Source({table.concat(Arguments, ", ")})`,
+                    ["2000 brackets"] = `return {string.rep("(", 2000)}1{string.rep(")", 2000)}`,
+                }
 
-                    Test:Equal(Function, nil, `the first return value for {Label}`)
+                for Label: string, v: string in Sources do
+                    local Chunk, Problem = Test:Runs(`loadstring with {Label}`, Test.Target, v, Test:Random())
+
+                    Test:Equal(Chunk, nil, `the first return value for {Label}`)
                     Test:Type(Problem, "string", `the second return value for {Label}`)
                 end
             end,
@@ -448,9 +444,9 @@ local Definition: Types.Definition = {
             Expect = "after setfenv, globals and library functions come from the new environment",
             Fix = "Return the closure from luau_load itself. setfenv changes the env field of the closure that it gets, so a wrapper around the real function keeps the old globals. setfenv also turns safeenv off for the new table, so do not turn it on again",
             Run = function(Test: Test)
-                local Function = Load(Test, "return Value, math.abs(Value or 0)")
+                local Chunk = Load(Test, "return Value, math.abs(Value or 0)")
 
-                setfenv(Function, {
+                setfenv(Chunk, {
                     Value = 5,
                     math = {
                         abs = function(): number
@@ -458,7 +454,7 @@ local Definition: Types.Definition = {
                         end,
                     },
                 })
-                Test:Same(table.pack(Function()), table.pack(5, 7), "the results with the new environment")
+                Test:Same(table.pack(Chunk()), table.pack(5, 7), "the results with the new environment")
             end,
         },
         {
@@ -467,15 +463,15 @@ local Definition: Types.Definition = {
             Expect = "each call gives a new Luau function, which runs on the thread of its caller and can yield",
             Fix = "Return the closure from luau_load itself. A C function around it, or a new thread for each call, breaks yields and coroutine.running",
             Run = function(Test: Test)
-                local Function = Load(Test, "return coroutine.running(), coroutine.yield(7)")
-                local Thread: thread = coroutine.create(Function)
+                local Chunk = Load(Test, "return coroutine.running(), coroutine.yield(7)")
+                local Thread: thread = coroutine.create(Chunk)
 
                 Test:Differs(
                     Load(Test, "return coroutine.running(), coroutine.yield(7)"),
-                    Function,
+                    Chunk,
                     "the function from a second call"
                 )
-                Test:Differs(debug.info(Function, "s"), "[C]", "the source from debug.info")
+                Test:Differs(debug.info(Chunk, "s"), "[C]", "the source from debug.info")
                 Test:Same(
                     table.pack(coroutine.resume(Thread)),
                     table.pack(true, 7),
@@ -520,7 +516,7 @@ local Definition: Types.Definition = {
                 local Wrong = table.pack({}, print, nil)
 
                 for Position = 1, Wrong.n do
-                    local Success: boolean, Result: any = pcall(Test.Target, Wrong[Position])
+                    local Success: boolean, Result: unknown = Test:Try(Test.Target, Wrong[Position])
 
                     Test:False(
                         Success and type(Result) == "function",

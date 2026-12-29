@@ -1,8 +1,10 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Protos = require("@finalUNC/Support/Protos")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"restoreproto">
+type Function = ExecutorTypes.Function
 
 local Definition: Types.Definition = {
     Name = "restoreproto",
@@ -19,8 +21,8 @@ local Definition: Types.Definition = {
             Expect = "a closure that is made after the restore gives the original results",
             Fix = "Save every proto field that hookproto changes, and write all of them back",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(A: any): (any, any, any)
+                local function Outer(Value: unknown): Function
+                    return function(A: unknown): (string, unknown, unknown)
                         return "Original", Value, A
                     end
                 end
@@ -52,8 +54,8 @@ local Definition: Types.Definition = {
             Expect = "a closure from before the hook gives its own captured value after the restore",
             Fix = "Do not touch the upvalue references or nups of a closure. Only the proto fields change",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(A: any): (any, any, any)
+                local function Outer(Value: unknown): Function
+                    return function(A: unknown): (string, unknown, unknown)
                         return "Original", Value, A
                     end
                 end
@@ -70,12 +72,12 @@ local Definition: Types.Definition = {
             Expect = "a second hooked function of the same outer function stays hooked",
             Fix = "Remove one entry from the hook list. Do not clear the whole list",
             Run = function(Test: Test)
-                local function Outer(Value: any): (any, any)
-                    local function First(): any
+                local function Outer(Value: unknown): (Function, Function)
+                    local function First(): unknown
                         return Value
                     end
 
-                    local function Second(): (any, any)
+                    local function Second(): (unknown, unknown)
                         return Value, Value
                     end
 
@@ -99,15 +101,15 @@ local Definition: Types.Definition = {
             Expect = "one restore gives the original function and not the first hook",
             Fix = "Save the original fields only when the proto has no hook yet. A second hook must not overwrite the saved fields",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end
 
                 local Proto = Protos.HookInner(Test, Outer, 1)
 
-                pcall(Test:Need("hookproto"), Proto, function(): any
+                pcall(Test:Need("hookproto"), Proto, function(): string
                     return "Second hook"
                 end)
                 Test:Runs("restoreproto", Test.Target, Proto)
@@ -120,8 +122,8 @@ local Definition: Types.Definition = {
             Expect = "a restore of a function that is not hooked raises an error",
             Fix = "Raise an error if the proto is not in the hook list. Never write fields back that you did not save",
             Run = function(Test: Test)
-                local function Outer(Value: any): any
-                    return function(): any
+                local function Outer(Value: unknown): Function
+                    return function(): unknown
                         return Value
                     end
                 end

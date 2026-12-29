@@ -45,7 +45,7 @@ local Definition: Types.Definition = {
             Expect = "false for a Luau function, also after newcclosure wrapped it",
             Fix = "Register the wrapper and not the function that it wraps",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
 
                 Test:False(Test.Target(Target), "the result for a Luau function")
                 Closures.Wrap(Test, Target)
@@ -71,10 +71,10 @@ local Definition: Types.Definition = {
             Fix = "hookfunction often uses the same handler as newcclosure. Put the old c.f and the old wrapper entry back in restorefunction",
             Run = function(Test: Test)
                 local Restore = Test:Need("restorefunction")
-                local Wrapped: (...any) -> ...any = Closures.Wrap(Test, Closures.Echo("old"))
-                local Native: (...any) -> ...any = Closures.Native.Make(Test, Closures.Echo("old"))
+                local Wrapped = Closures.Wrap(Test, Closures.Echo("old"))
+                local Native = Closures.Native.Make(Test, Closures.Echo("old"))
 
-                for _, v: (...any) -> ...any in { Wrapped, Native } do
+                for _, v in { Wrapped, Native } do
                     Hooks.Replace(Test, v, Closures.NewHook("new"))
                     Hooks.NeedResult(Test, v, 5, "new")
 
@@ -101,7 +101,7 @@ local Definition: Types.Definition = {
                 for _ = 1, 1000 do
                     local Native = coroutine.wrap(Closures.Natives.Absolute)
 
-                    for _, v: (...any) -> ...any in { Native, Closures.Echo("free"), Closures.NewHook("free") } do
+                    for _, v in { Native, Closures.Echo("free"), Closures.NewHook("free") } do
                         if Test.Target(v) ~= false then
                             Wrong += 1
                         end

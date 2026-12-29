@@ -42,7 +42,7 @@ local Definition: Types.Definition = {
             Fix = "Check that the value is a userdata with the tag and the metatable of an Instance before you read a class from it",
             Run = function(Test: Test)
                 local Route = Filters.Route(Test, Test:Runs("InstanceTypeFilter.new", Test.Target, 1, "Folder"))
-                local Fake: { [string]: any } = {
+                local Fake = {
                     ClassName = "Folder",
                 }
 

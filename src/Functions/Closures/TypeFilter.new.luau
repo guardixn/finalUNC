@@ -40,7 +40,7 @@ local Definition: Types.Definition = {
             Expect = "boolean, function, number, string, table and nil each match only their own type",
             Fix = "Take the name from the VM: lua_typename(L, lua_type(L, Index)) is type, and luaL_typename(L, Index) is typeof. Then you need no list of your own",
             Run = function(Test: Test)
-                local Values: { [string]: any } = {
+                local Values: { [string]: unknown } = {
                     boolean = false,
                     ["function"] = print,
                     number = 0,
@@ -48,7 +48,7 @@ local Definition: Types.Definition = {
                     table = {},
                 }
 
-                for Kind: string, Value: any in Values do
+                for Kind: string, Value: unknown in Values do
                     local Route = Filters.Route(Test, Test:Runs("TypeFilter.new", Test.Target, 1, Kind))
 
                     Filters.Goes(Test, Route, "hook", `a {Kind} for the type {Kind}`, Value)

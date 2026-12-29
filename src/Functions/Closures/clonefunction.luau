@@ -1,9 +1,11 @@
 local Closures = require("@finalUNC/Support/Closures")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Hooks = require("@finalUNC/Support/Hooks")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"clonefunction">
+type Function = ExecutorTypes.Function
 
 local Definition: Types.Definition = {
     Name = "clonefunction",
@@ -19,7 +21,7 @@ local Definition: Types.Definition = {
             Expect = "the copy of a Luau function, a C function and a newcclosure function returns the same values as the original",
             Fix = "Make a new closure from the same proto (Luau) or the same C function (C), then copy each upvalue. A newcclosure function also needs an entry for the copy in the wrapper map",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
+                for _, v in Closures.Kinds(Test) do
                     local Copy =
                         Test:Runs(`clonefunction for {v.Name}`, Test.Target, v.Make(Test, Closures.Echo("old")))
 
@@ -43,8 +45,8 @@ local Definition: Types.Definition = {
             Expect = "the copy is not equal to the original, and two copies are not equal to each other",
             Fix = "Allocate a new closure object on each call. Do not return the closure that you received, and do not cache the copy",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
                     local Copy = Test.Target(Target)
 
                     Test:Differs(Copy, Target, `the copy of {v.Name}`)
@@ -58,12 +60,31 @@ local Definition: Types.Definition = {
             Expect = "a copy of a C function is a C function, and a copy of a Luau function is a Luau function",
             Fix = "Allocate the copy with luaF_newCclosure for a C function and with luaF_newLclosure for a Luau function. A Luau function that calls the original is not a copy",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
                     local Copy = Test:Type(Test.Target(Target), "function", `the copy of {v.Name}`)
 
                     Test:Equal(debug.info(Copy, "s"), debug.info(Target, "s"), `the source of the copy of {v.Name}`)
                 end
+            end,
+        },
+        {
+            Name = "copy runs its own code",
+            Level = "Core",
+            Expect = "while the copy of a Luau function runs, debug.info of a game script gives the copy at level 1 and not the original",
+            Fix = "Make a new closure from the same proto with luaF_newLclosure. If a wrapper calls the original, the original is at level 1 and the wrapper at level 2",
+            Run = function(Test: Test)
+                local Info = Witness.Game(Test).debug.info
+
+                local function Target(): Function
+                    local Running: Function = Info(1, "f")
+
+                    return Running
+                end
+
+                local Copy = Test:Type(Test.Target(Target), "function", "the copy")
+
+                Test:Equal(Copy(), Copy, "the function that runs during a call of the copy")
             end,
         },
         {
@@ -94,8 +115,8 @@ local Definition: Types.Definition = {
             Expect = "the copy keeps the old behavior after hookfunction on the original",
             Fix = "Copy the closure itself. If the copy calls the original, or if both share one entry in your hook map, the hook changes both",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
                     local Copy = Test:Type(Test.Target(Target), "function", `the copy of {v.Name}`)
 
                     Hooks.Replace(Test, Target, Closures.NewHook("new"))
@@ -110,7 +131,7 @@ local Definition: Types.Definition = {
             Expect = "the copy reads globals from the environment of the original, also when setfenv changed it",
             Fix = "Copy cl->env to the new closure. The VM function lua_clonefunction uses the globals of the calling thread instead, so set env after that call",
             Run = function(Test: Test)
-                local Target: () -> any, Environment: { [string]: any } = Closures.NewReader(5)
+                local Target, Environment = Closures.NewReader(5)
                 local Copy = Test:Type(Test.Target(Target), "function", "the copy")
 
                 Closures.Gives(Test, "the global that the copy reads", table.pack(5), Copy)
@@ -123,8 +144,8 @@ local Definition: Types.Definition = {
             Expect = "the original keeps its behavior after hookfunction on the copy",
             Fix = "Hook the closure and not the proto. The copy and the original share one proto, so a patch in Proto->code changes both",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
                     local Copy = Test:Type(Test.Target(Target), "function", `the copy of {v.Name}`)
 
                     Test:Differs(Copy, Target, `the copy of {v.Name}`)
@@ -140,11 +161,11 @@ local Definition: Types.Definition = {
             Expect = "the copy keeps its environment when setfenv gives the original a new one",
             Fix = "Store the environment in the new closure. A copy that asks the original for its environment changes with it",
             Run = function(Test: Test)
-                local Target: () -> any = Closures.NewReader(5)
+                local Target = Closures.NewReader(5)
                 local Copy = Test:Type(Test.Target(Target), "function", "the copy")
 
                 setfenv(Target, {
-                    FinalMarker = 6,
+                    _VERSION = 6,
                 })
                 Test:Equal(Target(), 6, "the global that the original reads")
                 Closures.Gives(Test, "the global that the copy reads", table.pack(5), Copy)
@@ -158,13 +179,13 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Reads: number = 0
 
-                local function Target(First: any, Second: any, ...: any): ...any
+                local function Target(First: unknown, Second: unknown, ...: any): ...any
                     Reads += 1
 
                     return First, Second, ...
                 end
 
-                for _, v: (...any) -> ...any in { Target, Hooks.Method } do
+                for _, v: Function in { Target, Hooks.Method } do
                     local Copy = Test:Type(Test.Target(v), "function", "the copy")
 
                     Test:Same(
@@ -181,7 +202,7 @@ local Definition: Types.Definition = {
             Expect = "a counter is common to the original and the copy: 1, 2, 3",
             Fix = "Copy the entries of l.uprefs with their UpVal pointers. If you make new UpVal objects, each function counts alone",
             Run = function(Test: Test)
-                local Target: () -> number = Closures.NewCounter()
+                local Target = Closures.NewCounter()
                 local Copy = Test:Type(Test.Target(Target), "function", "the copy")
 
                 Test:Equal(Target(), 1, "the first count, from the original")
@@ -197,7 +218,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Copy = Test:Type(Test.Target(pcall), "function", "the copy of pcall")
                 local Thread: thread = coroutine.create(function(): ...any
-                    return Copy(function(): any
+                    return Copy(function(): unknown
                         return (coroutine.yield("a"))
                     end)
                 end)
@@ -227,8 +248,8 @@ local Definition: Types.Definition = {
             Expect = "a copy that is made while the original has a hook gives the results of the hook",
             Fix = "The copy must do what the original does at this moment. If your C handler finds the hook by the Closure pointer, give the new pointer its own entry in the hook map",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Target = v.Make(Test, Closures.Echo("old"))
 
                     Hooks.Replace(Test, Target, Closures.NewHook("new"))
                     Hooks.NeedResult(Test, Target, 5, "new")

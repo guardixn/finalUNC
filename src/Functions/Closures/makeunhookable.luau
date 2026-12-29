@@ -1,11 +1,13 @@
 local Closures = require("@finalUNC/Support/Closures")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Hooks = require("@finalUNC/Support/Hooks")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"makeunhookable">
+type Function = ExecutorTypes.Function
 
-local function Protect(Test: Test, Target: (...any) -> ...any, What: string): ()
+local function Protect(Test: Test, Target: Function, What: string): ()
     local Results = table.pack(Test:Runs(`makeunhookable for {What}`, Test.Target, Target))
 
     Test:Equal(Results.n, 0, `the number of results of makeunhookable for {What}`)
@@ -18,16 +20,16 @@ local Definition: Types.Definition = {
     Lane = "Hooks",
     Purpose = "Protects a function, so that hookfunction cannot replace it",
     Signature = "makeunhookable(Target: (...any) -> ...any): ()",
-    Cases = Proof.BeforeEach(Hooks.Need, {
+    Cases = Proof.BeforeEach(Hooks.Prove, {
         {
             Name = "stops a hook",
             Level = "Core",
             Expect = "hookfunction raises an error or does nothing, and the function keeps its old behavior",
             Fix = "Put the Closure in a set, and look there in hookfunction before the first change. Check it in every function that can install a hook",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Probe: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
-                    local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
+                for _, v in Closures.Kinds(Test) do
+                    local Probe = v.Make(Test, Closures.Echo("old"))
+                    local Target = v.Make(Test, Closures.Echo("old"))
 
                     Hooks.Replace(Test, Probe, Closures.NewHook("new"))
                     Hooks.NeedResult(Test, Probe, 5, "new")
@@ -43,8 +45,7 @@ local Definition: Types.Definition = {
             Expect = "a second function from the same source line still accepts a hook",
             Fix = "Use the Closure pointer as the key. A mark on the proto or on the C function protects too many functions",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any, Sibling: (...any) -> ...any =
-                    Closures.Echo("old"), Closures.Echo("old")
+                local Target, Sibling = Closures.Echo("old"), Closures.Echo("old")
 
                 Protect(Test, Target, "the first function")
                 Test:Defer(function()

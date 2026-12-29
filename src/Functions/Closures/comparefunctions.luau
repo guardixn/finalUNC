@@ -17,7 +17,7 @@ local Definition: Types.Definition = {
             Expect = "true when both arguments are the same Luau function or the same C function",
             Fix = "Compare the Closure pointers first, and push true when they are equal. This path must also accept C functions",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
 
                 Test:True(Test.Target(Target, Target), "the result for one Luau function")
                 Test:True(
@@ -44,7 +44,7 @@ local Definition: Types.Definition = {
             Expect = "false for two different functions that start on the same source line",
             Fix = "Compare the proto pointers in l.p. The source name and the line can be equal for different functions",
             Run = function(Test: Test)
-                local Pair: { any } = {
+                local Pair: { () -> number } = {
                     function(): number
                         return 1
                     end,
@@ -90,8 +90,8 @@ local Definition: Types.Definition = {
             Expect = "true or false for a function and its copy, and the same answer in both orders. The docs of the executors differ here",
             Fix = "Athena and Velocity compare the code and the captured values, so a copy is equal. Real and Madium compare the Closure pointers, so it is not. Choose one rule and return a boolean",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
-                local Copy: (...any) -> ...any = Closures.Copy(Test, Target)
+                local Target = Closures.Echo("value")
+                local Copy = Closures.Copy(Test, Target)
                 local Result = Test:Type(Test.Target(Target, Copy), "boolean", "the result for a function and its copy")
 
                 Test:Equal(Test.Target(Copy, Target), Result, "the result in the opposite order")

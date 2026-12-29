@@ -1,4 +1,5 @@
 local Closures = require("@finalUNC/Support/Closures")
+local Debug = require("@finalUNC/Support/Debug")
 local Judge = require("@finalUNC/Support/Judge")
 local Types = require("@finalUNC/Types")
 
@@ -74,7 +75,7 @@ local Definition: Types.Definition = {
             Expect = "ten functions of the lobby that differ only in one text have ten different hashes, and each hash is the same in a second call",
             Fix = "Read the Proto of the function that you get. A table with data about the scripts that you compiled has nothing about a function of the game",
             Run = function(Test: Test)
-                local Seen: { [any]: number } = {}
+                local Seen: { [string]: number } = {}
 
                 for Number: number, v: any in Judge.PageFunctions(Test) do
                     local Hash = Test:Type(Test.Target(v), "string", `the hash of function {Number}`)
@@ -83,6 +84,20 @@ local Definition: Types.Definition = {
                     Test:Equal(Test.Target(v), Hash, `the second hash of function {Number}`)
                     Seen[Hash] = Number
                 end
+            end,
+        },
+        {
+            Name = "gives a copy of a game script the same hash",
+            Level = "Core",
+            Expect = "a function of a game module has the hash of the same function from a copy of the module with another name and no parent, and another function of the game has another hash",
+            Fix = "Hash the code and the constants of the Proto. A number for each closure, or a hash of its address or its source name, is different for the copy",
+            Run = function(Test: Test)
+                local Original, Copy, Other = Debug.GameTwins(Test)
+                local Hash = Test.Target(Original)
+
+                Test:Differs(Copy, Original, "the function from the copy of the module")
+                Test:Equal(Test.Target(Copy), Hash, "the hash of the function from the copy")
+                Test:Differs(Test.Target(Other), Hash, "the hash of another function of the game")
             end,
         },
         {
@@ -169,14 +184,14 @@ local Definition: Types.Definition = {
             Expect = "other names for the function and its locals do not change the hash",
             Fix = "Leave out debugname and locvars. Do not hash the serialized bytecode, because it contains these names",
             Run = function(Test: Test)
-                local function First(Left: any, Right: any): any
-                    local Sum: any = Left + Right
+                local function First(Left: number, Right: number): number
+                    local Sum: number = Left + Right
 
                     return Sum * Left
                 end
 
-                local function Second(A: any, B: any): any
-                    local Total: any = A + B
+                local function Second(A: number, B: number): number
+                    local Total: number = A + B
 
                     return Total * A
                 end

@@ -1,5 +1,6 @@
 local Closures = require("@finalUNC/Support/Closures")
 local Compile = require("@finalUNC/Support/Compile")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"iscclosure">
@@ -47,7 +48,7 @@ local Definition: Types.Definition = {
             Expect = "true for a function that newcclosure made, and false for the function inside",
             Fix = "newcclosure must make a real C closure. Then isC is right and iscclosure needs no list of exceptions",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
 
                 Test:True(Test.Target(Closures.Wrap(Test, Target)), "the result for the wrapper")
                 Test:False(Test.Target(Target), "the result for the wrapped function")
@@ -71,7 +72,7 @@ local Definition: Types.Definition = {
             Expect = "false for a Luau function whose source name is [C]",
             Fix = 'Do not compare the source from debug.info with "[C]". A script can load a chunk with the name "=[C]". Read isC',
             Run = function(Test: Test)
-                local Target = Compile.Need(Test, "return function() end", "=[C]")()
+                local Target: ExecutorTypes.Function = Compile.Need(Test, "return function() end", "=[C]")()
 
                 if debug.info(Target, "s") ~= "[C]" then
                     Test:Skip("this executor changes the chunk name, so the source name is not [C]")
@@ -86,7 +87,7 @@ local Definition: Types.Definition = {
             Expect = "false for a Luau function after setfenv gave it an empty environment",
             Fix = "Do not use setfenv or getfenv to find the type. Both depend on the environment and not on the type of the closure",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
 
                 setfenv(Target, {})
                 Test:False(Test.Target(Target), "the result for a function with an empty environment")

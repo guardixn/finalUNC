@@ -1,10 +1,12 @@
 local Closures = require("@finalUNC/Support/Closures")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Hooks = require("@finalUNC/Support/Hooks")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"newlclosure">
+type Function = ExecutorTypes.Function
 
-local function Wrap(Test: Test, Body: (...any) -> ...any, What: string?): (...any) -> ...any
+local function Wrap(Test: Test, Body: Function, What: string?): Function
     return Test:Type(
         Test:Runs(`newlclosure with {What or "a Luau function"}`, Test.Target, Body),
         "function",
@@ -26,7 +28,7 @@ local Definition: Types.Definition = {
             Expect = "the wrapper of math.abs is a Luau function and gives the results of math.abs",
             Fix = "Build a real proto and a Luau closure for it. If you set isC to 0 on a copy of a C closure, the VM reads the C fields of the union as a Proto and crashes",
             Run = function(Test: Test)
-                local Wrapped: (...any) -> ...any = Wrap(Test, Closures.Natives.Absolute, "math.abs")
+                local Wrapped = Wrap(Test, Closures.Natives.Absolute, "math.abs")
                 local IsLuau = Test:Find("islclosure")
 
                 Test:Differs(debug.info(Wrapped, "s"), "[C]", "the source of the wrapper")
@@ -43,7 +45,7 @@ local Definition: Types.Definition = {
             Expect = "the wrapper of a Luau function is not the function itself",
             Fix = "Make a wrapper for Luau functions too. Scripts use it to get a function without upvalues, so do not return the input",
             Run = function(Test: Test)
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
 
                 Test:Differs(Wrap(Test, Target), Target, "the wrapper of a Luau function")
             end,
@@ -54,8 +56,8 @@ local Definition: Types.Definition = {
             Expect = "each argument and each result goes through for a Luau function, a C function and a newcclosure function, with nil at the end and with no values",
             Fix = "The stub must be vararg: PREPVARARGS, LOADK, GETVARARGS, CALL and RETURN with open counts. A fixed number of parameters or results loses values",
             Run = function(Test: Test)
-                for _, v: any in Closures.Kinds(Test) do
-                    local Wrapped: (...any) -> ...any = Wrap(Test, v.Make(Test, Closures.Echo("value")), v.Name)
+                for _, v in Closures.Kinds(Test) do
+                    local Wrapped = Wrap(Test, v.Make(Test, Closures.Echo("value")), v.Name)
 
                     Closures.Gives(
                         Test,
@@ -82,12 +84,12 @@ local Definition: Types.Definition = {
             Fix = "Put the target in the constant table of the stub proto and set nups to 0. A stub that captures the target is also correct. A clone of the target is not, because it shows all captured values",
             Run = function(Test: Test)
                 local GetUpvalues = Test:Need("debug.getupvalues")
-                local Target: (...any) -> ...any = Closures.Echo("value")
+                local Target = Closures.Echo("value")
                 local Found = Test:Runs("debug.getupvalues with the wrapper", GetUpvalues, Wrap(Test, Target))
 
                 Test:Type(Found, "table", "the upvalues of the wrapper")
 
-                for _, v: any in next, Found do
+                for _, v: unknown in next, Found do
                     Test:Equal(v, Target, "an upvalue of the wrapper")
                 end
             end,
@@ -99,8 +101,8 @@ local Definition: Types.Definition = {
             Fix = "Let the wrapper hold at most the target itself, so hookfunction does not count the upvalues of the function inside",
             Run = function(Test: Test)
                 local Replace = Test:Need("hookfunction")
-                local Target: (...any) -> ...any = Closures.Echo("old")
-                local Probe: (...any) -> ...any = Closures.Echo("old")
+                local Target = Closures.Echo("old")
+                local Probe = Closures.Echo("old")
 
                 Hooks.Replace(Test, Probe, function(): string
                     return "new"
@@ -133,7 +135,7 @@ local Definition: Types.Definition = {
             Expect = "a table that the wrapped function raises arrives as the same table",
             Fix = "Do not catch the error in the wrapper. A pcall and a new error change tables or add a position",
             Run = function(Test: Test)
-                local Object: { any } = {}
+                local Object: { unknown } = {}
 
                 Test:Equal(
                     Test:Rejects(
