@@ -435,7 +435,7 @@ do
 			local Definition = {
 				Name = "AllFilter.new",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a call filter that matches when every filter in a list matches",
 				Signature = "AllFilter.new(Filters: {Filter}?): AllFilter",
 				Cases = {
@@ -531,7 +531,7 @@ do
 			local Definition = {
 				Name = "AnyFilter.new",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a call filter that matches when at least one filter in a list matches",
 				Signature = "AnyFilter.new(Filters: {Filter}?): AnyFilter",
 				Cases = {
@@ -609,7 +609,7 @@ do
 			local Definition = {
 				Name = "ArgCountFilter.new",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a call filter that matches when a call has an exact number of arguments",
 				Signature = "ArgCountFilter.new(Count: number): ArgCountFilter",
 				Cases = {
@@ -704,7 +704,7 @@ do
 			local Definition = {
 				Name = "ArgumentFilter.new",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a call filter that matches when one argument is equal to a value",
 				Signature = "ArgumentFilter.new(Index: number, Value: any): ArgumentFilter",
 				Cases = {
@@ -2467,7 +2467,7 @@ do
 			local Definition = {
 				Name = "CallerFilter.new",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a call filter that matches calls of the executor, or calls of the game",
 				Signature = "CallerFilter.new(Invert: boolean?): CallerFilter",
 				Cases = {
@@ -3118,7 +3118,7 @@ do
 			local Definition = {
 				Name = "comparefunctions",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "comparefunction" },
 				Purpose = "Tells whether two functions have the same code and the same captured values",
 				Signature = "comparefunctions(First: (...any) -> ...any, Second: (...any) -> ...any): boolean",
@@ -3427,7 +3427,7 @@ do
 			local Definition = {
 				Name = "getfilter",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a function that sends each call to one of two functions, as a call filter decides",
 				Signature = "getfilter(Filter: Filter, Original: (...any) -> ...any, Hook: (...any) -> ...any): (...any) -> ...any",
 				Cases = {
@@ -4699,7 +4699,7 @@ end
 			local Definition = {
 				Name = "getfunctionreferences",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_function_references" },
 				Purpose = "Returns every living table, function and thread that holds a function",
 				Signature = "getfunctionreferences(Target: (...any) -> ...any): {any}",
@@ -4815,7 +4815,7 @@ end
 			local Definition = {
 				Name = "getobjectreferences",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_object_references" },
 				Purpose = "Returns every living table, function and thread that holds an object",
 				Signature = "getobjectreferences(Object: any): {any}",
@@ -7201,7 +7201,7 @@ end
 			local Definition = {
 				Name = "hookproto",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "hook_proto" },
 				Lane = "Hooks",
 				Purpose = "Replaces the code of a nested Luau function, for every closure that is made from it",
@@ -7501,7 +7501,7 @@ end
 			local Definition = {
 				Name = "InstanceTypeFilter.new",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a call filter that matches when one argument is an Instance of a given class",
 				Signature = "InstanceTypeFilter.new(Index: number, ClassName: string): InstanceTypeFilter",
 				Cases = {
@@ -8364,7 +8364,7 @@ end
 			local Definition = {
 				Name = "isprotohooked",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "is_proto_hooked" },
 				Lane = "Hooks",
 				Purpose = "Tells if the code of a nested function is replaced by hookproto",
@@ -8570,7 +8570,7 @@ end
 			local Definition = {
 				Name = "isstackhidden",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "ishiddenstack" },
 				Purpose = "Tells whether setstackhidden hides a function",
 				Signature = "isstackhidden(Target: ((...any) -> ...any) | number): boolean",
@@ -8654,7 +8654,7 @@ end
 			local Definition = {
 				Name = "isunhookable",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Tells whether makeunhookable protects a function from hooks",
 				Signature = "isunhookable(Target: (...any) -> ...any): boolean",
 				Cases = Proof.BeforeEach(Hooks.Prove, {
@@ -9297,7 +9297,7 @@ end
 			local Definition = {
 				Name = "makeunhookable",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Hooks",
 				Purpose = "Protects a function, so that hookfunction cannot replace it",
 				Signature = "makeunhookable(Target: (...any) -> ...any): ()",
@@ -9378,7 +9378,7 @@ end
 			local Definition = {
 				Name = "NamecallFilter.new",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a call filter that matches when a method with a given name is called",
 				Signature = "NamecallFilter.new(Method: string): NamecallFilter",
 				Cases = {
@@ -10020,7 +10020,7 @@ end
 			local Definition = {
 				Name = "NotFilter.new",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a call filter that matches when another filter does not match",
 				Signature = "NotFilter.new(Target: Filter): NotFilter",
 				Cases = {
@@ -10533,7 +10533,7 @@ end
 			local Definition = {
 				Name = "restoreproto",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "restore_proto" },
 				Lane = "Hooks",
 				Purpose = "Puts back the original code of a nested function that hookproto changed",
@@ -11042,7 +11042,7 @@ end
 			local Definition = {
 				Name = "trampoline_call",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "trampolinecall" },
 				Purpose = "Calls a function with a fake call stack and a chosen thread context",
 				Signature = "trampoline_call(Target: (...any) -> ...any, CallStack: {{func: (...any) -> ...any, currentline: number}}, ThreadOptions: {script: Instance?, identity: number?, env: {[any]: any}?, thread: thread?}, ...: any): (boolean, ...any)",
@@ -11382,7 +11382,7 @@ end
 			local Definition = {
 				Name = "TypeFilter.new",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a call filter that matches when one argument has a given type",
 				Signature = "TypeFilter.new(Index: number, Type: string): TypeFilter",
 				Cases = {
@@ -11492,7 +11492,7 @@ end
 			local Definition = {
 				Name = "UserdataTypeFilter.new",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a call filter that matches when one argument is a userdata of the same kind as an example",
 				Signature = "UserdataTypeFilter.new(Index: number, Example: userdata): UserdataTypeFilter",
 				Cases = {
@@ -11594,7 +11594,7 @@ end
 			local Definition = {
 				Name = "wrapclosure",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "wrap_closure" },
 				Purpose = "Wraps a function in a new function of the same type, C for C and Luau for Luau",
 				Signature = "wrapclosure<A..., R...>(Target: (A...) -> R...): (A...) -> R...",
@@ -13073,7 +13073,7 @@ end
 			local Definition = {
 				Name = "debug.getsafeenv",
 				Category = "Debug",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "debug.issafeenv", "debug.isuntouched", "isuntouched" },
 				Purpose = "Tells if Luau may use its fast access to globals for an environment table",
 				Signature = "debug.getsafeenv(Target: {[any]: any} | (...any) -> ...any | thread): boolean",
@@ -14582,7 +14582,7 @@ end
 			local Definition = {
 				Name = "debug.setinfo",
 				Category = "Debug",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "setinfo" },
 				Purpose = "Changes the debug facts of a Luau function, such as its name and its source",
 				Signature = "debug.setinfo(Target: (...any) -> ...any, Info: {[string]: any}): ()",
@@ -14803,7 +14803,7 @@ end
 			local Definition = {
 				Name = "debug.setname",
 				Category = "Debug",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "setname", "set_name" },
 				Purpose = "Changes the name of a Luau function",
 				Signature = "debug.setname(Target: (...any) -> ...any, Name: string): ()",
@@ -15013,7 +15013,7 @@ end
 			local Definition = {
 				Name = "debug.setproto",
 				Category = "Debug",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Hooks",
 				Purpose = "Replaces a function that is defined inside another function",
 				Signature = "debug.setproto(Target: (...any) -> ...any | number, Index: number, New: (...any) -> ...any): ()",
@@ -15143,7 +15143,7 @@ end
 			local Definition = {
 				Name = "debug.setsafeenv",
 				Category = "Debug",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "debug.setuntouched", "setuntouched" },
 				Purpose = "Turns the fast access to globals on or off for an environment table",
 				Signature = "debug.setsafeenv(Target: {[any]: any} | (...any) -> ...any | thread, Enabled: boolean): ()",
@@ -16262,7 +16262,7 @@ end
 			local Definition = {
 				Name = "getmetafield",
 				Category = "Metatable",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Reads one field of the metatable of a value, even when a __metatable field locks it",
 				Signature = "getmetafield(Target: any, Field: string): any",
 				Cases = {
@@ -16840,7 +16840,7 @@ end
 			local Definition = {
 				Name = "hasmetafield",
 				Category = "Metatable",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Says whether the metatable of a value has a field",
 				Signature = "hasmetafield(Target: any, Field: string): boolean",
 				Cases = {
@@ -16985,7 +16985,7 @@ end
 			local Definition = {
 				Name = "hasmetatable",
 				Category = "Metatable",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Says whether a value has a metatable",
 				Signature = "hasmetatable(Target: any): boolean",
 				Cases = {
@@ -17075,7 +17075,7 @@ end
 			local Definition = {
 				Name = "isprotected",
 				Category = "Metatable",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Says whether a table has a metatable that is locked with a __metatable field",
 				Signature = "isprotected(Table: {[any]: any}): boolean",
 				Cases = {
@@ -17328,7 +17328,7 @@ end
 			local Definition = {
 				Name = "iswritable",
 				Category = "Metatable",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "iswriteable" },
 				Purpose = "Says whether a table can be changed",
 				Signature = "iswritable(Table: {[any]: any}): boolean",
@@ -19031,7 +19031,7 @@ end
 			local Definition = {
 				Name = "getallthreads",
 				Category = "Threads",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_all_threads" },
 				Purpose = "Returns every Luau thread that is alive in the current Lua state",
 				Signature = "getallthreads(): {thread}",
@@ -19187,7 +19187,7 @@ end
 			local Definition = {
 				Name = "isexecutorthread",
 				Category = "Threads",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "is_executor_thread", "isourthread", "is_our_thread" },
 				Purpose = "Tells if a thread belongs to the executor and not to a script of the game",
 				Signature = "isexecutorthread(Thread: thread?): boolean",
@@ -19924,7 +19924,7 @@ end
 			local Definition = {
 				Name = "oth.is_hooked",
 				Category = "Threads",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "oth.ishooked" },
 				Lane = "Hooks",
 				Purpose = "Tells whether a function has a hook from oth.hook",
@@ -20755,7 +20755,7 @@ end
 			local Definition = {
 				Name = "runonthread",
 				Category = "Threads",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "run_on_thread", "actor.runonthread" },
 				Purpose = "Compiles source text and runs it in the Lua state and the context of a given thread",
 				Signature = "runonthread(Thread: thread | LuaStateProxy | userdata, Source: string, ...: any): ()",
@@ -23153,7 +23153,7 @@ end
 			local Definition = {
 				Name = "getmenv",
 				Category = "Environment",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Returns the global table of one loaded ModuleScript",
 				Signature = "getmenv(Module: ModuleScript): {[any]: any}?",
 				Cases = {
@@ -23240,7 +23240,7 @@ end
 			local Definition = {
 				Name = "getoriginalenv",
 				Category = "Environment",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Hooks",
 				Purpose = "Returns the globals without the hooks that scripts installed later",
 				Signature = "getoriginalenv(Target: any?): any",
@@ -23498,7 +23498,7 @@ end
 			local Definition = {
 				Name = "getscriptglobals",
 				Category = "Environment",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Returns a new table with the _G and shared of the current global environment",
 				Signature = "getscriptglobals(): {_G: any, shared: any}",
 				Cases = {
@@ -24144,7 +24144,7 @@ end
 			local Definition = {
 				Name = "DecompilerFormatter.new",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes an object with the current format settings for decompile",
 				Signature = "DecompilerFormatter.new(): DecompilerFormatter",
 				Cases = {
@@ -24265,7 +24265,7 @@ end
 			local Definition = {
 				Name = "DecompilerOptions.new",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Optional",
 				Timeout = 60,
 				Purpose = "Makes an object with the current settings for decompile",
 				Signature = "DecompilerOptions.new(): DecompilerOptions",
@@ -24415,7 +24415,7 @@ end
 			local Definition = {
 				Name = "disassemble",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Lists the bytecode instructions of a Luau function as text",
 				Signature = "disassemble(Function: (...any) -> ...any, Options: any?): string",
 				Cases = {
@@ -25772,7 +25772,7 @@ end
 			local Definition = {
 				Name = "getmodules",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Returns every ModuleScript that the client has, required or not",
 				Signature = "getmodules(): {ModuleScript}",
 				Cases = {
@@ -27353,7 +27353,7 @@ end
 			local Definition = {
 				Name = "iscorescript",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Says if a script belongs to Roblox and not to the game",
 				Signature = "iscorescript(Script: LuaSourceContainer): boolean",
 				Cases = {
@@ -27450,7 +27450,7 @@ end
 			local Definition = {
 				Name = "ismoduleloaded",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Says if a ModuleScript ran through require",
 				Signature = "ismoduleloaded(Module: ModuleScript): boolean",
 				Cases = {
@@ -28169,7 +28169,7 @@ end
 			local Definition = {
 				Name = "SaveInstanceOptions.new",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes an object with the default settings for saveinstance",
 				Signature = "SaveInstanceOptions.new(): SaveInstanceOptions",
 				Cases = {
@@ -28287,7 +28287,7 @@ end
 			local Definition = {
 				Name = "saveplace",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Solo",
 				Ordered = true,
 				Timeout = 180,
@@ -28594,7 +28594,7 @@ end
 			local Definition = {
 				Name = "getbspval",
 				Category = "Reflection",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Properties",
 				Purpose = "Returns the bytes of a BinaryString property",
 				Signature = "getbspval(Object: Instance, Property: string, AsBase64: boolean?): string",
@@ -28688,7 +28688,7 @@ end
 			local Definition = {
 				Name = "gethiddenproperties",
 				Category = "Reflection",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Properties",
 				Purpose = "Returns all hidden properties of an Instance with their current values",
 				Signature = "gethiddenproperties(Object: Object): {[string]: any}",
@@ -30780,7 +30780,7 @@ end
 			local Definition = {
 				Name = "getactorfromthread",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = {
 					"get_actor_from_thread",
 					"getthreadactor",
@@ -31233,7 +31233,7 @@ end
 			local Definition = {
 				Name = "getactorstates",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_actor_states" },
 				Purpose = "Returns one state object for each active Actor state",
 				Signature = "getactorstates(): {LuaStateProxy}",
@@ -31354,7 +31354,7 @@ end
 			local Definition = {
 				Name = "getactorthreads",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_actor_threads", "actor.getactorthreads" },
 				Purpose = "Returns one handle for each Actor state, for use with runonthread",
 				Signature = "getactorthreads(): {thread}",
@@ -31606,7 +31606,7 @@ end
 			local Definition = {
 				Name = "getcurrentactor",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_current_actor", "actor.getcurrentactor" },
 				Purpose = "Returns the Actor that the current code runs in, or nil on the main state",
 				Signature = "getcurrentactor(): Actor?",
@@ -31686,7 +31686,7 @@ end
 			local Definition = {
 				Name = "getdeletedactors",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_deleted_actors" },
 				Purpose = "Returns the Actors that are gone from the game but still have a Luau state",
 				Signature = "getdeletedactors(): {Actor | thread}",
@@ -31744,7 +31744,7 @@ end
 			local Definition = {
 				Name = "getgamestate",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_game_state" },
 				Purpose = "Returns the state object of the main Luau state, from any state",
 				Signature = "getgamestate(): LuaStateProxy?",
@@ -31889,7 +31889,7 @@ end
 			local Definition = {
 				Name = "getluastate",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_lua_state", "get_lua_State" },
 				Purpose = "Returns the state object of an Actor, of a script, or of the current code",
 				Signature = "getluastate(Target: (Actor | LuaSourceContainer)?): LuaStateProxy?",
@@ -32199,7 +32199,7 @@ end
 			local Definition = {
 				Name = "LuaStateProxy.new",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Returns a state object for the Luau state that runs the code",
 				Signature = "LuaStateProxy.new(): LuaStateProxy?",
 				Lane = "Actors",
@@ -32376,7 +32376,7 @@ end
 			local Definition = {
 				Name = "on_actor_added",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Optional",
 				IsValue = true,
 				Purpose = "An event that passes each new Actor when its Luau state is ready",
 				Signature = "on_actor_added: BindableEvent",
@@ -32433,7 +32433,7 @@ end
 			local Definition = {
 				Name = "on_actor_state_created",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "syn.on_actor_state_created" },
 				IsValue = true,
 				Purpose = "A signal that passes the Actor when a new Actor state appears",
@@ -33073,7 +33073,7 @@ end
 			local Definition = {
 				Name = "bit",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Optional",
 				IsValue = true,
 				Purpose = "A table of functions for 32-bit integers, for scripts from LuaJIT and Synapse X",
 				Signature = "bit: {band: (...number) -> number, bor: (...number) -> number, bxor: (...number) -> number, bnot: (number) -> number, ...}",
@@ -33775,7 +33775,7 @@ end
 			local Definition = {
 				Name = "get_process_identifier",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "getprocessidentifier", "getpid" },
 				Purpose = "Returns the process id that the operating system gave to the game",
 				Signature = "get_process_identifier(): number",
@@ -33882,41 +33882,46 @@ end
 				Dot = Color3.fromRGB(255, 178, 36),
 			}
 
-			local function NewLook(Color, Back, Fill, Letter)
+			local function NewLook(Color, Back, Fill, Icon)
 				return {
 					Color = Color,
 					Back = Back,
 					Fill = Fill,
-					Letter = Letter,
+					Icon = Icon,
 				}
 			end
 
 			local Looks = {
-				Working = NewLook(Colors.Green, Colors.GreenBack, "Full", ""),
-				Partial = NewLook(Colors.Amber, Colors.AmberBack, "Half", ""),
-				Broken = NewLook(Colors.Red, Colors.RedBack, "Full", "X"),
-				Missing = NewLook(Colors.Violet, Colors.VioletBack, "Ring", ""),
-				Skipped = NewLook(Colors.Gray, Colors.Raise, "Full", "-"),
-				Running = NewLook(Colors.AccentText, Colors.AccentBack, "Half", ""),
-				Waiting = NewLook(Colors.Scroll, Colors.Raise, "Ring", ""),
-				Notice = NewLook(Colors.Amber, Colors.AmberBack, "Full", "!"),
+				Working = NewLook(Colors.Green, Colors.GreenBack, "Full", "circle-check"),
+				Partial = NewLook(Colors.Amber, Colors.AmberBack, "Half", "triangle-exclamation"),
+				Broken = NewLook(Colors.Red, Colors.RedBack, "Full", "circle-x"),
+				Missing = NewLook(Colors.Violet, Colors.VioletBack, "Ring", "circle-question"),
+				Skipped = NewLook(Colors.Gray, Colors.Raise, "Full", "circle-minus"),
+				Running = NewLook(Colors.AccentText, Colors.AccentBack, "Half", "circle-three-dots-horizontal"),
+				Waiting = NewLook(Colors.Scroll, Colors.Raise, "Ring", "circle"),
+				Notice = NewLook(Colors.Amber, Colors.AmberBack, "Full", "triangle-exclamation"),
 			}
 
 			Looks.Passed, Looks.Failed, Looks.NotRun = Looks.Working, Looks.Broken, Looks.Missing
 
-			local function NewFont(Family, Weight)
+			local function NewFont(Path, Weight)
 				local Success, Result = pcall(function()
-					return Font.new(`rbxasset://fonts/families/{Family}.json`, Weight)
+					return Font.new(`rbxasset://{Path}.json`, Weight)
 				end)
 
 				return Success and Result or nil
 			end
 
+			local Sans, Mono = "fonts/families/BuilderSans", "fonts/families/BuilderMono"
+			local Icons = "LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons"
+
 			local Fonts = {
-				Body = NewFont("BuilderSans", Enum.FontWeight.Regular),
-				Medium = NewFont("BuilderSans", Enum.FontWeight.Medium),
-				Strong = NewFont("BuilderSans", Enum.FontWeight.Bold),
-				Code = NewFont("BuilderMono", Enum.FontWeight.Regular),
+				Body = NewFont(Sans, Enum.FontWeight.Regular),
+				Medium = NewFont(Sans, Enum.FontWeight.Medium),
+				Strong = NewFont(Sans, Enum.FontWeight.Bold),
+				Code = NewFont(Mono, Enum.FontWeight.Regular),
+				Icon = NewFont(Icons, Enum.FontWeight.Bold),
+				IconLine = NewFont(Icons, Enum.FontWeight.Regular),
 			}
 
 			local Statuses = { "Working", "Partial", "Broken", "Missing", "Skipped" }
@@ -33936,7 +33941,7 @@ end
 				Partial = "An edge case failed, and no core check did.",
 				Broken = "A core check failed, so scripts cannot rely on this function.",
 				Missing = "This executor does not have this function.",
-				Skipped = "It needs something that this game lacks, or a setting that is off.",
+				Skipped = "It is optional and not here, or this game or a setting does not allow the check.",
 			}
 
 			local Filters = {
@@ -35142,7 +35147,7 @@ end
 			local Definition = {
 				Name = "getclipboard",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "fromclipboard", "get_clipboard" },
 				Lane = "Input",
 				Timeout = 25,
@@ -35532,7 +35537,7 @@ end
 			local Definition = {
 				Name = "getfflagtype",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "getfastflagtype" },
 				Lane = "FastFlags",
 				Purpose = "Returns the type of a Roblox fast flag as a text",
@@ -35936,7 +35941,7 @@ end
 			local Definition = {
 				Name = "getteleportqueue",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Teleport",
 				Purpose = "Returns a list of the code that waits for the next teleport",
 				Signature = "getteleportqueue(): {string}",
@@ -37898,7 +37903,7 @@ end
 			local Definition = {
 				Name = "getcallbackthread",
 				Category = "Instances",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_callback_thread" },
 				Purpose = "Returns the thread that owns the function of a callback property, such as OnInvoke",
 				Signature = "getcallbackthread(Object: Instance, Property: string): thread?",
@@ -38622,7 +38627,7 @@ end
 			local Definition = {
 				Name = "getproximitypromptduration",
 				Category = "Instances",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_proximity_prompt_duration" },
 				Purpose = "Reads the HoldDuration of a ProximityPrompt",
 				Signature = "getproximitypromptduration(Prompt: ProximityPrompt): number",
@@ -38855,7 +38860,7 @@ end
 			local Definition = {
 				Name = "getsimulationradius",
 				Category = "Instances",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_simulation_radius" },
 				Lane = "Simulation",
 				Purpose = "Returns the physics simulation radius of the local player",
@@ -39129,7 +39134,7 @@ end
 			local Definition = {
 				Name = "setproximitypromptduration",
 				Category = "Instances",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "set_proximity_prompt_duration" },
 				Purpose = "Writes the HoldDuration of a ProximityPrompt",
 				Signature = "setproximitypromptduration(Prompt: ProximityPrompt, Duration: number): ()",
@@ -39721,7 +39726,7 @@ end
 			local Definition = {
 				Name = "getinstancecache",
 				Category = "Cache",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_instance_cache", "getinstancelist" },
 				Purpose = "Returns the table that the engine uses as the instance cache",
 				Signature = "getinstancecache(): {[any]: Instance}",
@@ -40407,7 +40412,7 @@ end
 			local Definition = {
 				Name = "cfiresignal",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "c_fire_signal" },
 				Lane = "Listener",
 				Purpose = "Fires a signal through the engine, so engine connections and CoreScript connections also run",
@@ -40530,7 +40535,7 @@ end
 			local Definition = {
 				Name = "defersignal",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "defer_signal" },
 				Lane = "Listener",
 				Purpose = "Runs all Luau functions that are connected to a signal, but after the current thread yields or ends",
@@ -40632,7 +40637,7 @@ end
 			local Definition = {
 				Name = "disableconnection",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Stops events for one connection without disconnecting it",
 				Signature = "disableconnection(Connection: Connection): ()",
 				Cases = {
@@ -40692,7 +40697,7 @@ end
 			local Definition = {
 				Name = "enableconnection",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Starts events again for a connection that was disabled",
 				Signature = "enableconnection(Connection: Connection): ()",
 				Cases = {
@@ -41056,7 +41061,7 @@ end
 			local Definition = {
 				Name = "getallreplicatesignals",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Testbed",
 				Timeout = 60,
 				Purpose = "Returns the signals of all instances in the game that can go to the server",
@@ -41144,7 +41149,7 @@ end
 			local Definition = {
 				Name = "getconnection",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_connection" },
 				Purpose = "Returns one Connection object of a signal by its position",
 				Signature = "getconnection(Signal: RBXScriptSignal, Index: number): Connection?",
@@ -41245,7 +41250,7 @@ end
 			local Definition = {
 				Name = "getconnectionfunction",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_connection_function" },
 				Purpose = "Returns the function that a script gave to Connect",
 				Signature = "getconnectionfunction(Connection: Connection, ReturnRaw: boolean?): any",
@@ -42032,7 +42037,7 @@ end
 			local Definition = {
 				Name = "getconnectionthread",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_connection_thread" },
 				Purpose = "Returns the thread of a Luau connection",
 				Signature = "getconnectionthread(Connection: Connection): thread",
@@ -42119,7 +42124,7 @@ end
 			local Definition = {
 				Name = "geteventmember",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "get_event_member" },
 				Purpose = "Returns the signal of any event of an Instance by its name, also of a protected or hidden event",
 				Signature = "geteventmember(Object: Instance, EventName: string): RBXScriptSignal",
@@ -42688,7 +42693,7 @@ end
 			local Definition = {
 				Name = "hooksignal",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "hook_signal" },
 				Lane = "Hooks",
 				Purpose = "Calls your function before each Luau connection of a signal, and lets it decide if that connection runs",
@@ -42945,7 +42950,7 @@ end
 			local Definition = {
 				Name = "isconnectionenabled",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "is_connection_enabled" },
 				Purpose = "Tells you if a connection receives events",
 				Signature = "isconnectionenabled(Connection: Connection): boolean",
@@ -43028,7 +43033,7 @@ end
 			local Definition = {
 				Name = "isgamescriptconnection",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "is_game_script_connection" },
 				Purpose = "Tells you if a game script made a connection, and not a CoreScript",
 				Signature = "isgamescriptconnection(Connection: Connection): boolean",
@@ -43127,7 +43132,7 @@ end
 			local Definition = {
 				Name = "isluaconnection",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "is_lua_connection" },
 				Purpose = "Tells you if Luau code made a connection",
 				Signature = "isluaconnection(Connection: Connection): boolean",
@@ -43208,7 +43213,7 @@ end
 			local Definition = {
 				Name = "issignalhooked",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "is_signal_hooked" },
 				Lane = "Hooks",
 				Purpose = "Tells you if hooksignal has a hook on a signal",
@@ -43327,7 +43332,7 @@ end
 			local Definition = {
 				Name = "iswaitingconnection",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "is_waiting_connection" },
 				Purpose = "Tells you if a connection belongs to a thread that waits in Signal:Wait()",
 				Signature = "iswaitingconnection(Connection: Connection): boolean",
@@ -43622,7 +43627,7 @@ end
 			local Definition = {
 				Name = "restoresignal",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "restore_signal", "unhooksignal" },
 				Lane = "Hooks",
 				Purpose = "Removes the hook that hooksignal put on a signal",
@@ -43753,7 +43758,7 @@ end
 			local Definition = {
 				Name = "setconnectionenabled",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "set_connection_enabled" },
 				Purpose = "Turns a connection off or on without disconnecting it",
 				Signature = "setconnectionenabled(Connection: Connection, Enable: boolean): ()",
@@ -44891,7 +44896,7 @@ end
 			local Definition = {
 				Name = "appendfileasync",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Adds a string to the end of a file and yields the thread while it writes",
 				Signature = "appendfileasync(Path: string, Data: string): ()",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -45373,7 +45378,7 @@ end
 			local Definition = {
 				Name = "DirectoryWatcher.new",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				OptIn = "Crash",
 				Timeout = 20,
 				Purpose = "Watches a folder in the workspace and fires a signal when a file in it changes",
@@ -45923,7 +45928,7 @@ end
 			local Definition = {
 				Name = "getfilesize",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Returns the size of a file in bytes",
 				Signature = "getfilesize(Path: string): number",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -46709,7 +46714,7 @@ end
 			local Definition = {
 				Name = "loadfileasync",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Does the work of loadfile and yields the thread while it reads the file",
 				Signature = "loadfileasync(Path: string): (((...any) -> ...any)?, string?)",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -46897,7 +46902,7 @@ end
 			local Definition = {
 				Name = "movefile",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Moves a file to another path in the workspace",
 				Signature = "movefile(Path: string, NewPath: string): ()",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -47099,7 +47104,7 @@ end
 			local Definition = {
 				Name = "openfiledialog",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Solo",
 				Timeout = 75,
 				OptIn = "Prompt",
@@ -47151,7 +47156,7 @@ end
 			local Definition = {
 				Name = "openfilesdialog",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Solo",
 				Timeout = 75,
 				OptIn = "Prompt",
@@ -47213,7 +47218,7 @@ end
 			local Definition = {
 				Name = "openfolderdialog",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Solo",
 				Timeout = 75,
 				OptIn = "Prompt",
@@ -47473,7 +47478,7 @@ end
 			local Definition = {
 				Name = "readfileasync",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Returns the full content of a file and yields the thread while it reads",
 				Signature = "readfileasync(Path: string): string",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -47573,7 +47578,7 @@ end
 			local Definition = {
 				Name = "renamefile",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Gives a file in the workspace another name",
 				Signature = "renamefile(Path: string, NewPath: string): ()",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -47643,7 +47648,7 @@ end
 			local Definition = {
 				Name = "writecustomasset",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Writes data to a file and returns a content ID for it in one step",
 				Signature = "writecustomasset(Path: string, Data: string): string",
 				Cases = {
@@ -47911,7 +47916,7 @@ end
 			local Definition = {
 				Name = "writefileasync",
 				Category = "Filesystem",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Writes a string to a file, replaces the old content, and yields the thread while it writes",
 				Signature = "writefileasync(Path: string, Data: string): ()",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -50152,7 +50157,7 @@ end
 			local Definition = {
 				Name = "json.decode",
 				Category = "Encoding",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "json.parse" },
 				Purpose = "Converts JSON text to a Luau value",
 				Signature = "json.decode(Text: string, Options: any?): any",
@@ -50298,7 +50303,7 @@ end
 			local Definition = {
 				Name = "json.decodeSafe",
 				Category = "Encoding",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "json.tryDecode" },
 				Purpose = "Converts JSON text to a Luau value and reports bad text with a result in place of an error",
 				Signature = "json.decodeSafe(Text: string, Options: any?): (boolean, any, string?, number?)",
@@ -50406,7 +50411,7 @@ end
 			local Definition = {
 				Name = "json.encode",
 				Category = "Encoding",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "json.stringify" },
 				Purpose = "Converts a Luau value to JSON text",
 				Signature = "json.encode(Value: any, Options: any?): string",
@@ -50579,7 +50584,7 @@ end
 			local Definition = {
 				Name = "json.validate",
 				Category = "Encoding",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Tells if a text is exactly one complete JSON value",
 				Signature = "json.validate(Text: string, Options: any?): (boolean, string?, number?)",
 				Cases = {
@@ -51190,7 +51195,7 @@ end
 			local Definition = {
 				Name = "zstdcompress",
 				Category = "Encoding",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "crypt.zstdcompress", "crypt.zstd.compress" },
 				Purpose = "Compresses a string to one Zstandard frame",
 				Signature = "zstdcompress(Data: string, Level: number?): string",
@@ -51333,7 +51338,7 @@ end
 			local Definition = {
 				Name = "zstddecompress",
 				Category = "Encoding",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "crypt.zstddecompress", "crypt.zstd.decompress" },
 				Purpose = "Decompresses one Zstandard frame to the original data",
 				Signature = "zstddecompress(Data: string): string",
@@ -51631,7 +51636,7 @@ end
 			local Definition = {
 				Name = "Regex.Escape",
 				Category = "Regex",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "Regex.escape" },
 				Purpose = "Puts a backslash before each special character, so a pattern matches the text exactly",
 				Signature = "Regex.Escape(Text: string): string",
@@ -51754,7 +51759,7 @@ end
 			local Definition = {
 				Name = "Regex.new",
 				Category = "Regex",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Compiles a regular expression and returns an object that can match and replace text",
 				Signature = "Regex.new(Pattern: string): Regex",
 				Cases = {
@@ -53229,7 +53234,7 @@ end
 			local Definition = {
 				Name = "httppost",
 				Category = "Network",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "HttpPost", "http_post" },
 				Lane = "HttpPost",
 				Timeout = 120,
@@ -55347,7 +55352,7 @@ end
 			local Definition = {
 				Name = "raknet.addreceivehook",
 				Category = "RakNet",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = {
 					"raknet.add_receive_hook",
 					"raknet.add_recv_hook",
@@ -55635,7 +55640,7 @@ end
 			local Definition = {
 				Name = "raknet.is_enabled",
 				Category = "RakNet",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = {
 					"RakNet.is_enabled",
 					"raknet.enabled",
@@ -55702,7 +55707,7 @@ end
 			local Definition = {
 				Name = "RakNet.OnPacketReceive",
 				Category = "RakNet",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = {
 					"raknet.OnPacketReceive",
 					"net.on_receive",
@@ -55945,7 +55950,7 @@ end
 			local Definition = {
 				Name = "raknet.receive",
 				Category = "RakNet",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "RakNet.receive", "net.receive" },
 				Purpose = "Makes the client handle data as if the server sent it",
 				Signature = "raknet.receive(Data: buffer | string): ()",
@@ -56000,7 +56005,7 @@ end
 			local Definition = {
 				Name = "raknet.removereceivehook",
 				Category = "RakNet",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = {
 					"raknet.remove_receive_hook",
 					"raknet.remove_recv_hook",
@@ -56822,7 +56827,7 @@ end
 			local Definition = {
 				Name = "iskeydown",
 				Category = "Input",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Tells whether a key is down now",
@@ -56958,7 +56963,7 @@ end
 			local Definition = {
 				Name = "iskeytoggled",
 				Category = "Input",
-				Tier = "Extended",
+				Tier = "Optional",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Tells whether a lock key such as Caps Lock is on",
@@ -59031,7 +59036,7 @@ end
 			local Definition = {
 				Name = "DrawFont.Register",
 				Category = "Drawing",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Loads a font from the bytes of a font file, for use in drawings",
 				Signature = "DrawFont.Register(Data: string, Options: {PixelSize: number, Glyphs: {{number}}?}): DrawFont?",
 				Blind = "A script cannot see the letters, so this function has a result only with the Prompt setting. Then you count the boxes that the font draws",
@@ -60231,7 +60236,7 @@ end
 			local Definition = {
 				Name = "DrawingImmediate.GetPaint",
 				Category = "Drawing",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Gives a signal that fires in each drawn frame, where the DrawingImmediate functions can draw",
 				Signature = "DrawingImmediate.GetPaint(ZIndex: number?): RBXScriptSignal",
 				Blind = "A script cannot see the screen, so this function has a result only with the Prompt setting. Then you read a number that the shapes form",
@@ -60989,7 +60994,7 @@ end
 			local Definition = {
 				Name = "printconsole",
 				Category = "Console",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Writes a line to the output of the executor's own interface",
 				Signature = "printconsole(Text: string, Red: number?, Green: number?, Blue: number?): ()",
 				Lane = "Solo",
@@ -61467,7 +61472,7 @@ end
 			local Definition = {
 				Name = "rconsolehidden",
 				Category = "Console",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "consolehidden" },
 				Purpose = "Tells whether the console window is hidden or closed",
 				Signature = "rconsolehidden(): boolean",
@@ -62039,7 +62044,7 @@ end
 			local Definition = {
 				Name = "rconsoletoggle",
 				Category = "Console",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "consoletoggle" },
 				Purpose = "Hides a visible console window and shows a hidden one",
 				Signature = "rconsoletoggle(): ()",
@@ -62139,7 +62144,7 @@ end
 			local Definition = {
 				Name = "rconsoletop",
 				Category = "Console",
-				Tier = "Extended",
+				Tier = "Optional",
 				Aliases = { "consoletop" },
 				Purpose = "Keeps the console window above other windows, or stops that",
 				Signature = "rconsoletop(OnTop: boolean): ()",
@@ -62703,7 +62708,7 @@ end
 			local Definition = {
 				Name = "MessageBox.new",
 				Category = "Interface",
-				Tier = "Extended",
+				Tier = "Optional",
 				Purpose = "Makes a message box with your own buttons, and tells the script which one was clicked",
 				Signature = "MessageBox.new(Options: {[string]: any}): MessageBox",
 				Lane = "Solo",
@@ -64008,7 +64013,7 @@ return shared[Key], _G[Key]
 			local Definition = {
 				Name = "The syn table is complete",
 				Category = "Compatibility",
-				Tier = "Extended",
+				Tier = "Optional",
 				Virtual = true,
 				Lane = "Solo",
 				Timeout = 90,
@@ -69404,6 +69409,7 @@ end
 				}
 
 				local ChecksPassed, ChecksRun = 0, 0
+				local OptionalWorking = 0
 				local Protections, Unproven, Unanswered = 0, 0, 0
 
 				for _, v in Records do
@@ -69423,6 +69429,7 @@ end
 					if IsCounted(v) then
 						Earned[v.Tier] = (Earned[v.Tier] or 0) + v.Credit
 						Possible[v.Tier] = (Possible[v.Tier] or 0) + 1
+						OptionalWorking += v.Tier == "Optional" and v.Status == "Working" and 1 or 0
 					end
 				end
 
@@ -69440,6 +69447,8 @@ end
 					HasSecurity = (Possible.Security or 0) > 0,
 					Protections = Protections,
 					ProtectionsTested = Possible.Security or 0,
+					OptionalFound = Possible.Optional or 0,
+					OptionalWorking = OptionalWorking,
 					Unproven = Unproven,
 					Unanswered = Unanswered,
 					Problem = Problem,
@@ -69567,6 +69576,13 @@ end
 					table.insert(Lines, `  Extended: {Summary.ExtendedScore}%`)
 				end
 
+				if Summary.OptionalFound > 0 then
+					table.insert(
+						Lines,
+						`  Optional: {Summary.OptionalWorking} of {Summary.OptionalFound} work (not in the score)`
+					)
+				end
+
 				if Summary.Protections > 0 then
 					local Score = Summary.HasSecurity and `{Summary.SecurityScore}%` or "none"
 
@@ -69671,7 +69687,7 @@ end
 
 						if not Started then
 							table.insert(Lines, "")
-							table.insert(Lines, `==== {string.upper(Status)} ====`)
+							table.insert(Lines, `----- {Status} -----`)
 							Started = true
 						end
 
@@ -70632,6 +70648,19 @@ end
 				Record.Reason = Reason
 			end
 
+			local function SettleMissing(Record)
+				if Record.Tier == "Optional" then
+					SettleAll(
+						Record,
+						"Skipped",
+						"NotRun",
+						"this function is optional and this executor does not have it. That does not change the score"
+					)
+				else
+					SettleAll(Record, "Missing", "NotRun", "this executor does not have this function")
+				end
+			end
+
 			local function RunDefinition(Definition, Record, Options, Listener)
 				local Started, Target, FoundAs = os.clock(), nil, nil
 
@@ -70643,7 +70672,7 @@ end
 				end
 
 				if not Definition.Virtual and Target == nil then
-					SettleAll(Record, "Missing", "NotRun", "this executor does not have this function")
+					SettleMissing(Record)
 				elseif Definition.OptIn and not IsOn(Options, Definition.OptIn) then
 					SettleAll(
 						Record,
@@ -71257,6 +71286,7 @@ end
 	end
 	do -- src/Core/Window/Widgets.luau
 		local function __modImpl()
+			local Env = __DARKLUA_BUNDLE_MODULES.c()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
@@ -71265,6 +71295,7 @@ end
 
 			local Colors = Theme.Colors
 			local TextLimit = 4000
+			local IconSize = 18
 
 			local WidthGroups = {
 				{ Width = 3.4, Letters = "!',.:;I`ijl" },
@@ -71494,11 +71525,45 @@ end
 				return Object
 			end
 
+			local function MeasureIcon()
+				local Params = Instance.new("GetTextBoundsParams")
+
+				Params.Text, Params.Size, Params.Width = "circle-x", IconSize, 1000
+				Params.Font = Theme.Fonts.Icon
+
+				return game:GetService("TextService"):GetTextBoundsAsync(Params).X
+			end
+
+			function Widgets.FindIcons()
+				local Success, Width = Env.Within(1, MeasureIcon)
+
+				if not Success or type(Width) ~= "number" or Width <= 0 or Width > IconSize * 1.5 then
+					Theme.Fonts.Icon, Theme.Fonts.IconLine = nil, nil
+				end
+			end
+
+			function Widgets.HasIcons()
+				return Theme.Fonts.Icon ~= nil
+			end
+
+			function Widgets.UseIcon(Object, Icon, Size)
+				if Widgets.HasIcons() then
+					Object.Text, Object.TextSize = Icon, Size
+					Widgets.SetFont(Object, "Icon")
+				end
+			end
+
 			function Widgets.NewIcon(Parent)
-				local Object = Widgets.Text(Parent, "Strong", 13, {
+				if Widgets.HasIcons() then
+					return {
+						Object = Widgets.Text(Parent, "Icon", IconSize, {
+							TextXAlignment = Enum.TextXAlignment.Center,
+						}),
+					}
+				end
+
+				local Object = Widgets.Text(Parent, "Strong", IconSize, {
 					BackgroundColor3 = Colors.Green,
-					TextColor3 = Colors.Base,
-					TextXAlignment = Enum.TextXAlignment.Center,
 				})
 
 				Widgets.Round(Object, 7)
@@ -71509,16 +71574,14 @@ end
 				}
 			end
 
-			function Widgets.DrawIcon(Icon, State, X, Y)
-				local Look = Theme.Looks[State] or Theme.Looks.Waiting
+			local function DrawDot(Icon, Ring, Look, X, Y)
 				local IsSolid = Look.Fill == "Full"
 				local Inset, Size = IsSolid and 0 or 2, IsSolid and 14 or 10
 
-				Icon.Object.Text = Look.Letter
 				Icon.Object.BackgroundColor3 = Look.Color
 				Icon.Object.BackgroundTransparency = Look.Fill == "Ring" and 1 or 0
-				Icon.Ring.Enabled = not IsSolid
-				Icon.Ring.Color = Look.Color
+				Ring.Enabled = not IsSolid
+				Ring.Color = Look.Color
 				Widgets.Place(Icon.Object, X + Inset, Y + Inset, Size, Size)
 
 				if Icon.Half then
@@ -71533,6 +71596,21 @@ end
 						}),
 					})
 				end
+			end
+
+			function Widgets.DrawIcon(Icon, State, X, Y)
+				local Look = Theme.Looks[State] or Theme.Looks.Waiting
+				local Weight = Look.Fill == "Ring" and "IconLine" or "Icon"
+
+				if Icon.Ring then
+					DrawDot(Icon, Icon.Ring, Look, X, Y)
+					return
+				end
+
+				Icon.Object.Text = Look.Icon
+				Icon.Object.TextColor3 = Look.Color
+				Widgets.SetFont(Icon.Object, Weight)
+				Widgets.Place(Icon.Object, X - 2, Y - 2, IconSize, IconSize)
 			end
 
 			function Widgets.NewSign(Parent)
@@ -71772,6 +71850,10 @@ end
 			end
 
 			local function DrawMinimize(Parent)
+				if Widgets.HasIcons() then
+					return nil
+				end
+
 				NewStroke(Parent, {})
 
 				return NewStroke(Parent, {
@@ -71796,7 +71878,7 @@ end
 					Size = UDim2.new(0, 208, 0, Frame.BarHeight),
 				})
 
-				local function NewControl(Name, Order, Action)
+				local function NewControl(Name, Order, Icon, Size, Action)
 					local Object = Widgets.Button(View, Controls, {
 						Name = Name,
 						Text = Name == "Help" and "?" or "",
@@ -71809,6 +71891,10 @@ end
 
 					Widgets.Round(Object, 6)
 					Widgets.Hover(View, Object, Colors.Base, Colors.Raise)
+
+					if Icon ~= "" then
+						Widgets.UseIcon(Object, Icon, Size)
+					end
 
 					return Object
 				end
@@ -71829,28 +71915,32 @@ end
 					TextColor3 = Colors.Muted,
 					LayoutOrder = 3,
 				})
-				local Discord = NewControl("Discord", 0, function()
+				local Discord = NewControl("Discord", 0, "", 0, function()
 					View:Copy(function()
 						return `https://{Report.Links[1].Address}`
 					end, `the Discord link {Report.Links[1].Address}`)
 				end)
-				local Grid = NewControl("Grid", 1, function()
+				local Grid = NewControl("Grid", 1, "four-squares-grid", 18, function()
 					View:ShowOverview()
 				end)
-				local Help = NewControl("Help", 2, function()
+				local Help = NewControl("Help", 2, "circle-question", 18, function()
 					View:ShowGuide()
 				end)
-				local Minimize = NewControl("Minimize", 3, function()
+				local Minimize = NewControl("Minimize", 3, "minus", 22, function()
 					View:Toggle()
 				end)
-				local Close = NewControl("Close", 4, function()
+				local Close = NewControl("Close", 4, "x-small", 24, function()
 					View:Destroy()
 				end)
 
 				Discord.Text = Report.Links[1].Name
 				Discord.Size = UDim2.fromOffset(68, 28)
-				DrawGrid(Grid)
-				DrawCross(Close)
+
+				if not Widgets.HasIcons() then
+					DrawGrid(Grid)
+					DrawCross(Close)
+				end
+
 				View.Parts.Bar = {
 					Object = Bar,
 					Brand = Brand,
@@ -71859,6 +71949,7 @@ end
 					Discord = Discord,
 					Grid = Grid,
 					Help = Help,
+					Minimize = Minimize,
 					MinimizeStroke = DrawMinimize(Minimize),
 				}
 				View:Listen(Bar.InputBegan, function(Input)
@@ -72061,7 +72152,12 @@ end
 				Bar.Brief.Visible = View.IsCompact or View.IsMinimized
 				Bar.Grid.Visible = View.IsCompact and not View.IsMinimized
 				Bar.Help.Visible = not View.IsMinimized
-				Bar.MinimizeStroke.Visible = View.IsMinimized
+
+				if Bar.MinimizeStroke then
+					Bar.MinimizeStroke.Visible = View.IsMinimized
+				else
+					Bar.Minimize.Text = View.IsMinimized and "plus-small" or "minus"
+				end
 			end
 
 			function Frame.Grab(View, Input, Mode)
@@ -72155,7 +72251,8 @@ end
 
 			local Colors = Theme.Colors
 			local Small, Body = Theme.Small, Theme.Body
-			local FactCount = 5
+			local FactCount = 6
+			local FactRoom = { 0, 0, 0, 1080, 0, 900 }
 
 			local function BuildScore(View, Parent)
 				local Object = Widgets.Box(Parent, {
@@ -72343,8 +72440,8 @@ end
 				Score.Note.Visible = IsWide
 
 				for Order, v in Score.Facts do
-					v.Caption.Visible = Order < FactCount or IsWide
-					v.Caption.Size = UDim2.fromOffset((IsWide and 78 or 62) + (Order == 4 and 18 or 0), 40)
+					v.Caption.Visible = View.Width >= FactRoom[Order]
+					v.Caption.Size = UDim2.fromOffset((IsWide and 78 or 62) + (Order == 5 and 18 or 0), 40)
 				end
 			end
 
@@ -72457,6 +72554,10 @@ end
 					NewFact("Standard", Summary.HasStandard and `{Summary.StandardScore}%` or "-"),
 					NewFact("Extended", Summary.HasExtended and `{Summary.ExtendedScore}%` or "-"),
 					NewFact("Security", Summary.HasSecurity and `{Summary.SecurityScore}%` or "-"),
+					NewFact(
+						"Optional",
+						Summary.OptionalFound > 0 and `{Summary.OptionalWorking}/{Summary.OptionalFound}` or "-"
+					),
 					NewFact("Checks", `{Summary.ChecksPassed}/{Summary.ChecksRun}`),
 					NewFact("Time", string.format("%.1f s", Summary.Seconds)),
 				}
@@ -73921,7 +74022,9 @@ end
 
 			function Guide.Paint(View)
 				local Parts = View.Parts.Guide
-				local Lines = { "The score covers the Standard and Extended functions. Security has its own score" }
+				local Lines = {
+					"The score covers the Standard and Extended functions. Optional functions never change it. Security has its own score",
+				}
 
 				for _, v in View.Summary and Report.ProofLines(View.Summary) or {} do
 					table.insert(Lines, v)
@@ -74003,6 +74106,17 @@ end
 
 				Widgets.Pad(Heading, 4, 0, 0, 0)
 				Widgets.Pad(Where, 4, 0, 0, 0)
+
+				local Previous = Widgets.Action(View, Left, 4, "<", false, function()
+					View:Jump(-1)
+				end)
+				local Next = Widgets.Action(View, Left, 5, ">", false, function()
+					View:Jump(1)
+				end)
+
+				Previous.Name, Next.Name = "Previous", "Next"
+				Widgets.UseIcon(Previous, "chevron-small-left", 20)
+				Widgets.UseIcon(Next, "chevron-small-right", 20)
 				View.Parts.Tools = {
 					Back = Widgets.Action(View, Left, 1, "Back", false, function()
 						View:ShowList()
@@ -74011,12 +74125,8 @@ end
 						View:ShowOverview()
 					end),
 					Heading = Heading,
-					Previous = Widgets.Action(View, Left, 4, "<", false, function()
-						View:Jump(-1)
-					end),
-					Next = Widgets.Action(View, Left, 5, ">", false, function()
-						View:Jump(1)
-					end),
+					Previous = Previous,
+					Next = Next,
 					Where = Where,
 					CopyOne = Widgets.Action(View, Right, 1, "Copy", false, function()
 						View:CopySelected()
@@ -74178,6 +74288,7 @@ end
 			local Panel = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
 
 			local Window = {}
@@ -74252,6 +74363,7 @@ end
 				local Homes = FindHomes()
 
 				RemoveOld(Homes)
+				Widgets.FindIcons()
 
 				local Gui, Root, Halo = Frame.NewRoot()
 				local Fields = {
