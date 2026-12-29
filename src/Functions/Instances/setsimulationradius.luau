@@ -1,8 +1,11 @@
-local Instances: {[string]: any} = Import("Support/Instances")
+local Instances = require("@finalUNC/Support/Instances")
+local Types = require("@finalUNC/Types")
+
+type Test = Types.TestOf<"setsimulationradius">
 
 local LargestRadius: number = 1000
 
-local function Keep(Test: any): ()
+local function Keep(Test: Test): ()
     local Old: number = Instances.Radius(Test) or LargestRadius
 
     Test:Defer(function()
@@ -10,17 +13,17 @@ local function Keep(Test: any): ()
     end)
 end
 
-local function Call(Test: any, What: string, ...: any): ()
-    local Results: any = table.pack(Test:Runs(`setsimulationradius with {What}`, Test.Target, ...))
+local function Call(Test: Test, What: string, ...: any): ()
+    local Results = table.pack(Test:Runs(`setsimulationradius with {What}`, Test.Target, ...))
 
     Test:Equal(Results.n, 0, `the number of return values with {What}`)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "setsimulationradius",
     Category = "Instances",
     Tier = "Extended",
-    Aliases = {"set_simulation_radius"},
+    Aliases = { "set_simulation_radius" },
     Lane = "Simulation",
     Purpose = "Asks for a new physics simulation radius for the local player. Some executors keep only the name",
     Signature = "setsimulationradius(Radius: number, MaxRadius: number?): ()",
@@ -31,7 +34,7 @@ return {
             Level = "Core",
             Expect = "(500) and (500, 1000) raise no error and return nothing. A note says if the radius changed",
             Fix = "Read argument 1 with luaL_checknumber and argument 2 with luaL_optnumber. Write the members SimulationRadius and MaximumSimulationRadius of the local Player, or do nothing",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Instances.LocalPlayer(Test)
                 Keep(Test)
                 Call(Test, "a radius and a maximum", 500, 1000)
@@ -44,14 +47,14 @@ return {
                 else
                     Test:Note("The thread of this check cannot read Player.SimulationRadius")
                 end
-            end
+            end,
         },
         {
             Name = "accepts math.huge",
             Level = "Core",
             Expect = "math.huge raises no error, because many scripts pass it in each frame",
             Fix = "Keep the value a float. A cast of infinity to an integer is undefined in C++ and can give a negative radius",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Instances.LocalPlayer(Test)
                 Keep(Test)
                 Call(Test, "math.huge", math.huge)
@@ -62,7 +65,9 @@ return {
                 if Radius then
                     Test:True(Radius >= 0, `the radius {Radius} after the calls is 0 or more`)
                 end
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

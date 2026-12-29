@@ -1,19 +1,22 @@
-local Instances: {[string]: any} = Import("Support/Instances")
-local Judge: {[string]: any} = Import("Support/Judge")
-local Lobby: {[string]: any} = Import("Support/Lobby")
+local Instances = require("@finalUNC/Support/Instances")
+local Judge = require("@finalUNC/Support/Judge")
+local Lobby = require("@finalUNC/Support/Lobby")
+local Types = require("@finalUNC/Types")
 
-local Events: {string} = {"MouseClick", "RightMouseClick", "MouseHoverEnter", "MouseHoverLeave"}
+type Test = Types.TestOf<"fireclickdetector">
 
-local function NewDetector(Test: any): (any, {any})
-    local Detector: any = Test:Make("ClickDetector", {
-        Parent = Instances.Stage(Test)
+local Events: { string } = { "MouseClick", "RightMouseClick", "MouseHoverEnter", "MouseHoverLeave" }
+
+local function NewDetector(Test: Test): (any, { any })
+    local Detector = Test:Make("ClickDetector", {
+        Parent = Instances.Stage(Test),
     })
 
     return Detector, Instances.Listen(Test, Detector, Events)
 end
 
-local function CheckEvent(Test: any, Name: string): ()
-    local Detector: any, Log: {any} = NewDetector(Test)
+local function CheckEvent(Test: Test, Name: string): ()
+    local Detector, Log: { any } = NewDetector(Test)
 
     Test:Runs(`fireclickdetector with the event {Name}`, Test.Target, Detector, 0, Name)
     Test:Equal(Instances.Settle(Test, Log, 1), Name, "the events that fired")
@@ -21,11 +24,11 @@ local function CheckEvent(Test: any, Name: string): ()
     Test:Equal(Log[1].Count, 1, `the number of arguments of {Name}`)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "fireclickdetector",
     Category = "Instances",
     Tier = "Standard",
-    Aliases = {"fire_click_detector"},
+    Aliases = { "fire_click_detector" },
     Lane = "Testbed",
     Purpose = "Fires an event of a ClickDetector as if the local player clicked it or moved the mouse over it",
     Signature = "fireclickdetector(Detector: ClickDetector, Distance: number?, Event: string?): ()",
@@ -35,145 +38,158 @@ return {
             Level = "Core",
             Expect = "MouseClick fires for a detector near the player, and its argument is Players.LocalPlayer",
             Fix = "Call the native function RBX::ClickDetector::fireMouseClick with the distance and with the C++ object of Players.LocalPlayer",
-            Run = function(Test: any)
-                local Detector: any = Test:Make("ClickDetector", {
-                    Parent = Instances.Stage(Test, true)
+            Run = function(Test: Test)
+                local Detector = Test:Make("ClickDetector", {
+                    Parent = Instances.Stage(Test, true),
                 })
-                local Log: {any} = Instances.Listen(Test, Detector, {"MouseClick"})
+                local Log: { any } = Instances.Listen(Test, Detector, { "MouseClick" })
 
                 Test:Runs("fireclickdetector with a ClickDetector", Test.Target, Detector)
                 Instances.CheckPlayer(Test, Instances.Waits(Test, Log, "MouseClick"), "the argument of MouseClick")
-            end
+            end,
         },
         {
             Name = "works when the player is not in range",
             Level = "Core",
             Expect = "MouseClick fires for a detector that is 10000 studs above the map, with MaxActivationDistance 10",
             Fix = "Do not measure the distance from the character. If the caller gives no distance, use a value that the engine accepts for each detector, such as 0",
-            Run = function(Test: any)
-                local Detector: any, Log: {any} = NewDetector(Test)
+            Run = function(Test: Test)
+                local Detector, Log: { any } = NewDetector(Test)
 
                 Detector.MaxActivationDistance = 10
                 Test:Runs("fireclickdetector with a detector that is far away", Test.Target, Detector)
                 Instances.Waits(Test, Log, "MouseClick")
-            end
+            end,
         },
         {
             Name = "reaches the server",
             Level = "Core",
             Expect = "in the lobby, the server counts a MouseClick of its own ClickDetector",
             Fix = "Use the click function of the engine, which also sends MouseActionReplicated. firesignal and a loop over getconnections run only the functions of the client",
-            Run = function(Test: any)
-                local Detector: any = Lobby.NeedFixture(Test, "World", "Objects.ClickNear.Detector", "a server that counts clicks")
+            Run = function(Test: Test)
+                local Detector =
+                    Lobby.NeedFixture(Test, "World", "Objects.ClickNear.Detector", "a server that counts clicks")
 
-                Test:True(Judge.Reaches(Test, "ClickNearClicks", function()
-                    Test:Runs("fireclickdetector with the detector of the lobby", Test.Target, Detector)
-                end), "the server counted a click on ClickNear in 3 seconds")
-            end
+                Test:True(
+                    Judge.Reaches(Test, "ClickNearClicks", function()
+                        Test:Runs("fireclickdetector with the detector of the lobby", Test.Target, Detector)
+                    end),
+                    "the server counted a click on ClickNear in 3 seconds"
+                )
+            end,
         },
         {
             Name = "RightMouseClick fires only that event",
             Level = "Strict",
             Expect = "the third argument RightMouseClick fires RightMouseClick one time, and no other event",
             Fix = "Read argument 3 with luaL_optstring, compare it with each event name, and call the native function for a right click",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 CheckEvent(Test, "RightMouseClick")
-            end
+            end,
         },
         {
             Name = "MouseHoverEnter fires only that event",
             Level = "Strict",
             Expect = "the third argument MouseHoverEnter fires MouseHoverEnter one time, and no other event",
             Fix = "Call the native hover function. It takes only the player and no distance, so it needs its own function type",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 CheckEvent(Test, "MouseHoverEnter")
-            end
+            end,
         },
         {
             Name = "MouseHoverLeave fires only that event",
             Level = "Strict",
             Expect = "the third argument MouseHoverLeave fires MouseHoverLeave one time, and no other event",
             Fix = "Call the native function for the end of a hover. Do not fire MouseHoverEnter first",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 CheckEvent(Test, "MouseHoverLeave")
-            end
+            end,
         },
         {
             Name = "one call fires one MouseClick",
             Level = "Strict",
             Expect = "a call with no event name fires MouseClick exactly one time, and no other event",
             Fix = "Use only one path to fire the event. A native call plus a loop over the connections runs each handler two times",
-            Run = function(Test: any)
-                local Detector: any, Log: {any} = NewDetector(Test)
+            Run = function(Test: Test)
+                local Detector, Log: { any } = NewDetector(Test)
 
                 Test:Runs("fireclickdetector with a ClickDetector", Test.Target, Detector)
                 Test:Equal(Instances.Settle(Test, Log, 1), "MouseClick", "the events that fired")
-            end
+            end,
         },
         {
             Name = "each call fires again",
             Level = "Strict",
             Expect = "three calls give three MouseClick events",
             Fix = "Do not add a cooldown, and do not disconnect or disable the connections after the first call",
-            Run = function(Test: any)
-                local Detector: any, Log: {any} = NewDetector(Test)
+            Run = function(Test: Test)
+                local Detector, Log: { any } = NewDetector(Test)
 
                 for Count = 1, 3 do
                     Test:Runs(`call {Count} of fireclickdetector`, Test.Target, Detector)
-                    Test:True(Test:Until(function() return #Log >= Count end), `MouseClick fired after call {Count}`)
+                    Test:True(
+                        Test:Until(function()
+                            return #Log >= Count
+                        end),
+                        `MouseClick fired after call {Count}`
+                    )
                 end
 
-                Test:Equal(Instances.Settle(Test, Log, 3), "MouseClick, MouseClick, MouseClick", "the events that fired")
-            end
+                Test:Equal(
+                    Instances.Settle(Test, Log, 3),
+                    "MouseClick, MouseClick, MouseClick",
+                    "the events that fired"
+                )
+            end,
         },
         {
             Name = "nil as the distance uses the default",
             Level = "Strict",
-            Expect = "(Detector, nil, \"RightMouseClick\") fires RightMouseClick and raises no error",
+            Expect = '(Detector, nil, "RightMouseClick") fires RightMouseClick and raises no error',
             Fix = "Use luaL_optnumber for argument 2. luaL_checknumber raises an error for nil",
-            Run = function(Test: any)
-                local Detector: any, Log: {any} = NewDetector(Test)
+            Run = function(Test: Test)
+                local Detector, Log: { any } = NewDetector(Test)
 
                 Test:Runs("fireclickdetector with nil as the distance", Test.Target, Detector, nil, "RightMouseClick")
                 Test:Equal(Instances.Settle(Test, Log, 1), "RightMouseClick", "the events that fired")
-            end
+            end,
         },
         {
             Name = "works for a detector with no parent",
             Level = "Strict",
             Expect = "MouseClick fires for a ClickDetector that is not in the game tree",
             Fix = "Do not read the position of the parent part. The native function needs only the detector, the distance and the player",
-            Run = function(Test: any)
-                local Detector: any = Test:Make("ClickDetector")
-                local Log: {any} = Instances.Listen(Test, Detector, Events)
+            Run = function(Test: Test)
+                local Detector = Test:Make("ClickDetector")
+                local Log: { any } = Instances.Listen(Test, Detector, Events)
 
                 Test:Runs("fireclickdetector with a detector that has no parent", Test.Target, Detector)
                 Test:Equal(Instances.Settle(Test, Log, 1), "MouseClick", "the events that fired")
-            end
+            end,
         },
         {
             Name = "wakes a thread that waits for the event",
             Level = "Strict",
             Expect = "MouseClick:Wait() returns Players.LocalPlayer",
             Fix = "Fire the engine signal. A Luau loop that calls Connection.Function does not wake a waiting thread, and the server sees nothing",
-            Run = function(Test: any)
-                local Detector: any = NewDetector(Test)
+            Run = function(Test: Test)
+                local Detector = NewDetector(Test)
                 local Read: () -> any = Instances.Waiter(Test, Detector.MouseClick)
 
                 Test:Runs("fireclickdetector with a ClickDetector", Test.Target, Detector)
                 Test:True(Test:Until(Read), "MouseClick:Wait() returned in 3 seconds")
                 Instances.CheckPlayer(Test, Read(), "the result of MouseClick:Wait()")
-            end
+            end,
         },
         {
             Name = "writes no property",
             Level = "Strict",
             Expect = "no property of the detector changes during the call, and its part does not move",
             Fix = "Give the distance to the native function as an argument. If you set MaxActivationDistance or Parent and then restore it, a Changed handler of the game sees it",
-            Run = function(Test: any)
-                local Detector: any, Log: {any} = NewDetector(Test)
-                local Writes: {string} = Instances.Writes(Test, Detector)
-                local Moves: {string} = Instances.Writes(Test, Detector.Parent, {"CFrame", "Position", "Parent"})
+            Run = function(Test: Test)
+                local Detector, Log: { any } = NewDetector(Test)
+                local Writes: { string } = Instances.Writes(Test, Detector)
+                local Moves: { string } = Instances.Writes(Test, Detector.Parent, { "CFrame", "Position", "Parent" })
 
                 task.wait()
                 table.clear(Writes)
@@ -182,28 +198,30 @@ return {
                 Test:Equal(Instances.Settle(Test, Log, 1), "MouseClick", "the events that fired")
                 Test:Equal(table.concat(Writes, ", "), "", "the properties of the detector that changed")
                 Test:Equal(table.concat(Moves, ", "), "", "the properties of the part that changed")
-            end
+            end,
         },
         {
             Name = "rejects a value that is not a ClickDetector",
             Level = "Strict",
             Expect = "nil, a string and a table each raise an error",
             Fix = "Check the userdata tag of argument 1 before you read the pointer, and call luaL_argerror",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:Rejects("fireclickdetector with nil", Test.Target, nil)
                 Test:Rejects("fireclickdetector with a string", Test.Target, "ClickDetector")
                 Test:Rejects("fireclickdetector with a table", Test.Target, {})
-            end
+            end,
         },
         {
             Name = "rejects an Instance of a wrong class",
             Level = "Strict",
             OptIn = "Crash",
             Expect = "a Part in place of the ClickDetector raises an error",
-            Fix = "Check IsA(\"ClickDetector\") before you cast the pointer. The native function reads and calls members that a Part does not have, and that can crash the client",
-            Run = function(Test: any)
+            Fix = 'Check IsA("ClickDetector") before you cast the pointer. The native function reads and calls members that a Part does not have, and that can crash the client',
+            Run = function(Test: Test)
                 Test:Rejects("fireclickdetector with a Part", Test.Target, Test:Make("Part"))
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
