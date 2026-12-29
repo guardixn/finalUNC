@@ -62,13 +62,14 @@ print(hasmetafield(game, "__namecall")) --> true
 
 ## What finalUNC checks
 
-finalUNC locks a table with `setmetatable` of a game script. Your own `setmetatable` does not see that call, so the function must read the real metatable.
+finalUNC locks a table with `setmetatable` of a game script. Your own `setmetatable` does not see that call, so the function must read the real metatable. The finalUNC lobby also has a table that was locked before the executor started, so a hook on `setmetatable` does not know it either.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | separates existing and missing fields | Core | a locked metatable with __index gives exactly true for __index and exactly false for __newindex | Read the field with lua_getmetatable and lua_rawget, then push !lua_isnil(L, -1) with lua_pushboolean. Do not return the field itself |
 | reads a metatable that the game locked | Core | after setmetatable of a game script, a field with a random name gives true, and another random name gives false | Read the metatable pointer of the object. A list of the metatables that your own setmetatable got does not have those of the game |
+| reads a metatable that is older than the executor | Core | in the finalUNC lobby, a table that the game locked at its start has __index and has no field with a random name | Read the metatable pointer of the object. A hook on setmetatable starts too late for this table |
 | false without a metatable | Core | a plain table gives exactly false, without an error | Push false when lua_getmetatable returns 0. In that case the stack has no metatable, so lua_rawget reads from the wrong index |
 | a field with the value false exists | Strict | the metatable {Flag = false} gives true for Flag | Compare the type with LUA_TNIL. lua_toboolean gives 0 for a field that holds false, and the field looks missing |
 | inherited fields do not count | Strict | a field that only the __index of the metatable could give is missing | Use lua_rawget. lua_getfield finds the field through the __index of the metatable, but Luau never uses such a field as a metamethod |

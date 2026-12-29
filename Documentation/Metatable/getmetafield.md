@@ -77,13 +77,14 @@ static int getmetafield(lua_State* L)
 
 ## What finalUNC checks
 
-finalUNC locks a table with `setmetatable` of a game script. Your own `setmetatable` does not see that call, so the function must read the real metatable.
+finalUNC locks a table with `setmetatable` of a game script. Your own `setmetatable` does not see that call, so the function must read the real metatable. The finalUNC lobby also has a table that was locked before the executor started, so a hook on `setmetatable` does not know it either.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | gives the field of a locked metatable | Core | the result for __index is the same function that the metatable holds | Call lua_getmetatable(L, 1), push the name and call lua_rawget(L, -2). The Luau global getmetatable returns the lock and not the metatable |
 | reads a metatable that the game locked | Core | after setmetatable of a game script, a field with a random name gives its value | Read the metatable pointer of the object. A list of the metatables that your own setmetatable got does not have those of the game |
+| reads a metatable that is older than the executor | Core | in the finalUNC lobby, __index of a table that the game locked at its start gives the real table: a new key in it is at once a key of the object | Read the metatable pointer of the object. A hook on setmetatable starts too late for this table |
 | gives nil for a field that is not there | Core | a metatable without __newindex, and a table without a metatable, both give nil | lua_getmetatable returns 0 and pushes nothing when there is no metatable. Push nil in that case, or the caller gets its own argument back |
 | keeps the value false | Strict | a field with the value false gives false and not nil | Push the value as it is. A test with lua_toboolean treats false like a missing field |
 | runs no metamethod | Strict | a metatable that has its own __index is not asked for a missing field, so the result is nil | Read the field with lua_rawget. lua_getfield follows the __index of the metatable itself and runs code of the script |
