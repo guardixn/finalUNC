@@ -1,3 +1,38 @@
+local ReplicatedFirst: ReplicatedFirst = game:GetService("ReplicatedFirst")
+
+local Mark = require(ReplicatedFirst.Loading.Mark)
+
+local LogoPlace: CFrame = CFrame.new(-34.6, 12.4, -25.42)
+
+local function AddLogo(Cabin: any, Folder: Folder): ()
+    local Low: Vector3, High: Vector3 =
+        LogoPlace.Position - Vector3.new(2.3, 0, 0), LogoPlace.Position + Vector3.new(2.3, 0, 0)
+    Cabin.Timber(Folder, "Pine", Low, High, 0.2, 2.9).Name = "Logo"
+    for _, X: number in {-1.7, 1.7} do
+        local Foot: Vector3 = LogoPlace.Position + Vector3.new(X, 1.4, 0.02)
+        Cabin.Rod(Folder, "Iron", Foot, LogoPlace.Position + Vector3.new(0, 2.7, -0.1), 0.05)
+    end
+
+    local Face: BasePart = Cabin.Part(
+        Folder,
+        "Hidden",
+        Vector3.new(4.4, 2.8, 0.02),
+        LogoPlace * CFrame.new(0, 0, 0.13) * CFrame.Angles(0, math.pi, 0)
+    )
+    Face.Name = "LogoFace"
+
+    local Gui: SurfaceGui = Instance.new("SurfaceGui")
+    Gui.Face = Enum.NormalId.Front
+    Gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+    Gui.PixelsPerStud = 80
+    Gui.LightInfluence = 1
+    Gui.MaxDistance = 60
+    local Logo: Frame = Mark.New(Gui, 7.6, Color3.fromRGB(58, 34, 20), Color3.fromRGB(196, 116, 20))
+    Logo.AnchorPoint = Vector2.new(0.5, 0.5)
+    Logo.Position = UDim2.fromScale(0.5, 0.5)
+    Gui.Parent = Face
+end
+
 return function(Cabin: any): string
     local Folder: Folder = Cabin.Start("Door")
     local Rng: Random = Cabin.Random
@@ -145,6 +180,7 @@ return function(Cabin: any): string
     Text.TextColor3 = Color3.fromRGB(46, 28, 16)
     Text.TextScaled = true
     Text.Parent = Face
+    AddLogo(Cabin, Folder)
 
     return Cabin.Finish(Folder)
 end
