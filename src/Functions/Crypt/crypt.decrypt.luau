@@ -4,14 +4,14 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"crypt.decrypt">
 
-local Causes: { [any]: string } = {
+local Causes: { [string]: string } = {
     [`test{string.rep("\12", 12)}`] = "the 12 padding bytes are still in the text",
     ["dGVzdA=="] = "this is the correct text, but it is Base64",
     ["a"] = "the text ends at the zero byte, so the result came from lua_pushstring",
 }
 
-local function Decrypt(Test: Test, Text: string, IV: string, Mode: string?): any
-    return (Crypt.RunCipher(Test, "crypt.decrypt", Test.Target, Text, Crypt.Key, IV, Mode))
+local function Decrypt(Test: Test, Text: string, IV: string, Mode: string?): string
+    return Crypt.Decrypt(Test, Test.Target, Text, Crypt.Key, IV, Mode)
 end
 
 local function CheckMode(Test: Test, Mode: string): ()
@@ -183,8 +183,8 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Crypt.NeedMode(Test, "Text", "GCM")
 
-                for _, v: any in Crypt.Tagged do
-                    local Result = Test:Runs("crypt.decrypt in GCM mode", Test.Target, v.Text, v.Key, v.IV, "GCM")
+                for _, v: Crypt.Vector in Crypt.Tagged do
+                    local Result: string = Crypt.Decrypt(Test, Test.Target, v.Text, v.Key, v.IV, "GCM")
 
                     Test:Equal(Result, v.Plain, `the plain text of a message of {#v.Plain} bytes`)
                 end
@@ -198,7 +198,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Crypt.NeedMode(Test, "Text", "GCM")
 
-                local Row: any = Crypt.Tagged[3]
+                local Row: Crypt.Vector = Crypt.Tagged[3]
 
                 Test:GivesNone(
                     "crypt.decrypt with a changed tag",

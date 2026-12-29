@@ -31,7 +31,7 @@ local Definition: Types.Definition = {
             Expect = "32 calls in a row give 32 different strings of 16 bytes",
             Fix = "Call BCryptGenRandom with BCRYPT_USE_SYSTEM_PREFERRED_RNG for each call. A generator that is seeded with the time in each call repeats its output",
             Run = function(Test: Test)
-                Bytes.CheckFresh(Test, "the result of crypt.random(16)", function()
+                Bytes.CheckFresh(Test, "the result of crypt.random(16)", function(): string
                     return Test.Target(16)
                 end)
             end,

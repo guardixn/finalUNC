@@ -17,12 +17,12 @@ local Definition: Types.Definition = {
             Fix = "Make Size random bytes first, then encode them. Size is the number of bytes before the encoding, not the length of the text",
             Run = function(Test: Test)
                 for _, Size: number in { 1, 2, 3, 16, 32, 100, 512 } do
-                    local Result = Test:Runs(`crypt.generatebytes({Size})`, Test.Target, Size)
+                    local What: string = `the result of crypt.generatebytes({Size})`
+                    local Result: string = Test:Type(Test:Runs(What, Test.Target, Size), "string", What)
 
-                    Test:Type(Result, "string", `the result of crypt.generatebytes({Size})`)
                     Test:Equal(#Result, math.ceil(Size / 3) * 4, `the length of the Base64 text for the size {Size}`)
                     Test:Equal(
-                        #string.match(Result, "=*$"),
+                        #(string.match(Result, "=*$") or ""),
                         (3 - Size % 3) % 3,
                         `the number of = signs for the size {Size}`
                     )
@@ -47,7 +47,7 @@ local Definition: Types.Definition = {
             Expect = "32 calls in a row give 32 different results of 16 bytes",
             Fix = "Call BCryptGenRandom with BCRYPT_USE_SYSTEM_PREFERRED_RNG for each call. Do not seed a generator with the time in each call",
             Run = function(Test: Test)
-                Bytes.CheckFresh(Test, "the result of crypt.generatebytes(16)", function()
+                Bytes.CheckFresh(Test, "the result of crypt.generatebytes(16)", function(): string
                     return Test.Target(16)
                 end)
             end,

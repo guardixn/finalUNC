@@ -4,7 +4,7 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"crypt.encrypt">
 
-local Causes: { [any]: string } = {
+local Causes: { [string]: string } = {
     ["1RMbdvB7EuhViNX2BNbVwQ=="] = "this is the value with zero bytes as padding, not PKCS#7",
     ["9YxMBNbl8bp3nqv7X3v71pz8TpZ+24CNZ593e8ZwLH058jNpqdm6z6Uw4mMEIxRhsusF4sOb6fzabBkHjGqdGw=="] = "this is the correct ciphertext without the padding block",
 }
@@ -83,12 +83,13 @@ local Definition: Types.Definition = {
             Expect = "two calls with nil as the IV return two different IVs of 16 bytes, and two different ciphertexts",
             Fix = "When argument 3 is nil, make 16 bytes with BCryptGenRandom for each call and return them in Base64 as the second result. Nobody can decrypt the text without them",
             Run = function(Test: Test)
-                local Ciphers: { any }, Vectors: { any } = {}, {}
+                local Ciphers: { string }, Vectors: { string } = {}, {}
 
                 for Turn: number = 1, 2 do
-                    local Cipher, IV = Test:Runs("crypt.encrypt without an IV", Test.Target, "test", Crypt.Key)
+                    local Cipher: string, Used: unknown =
+                        Test:Runs("crypt.encrypt without an IV", Test.Target, "test", Crypt.Key)
+                    local IV: string = Test:Type(Used, "string", "the second result")
 
-                    Test:Type(IV, "string", "the second result")
                     Test:Equal(#IV, 24, "the length of the Base64 text of the IV")
                     Test:Equal(string.match(IV, "^[%w+/]+==$"), IV, "the part of the IV that is Base64")
                     Ciphers[Turn], Vectors[Turn] = Cipher, IV
@@ -160,7 +161,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Crypt.NeedMode(Test, "Plain", "GCM")
 
-                for _, v: any in Crypt.Tagged do
+                for _, v: Crypt.Vector in Crypt.Tagged do
                     local Cipher: string = Crypt.Encrypt(Test, Test.Target, v.Plain, v.Key, v.IV, "GCM")
 
                     Test:Equal(Cipher, v.Text, `the ciphertext and tag of a message of {#v.Plain} bytes`)

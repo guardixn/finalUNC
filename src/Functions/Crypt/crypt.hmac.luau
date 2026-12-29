@@ -4,18 +4,23 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"crypt.hmac">
 
+type Form = {
+    KeyFirst: boolean,
+    IsHex: boolean,
+}
+
 local Question: string = "what do ya want for nothing?"
 local Answer: string = "W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM="
 local LongKey: string = "Test Using Larger Than Block-Size Key - Hash Key First"
 local LongBoth: string =
     "This is a test using a larger than block-size key and a larger than block-size data. The key needs to be hashed before being used by the HMAC algorithm."
 
-local Causes: { [any]: string } = {
+local Causes: { [string]: string } = {
     ["aJoaD6GDJZ4CLE13pOsIEKlOkJDRMsX4cyzM4rNuNiE="] = "this is a plain hash of the key followed by the data, so there is no HMAC",
     ["NWJkY2MxNDZiZjYwNzU0ZTZhMDQyNDI2MDg5NTc1Yzc1YTAwM2YwODlkMjczOTgzOWRlYzU4Yjk2NGVjMzg0Mw=="] = "this is the Base64 of the hexadecimal text. Encode the raw bytes",
 }
 
-local Forms: { any } = {
+local Forms: { Form } = {
     { KeyFirst = true, IsHex = false },
     { KeyFirst = false, IsHex = true },
     { KeyFirst = true, IsHex = true },
@@ -23,30 +28,30 @@ local Forms: { any } = {
 }
 
 local function Name(Test: Test, Algorithm: string): string
-    return Crypt.Spell(Algorithm, function(Spelling: string)
+    return Crypt.Spell(Algorithm, function(Spelling: string): string
         return Test.Target("Jefe", "abc", Spelling)
     end)
 end
 
-local function Call(Test: Test, Form: any, Algorithm: string, Key: string, Text: string): any
+local function Call(Test: Test, Form: Form, Algorithm: string, Key: string, Text: string): unknown
     local First: string, Second: string = Key, Text
 
     if not Form.KeyFirst then
         First, Second = Text, Key
     end
 
-    local Code = Test.Target(First, Second, Name(Test, Algorithm))
+    local Code: unknown = Test.Target(First, Second, Name(Test, Algorithm))
 
     return Form.IsHex and type(Code) == "string" and string.lower(Code) or Code
 end
 
-local function Encode(Form: any, Code: string): string
+local function Encode(Form: Form, Code: string): string
     return Form.IsHex and Bytes.ToHex(Bytes.FromBase64(Code)) or Code
 end
 
-local function FindForm(Test: Test): any
-    for _, v: any in Forms do
-        local Success: boolean, Code: any = pcall(function()
+local function FindForm(Test: Test): Form
+    for _, v: Form in Forms do
+        local Success: boolean, Code: unknown = pcall(function(): unknown
             return Call(Test, v, "sha256", "Jefe", Question)
         end)
 
@@ -58,8 +63,8 @@ local function FindForm(Test: Test): any
     return Forms[1]
 end
 
-local function Sign(Test: Test, Algorithm: string, Key: string, Text: string): any
-    return Test:Runs(`crypt.hmac with {Algorithm}`, function()
+local function Sign(Test: Test, Algorithm: string, Key: string, Text: string): unknown
+    return Test:Runs(`crypt.hmac with {Algorithm}`, function(): unknown
         return Call(Test, FindForm(Test), Algorithm, Key, Text)
     end)
 end
@@ -81,7 +86,7 @@ local Definition: Types.Definition = {
             Expect = 'the key "Jefe" gives the published HMAC-SHA-256 code. The order (Data, Key) and hexadecimal text are also accepted, because no standard defines them',
             Fix = "Read the key from argument 1 and the data from argument 2, which is the order of Volt, Real and Solara. Build H((K xor 0x5c) + H((K xor 0x36) + data)), then encode the 32 raw bytes as Base64",
             Run = function(Test: Test)
-                local Form = FindForm(Test)
+                local Form: Form = FindForm(Test)
                 local Order: string = Form.KeyFirst and "(Key, Data)" or "(Data, Key)"
 
                 Check(Test, "sha256", "Jefe", Question, Answer, "the code of RFC 4231 test case 2")

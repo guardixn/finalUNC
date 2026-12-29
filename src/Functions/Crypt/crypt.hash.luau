@@ -4,6 +4,12 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"crypt.hash">
 
+type Edge = {
+    Algorithm: string,
+    Length: number,
+    Digest: string,
+}
+
 local Abc: { { string } } = {
     { "sha1", "a9993e364706816aba3e25717850c26c9cd0d89d" },
     { "sha256", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
@@ -71,42 +77,42 @@ local Every: { { string } } = {
     },
 }
 
-local Edges: { { any } } = {
-    { "sha1", 55, "c1c8bbdc22796e28c0e15163d20899b65621d65a" },
-    { "sha1", 56, "c2db330f6083854c99d4b5bfb6e8f29f201be699" },
-    { "sha1", 64, "0098ba824b5c16427bd7a1122a5a442a25ec644d" },
-    { "sha256", 55, "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318" },
-    { "sha256", 56, "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a" },
-    { "sha256", 64, "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb" },
+local Edges: { Edge } = {
+    { Algorithm = "sha1", Length = 55, Digest = "c1c8bbdc22796e28c0e15163d20899b65621d65a" },
+    { Algorithm = "sha1", Length = 56, Digest = "c2db330f6083854c99d4b5bfb6e8f29f201be699" },
+    { Algorithm = "sha1", Length = 64, Digest = "0098ba824b5c16427bd7a1122a5a442a25ec644d" },
+    { Algorithm = "sha256", Length = 55, Digest = "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318" },
+    { Algorithm = "sha256", Length = 56, Digest = "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a" },
+    { Algorithm = "sha256", Length = 64, Digest = "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb" },
     {
-        "sha384",
-        111,
-        "3c37955051cb5c3026f94d551d5b5e2ac38d572ae4e07172085fed81f8466b8f90dc23a8ffcdea0b8d8e58e8fdacc80a",
+        Algorithm = "sha384",
+        Length = 111,
+        Digest = "3c37955051cb5c3026f94d551d5b5e2ac38d572ae4e07172085fed81f8466b8f90dc23a8ffcdea0b8d8e58e8fdacc80a",
     },
     {
-        "sha384",
-        112,
-        "187d4e07cb306103c69967bf544d0dfbe9042577599c73c330abc0cb64c61236d5ed565ee19119d8c31779a38f791fcd",
+        Algorithm = "sha384",
+        Length = 112,
+        Digest = "187d4e07cb306103c69967bf544d0dfbe9042577599c73c330abc0cb64c61236d5ed565ee19119d8c31779a38f791fcd",
     },
     {
-        "sha384",
-        128,
-        "edb12730a366098b3b2beac75a3bef1b0969b15c48e2163c23d96994f8d1bef760c7e27f3c464d3829f56c0d53808b0b",
+        Algorithm = "sha384",
+        Length = 128,
+        Digest = "edb12730a366098b3b2beac75a3bef1b0969b15c48e2163c23d96994f8d1bef760c7e27f3c464d3829f56c0d53808b0b",
     },
     {
-        "sha512",
-        111,
-        "fa9121c7b32b9e01733d034cfc78cbf67f926c7ed83e82200ef86818196921760b4beff48404df811b953828274461673c68d04e297b0eb7b2b4d60fc6b566a2",
+        Algorithm = "sha512",
+        Length = 111,
+        Digest = "fa9121c7b32b9e01733d034cfc78cbf67f926c7ed83e82200ef86818196921760b4beff48404df811b953828274461673c68d04e297b0eb7b2b4d60fc6b566a2",
     },
     {
-        "sha512",
-        112,
-        "c01d080efd492776a1c43bd23dd99d0a2e626d481e16782e75d54c2503b5dc32bd05f0f1ba33e568b88fd2d970929b719ecbb152f58f130a407c8830604b70ca",
+        Algorithm = "sha512",
+        Length = 112,
+        Digest = "c01d080efd492776a1c43bd23dd99d0a2e626d481e16782e75d54c2503b5dc32bd05f0f1ba33e568b88fd2d970929b719ecbb152f58f130a407c8830604b70ca",
     },
     {
-        "sha512",
-        128,
-        "b73d1929aa615934e61a871596b3f3b33359f42b8175602e89f7e06e5f658a243667807ed300314b95cacdd579f3e33abdfbe351909519a846d465c59582f321",
+        Algorithm = "sha512",
+        Length = 128,
+        Digest = "b73d1929aa615934e61a871596b3f3b33359f42b8175602e89f7e06e5f658a243667807ed300314b95cacdd579f3e33abdfbe351909519a846d465c59582f321",
     },
 }
 
@@ -119,7 +125,7 @@ local MessageDigests: { { string } } = {
     { string.rep("a", 64), "014842d480b571495a4a0363793f7367" },
 }
 
-local Causes: { [any]: string } = {
+local Causes: { [string]: string } = {
     ["ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"] = "this is the digest of the text before the zero byte, so the length came from strlen",
     ["ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd"] = "this is a cut SHA-512 digest, but SHA-384 has its own initial values",
     ["4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45"] = "this is Keccak-256 with the old padding byte 0x01, not SHA3-256 with 0x06",
@@ -127,7 +133,7 @@ local Causes: { [any]: string } = {
 }
 
 local function Name(Test: Test, Algorithm: string): string
-    return Crypt.Spell(Algorithm, function(Spelling: string)
+    return Crypt.Spell(Algorithm, function(Spelling: string): string
         return Test.Target("abc", Spelling)
     end)
 end
@@ -260,8 +266,10 @@ local Definition: Types.Definition = {
             Expect = "messages of 55, 56 and 64 bytes (111, 112 and 128 for sha384 and sha512) have the correct digests",
             Fix = "Add one more block when less than 8 bytes remain for the length field, or less than 16 bytes in SHA-384 and SHA-512",
             Run = function(Test: Test)
-                for _, v: { any } in Edges do
-                    Check(Test, v[1], string.rep("a", v[2]), v[3], `the {v[1]} digest of {v[2]} bytes`)
+                for _, v: Edge in Edges do
+                    local What: string = `the {v.Algorithm} digest of {v.Length} bytes`
+
+                    Check(Test, v.Algorithm, string.rep("a", v.Length), v.Digest, What)
                 end
             end,
         },

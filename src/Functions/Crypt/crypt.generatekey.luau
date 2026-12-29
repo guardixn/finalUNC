@@ -29,7 +29,7 @@ local Definition: Types.Definition = {
             Expect = "32 calls in a row give 32 different keys",
             Fix = "Make the key inside the function with BCryptGenRandom. Do not make one key when the executor starts, and do not seed with the time",
             Run = function(Test: Test)
-                Bytes.CheckFresh(Test, "the result of crypt.generatekey()", function()
+                Bytes.CheckFresh(Test, "the result of crypt.generatekey()", function(): string
                     return Test.Target()
                 end)
             end,
