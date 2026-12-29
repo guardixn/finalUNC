@@ -1,10 +1,13 @@
-local Drawing: {[string]: any} = Import("Support/Drawing")
-local Proof: {[string]: any} = Import("Support/Proof")
-local Question: {[string]: any} = Import("Support/Question")
-local Values: {[string]: any} = Import("Core/Values")
+local Drawing = require("@finalUNC/Support/Drawing")
+local Proof = require("@finalUNC/Support/Proof")
+local Question = require("@finalUNC/Support/Question")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+
+type Test = Types.TestOf<"DrawingImmediate.GetPaint">
 
 local Dot: number = 10
-local Shapes: {[string]: (any, Vector2, Color3) -> ()} = {
+local Shapes: { [string]: (any, Vector2, Color3) -> () } = {
     Line = function(Draw: any, Corner: Vector2, Color: Color3): ()
         local Left: Vector2 = Corner + Vector2.yAxis * (Dot / 2)
 
@@ -18,11 +21,11 @@ local Shapes: {[string]: (any, Vector2, Color3) -> ()} = {
     end,
     FilledQuad = function(Draw: any, Corner: Vector2, Color: Color3): ()
         Draw(Corner, Corner + Vector2.xAxis * Dot, Corner + Vector2.one * Dot, Corner + Vector2.yAxis * Dot, Color, 1)
-    end
+    end,
 }
 
-local function Paint(Test: any, Layer: number, Action: () -> ()): any
-    local Painted: any = Test:Runs(`DrawingImmediate.GetPaint({Layer})`, Test.Target, Layer):Connect(Action)
+local function Paint(Test: Test, Layer: number, Action: () -> ()): any
+    local Painted = Test:Runs(`DrawingImmediate.GetPaint({Layer})`, Test.Target, Layer):Connect(Action)
 
     Test:Defer(function()
         Painted:Disconnect()
@@ -31,13 +34,13 @@ local function Paint(Test: any, Layer: number, Action: () -> ()): any
     return Painted
 end
 
-local function AwaitPaint(Test: any, Rendered: () -> number, HasPainted: () -> boolean): ()
+local function AwaitPaint(Test: Test, Rendered: () -> number, HasPainted: () -> boolean): ()
     if not Test:Until(HasPainted, 3) and Rendered() < 3 then
         Test:Skip("Roblox does not draw frames now, so no paint function can run")
     end
 end
 
-local function TryDraw(Test: any, What: string, Draw: () -> ()): ()
+local function TryDraw(Test: Test, What: string, Draw: () -> ()): ()
     local HasRun: boolean, Success: boolean, Problem: any = false, false, "the paint function did not run"
 
     Paint(Test, 0, function()
@@ -57,7 +60,7 @@ local function TryDraw(Test: any, What: string, Draw: () -> ()): ()
     Test:True(Success, What)
 end
 
-local function FirstOf(Forms: {() -> ()}): ()
+local function FirstOf(Forms: { () -> () }): ()
     local Problem: any = nil
 
     for _, v: () -> () in Forms do
@@ -79,33 +82,33 @@ local function NewCase(Name: string, Order: string, Fix: string, Run: (any, any,
         Level = Name == "Line" and "Core" or "Strict",
         Expect = `DrawingImmediate.{Name}({Order}) raises no error in a paint function`,
         Fix = Fix,
-        Run = function(Test: any)
+        Run = function(Test: Test)
             local Path: string = `DrawingImmediate.{Name}`
 
             Run(Test, Test:Type(Test:Has(Path), "function", Path), Path)
-        end
+        end,
     }
 end
 
-local function ShapeCase(Name: string, Order: string, Fix: string, Draw: (any, {Vector2}, Color3) -> ()): any
-    return NewCase(Name, Order, Fix, function(Test: any, Action: any, Path: string)
+local function ShapeCase(Name: string, Order: string, Fix: string, Draw: (any, { Vector2 }, Color3) -> ()): any
+    return NewCase(Name, Order, Fix, function(Test: Test, Action: any, Path: string)
         TryDraw(Test, Path, function()
-            Draw(Action, {Vector2.zero, Vector2.xAxis, Vector2.one, Vector2.yAxis}, Color3.new(1, 1, 1))
+            Draw(Action, { Vector2.zero, Vector2.xAxis, Vector2.one, Vector2.yAxis }, Color3.new(1, 1, 1))
         end)
     end)
 end
 
-local function LoadFont(Test: any): any
+local function LoadFont(Test: Test): any
     local Success: boolean, Font: any = pcall(Test:Find("DrawFont.Register"), Drawing.Font(), {
-        PixelSize = 18
+        PixelSize = 18,
     })
 
     return Success and Font or nil
 end
 
 local function TextCase(Name: string, Order: string, Fix: string, Draw: (any, any, Color3) -> ()): any
-    return NewCase(Name, Order, Fix, function(Test: any, Action: any, Path: string)
-        local Font: any = LoadFont(Test)
+    return NewCase(Name, Order, Fix, function(Test: Test, Action: any, Path: string)
+        local Font = LoadFont(Test)
 
         TryDraw(Test, Path, function()
             FirstOf({
@@ -114,16 +117,23 @@ local function TextCase(Name: string, Order: string, Fix: string, Draw: (any, an
                 end,
                 function()
                     Draw(Action, Font, Color3.new(1, 1, 1))
-                end
+                end,
             })
         end)
     end)
 end
 
-local function PaintNumber(Test: any, Kinds: {string}, Number: string, GetCorner: any, Layer: number, Color: Color3): any
+local function PaintNumber(
+    Test: Test,
+    Kinds: { string },
+    Number: string,
+    GetCorner: any,
+    Layer: number,
+    Color: Color3
+): any
     return Paint(Test, Layer, function()
         for Position: number, Kind: string in Kinds do
-            local Digit: string, Draw: any = string.sub(Number, Position, Position), Test:Has(`DrawingImmediate.{Kind}`)
+            local Digit: string, Draw = string.sub(Number, Position, Position), Test:Has(`DrawingImmediate.{Kind}`)
 
             Question.DrawDigit(Digit, GetCorner(Position), function(Corner: Vector2)
                 Shapes[Kind](Draw, Corner, Color)
@@ -132,7 +142,7 @@ local function PaintNumber(Test: any, Kinds: {string}, Number: string, GetCorner
     end)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "DrawingImmediate.GetPaint",
     Category = "Drawing",
     Tier = "Extended",
@@ -145,7 +155,7 @@ return {
             Level = "Core",
             Expect = "a connected function runs at least 3 times within 3 seconds, and at least 3 more times in the next 10 frames",
             Fix = "Fire the signal from the render step of each frame, for as long as the connection exists. One fire after Connect draws for one frame only",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Calls: number, Rendered: () -> number = 0, Drawing.CountFrames(Test)
 
                 Paint(Test, 0, function()
@@ -158,24 +168,26 @@ return {
 
                 local Before: number, Start: number = Calls, Rendered()
 
-                if not Test:Until(function()
-                    return Rendered() - Start >= 10
-                end, 3) then
+                if
+                    not Test:Until(function()
+                        return Rendered() - Start >= 10
+                    end, 3)
+                then
                     Test:Skip("Roblox draws too few frames now to count the calls")
                 end
 
                 Test:True(Calls - Before >= 3, "at least 3 more calls in the next 10 frames")
-            end
+            end,
         },
         {
             Name = "Disconnect stops the function",
             Level = "Core",
             Expect = "the function does not run in later frames after Disconnect",
             Fix = "Remove the function from the paint list in Disconnect. If it stays, the shape never leaves the screen",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Calls: number, Rendered: () -> number = 0, Drawing.CountFrames(Test)
 
-                local Painted: any = Paint(Test, 0, function()
+                local Painted = Paint(Test, 0, function()
                     Calls += 1
                 end)
 
@@ -197,7 +209,7 @@ return {
                 end, 2)
 
                 Test:Equal(Calls, Before, "the number of calls, 10 frames after Disconnect")
-            end
+            end,
         },
         {
             Name = "you can see the shapes",
@@ -206,38 +218,42 @@ return {
             Timeout = 80,
             Expect = "you read a number that Line, FilledRectangle, FilledTriangle and FilledQuad form. No shape of a lower layer and no shape of a disconnected function covers it",
             Fix = "Draw the shapes of all layers after the frame of the game, the lowest ZIndex first, and forget them when the frame ends",
-            Run = function(Test: any)
-                local Kinds: {string} = Values.Shuffle({"Line", "FilledRectangle", "FilledTriangle", "FilledQuad"})
+            Run = function(Test: Test)
+                local Kinds: { string } = Values.Shuffle({ "Line", "FilledRectangle", "FilledTriangle", "FilledQuad" })
                 local Eights: string, White: Color3 = string.rep("8", #Kinds), Color3.new(1, 1, 1)
 
                 for _, v: string in Kinds do
                     Test:Need(`DrawingImmediate.{v}`)
                 end
 
-                local Answer: string?, Number: string = Question.AskNumber(Test, Kinds, function(Number: string, GetCorner: any)
-                    local Old: any = PaintNumber(Test, Kinds, Eights, GetCorner, 9, White)
+                local Answer: string?, Number: string = Question.AskNumber(
+                    Test,
+                    Kinds,
+                    function(Number: string, GetCorner: any)
+                        local Old = PaintNumber(Test, Kinds, Eights, GetCorner, 9, White)
 
-                    task.wait()
-                    task.wait()
-                    Old:Disconnect()
+                        task.wait()
+                        task.wait()
+                        Old:Disconnect()
 
-                    PaintNumber(Test, Kinds, Number, GetCorner, 5, White)
-                    PaintNumber(Test, Kinds, Eights, GetCorner, 2, Color3.new(0, 0, 0))
-                end)
+                        PaintNumber(Test, Kinds, Number, GetCorner, 5, White)
+                        PaintNumber(Test, Kinds, Eights, GetCorner, 2, Color3.new(0, 0, 0))
+                    end
+                )
 
                 Test:Equal(Answer, Number, "the number that you read on the screen")
                 Question.Remember(Test.Target, true)
-            end
+            end,
         },
         {
             Name = "a lower layer runs first",
             Level = "Strict",
             Expect = "three functions are connected to layers in mixed order. In each frame the function of the lowest layer runs first, so the highest layer is on top",
             Fix = "Keep one signal for each ZIndex and fire them in rising order. A single signal runs the functions in the order of Connect",
-            Run = function(Test: any)
-                local Order: {number}, Low: number = {}, Values.RandomNumber(1, 50)
+            Run = function(Test: Test)
+                local Order: { number }, Low: number = {}, Values.RandomNumber(1, 50)
 
-                for _, Layer: number in {Low + 2, Low + 5, Low} do
+                for _, Layer: number in { Low + 2, Low + 5, Low } do
                     Paint(Test, Layer, function()
                         table.insert(Order, Layer)
                     end)
@@ -254,13 +270,13 @@ return {
                     `{Turn}, {Turn}`,
                     "the layers of the first 6 calls"
                 )
-            end
+            end,
         },
         ShapeCase(
             "Line",
             "From, To, Color, Opacity, Thickness",
             "Set the current draw list before you fire the signal, so that Line finds it. Take Color before Opacity",
-            function(Line: any, Points: {Vector2}, White: Color3)
+            function(Line: any, Points: { Vector2 }, White: Color3)
                 Line(Points[1], Points[3], White, 1, 1)
             end
         ),
@@ -268,7 +284,7 @@ return {
             "Circle",
             "Center, Radius, Color, Opacity, NumSides, Thickness",
             "Take NumSides after Opacity and pass it to AddCircle as num_segments",
-            function(Circle: any, Points: {Vector2}, White: Color3)
+            function(Circle: any, Points: { Vector2 }, White: Color3)
                 Circle(Points[3], 1, White, 1, 8, 1)
             end
         ),
@@ -276,14 +292,14 @@ return {
             "FilledCircle",
             "Center, Radius, Color, then Opacity and NumSides in one of the two orders",
             "Take five arguments. This function has no Thickness, so do not share the argument reader of Circle",
-            function(FilledCircle: any, Points: {Vector2}, White: Color3)
+            function(FilledCircle: any, Points: { Vector2 }, White: Color3)
                 FirstOf({
                     function()
                         FilledCircle(Points[3], 1, White, 1, 8)
                     end,
                     function()
                         FilledCircle(Points[3], 1, White, 8, 1)
-                    end
+                    end,
                 })
             end
         ),
@@ -291,7 +307,7 @@ return {
             "Triangle",
             "A, B, C, Color, Opacity, Thickness",
             "Read three points, then Color, Opacity and Thickness, and call AddTriangle",
-            function(Triangle: any, Points: {Vector2}, White: Color3)
+            function(Triangle: any, Points: { Vector2 }, White: Color3)
                 Triangle(Points[1], Points[2], Points[3], White, 1, 1)
             end
         ),
@@ -299,7 +315,7 @@ return {
             "FilledTriangle",
             "A, B, C, Color, Opacity",
             "Do not ask for a sixth argument. A filled triangle has no Thickness",
-            function(FilledTriangle: any, Points: {Vector2}, White: Color3)
+            function(FilledTriangle: any, Points: { Vector2 }, White: Color3)
                 FilledTriangle(Points[1], Points[2], Points[3], White, 1)
             end
         ),
@@ -307,7 +323,7 @@ return {
             "Rectangle",
             "Position, Size, Color, Opacity, Rounding, Thickness",
             "Add Size to Position before AddRect, because ImGui takes two corners. Rounding comes before Thickness",
-            function(Rectangle: any, Points: {Vector2}, White: Color3)
+            function(Rectangle: any, Points: { Vector2 }, White: Color3)
                 Rectangle(Points[1], Points[3], White, 1, 0, 1)
             end
         ),
@@ -315,7 +331,7 @@ return {
             "FilledRectangle",
             "Position, Size, Color, Opacity, Rounding",
             "Accept a Rounding of 0 and call AddRectFilled with Position and Position + Size",
-            function(FilledRectangle: any, Points: {Vector2}, White: Color3)
+            function(FilledRectangle: any, Points: { Vector2 }, White: Color3)
                 FilledRectangle(Points[1], Points[3], White, 1, 0)
             end
         ),
@@ -323,7 +339,7 @@ return {
             "Quad",
             "A, B, C, D, Color, Opacity, Thickness",
             "Read four points before Color, and join them in this order with AddQuad",
-            function(Quad: any, Points: {Vector2}, White: Color3)
+            function(Quad: any, Points: { Vector2 }, White: Color3)
                 Quad(Points[1], Points[2], Points[3], Points[4], White, 1, 1)
             end
         ),
@@ -331,7 +347,7 @@ return {
             "FilledQuad",
             "A, B, C, D, Color, Opacity",
             "Call AddQuadFilled. If you use two triangles, they are A, B, C and A, C, D",
-            function(FilledQuad: any, Points: {Vector2}, White: Color3)
+            function(FilledQuad: any, Points: { Vector2 }, White: Color3)
                 FilledQuad(Points[1], Points[2], Points[3], Points[4], White, 1)
             end
         ),
@@ -350,6 +366,8 @@ return {
             function(OutlinedText: any, Font: any, White: Color3)
                 OutlinedText(Vector2.zero, Font, 16, White, 1, Color3.new(), 1, Values.RandomName(), false)
             end
-        )
-    })
+        ),
+    }),
 }
+
+return Definition

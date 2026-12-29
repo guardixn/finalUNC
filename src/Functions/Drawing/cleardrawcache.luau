@@ -1,11 +1,14 @@
-local Drawing: {[string]: any} = Import("Support/Drawing")
-local DrawnShapes: {[string]: any} = Import("Support/DrawnShapes")
-local Proof: {[string]: any} = Import("Support/Proof")
+local Drawing = require("@finalUNC/Support/Drawing")
+local DrawnShapes = require("@finalUNC/Support/DrawnShapes")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
-local Visible: {string} = {"Line", "Square", "Circle", "Quad"}
+type Test = Types.TestOf<"cleardrawcache">
 
-local function MakeAll(Test: any, Kinds: {string}): {[string]: any}
-    local Objects: {[string]: any} = {}
+local Visible: { string } = { "Line", "Square", "Circle", "Quad" }
+
+local function MakeAll(Test: Test, Kinds: { string }): { [string]: any }
+    local Objects: { [string]: any } = {}
 
     for _, Kind: string in Kinds do
         Objects[Kind] = Drawing.New(Test, Kind)
@@ -14,7 +17,7 @@ local function MakeAll(Test: any, Kinds: {string}): {[string]: any}
     return Objects
 end
 
-local function AreGone(Objects: {[string]: any}): () -> boolean
+local function AreGone(Objects: { [string]: any }): () -> boolean
     return function(): boolean
         for _, v: any in Objects do
             if v.__OBJECT_EXISTS ~= false then
@@ -26,11 +29,11 @@ local function AreGone(Objects: {[string]: any}): () -> boolean
     end
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "cleardrawcache",
     Category = "Drawing",
     Tier = "Standard",
-    Aliases = {"Drawing.clear", "Drawing.Clear", "clear_draw_cache", "cleardrawingcache", "clear_drawing_cache"},
+    Aliases = { "Drawing.clear", "Drawing.Clear", "clear_draw_cache", "cleardrawingcache", "clear_drawing_cache" },
     Purpose = "Destroys every object that Drawing.new made",
     Signature = "cleardrawcache(): ()",
     Lane = "Drawing",
@@ -40,9 +43,9 @@ return {
             Level = "Core",
             Expect = "__OBJECT_EXISTS is false within one second for a hidden object of each type and for a visible Line, Square, Circle and Quad",
             Fix = "Take the lock of the render thread, mark each state in the list as destroyed, then empty the list. The handles must read this mark, not a flag of their own",
-            Run = function(Test: any)
-                local Hidden: {[string]: any} = MakeAll(Test, Drawing.Types)
-                local Shown: {[string]: any} = MakeAll(Test, Visible)
+            Run = function(Test: Test)
+                local Hidden: { [string]: any } = MakeAll(Test, Drawing.Types)
+                local Shown: { [string]: any } = MakeAll(Test, Visible)
 
                 Shown.Line.To = Vector2.new(1, 1)
                 Shown.Square.Size = Vector2.new(1, 1)
@@ -55,9 +58,7 @@ return {
 
                 task.wait()
                 Test:Runs("cleardrawcache", Test.Target)
-                Test:Note(
-                    "the drawings of your other scripts are gone too. Run those scripts again to get them back"
-                )
+                Test:Note("the drawings of your other scripts are gone too. Run those scripts again to get them back")
                 Test:Until(AreGone(Hidden), 1)
                 Test:Until(AreGone(Shown), 1)
 
@@ -68,7 +69,7 @@ return {
                 for Kind: string, Object: any in Shown do
                     Drawing.Exists(Test, Object, false, `a visible {Kind} after cleardrawcache`)
                 end
-            end
+            end,
         },
         {
             Name = "the shapes leave the screen",
@@ -77,7 +78,7 @@ return {
             Timeout = 160,
             Expect = "you read a number that was drawn after the call. The old shapes at the same place do not cover it",
             Fix = "Empty the list that the renderer reads. If only the handles get the destroyed mark, the shapes stay on the screen until the game ends",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 DrawnShapes.Check(Test)
 
                 local Answer: string?, Number: string = DrawnShapes.Ask(Test, function()
@@ -85,60 +86,62 @@ return {
                 end)
 
                 Test:Equal(Answer, Number, "the number that you read after cleardrawcache")
-            end
+            end,
         },
         {
             Name = "Drawing.new works after it",
             Level = "Core",
             Expect = "a Line that is made after the call exists in the next frame and keeps its Thickness",
             Fix = "Empty the list but keep the renderer. If you release the renderer or run the clear later, new objects are lost too",
-            Run = function(Test: any)
-                local Old: any = Drawing.New(Test, "Line")
+            Run = function(Test: Test)
+                local Old = Drawing.New(Test, "Line")
 
                 Test.Target()
-                Test:Until(AreGone({Old}), 1)
+                Test:Until(AreGone({ Old }), 1)
                 Drawing.Exists(Test, Old, false, "the old Line")
 
-                local Object: any = Drawing.New(Test, "Line")
+                local Object = Drawing.New(Test, "Line")
 
                 Object.Thickness = 3
                 task.wait()
 
                 Drawing.Exists(Test, Object, true, "the new Line in the next frame")
                 Test:Equal(Object.Thickness, 3, "Thickness of the new Line")
-            end
+            end,
         },
         {
             Name = "old handles stay dead",
             Level = "Strict",
             Expect = "a cleared Line still has __OBJECT_EXISTS false after 20 new Lines are made",
             Fix = "Do not start the object numbers at 0 again after the clear. An old handle with number 0 then controls the first new object",
-            Run = function(Test: any)
-                local Old: any = Drawing.New(Test, "Line")
+            Run = function(Test: Test)
+                local Old = Drawing.New(Test, "Line")
 
                 Test.Target()
-                Test:Until(AreGone({Old}), 1)
+                Test:Until(AreGone({ Old }), 1)
 
                 for _ = 1, 20 do
                     Drawing.New(Test, "Line")
                 end
 
                 Drawing.Exists(Test, Old, false, "the cleared Line")
-            end
+            end,
         },
         {
             Name = "a second call does nothing",
             Level = "Strict",
             Expect = "cleardrawcache raises no error when there is no object, and returns nothing",
             Fix = "Check for an empty list. Set each texture and font pointer to null after you release it, so the second call does not release it again",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Drawing.New(Test, "Text")
                 Test:Runs("the first call", Test.Target)
                 task.wait()
 
                 Test:Equal(Test:Runs("the second call", Test.Target), nil, "the return value of the second call")
-            end
+            end,
         },
-        DrawnShapes.NewCase()
-    })
+        DrawnShapes.NewCase(),
+    }),
 }
+
+return Definition
