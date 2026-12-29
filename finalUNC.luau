@@ -71741,6 +71741,7 @@ end
 
 			local Colors = Theme.Colors
 			local Margin = 8
+			local TopBar = 58
 			local MinWidth, MinHeight = 480, 340
 			local ToastSeconds = 3
 
@@ -71996,7 +71997,8 @@ end
 				local Wide = math.clamp(Width * 0.646, 1240, 1640)
 				local Tall = math.clamp(Height * 0.7225, 780, 1040)
 
-				return math.floor(math.min(Wide, Width * 0.92)), math.floor(math.min(Tall, Height * 0.92))
+				return math.floor(math.min(Wide, Width * 0.92)),
+					math.floor(math.min(Tall, Height * 0.92, Height - TopBar - Margin))
 			end
 
 			function Frame.Fit(View)
@@ -72012,6 +72014,10 @@ end
 				if not View.IsPlaced then
 					View.X = math.floor((Width - View.Width) / 2)
 					View.Y = math.floor((Height - View.Height) / 2)
+
+					if View.Height <= Height - TopBar - Margin then
+						View.Y = math.max(View.Y, TopBar)
+					end
 				end
 
 				View.IsCompact = View.Width < 760 or View.Height < 440
