@@ -1,125 +1,140 @@
-local Theme: {[string]: any} = Import("Core/Window/Theme")
-local Widgets: {[string]: any} = Import("Core/Window/Widgets")
+local Theme = require("@finalUNC/Core/Window/Theme")
+local Types = require("@finalUNC/Types")
+local Widgets = require("@finalUNC/Core/Window/Widgets")
+local WindowTypes = require("@finalUNC/Core/Window/Types")
 
-local Frame: {[string]: any} = {
+type View = WindowTypes.View
+
+local Frame = {
     BarHeight = 40,
     MiniWidth = 320,
-    MiniHeight = 44
+    MiniHeight = 44,
 }
 
-local Colors: {[string]: Color3} = Theme.Colors
+local Colors = Theme.Colors
 local Margin: number = 8
 local MinWidth: number, MinHeight: number = 480, 340
 local ToastSeconds: number = 3
 
-local function BuildGrid(Parent: any): ()
+local function NewStroke(Parent: Instance, Properties: WindowTypes.Properties): Frame
+    Properties.BackgroundColor3 = Properties.BackgroundColor3 or Colors.Muted
+    Properties.AnchorPoint = Vector2.new(0.5, 0.5)
+    Properties.Position = Properties.Position or UDim2.fromScale(0.5, 0.5)
+    Properties.Size = Properties.Size or UDim2.fromOffset(12, 2)
+
+    return Widgets.Box(Parent, Properties)
+end
+
+local function DrawGrid(Parent: Instance): ()
     for Index: number = 0, 3 do
-        Widgets.Box(Parent, {
-            BackgroundColor3 = Colors.Muted,
-            AnchorPoint = Vector2.new(0.5, 0.5),
+        NewStroke(Parent, {
             Position = UDim2.new(0.5, Index % 2 * 8 - 4, 0.5, math.floor(Index / 2) * 8 - 4),
-            Size = UDim2.fromOffset(5, 5)
+            Size = UDim2.fromOffset(5, 5),
         })
     end
 end
 
-local function BuildStrokes(View: any, Parent: any, Name: string, IsCross: boolean): ()
-    for Stroke: number = 1, 2 do
-        View.Parts[`{Name}{Stroke}`] = Widgets.Box(Parent, {
-            BackgroundColor3 = Colors.Muted,
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(12, 2),
-            Rotation = IsCross and Stroke * 90 - 45 or (Stroke - 1) * 90,
-            Visible = IsCross or Stroke == 1
+local function DrawCross(Parent: Instance): ()
+    for _, Rotation: number in { 45, 135 } do
+        NewStroke(Parent, {
+            Rotation = Rotation,
         })
     end
 end
 
-local function BuildControls(View: any): ()
-    local Parts: any = View.Parts
-    local Controls: any = Widgets.Box(Parts.Bar, {
+local function DrawMinimize(Parent: Instance): Frame
+    NewStroke(Parent, {})
+
+    return NewStroke(Parent, {
+        Rotation = 90,
+        Visible = false,
+    })
+end
+
+local function BuildBar(View: View): ()
+    local Info: Types.Info = View.Settings.Info
+    local About: string = `{Info.Version}   {Info.Executor} {Info.ExecutorVersion}   Roblox {Info.Roblox}`
+    local Bar: Frame = Widgets.Box(View.Root, {
+        ZIndex = 3,
+    })
+    local Brand: Frame = Widgets.Box(Bar, {
+        ClipsDescendants = true,
+    })
+    local Controls: Frame = Widgets.Box(Bar, {
         AnchorPoint = Vector2.new(1, 0),
         Position = UDim2.new(1, -8, 0, 0),
-        Size = UDim2.new(0, 136, 0, Frame.BarHeight)
+        Size = UDim2.new(0, 136, 0, Frame.BarHeight),
     })
 
-    local Actions: {{any}} = {
-        {"Grid", function(): ()
-            View:ShowOverview()
-        end},
-        {"Help", function(): ()
-            View:ShowGuide()
-        end},
-        {"Minimize", function(): ()
-            View:Toggle()
-        end},
-        {"Close", function(): ()
-            View:Destroy()
-        end}
-    }
-
-    Widgets.Stack(Controls, "Horizontal", 2, "Right")
-
-    for Order: number, v: {any} in Actions do
-        local Object: any = Widgets.Button(View, Controls, {
-            Name = v[1],
-            Text = v[1] == "Help" and "?" or "",
+    local function NewControl(Name: string, Order: number, Action: () -> ()): TextButton
+        local Object: TextButton = Widgets.Button(View, Controls, {
+            Name = Name,
+            Text = Name == "Help" and "?" or "",
             TextColor3 = Colors.Muted,
             TextXAlignment = Enum.TextXAlignment.Center,
             LayoutOrder = Order,
             BackgroundColor3 = Colors.Base,
-            Size = UDim2.fromOffset(32, 28)
-        }, v[2])
+            Size = UDim2.fromOffset(32, 28),
+        }, Action)
 
         Widgets.Round(Object, 6)
         Widgets.Hover(View, Object, Colors.Base, Colors.Raise)
-        Parts[v[1]] = Object
+
+        return Object
     end
 
-    BuildGrid(Parts.Grid)
-    BuildStrokes(View, Parts.Minimize, "Minimize", false)
-    BuildStrokes(View, Parts.Close, "Close", true)
-end
-
-local function BuildBar(View: any): ()
-    local Parts: any = View.Parts
-    local Info: any = View.Settings.Info
-    local About: string = `{Info.Version}   {Info.Executor} {Info.ExecutorVersion}   Roblox {Info.Roblox}`
-
-    Parts.Bar = Widgets.Box(Parts.Root, {
-        ZIndex = 3
-    })
-    Parts.Brand = Widgets.Box(Parts.Bar, {
-        ClipsDescendants = true
-    })
-    Widgets.Stack(Parts.Brand, "Horizontal", 12)
-    Widgets.Text(Parts.Brand, "Strong", Theme.Small, {
+    Widgets.StackAcross(Brand, 12)
+    Widgets.StackAcross(Controls, 2, Enum.HorizontalAlignment.Right)
+    Widgets.Text(Brand, "Strong", Theme.Small, {
         Text = Theme.Title,
         AutomaticSize = Enum.AutomaticSize.X,
         Size = UDim2.fromOffset(0, 24),
-        LayoutOrder = 1
+        LayoutOrder = 1,
     })
-    Parts.Brief = Widgets.Text(Parts.Brand, "Strong", Theme.Large, {
+
+    local Brief: TextLabel = Widgets.Text(Brand, "Strong", Theme.Large, {
         AutomaticSize = Enum.AutomaticSize.X,
         Size = UDim2.fromOffset(0, 32),
-        LayoutOrder = 2
+        LayoutOrder = 2,
     })
-    Parts.About = Widgets.Text(Parts.Brand, "Body", Theme.Small, {
+    local AboutLabel: TextLabel = Widgets.Text(Brand, "Body", Theme.Small, {
         Text = Widgets.Plain(string.gsub(About, "%c", " ")),
         AutomaticSize = Enum.AutomaticSize.X,
         Size = UDim2.fromOffset(0, 24),
         TextColor3 = Colors.Muted,
-        LayoutOrder = 3
+        LayoutOrder = 3,
     })
-    BuildControls(View)
-    View:Listen(Parts.Bar.InputBegan, function(Input: any): ()
+    local Grid: TextButton = NewControl("Grid", 1, function(): ()
+        View:ShowOverview()
+    end)
+    local Help: TextButton = NewControl("Help", 2, function(): ()
+        View:ShowGuide()
+    end)
+    local Minimize: TextButton = NewControl("Minimize", 3, function(): ()
+        View:Toggle()
+    end)
+    local Close: TextButton = NewControl("Close", 4, function(): ()
+        View:Destroy()
+    end)
+
+    DrawGrid(Grid)
+    DrawCross(Close)
+    View.Parts.Bar = {
+        Object = Bar,
+        Brand = Brand,
+        Brief = Brief,
+        About = AboutLabel,
+        Grid = Grid,
+        Help = Help,
+        MinimizeStroke = DrawMinimize(Minimize),
+    }
+    View:Listen(Bar.InputBegan, function(Input: InputObject): ()
         Frame.Grab(View, Input, "Move")
     end)
 end
 
-local function BuildToast(View: any): ()
-    local Toast: any = Widgets.Text(View.Parts.Root, "Medium", Theme.Small, {
+local function BuildToast(View: View): ()
+    local Toast: TextLabel = Widgets.Text(View.Root, "Medium", Theme.Small, {
         BackgroundColor3 = Colors.Text,
         TextColor3 = Colors.Base,
         TextXAlignment = Enum.TextXAlignment.Center,
@@ -128,7 +143,7 @@ local function BuildToast(View: any): ()
         Position = UDim2.new(0.5, 0, 1, -20),
         AutomaticSize = Enum.AutomaticSize.Y,
         ZIndex = 6,
-        Visible = false
+        Visible = false,
     })
 
     Widgets.Round(Toast, 6)
@@ -136,55 +151,55 @@ local function BuildToast(View: any): ()
     View.Parts.Toast = Toast
 end
 
-local function BuildGrip(View: any): ()
-    local Grip: any = Widgets.Button(View, View.Parts.Root, {
+local function BuildGrip(View: View): ()
+    local Grip: TextButton = Widgets.Button(View, View.Root, {
         Name = "Resize",
         AnchorPoint = Vector2.new(1, 1),
         Position = UDim2.fromScale(1, 1),
         Size = UDim2.fromOffset(20, 20),
         Selectable = false,
         Modal = true,
-        ZIndex = 5
+        ZIndex = 5,
     }, function(): () end)
 
     View.Parts.Grip = Grip
 
     for Stroke: number = 1, 2 do
-        Widgets.Box(Grip, {
+        NewStroke(Grip, {
             BackgroundColor3 = Colors.Scroll,
-            AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.new(1, -3 - Stroke * 3, 1, -3 - Stroke * 3),
             Size = UDim2.fromOffset(Stroke * 6 - 1, 1),
-            Rotation = -45
+            Rotation = -45,
         })
     end
 
-    View:Listen(Grip.InputBegan, function(Input: any): ()
+    View:Listen(Grip.InputBegan, function(Input: InputObject): ()
         Frame.Grab(View, Input, "Resize")
     end)
 end
 
-local function BuildInput(View: any): ()
-    local Input: any = game:GetService("UserInputService")
-    local Root: any = View.Parts.Root
+local function BuildInput(View: View): ()
+    local Input: UserInputService = game:GetService("UserInputService")
 
     View.IsTouch = Input.TouchEnabled and not Input.MouseEnabled
-    View:Listen(Input.InputChanged, function(Current: any): ()
+    View:Listen(Input.InputChanged, function(Current: InputObject): ()
         Frame.Drag(View, Current)
     end)
-    View:Listen(Input.InputEnded, function(Current: any): ()
-        if View.Held and (Current == View.Held.Input or Current.UserInputType == View.Held.Input.UserInputType) then
+    View:Listen(Input.InputEnded, function(Current: InputObject): ()
+        local Held: WindowTypes.Held? = View.Held
+
+        if Held and (Current == Held.Input or Current.UserInputType == Held.Input.UserInputType) then
             View.Held = nil
         end
     end)
-    View:Listen(Root.MouseEnter, function(): ()
+    View:Listen(View.Root.MouseEnter, function(): ()
         View.IsHovered = true
     end)
-    View:Listen(Root.MouseLeave, function(): ()
+    View:Listen(View.Root.MouseLeave, function(): ()
         View.IsHovered = false
     end)
-    View:Listen(Input.InputBegan, function(Current: any): ()
-        local Code: any = Current.KeyCode
+    View:Listen(Input.InputBegan, function(Current: InputObject): ()
+        local Code: Enum.KeyCode = Current.KeyCode
         local Distance: number = Code == Enum.KeyCode.Down and 1 or Code == Enum.KeyCode.Up and -1 or 0
 
         if Distance ~= 0 and View.IsHovered and not View.IsMinimized and not Input:GetFocusedTextBox() then
@@ -193,31 +208,34 @@ local function BuildInput(View: any): ()
     end)
 end
 
-function Frame.Build(View: any): ()
-    local Gui: any = Widgets.Make("ScreenGui", nil, {
+function Frame.NewRoot(): (ScreenGui, Frame, Frame)
+    local Gui: ScreenGui = Widgets.Make(Instance.new("ScreenGui"), nil, {
         Name = Theme.Title,
         ResetOnSpawn = false,
         IgnoreGuiInset = true,
         AutoLocalize = false,
         DisplayOrder = 1000000,
-        ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
     })
-
-    local Root: any = Widgets.Box(Gui, {
+    local Root: Frame = Widgets.Box(Gui, {
         BackgroundColor3 = Colors.Base,
         Active = true,
-        ClipsDescendants = true
+        ClipsDescendants = true,
+    })
+    local Halo: Frame = Widgets.Box(nil, {
+        Size = UDim2.fromScale(1, 1),
     })
 
-    View.Gui, View.Parts.Root = Gui, Root
     Widgets.Round(Root, 8)
     Widgets.Outline(Root, Colors.Border, 1)
-    View.Halo = Widgets.Box(nil, {
-        Size = UDim2.fromScale(1, 1)
-    })
-    Widgets.Round(View.Halo, 6)
-    Widgets.Outline(View.Halo, Colors.Accent, 2)
-    View:Listen(Gui.Destroying, function(): ()
+    Widgets.Round(Halo, 6)
+    Widgets.Outline(Halo, Colors.Accent, 2)
+
+    return Gui, Root, Halo
+end
+
+function Frame.Build(View: View): ()
+    View:Listen(View.Gui.Destroying, function(): ()
         View:Destroy()
     end)
     View:Guard("title bar", BuildBar)
@@ -226,11 +244,11 @@ function Frame.Build(View: any): ()
     View:Guard("input", BuildInput)
 end
 
-function Frame.Screen(View: any): (number, number)
-    local Size: any = View.Gui.AbsoluteSize
+function Frame.Screen(View: View): (number, number)
+    local Size: Vector2 = View.Gui.AbsoluteSize
 
     if Size.X < 50 or Size.Y < 50 then
-        local Camera: any = workspace.CurrentCamera
+        local Camera: Camera? = workspace.CurrentCamera
 
         Size = Camera and Camera.ViewportSize or Vector2.new(1280, 720)
     end
@@ -249,7 +267,7 @@ local function PickSize(Width: number, Height: number): (number, number)
     return math.floor(math.min(Wide, Width * 0.92)), math.floor(math.min(Tall, Height * 0.92))
 end
 
-function Frame.Fit(View: any): ()
+function Frame.Fit(View: View): ()
     local Width: number, Height: number = Frame.Screen(View)
 
     if not View.IsPlaced then
@@ -268,7 +286,7 @@ function Frame.Fit(View: any): ()
     View.IsNarrow = View.Width < 620
 end
 
-function Frame.Anchor(View: any): ()
+function Frame.Anchor(View: View): ()
     local Width: number, Height: number = Frame.Screen(View)
     local Wide: number, Tall: number = View.Width, View.Height
 
@@ -278,29 +296,34 @@ function Frame.Anchor(View: any): ()
 
     View.X = math.clamp(View.X, Margin, math.max(Width - Wide - Margin, Margin))
     View.Y = math.clamp(View.Y, Margin, math.max(Height - Tall - Margin, Margin))
-    Widgets.Place(View.Parts.Root, View.X, View.Y, Wide, Tall)
+    Widgets.Place(View.Root, View.X, View.Y, Wide, Tall)
 end
 
-function Frame.Arrange(View: any): ()
-    local Parts: any = View.Parts
+function Frame.Arrange(View: View): ()
+    local Bar, Grip: TextButton? = View.Parts.Bar, View.Parts.Grip
     local Width: number = View.IsMinimized and math.min(View.Width, Frame.MiniWidth) or View.Width
     local HasActions: boolean = View.IsCompact and not View.IsNarrow and not View.IsMinimized
 
     Frame.Anchor(View)
-    Widgets.Place(Parts.Bar, 0, 0, Width, Frame.BarHeight)
-    Widgets.Place(Parts.Brand, View.IsCompact and 14 or 20, 0, Width - (HasActions and 454 or 164), Frame.BarHeight)
-    Parts.About.Visible = not View.IsCompact and not View.IsMinimized
-    Parts.Brief.Visible = View.IsCompact or View.IsMinimized
-    Parts.Grid.Visible = View.IsCompact and not View.IsMinimized
-    Parts.Help.Visible = not View.IsMinimized
-    Parts.Minimize2.Visible = View.IsMinimized
 
-    if Parts.Grip then
-        Parts.Grip.Visible = not View.IsMinimized
+    if Grip then
+        Grip.Visible = not View.IsMinimized
     end
+
+    if not Bar then
+        return
+    end
+
+    Widgets.Place(Bar.Object, 0, 0, Width, Frame.BarHeight)
+    Widgets.Place(Bar.Brand, View.IsCompact and 14 or 20, 0, Width - (HasActions and 454 or 164), Frame.BarHeight)
+    Bar.About.Visible = not View.IsCompact and not View.IsMinimized
+    Bar.Brief.Visible = View.IsCompact or View.IsMinimized
+    Bar.Grid.Visible = View.IsCompact and not View.IsMinimized
+    Bar.Help.Visible = not View.IsMinimized
+    Bar.MinimizeStroke.Visible = View.IsMinimized
 end
 
-function Frame.Grab(View: any, Input: any, Mode: string): ()
+function Frame.Grab(View: View, Input: InputObject, Mode: "Move" | "Resize"): ()
     if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then
         return
     end
@@ -313,12 +336,12 @@ function Frame.Grab(View: any, Input: any, Mode: string): ()
         X = View.X,
         Y = View.Y,
         Width = View.Width,
-        Height = View.Height
+        Height = View.Height,
     }
 end
 
-function Frame.Drag(View: any, Input: any): ()
-    local Held: any = View.Held
+function Frame.Drag(View: View, Input: InputObject): ()
+    local Held: WindowTypes.Held? = View.Held
 
     if not Held or Input ~= Held.Input and Input.UserInputType ~= Enum.UserInputType.MouseMovement then
         return
@@ -338,8 +361,8 @@ function Frame.Drag(View: any, Input: any): ()
     View:Arrange()
 end
 
-function Frame.Say(View: any, Text: string): ()
-    local Toast: any = View.Parts.Toast
+function Frame.Say(View: View, Text: string): ()
+    local Toast: TextLabel? = View.Parts.Toast
 
     View.Messages += 1
 
@@ -355,7 +378,7 @@ function Frame.Say(View: any, Text: string): ()
     Toast.BackgroundTransparency, Toast.TextTransparency = 0.6, 0.6
     View:Animate(Toast, 0.12, {
         BackgroundTransparency = 0,
-        TextTransparency = 0
+        TextTransparency = 0,
     })
     task.delay(ToastSeconds, function(): ()
         if not View.IsDead and Current == View.Messages then

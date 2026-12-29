@@ -1,32 +1,67 @@
-local Theme: {[string]: any} = Import("Core/Window/Theme")
-local Widgets: {[string]: any} = Import("Core/Window/Widgets")
-local Catalog: {[string]: any} = Import("Core/Window/Catalog")
+local Catalog = require("@finalUNC/Core/Window/Catalog")
+local Theme = require("@finalUNC/Core/Window/Theme")
+local Types = require("@finalUNC/Types")
+local Widgets = require("@finalUNC/Core/Window/Widgets")
+local WindowTypes = require("@finalUNC/Core/Window/Types")
+
+type Block = WindowTypes.Block
+type Check = WindowTypes.Check
+type View = WindowTypes.View
 
 type Style = {
-    Weight: string,
+    Weight: WindowTypes.Weight,
+    Size: number,
+    Color: Color3,
+    Back: Color3?,
+    Left: number,
+    Top: number,
+    Bottom: number,
+}
+
+type StyleName = "Fact" | "Limit" | "Plain" | "Row" | "Note" | "Expected" | "Got" | "Error" | "Fix"
+
+type Content = {
+    Style: StyleName,
+    Caption: string,
+    Value: unknown,
+}
+
+type Section = {
+    State: Types.State?,
+    Title: string,
+}
+
+local Details = {}
+
+local Colors = Theme.Colors
+local Small: number, Body: number = Theme.Small, Theme.Body
+local CaptionWidth: number = 86
+local Normal: WindowTypes.Weight, Loud: WindowTypes.Weight = "Body", "Strong"
+
+local Sections: { Section } = {
+    { State = "Failed", Title = "Failed checks" },
+    { State = "NotRun", Title = "What this function must do" },
+    { Title = "Checks" },
+    { State = "Skipped", Title = "Skipped checks" },
+    { State = "Passed", Title = "Passed checks" },
+}
+
+local StatusOf: { [Types.State]: Types.Status } = {
+    Passed = "Working",
+    Failed = "Broken",
+    NotRun = "Missing",
+    Skipped = "Skipped",
+}
+
+local function NewStyle(
+    Weight: WindowTypes.Weight,
     Size: number,
     Color: Color3,
     Back: Color3?,
     Left: number,
     Top: number,
     Bottom: number
-}
-
-local Details: {[string]: any} = {}
-
-local Colors: {[string]: Color3} = Theme.Colors
-local Small: number, Body: number = Theme.Small, Theme.Body
-local CaptionWidth: number = 86
-
-local Sections: {{string}} = {
-    {"Failed", "Failed checks"},
-    {"NotRun", "What this function must do"},
-    {"Live", "Checks"},
-    {"Skipped", "Skipped checks"},
-    {"Passed", "Passed checks"}
-}
-
-local function NewStyle(Weight: string, Size: number, Color: Color3, Back: Color3?, Left: number, Top: number, Bottom: number): Style
+): Style
     return {
         Weight = Weight,
         Size = Size,
@@ -34,11 +69,11 @@ local function NewStyle(Weight: string, Size: number, Color: Color3, Back: Color
         Back = Back,
         Left = Left,
         Top = Top,
-        Bottom = Bottom
+        Bottom = Bottom,
     }
 end
 
-local Styles: {[string]: Style} = {
+local Styles: { [StyleName]: Style } = {
     Fact = NewStyle("Body", Small, Colors.Text, nil, CaptionWidth, 0, 1),
     Limit = NewStyle("Body", Small, Colors.Muted, nil, CaptionWidth, 0, 1),
     Plain = NewStyle("Body", Small, Colors.Muted, nil, 24, 0, 0),
@@ -47,27 +82,27 @@ local Styles: {[string]: Style} = {
     Expected = NewStyle("Code", Small, Colors.Text, Colors.GreenBack, 110, 7, 7),
     Got = NewStyle("Code", Small, Colors.Text, Colors.RedBack, 110, 7, 7),
     Error = NewStyle("Code", Small, Colors.Text, Colors.Base, 110, 7, 7),
-    Fix = NewStyle("Medium", Body, Colors.Text, Colors.AccentBack, 24, 34, 12)
+    Fix = NewStyle("Medium", Body, Colors.Text, Colors.AccentBack, 24, 34, 12),
 }
 
-local function NewBlock(Parent: any, Order: number): any
-    local Block: any = {}
+local function NewBlock(Parent: Instance, Order: number): Block
+    local Value: TextLabel = Widgets.Paragraph(Parent, "Body", Small, Order, Colors.Text)
 
-    Block.Value = Widgets.Paragraph(Parent, "Body", Small, Order, Colors.Text)
-    Block.Space = Widgets.Pad(Block.Value, 0, 0, 0, 0)
-    Block.Caption = Widgets.Text(Block.Value, "Body", Small, {})
-    Block.Sign = Widgets.Text(Block.Value, "Code", Small, {})
-    Widgets.Round(Block.Value, 6)
+    Widgets.Round(Value, 6)
 
-    return Block
+    return {
+        Value = Value,
+        Space = Widgets.Pad(Value, 0, 0, 0, 0),
+        Caption = Widgets.Text(Value, "Body", Small, {}),
+        Sign = Widgets.Text(Value, "Code", Small, {}),
+    }
 end
 
-local function SetBlock(Block: any, Kind: string, Caption: string, Value: any): ()
-    local Style: Style, IsFix: boolean = Styles[Kind], Kind == "Fix"
-    local Object: any, Space: any = Block.Value, Block.Space
+local function SetBlock(Block: Block, Name: StyleName, Caption: string, Value: unknown): ()
+    local Style: Style, IsFix: boolean = Styles[Name], Name == "Fix"
+    local Object: TextLabel, Space: UIPadding = Block.Value, Block.Space
 
     Object.Text = Widgets.Plain(Value)
-    Object.FontFace = Theme.Fonts[Style.Weight]
     Object.TextSize = Style.Size
     Object.TextColor3 = Style.Color
     Object.BackgroundColor3 = Style.Back or Colors.Base
@@ -78,10 +113,11 @@ local function SetBlock(Block: any, Kind: string, Caption: string, Value: any): 
     Space.PaddingTop = UDim.new(0, Style.Top)
     Space.PaddingBottom = UDim.new(0, Style.Bottom)
     Block.Caption.Text = Caption
-    Block.Caption.FontFace = Theme.Fonts[IsFix and "Strong" or "Body"]
     Block.Caption.TextColor3 = IsFix and Colors.AccentText or Colors.Muted
-    Block.Sign.Text = Kind == "Expected" and "+" or Kind == "Got" and "-" or ""
-    Block.Sign.TextColor3 = Kind == "Got" and Colors.Red or Colors.Green
+    Block.Sign.Text = Name == "Expected" and "+" or Name == "Got" and "-" or ""
+    Block.Sign.TextColor3 = Name == "Got" and Colors.Red or Colors.Green
+    Widgets.SetFont(Object, Style.Weight)
+    Widgets.SetFont(Block.Caption, IsFix and Loud or Normal)
 
     if IsFix then
         Widgets.Place(Block.Caption, 0, -24, 300, 18)
@@ -92,189 +128,218 @@ local function SetBlock(Block: any, Kind: string, Caption: string, Value: any): 
     Widgets.Place(Block.Sign, -101, 0, 14, Small)
 end
 
-local function BuildTitle(View: any): ()
-    local Parts: any = View.Parts
-
-    Parts.Name = Widgets.Paragraph(Parts.Details, "Strong", Theme.Large, 1, Colors.Text)
-
-    local Meta: any = Widgets.Box(Parts.Details, {
+function Details.Build(View: View, Parent: Frame): ()
+    local Object: ScrollingFrame = Widgets.Page(Parent)
+    local Name: TextLabel = Widgets.Paragraph(Object, "Strong", Theme.Large, 1, Colors.Text)
+    local Line: Frame = Widgets.Box(Object, {
         LayoutOrder = 2,
-        Size = UDim2.new(1, 0, 0, 26)
+        Size = UDim2.new(1, 0, 0, 26),
     })
-
-    Widgets.Stack(Meta, "Horizontal", 12)
-    Parts.Chip = Widgets.Text(Meta, "Medium", Small, {
+    local Chip: TextLabel = Widgets.Text(Line, "Medium", Small, {
         BackgroundColor3 = Colors.Raise,
         LayoutOrder = 1,
         AutomaticSize = Enum.AutomaticSize.X,
-        Size = UDim2.fromOffset(0, 26)
+        Size = UDim2.fromOffset(0, 26),
     })
-    Widgets.Round(Parts.Chip, 6)
-    Widgets.Pad(Parts.Chip, 30, 10, 0, 0)
-    Parts.ChipIcon = Widgets.NewIcon(Parts.Chip)
-    Parts.Meta = Widgets.Text(Meta, "Body", Small, {
-        LayoutOrder = 2,
-        TextColor3 = Colors.Muted,
-        AutomaticSize = Enum.AutomaticSize.X,
-        Size = UDim2.fromOffset(0, 26)
-    })
-    Parts.CheckBar = Widgets.NewBar(Parts.Details, {
-        LayoutOrder = 3,
-        Size = UDim2.new(1, 0, 0, 5)
-    })
-end
+    local Purpose: TextLabel = Widgets.Paragraph(Object, "Body", Body, 4, Colors.Text)
+    local Signature: TextLabel = Widgets.Paragraph(Object, "Code", Small, 5, Colors.Text)
+    local Heads: { TextLabel } = {}
 
-function Details.Build(View: any): ()
-    local Parts: any = View.Parts
+    Widgets.StackAcross(Line, 12)
+    Widgets.Round(Chip, 6)
+    Widgets.Pad(Chip, 30, 10, 0, 0)
+    Widgets.Pad(Purpose, 0, 0, 2, 0)
+    Signature.BackgroundTransparency = 0
+    Signature.BackgroundColor3 = Colors.Base
+    Widgets.Round(Signature, 6)
+    Widgets.Pad(Signature, 14, 14, 10, 10)
 
-    Parts.Details = Widgets.Page(Parts.Panel)
-    BuildTitle(View)
-    Parts.Purpose = Widgets.Paragraph(Parts.Details, "Body", Body, 4, Colors.Text)
-    Widgets.Pad(Parts.Purpose, 0, 0, 2, 0)
-    Parts.Signature = Widgets.Paragraph(Parts.Details, "Code", Small, 5, Colors.Text)
-    Parts.Signature.BackgroundTransparency = 0
-    Parts.Signature.BackgroundColor3 = Colors.Base
-    Widgets.Round(Parts.Signature, 6)
-    Widgets.Pad(Parts.Signature, 14, 14, 10, 10)
-    Parts.Reason = NewBlock(Parts.Details, 6)
-    Parts.FoundAs = NewBlock(Parts.Details, 7)
-    Parts.Blind = NewBlock(Parts.Details, 8)
-    View.Heads, View.Checks = {}, {}
-
-    for Order: number, v: {string} in Sections do
-        View.Heads[v[1]] = Widgets.Text(Parts.Details, "Medium", Small, {
+    for Order: number = 1, #Sections do
+        Heads[Order] = Widgets.Text(Object, "Medium", Small, {
             LayoutOrder = Order * 1000,
             TextYAlignment = Enum.TextYAlignment.Bottom,
-            Size = UDim2.new(1, 0, 0, 24)
+            Size = UDim2.new(1, 0, 0, 24),
         })
     end
+
+    View.Parts.Details = {
+        Object = Object,
+        Name = Name,
+        Chip = Chip,
+        ChipIcon = Widgets.NewIcon(Chip),
+        Meta = Widgets.Text(Line, "Body", Small, {
+            LayoutOrder = 2,
+            TextColor3 = Colors.Muted,
+            AutomaticSize = Enum.AutomaticSize.X,
+            Size = UDim2.fromOffset(0, 26),
+        }),
+        CheckBar = Widgets.NewBar(Object, {
+            LayoutOrder = 3,
+            Size = UDim2.new(1, 0, 0, 5),
+        }),
+        Purpose = Purpose,
+        Signature = Signature,
+        Reason = NewBlock(Object, 6),
+        FoundAs = NewBlock(Object, 7),
+        Blind = NewBlock(Object, 8),
+        Heads = Heads,
+        Checks = {},
+    }
 end
 
-local function NewCheck(View: any): any
-    local Check: any = {
-        Blocks = {}
-    }
-
-    Check.Object = Widgets.Box(View.Parts.Details, {
+local function NewCheck(View: View, Parent: Instance): Check
+    local New: Check? = nil
+    local Object: Frame = Widgets.Box(Parent, {
         BackgroundColor3 = Colors.Raise,
         AutomaticSize = Enum.AutomaticSize.Y,
-        Size = UDim2.fromScale(1, 0)
+        Size = UDim2.fromScale(1, 0),
     })
-    Widgets.Round(Check.Object, 6)
-    Widgets.Stack(Check.Object, "Vertical", 6)
-    Check.Space = Widgets.Pad(Check.Object, 14, 14, 0, 0)
-    Check.Head = Widgets.Button(View, Check.Object, {
+    local Head: TextButton = Widgets.Button(View, Object, {
         LayoutOrder = 0,
         TextWrapped = true,
         AutomaticSize = Enum.AutomaticSize.Y,
-        Size = UDim2.fromScale(1, 0)
+        Size = UDim2.fromScale(1, 0),
     }, function(): ()
-        View.Opened[Check.Position] = not Check.IsOpen
-        View.IsPanelStale = true
+        if New then
+            View.Opened[New.Position] = not New.IsOpen
+            View.IsPanelStale = true
+        end
     end)
-    Check.Edge = Widgets.Pad(Check.Head, 24, 28, 7, 5)
-    Check.Icon = Widgets.NewIcon(Check.Head)
-    Check.Sign = Widgets.NewSign(Check.Head)
-    Check.Tag = Widgets.Text(Check.Head, "Body", Small, {
-        Position = UDim2.new(1, 6, 0, 1),
-        Size = UDim2.fromOffset(84, Small),
-        TextColor3 = Colors.Muted,
-        TextXAlignment = Enum.TextXAlignment.Right
-    })
-    table.insert(View.Checks, Check)
+
+    Widgets.Round(Object, 6)
+    Widgets.StackDown(Object, 6)
+
+    local Check: Check = {
+        Object = Object,
+        Space = Widgets.Pad(Object, 14, 14, 0, 0),
+        Head = Head,
+        Edge = Widgets.Pad(Head, 24, 28, 7, 5),
+        Icon = Widgets.NewIcon(Head),
+        Sign = Widgets.NewSign(Head),
+        Tag = Widgets.Text(Head, "Body", Small, {
+            Position = UDim2.new(1, 6, 0, 1),
+            Size = UDim2.fromOffset(84, Small),
+            TextColor3 = Colors.Muted,
+            TextXAlignment = Enum.TextXAlignment.Right,
+        }),
+        Blocks = {},
+        IsOpen = false,
+        Position = 0,
+    }
+
+    New = Check
 
     return Check
 end
 
-local function ReadBlocks(Case: any, State: string): {{any}}
-    local Blocks: {{any}} = {}
+local function ReadContents(Case: Types.CaseResult, State: Types.State): { Content }
+    local Contents: { Content } = {}
+
+    local function Add(Style: StyleName, Caption: string, Value: unknown): ()
+        table.insert(Contents, {
+            Style = Style,
+            Caption = Caption,
+            Value = Value,
+        })
+    end
 
     if State ~= "Failed" or Case.Expected ~= Case.Expect then
-        table.insert(Blocks, {"Plain", "", Case.Expect})
+        Add("Plain", "", Case.Expect)
     end
 
     if State == "Failed" then
-        table.insert(Blocks, {"Row", "Problem", Case.What})
-        table.insert(Blocks, {"Expected", "Expected", Case.Expected})
-        table.insert(Blocks, {"Got", "Got", Case.Got})
+        Add("Row", "Problem", Case.What)
+        Add("Expected", "Expected", Case.Expected)
+        Add("Got", "Got", Case.Got)
 
         if Case.Error then
-            table.insert(Blocks, {"Error", "Error", Case.Error})
+            Add("Error", "Error", Case.Error)
         end
 
-        table.insert(Blocks, {"Fix", "How to fix", Case.Fix})
+        Add("Fix", "How to fix", Case.Fix)
     elseif State == "NotRun" then
-        table.insert(Blocks, {"Fix", "How to implement", Case.Fix})
+        Add("Fix", "How to implement", Case.Fix)
     elseif State == "Skipped" then
-        table.insert(Blocks, {"Row", "Reason", Case.Reason})
+        Add("Row", "Reason", Case.Reason)
     end
 
-    for _, v: any in Case.Notes do
-        table.insert(Blocks, {"Note", "Note", v})
+    for _, v: string in Case.Notes do
+        Add("Note", "Note", v)
     end
 
-    return Blocks
+    return Contents
 end
 
-local function FillCheck(Check: any, Case: any, State: string): ()
-    local Blocks: {{any}} = Check.IsOpen and ReadBlocks(Case, State) or {}
+local function FillCheck(Check: Check, Case: Types.CaseResult, State: Types.State): ()
+    local Contents: { Content } = Check.IsOpen and ReadContents(Case, State) or {}
 
-    for Index: number, v: {any} in Blocks do
+    for Index: number, v: Content in Contents do
         if not Check.Blocks[Index] then
             Check.Blocks[Index] = NewBlock(Check.Object, Index)
         end
 
-        SetBlock(Check.Blocks[Index], v[1], v[2], v[3])
+        SetBlock(Check.Blocks[Index], v.Style, v.Caption, v.Value)
     end
 
-    for Index: number = #Blocks + 1, #Check.Blocks do
+    for Index: number = #Contents + 1, #Check.Blocks do
         Check.Blocks[Index].Value.Visible = false
     end
 end
 
-local function PaintCheck(View: any, Check: any, Case: any, State: string, Position: number, Order: number): ()
+local function OpensByItself(Record: Types.Record, Case: Types.CaseResult, State: Types.State): boolean
+    return State == "Failed" or State == "NotRun" or State == "Skipped" and Case.Reason ~= Record.Reason
+end
+
+local function PaintCheck(
+    Check: Check,
+    Case: Types.CaseResult,
+    State: Types.State,
+    IsOpen: boolean,
+    Position: number,
+    Order: number
+): ()
     local IsLoud: boolean = State == "Failed" or State == "NotRun"
     local IsEdgeCase: boolean = IsLoud and Case.Level == "Strict"
-    local Room: number, IsOpen: boolean? = IsEdgeCase and 112 or 28, View.Opened[Position]
-
-    if IsOpen == nil then
-        IsOpen = IsLoud or State == "Skipped" and Case.Reason ~= View.Selected.Reason
-    end
+    local Room: number, Side: number = IsEdgeCase and 112 or 28, IsOpen and 14 or 0
 
     Check.IsOpen, Check.Position = IsOpen, Position
     Check.Object.Visible = true
     Check.Object.LayoutOrder = Order
     Check.Object.BackgroundTransparency = IsOpen and 0 or 1
-    Check.Space.PaddingLeft = UDim.new(0, IsOpen and 14 or 0)
-    Check.Space.PaddingRight = UDim.new(0, IsOpen and 14 or 0)
+    Check.Space.PaddingLeft = UDim.new(0, Side)
+    Check.Space.PaddingRight = UDim.new(0, Side)
     Check.Space.PaddingTop = UDim.new(0, IsOpen and 4 or 0)
-    Check.Space.PaddingBottom = UDim.new(0, IsOpen and 14 or 0)
+    Check.Space.PaddingBottom = UDim.new(0, Side)
     Check.Head.Text = Widgets.Line(Case.Name)
-    Check.Head.FontFace = Theme.Fonts[IsLoud and "Strong" or "Body"]
     Check.Head.TextSize = IsLoud and Body or Small
     Check.Tag.Text = IsEdgeCase and "Edge case" or ""
     Check.Edge.PaddingRight = UDim.new(0, Room)
+    Widgets.SetFont(Check.Head, IsLoud and Loud or Normal)
     Widgets.DrawIcon(Check.Icon, State, -24, IsLoud and 3 or 1)
     Widgets.DrawSign(Check.Sign, IsOpen, 0, 4)
 
-    for _, v: any in Check.Sign do
+    for _, v: Frame in Check.Sign do
         v.Position = UDim2.new(1, Room - 11 + v.Position.X.Offset, 0, v.Position.Y.Offset)
     end
 
     FillCheck(Check, Case, State)
 end
 
-local function PaintTitle(View: any, Record: any): ()
-    local Parts: any, Tally: any = View.Parts, View.Catalog.Tallies[Record]
-    local Look: any = Theme.Looks[Record.Status]
-    local Text: string = `{Tally[1]} of {Tally[2]} checks passed`
+local function PaintTitle(View: View, Record: Types.Record): ()
+    local Parts, Tally: WindowTypes.Tally = View.Parts.Details, View.Catalog.Tallies[Record]
+    local Look: WindowTypes.Look = Theme.Looks[Record.Status]
+    local Text: string = `{Tally.Passed} of {Tally.Total} checks passed`
 
-    if Record.Status == "Missing" or Tally[2] == 0 then
+    if Record.Status == "Missing" or Tally.Total == 0 then
         Text = "No check ran"
     end
 
     if View.PanelWidth >= 480 then
         Text = `{Text}    {string.format("%.2f", Record.Seconds)} s    {Record.Tier}`
+    end
+
+    if not Parts then
+        return
     end
 
     Parts.Name.Text = Widgets.Line(Record.Name)
@@ -287,72 +352,92 @@ local function PaintTitle(View: any, Record: any): ()
     Widgets.DrawIcon(Parts.ChipIcon, Record.Status, -22, 6)
 end
 
-local function PaintBar(View: any, Record: any): ()
-    local Counts: {[string]: number} = {}
-    local Names: {[string]: string} = {
-        Passed = "Working",
-        Failed = "Broken",
-        NotRun = "Missing",
-        Skipped = "Skipped"
-    }
+local function PaintBar(View: View, Record: Types.Record): ()
+    local Parts, Counts: Types.Counts = View.Parts.Details, {}
 
-    for _, v: any in Record.Cases do
-        local Name: string? = Names[Catalog.StateOf(Record, v)]
+    for _, v: Types.CaseResult in Record.Cases do
+        local Status: Types.Status? = StatusOf[Catalog.StateOf(Record, v)]
 
-        if Name then
-            Counts[Name] = (Counts[Name] or 0) + 1
+        if Status then
+            Counts[Status] = (Counts[Status] or 0) + 1
         end
     end
 
-    Widgets.FillBar(View.Parts.CheckBar, View.PanelWidth - 43, 5, #Record.Cases, Widgets.StatusParts(Counts))
-end
-
-local function PaintFacts(View: any, Record: any): ()
-    local Parts: any = View.Parts
-    local Facts: {{any}} = {
-        {"Reason", "Fact", "Reason", Record.Reason},
-        {"FoundAs", "Fact", "Found as", Record.FoundAs ~= Record.Name and Record.FoundAs or nil},
-        {"Blind", "Limit", "Not proven", Record.Blind}
-    }
-
-    for _, v: {any} in Facts do
-        Parts[v[1]].Value.Visible = false
-
-        if v[4] then
-            SetBlock(Parts[v[1]], v[2], v[3], v[4])
-        end
+    if Parts then
+        Widgets.FillBar(Parts.CheckBar, View.PanelWidth - 43, 5, #Record.Cases, Widgets.SharesOf(Counts))
     end
 end
 
-local function PaintChecks(View: any, Record: any): ()
-    local IsSettled: boolean, Used: number = Catalog.IsSettled(Record), 0
+local function PaintFact(Block: Block, Style: StyleName, Caption: string, Value: string?): ()
+    Block.Value.Visible = false
 
-    for Order: number, Section: {string} in Sections do
+    if Value then
+        SetBlock(Block, Style, Caption, Value)
+    end
+end
+
+local function PaintFacts(View: View, Record: Types.Record): ()
+    local Parts, OtherName: string? = View.Parts.Details, Record.FoundAs
+
+    if not Parts then
+        return
+    end
+
+    if OtherName == Record.Name then
+        OtherName = nil
+    end
+
+    PaintFact(Parts.Reason, "Fact", "Reason", Record.Reason)
+    PaintFact(Parts.FoundAs, "Fact", "Found as", OtherName)
+    PaintFact(Parts.Blind, "Limit", "Not proven", Record.Blind)
+end
+
+local function PaintChecks(View: View, Record: Types.Record): ()
+    local Parts, IsSettled: boolean, Used: number = View.Parts.Details, Catalog.IsSettled(Record), 0
+
+    if not Parts then
+        return
+    end
+
+    for Order: number, Section: Section in Sections do
         local Count: number = 0
 
-        for Position: number, Case: any in Record.Cases do
-            local State: string = Catalog.StateOf(Record, Case)
+        for Position: number, Case: Types.CaseResult in Record.Cases do
+            local State: Types.State, IsOpen: boolean? = Catalog.StateOf(Record, Case), View.Opened[Position]
 
-            if (IsSettled and State or "Live") ~= Section[1] then
+            if Section.State ~= (IsSettled and State or nil) then
                 continue
+            end
+
+            if IsOpen == nil then
+                IsOpen = OpensByItself(Record, Case, State)
             end
 
             Used += 1
             Count += 1
-            PaintCheck(View, View.Checks[Used] or NewCheck(View), Case, State, Position, Order * 1000 + Count)
+
+            if not Parts.Checks[Used] then
+                Parts.Checks[Used] = NewCheck(View, Parts.Object)
+            end
+
+            PaintCheck(Parts.Checks[Used], Case, State, IsOpen == true, Position, Order * 1000 + Count)
         end
 
-        View.Heads[Section[1]].Visible = Count > 0
-        View.Heads[Section[1]].Text = `{Section[2]}  {Count}`
+        Parts.Heads[Order].Visible = Count > 0
+        Parts.Heads[Order].Text = `{Section.Title}  {Count}`
     end
 
-    for Index: number = Used + 1, #View.Checks do
-        View.Checks[Index].Object.Visible = false
+    for Index: number = Used + 1, #Parts.Checks do
+        Parts.Checks[Index].Object.Visible = false
     end
 end
 
-function Details.Paint(View: any): ()
-    local Record: any = View.Selected
+function Details.Paint(View: View): ()
+    local Record: Types.Record? = View.Selected
+
+    if not Record then
+        return
+    end
 
     PaintTitle(View, Record)
     PaintBar(View, Record)

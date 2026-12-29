@@ -1,4 +1,4 @@
-local Values: {[string]: any} = {}
+local Values = {}
 
 local TextLimit: number = 160
 local Letters: string = "abcdefghijklmnopqrstuvwxyz"
@@ -12,12 +12,14 @@ local function Clean(Text: string): string
         Short = `{string.sub(Text, 1, TextLimit)}... ({#Text} bytes)`
     end
 
-    return (string.gsub(Short, "[%c\128-\255]", function(Byte: string)
-        return string.format("\\x%02X", string.byte(Byte))
-    end))
+    return (
+        string.gsub(Short, "[%c\128-\255]", function(Byte: string)
+            return string.format("\\x%02X", string.byte(Byte))
+        end)
+    )
 end
 
-local function DescribeTable(Value: {[any]: any}): string
+local function DescribeTable(Value: { [unknown]: unknown }): string
     local Count: number = 0
 
     for _ in next, Value do
@@ -27,28 +29,27 @@ local function DescribeTable(Value: {[any]: any}): string
     return `a table with {Count} {Count == 1 and "entry" or "entries"}`
 end
 
-local function DescribeFunction(Value: any): string
+local function DescribeFunction(Value: (...any) -> ...any): string
     local Name: string? = debug.info(Value, "n")
 
     return Name and Name ~= "" and `function {Name}` or "an unnamed function"
 end
 
 function Values.Describe(Value: any): string
-    local Kind: string = typeof(Value)
-
-    if Kind == "nil" or Kind == "boolean" or Kind == "number" then
+    if typeof(Value) == "nil" or typeof(Value) == "boolean" or typeof(Value) == "number" then
         return tostring(Value)
-    elseif Kind == "string" then
+    elseif typeof(Value) == "string" then
         return `"{Clean(Value)}"`
-    elseif Kind == "table" then
+    elseif typeof(Value) == "table" then
         return DescribeTable(Value)
-    elseif Kind == "function" then
+    elseif typeof(Value) == "function" then
         return DescribeFunction(Value)
-    elseif Kind == "buffer" then
+    elseif typeof(Value) == "buffer" then
         return `a buffer of {buffer.len(Value)} bytes`
     end
 
-    local Success: boolean, Text: any = pcall(tostring, Value)
+    local Kind: string = typeof(Value)
+    local Success: boolean, Text: unknown = pcall(tostring, Value)
 
     if not Success or type(Text) ~= "string" then
         return `a value of type {Kind}`
@@ -57,26 +58,26 @@ function Values.Describe(Value: any): string
     return string.sub(Text, 1, #Kind + 1) == `{Kind}:` and Text or `{Kind} {Clean(Text)}`
 end
 
-local function AreNaN(A: any, B: any): boolean
+local function AreNaN(A: unknown, B: unknown): boolean
     return type(A) == "number" and type(B) == "number" and A ~= A and B ~= B
 end
 
-function Values.AreEqual(A: any, B: any): boolean
+function Values.AreEqual(A: unknown, B: unknown): boolean
     return A == B or AreNaN(A, B)
 end
 
-local function IsSameObject(A: any, B: any): boolean
+local function IsSameObject(A: unknown, B: unknown): boolean
     return type(A) == "userdata" and type(B) == "userdata" and typeof(A) == typeof(B) and A == B
 end
 
-function Values.Find(List: {[any]: any}, Value: any): any
-    local Wanted: {[any]: boolean} = {}
+function Values.Find(List: { [unknown]: unknown }, Value: unknown): unknown
+    local Wanted: { [unknown]: boolean } = {}
 
     if Value ~= nil and not AreNaN(Value, Value) then
         Wanted[Value] = true
     end
 
-    for Key: any, v: any in next, List do
+    for Key: unknown, v: unknown in next, List do
         if Wanted[v] or IsSameObject(v, Value) or AreNaN(v, Value) then
             return Key
         end
@@ -85,7 +86,7 @@ function Values.Find(List: {[any]: any}, Value: any): any
     return nil
 end
 
-function Values.Has(List: {[any]: any}, Value: any): boolean
+function Values.Has(List: { [unknown]: unknown }, Value: unknown): boolean
     return Values.Find(List, Value) ~= nil
 end
 
@@ -95,51 +96,52 @@ local function CountFrom(Value: any): ()
     end
 end
 
-function Values.TypeOf(Value: any): string
+function Values.TypeOf(Value: unknown): string
     local Kind: string = typeof(Value)
 
     if Kind == "number" or Kind == "string" then
         return Kind
     end
 
-    local _, Problem: any = pcall(CountFrom, Value)
+    local _, Problem: unknown = pcall(CountFrom, Value)
 
     return type(Problem) == "string" and string.match(Problem, "number expected, got (.+)%)$") or Kind
 end
 
-local function Compare(Got: any, Want: any, Path: string, Seen: {[any]: any}): (string?, any, any)
+local function Compare(Got: any, Want: any, Path: string, Seen: { [unknown]: unknown }): (string?, unknown, unknown)
     if type(Got) ~= "table" or type(Want) ~= "table" then
         if Values.AreEqual(Got, Want) then
-            return nil
+            return nil, nil, nil
         end
 
         return Path, Got, Want
     end
 
     if Seen[Want] == Got then
-        return nil
+        return nil, nil, nil
     end
 
     Seen[Want] = Got
 
-    for Key: any, Value: any in next, Want do
-        local Where: string?, A: any, B: any = Compare(rawget(Got, Key), Value, `{Path}[{Values.Describe(Key)}]`, Seen)
+    for Key: unknown, Value: unknown in next, Want do
+        local Where: string?, A: unknown, B: unknown =
+            Compare(rawget(Got, Key), Value, `{Path}[{Values.Describe(Key)}]`, Seen)
 
         if Where then
             return Where, A, B
         end
     end
 
-    for Key: any, Value: any in next, Got do
+    for Key: unknown, Value: unknown in next, Got do
         if rawget(Want, Key) == nil then
             return `{Path}[{Values.Describe(Key)}]`, Value, nil
         end
     end
 
-    return nil
+    return nil, nil, nil
 end
 
-function Values.Difference(Got: any, Want: any): (string?, any, any)
+function Values.Difference(Got: unknown, Want: unknown): (string?, unknown, unknown)
     return Compare(Got, Want, "value", {})
 end
 
@@ -148,15 +150,15 @@ function Values.Reseed(Seed: number): ()
 end
 
 function Values.RandomNumber(First: number?, Last: number?): number
-    if not Source then
-        Source = Random.new()
-    end
+    local Current: Random = Source or Random.new()
 
-    return Source:NextInteger(First or 100000, Last or 999999)
+    Source = Current
+
+    return Current:NextInteger(First or 100000, Last or 999999)
 end
 
 function Values.RandomText(Length: number, Characters: string?): string
-    local From: string, Text: {string} = Characters or Symbols, {}
+    local From: string, Text: { string } = Characters or Symbols, {}
 
     for Index: number = 1, Length do
         local Position: number = Values.RandomNumber(1, #From)
@@ -171,10 +173,10 @@ function Values.RandomName(Length: number?): string
     return `{string.upper(Values.RandomText(1, Letters))}{Values.RandomText((Length or 10) - 1, Letters)}`
 end
 
-function Values.Shuffle(List: {any}): {any}
-    local Result: {any} = {}
+function Values.Shuffle<T>(List: { T }): { T }
+    local Result: { T } = {}
 
-    for Position: number, v: any in List do
+    for Position: number, v: T in List do
         local Other: number = Values.RandomNumber(1, Position)
 
         Result[Position] = Result[Other]

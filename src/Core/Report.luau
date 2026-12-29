@@ -1,14 +1,17 @@
-local Report: {[string]: any} = {}
+local Types = require("@finalUNC/Types")
 
-local Order: {string} = {"Broken", "Partial", "Missing", "Skipped", "Working"}
+local Report = {}
 
+local Order: { Types.Status } = { "Broken", "Partial", "Missing", "Skipped", "Working" }
+
+local Bad: { Types.Status } = { "Broken", "Partial", "Missing" }
 local LineLimit: number = 110
 
-local Counted: {[string]: boolean} = {
+local Counted: { [Types.Status]: boolean } = {
     Working = true,
     Partial = true,
     Broken = true,
-    Missing = true
+    Missing = true,
 }
 
 local function Percent(Earned: number, Possible: number): number
@@ -23,8 +26,8 @@ local function Seconds(Value: number): string
     return string.format("%.2fs", Value)
 end
 
-local function NeedsLobby(Record: any): boolean
-    for _, v: any in Record.Cases or {} do
+local function NeedsLobby(Record: Types.Record): boolean
+    for _, v: Types.CaseResult in Record.Cases do
         if v.NeedsLobby then
             return true
         end
@@ -33,20 +36,20 @@ local function NeedsLobby(Record: any): boolean
     return false
 end
 
-function Report.Summarize(Records: {any}, Elapsed: number, Problem: string?): any
-    local Earned: {[string]: number}, Possible: {[string]: number} = {}, {}
-    local Counts: {[string]: number} = {
+function Report.Summarize(Records: { Types.Record }, Elapsed: number, Problem: string?): Types.Summary
+    local Earned: { [Types.Tier]: number }, Possible: { [Types.Tier]: number } = {}, {}
+    local Counts: Types.Counts = {
         Working = 0,
         Partial = 0,
         Broken = 0,
         Missing = 0,
-        Skipped = 0
+        Skipped = 0,
     }
 
     local ChecksPassed: number, ChecksRun: number = 0, 0
     local Protections: number, Unproven: number = 0, 0
 
-    for _, v: any in Records do
+    for _, v: Types.Record in Records do
         Protections += v.Tier == "Security" and 1 or 0
         Unproven += NeedsLobby(v) and 1 or 0
 
@@ -83,12 +86,12 @@ function Report.Summarize(Records: {any}, Elapsed: number, Problem: string?): an
         ChecksPassed = ChecksPassed,
         ChecksRun = ChecksRun,
         Functions = #Records,
-        Seconds = Elapsed
+        Seconds = Elapsed,
     }
 end
 
-function Report.CaseLines(Case: any): {string}
-    local Lines: {string} = {}
+function Report.CaseLines(Case: Types.CaseResult): { string }
+    local Lines: { string } = {}
 
     if Case.State == "Failed" then
         table.insert(Lines, `[fail] {Case.Name}`)
@@ -118,11 +121,13 @@ function Report.CaseLines(Case: any): {string}
     return Lines
 end
 
-function Report.RecordLines(Record: any): {string}
-    local Lines: {string} = {
-        `{Record.Name} - {Record.Status} ({Record.Passed} of {Record.Passed + Record.Failed} checks passed, {Seconds(Record.Seconds)})`,
+function Report.RecordLines(Record: Types.Record): { string }
+    local Lines: { string } = {
+        `{Record.Name} - {Record.Status} ({Record.Passed} of {Record.Passed + Record.Failed} checks passed, {Seconds(
+            Record.Seconds
+        )})`,
         `  what it does: {Record.Purpose}`,
-        `  signature: {Record.Signature}`
+        `  signature: {Record.Signature}`,
     }
 
     if Record.Reason then
@@ -137,7 +142,7 @@ function Report.RecordLines(Record: any): {string}
         table.insert(Lines, `  found under the other name {Record.FoundAs}`)
     end
 
-    for _, v: any in Record.Cases do
+    for _, v: Types.CaseResult in Record.Cases do
         for _, Line: string in Report.CaseLines(v) do
             table.insert(Lines, `  {Line}`)
         end
@@ -150,15 +155,16 @@ function Report.Distrust(Problem: string): string
     return `there is no score. finalUNC tests itself first, and {Problem}. This executor or another script changes how pcall, xpcall, task.spawn or another basic function works. Join the game again and run only finalUNC`
 end
 
-local function DescribeScore(Summary: any): string
+local function DescribeScore(Summary: Types.Summary): string
     if Summary.Problem then
         return `Score: none, because the runner failed its own test: {Summary.Problem}`
     end
 
-    return Summary.HasScore and `Score: {Summary.Score}%` or "Score: none, because no Standard or Extended function was tested"
+    return Summary.HasScore and `Score: {Summary.Score}%`
+        or "Score: none, because no Standard or Extended function was tested"
 end
 
-function Report.DescribeProof(Summary: any): string
+function Report.DescribeProof(Summary: Types.Summary): string
     if Summary.Unproven == 0 then
         return ""
     end
@@ -168,30 +174,38 @@ function Report.DescribeProof(Summary: any): string
     return `{Subject} the finalUNC lobby for the full proof. This does not change the score`
 end
 
-function Report.SummaryLines(Summary: any, Info: any): {string}
-    local Counts: any = Summary.Counts
-    local Lines: {string} = {
+function Report.SummaryLines(Summary: Types.Summary, Info: Types.Info): { string }
+    local Counts: Types.Counts = Summary.Counts
+    local Lines: { string } = {
         `finalUNC {Info.Version}`,
         Info.ExecutorVersion ~= "" and `{Info.Executor} {Info.ExecutorVersion}` or Info.Executor,
         `Roblox {Info.Roblox}, {Info.Date}`,
         "",
-        DescribeScore(Summary)
+        DescribeScore(Summary),
     }
 
-    for _, v: string in {"Standard", "Extended"} do
-        if Summary[`Has{v}`] then
-            table.insert(Lines, `  {v}: {Summary[`{v}Score`]}%`)
-        end
+    if Summary.HasStandard then
+        table.insert(Lines, `  Standard: {Summary.StandardScore}%`)
+    end
+
+    if Summary.HasExtended then
+        table.insert(Lines, `  Extended: {Summary.ExtendedScore}%`)
     end
 
     if Summary.Protections > 0 then
         local Score: string = Summary.HasSecurity and `{Summary.SecurityScore}%` or "none"
 
-        table.insert(Lines, `  Security: {Score} ({Summary.ProtectionsTested} of {Summary.Protections} protections tested)`)
+        table.insert(
+            Lines,
+            `  Security: {Score} ({Summary.ProtectionsTested} of {Summary.Protections} protections tested)`
+        )
     end
 
     table.insert(Lines, `Checks: {Summary.ChecksPassed} of {Summary.ChecksRun} passed`)
-    table.insert(Lines, `Functions: {Counts.Working} working, {Counts.Partial} partial, {Counts.Broken} broken, {Counts.Missing} missing, {Counts.Skipped} skipped`)
+    table.insert(
+        Lines,
+        `Functions: {Counts.Working} working, {Counts.Partial} partial, {Counts.Broken} broken, {Counts.Missing} missing, {Counts.Skipped} skipped`
+    )
 
     if Summary.Unproven > 0 then
         table.insert(Lines, `Proof: {Report.DescribeProof(Summary)}`)
@@ -202,7 +216,7 @@ function Report.SummaryLines(Summary: any, Info: any): {string}
     return Lines
 end
 
-local function AddWrapped(Lines: {string}, Start: string, Names: {string}): ()
+local function AddWrapped(Lines: { string }, Start: string, Names: { string }): ()
     local Line: string = Start
 
     for Index: number, v: string in Names do
@@ -219,10 +233,10 @@ local function AddWrapped(Lines: {string}, Start: string, Names: {string}): ()
     table.insert(Lines, Line)
 end
 
-local function AddNames(Lines: {string}, Status: string, Records: {any}): ()
-    local All: {string}, Categories: {string}, ByCategory: {[string]: {string}} = {}, {}, {}
+local function AddNames(Lines: { string }, Status: Types.Status, Records: { Types.Record }): ()
+    local All: { string }, Categories: { string }, ByCategory: { [string]: { string } } = {}, {}, {}
 
-    for _, v: any in Records do
+    for _, v: Types.Record in Records do
         if v.Status ~= Status then
             continue
         end
@@ -259,23 +273,23 @@ local function AddNames(Lines: {string}, Status: string, Records: {any}): ()
     end
 end
 
-function Report.ConsoleLines(Records: {any}, Summary: any, Info: any): {string}
-    local Lines: {string} = Report.SummaryLines(Summary, Info)
+function Report.ConsoleLines(Records: { Types.Record }, Summary: Types.Summary, Info: Types.Info): { string }
+    local Lines: { string } = Report.SummaryLines(Summary, Info)
 
-    for _, v: string in {"Broken", "Partial", "Missing"} do
+    for _, v: Types.Status in Bad do
         AddNames(Lines, v, Records)
     end
 
     return Lines
 end
 
-function Report.FullText(Records: {any}, Summary: any, Info: any): string
-    local Lines: {string} = Report.SummaryLines(Summary, Info)
+function Report.FullText(Records: { Types.Record }, Summary: Types.Summary, Info: Types.Info): string
+    local Lines: { string } = Report.SummaryLines(Summary, Info)
 
-    for _, Status: string in Order do
+    for _, Status: Types.Status in Order do
         local Started: boolean = false
 
-        for _, v: any in Records do
+        for _, v: Types.Record in Records do
             if v.Status ~= Status then
                 continue
             end

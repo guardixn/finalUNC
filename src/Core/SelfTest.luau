@@ -1,72 +1,90 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Runner: {[string]: any} = Import("Core/Runner")
-local Values: {[string]: any} = Import("Core/Values")
+local Definitions = require("@finalUNC/Definitions")
+local Env = require("@finalUNC/Core/Env")
+local Runner = require("@finalUNC/Core/Runner")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local SelfTest: {[string]: any} = {}
+type Sample = {
+    Want: Types.State,
+    Run: (Test: Types.Test) -> (),
+}
+
+local SelfTest = {}
 
 local DeadTargets: number = 2
-local Pure: {[string]: boolean} = {
+local Pure: { [Types.Category]: boolean } = {
     Crypt = true,
     Encoding = true,
-    Regex = true
+    Regex = true,
 }
 
 local function Double(Value: number): number
     return Value * 2
 end
 
-local function Samples(): {any}
+local function NewSample(Want: Types.State, Run: (Test: Types.Test) -> ()): Sample
+    return {
+        Want = Want,
+        Run = Run,
+    }
+end
+
+local function Samples(): { Sample }
     return Values.Shuffle({
-        {"Passed", function(Test: any): ()
+        NewSample("Passed", function(Test: Types.Test): ()
             Test:Equal(Test.Target(21), 42, "the result")
-        end},
-        {"Passed", function(Test: any): ()
+        end),
+        NewSample("Passed", function(Test: Types.Test): ()
             Test:Rejects("the call", error, "on purpose")
-        end},
-        {"Failed", function(Test: any): ()
+        end),
+        NewSample("Failed", function(Test: Types.Test): ()
             Test:Equal(Test.Target(21), 43, "the result")
-        end},
-        {"Failed", function(Test: any): ()
+        end),
+        NewSample("Failed", function(Test: Types.Test): ()
             Test:Type(newproxy(true), "Instance", "the object")
-        end},
-        {"Failed", function(Test: any): ()
+        end),
+        NewSample("Failed", function(Test: Types.Test): ()
             Test:Rejects("the call", Test.Target, 21)
-        end},
-        {"Failed", function(Test: any): ()
+        end),
+        NewSample("Failed", function(Test: Types.Test): ()
             Test:True(true, "the value")
             error("on purpose", 0)
-        end},
-        {"Skipped", function(Test: any): ()
+        end),
+        NewSample("Skipped", function(Test: Types.Test): ()
             Test:Skip("on purpose")
-        end}
+        end),
     })
 end
 
 local function FindWrongSample(): string?
-    local Rows: {any}, Cases: {any}, HasRun: {[number]: boolean} = Samples(), {}, {}
+    local Rows: { Sample }, Cases: { Types.Case }, HasRun: { [number]: boolean } = Samples(), {}, {}
 
-    for Position: number, v: any in Rows do
+    for Position: number, v: Sample in Rows do
         Cases[Position] = {
             Name = Values.RandomText(8),
             Expect = "",
             Fix = "",
-            Run = function(Test: any): ()
+            Run = function(Test: Types.Test): ()
                 HasRun[Position] = true
-                v[2](Test)
-            end
+                v.Run(Test)
+            end,
         }
     end
 
-    local Record: any = Runner.Try({
+    local Record: Types.Record = Runner.Try({
         Name = Values.RandomText(8),
-        Cases = Cases
+        Category = "Custom",
+        Tier = "Custom",
+        Purpose = "",
+        Signature = "",
+        Cases = Cases,
     }, Double)
 
-    for Position: number, v: any in Rows do
-        local State: string = Record.Cases[Position].State
+    for Position: number, v: Sample in Rows do
+        local State: Types.State = Record.Cases[Position].State
 
-        if State ~= v[1] or not HasRun[Position] then
-            return `a check that must be {v[1]} was {State}`
+        if State ~= v.Want or not HasRun[Position] then
+            return `a check that must be {v.Want} was {State}`
         end
     end
 
@@ -76,14 +94,14 @@ end
 local function FindLivingTarget(): string?
     local Tried: number = 0
 
-    for _, v: any in Values.Shuffle(Import("Definitions")) do
+    for _, v: Types.Definition in Values.Shuffle(Definitions) do
         if Tried == DeadTargets then
             break
         elseif not Pure[v.Category] or v.Lane or v.OptIn then
             continue
         end
 
-        local Record: any = Runner.Try(v, function(): () end)
+        local Record: Types.Record = Runner.Try(v, function(): () end)
 
         if Record.Credit > 0 then
             return `the checks of {v.Name} gave {Record.Status} for a function that does nothing`
@@ -107,7 +125,7 @@ end
 
 function SelfTest.FindProblem(): string?
     local Problem: string? = nil
-    local HasEnded: boolean, Reason: any = Env.Try(function(): ()
+    local HasEnded: boolean, Reason: unknown = Env.Try(function(): ()
         Problem = FindWrongSample() or FindFalseGlobal() or FindLivingTarget()
     end)
 

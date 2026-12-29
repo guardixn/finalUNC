@@ -1,42 +1,29 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Values: {[string]: any} = Import("Core/Values")
-local TestFiles: {[string]: any} = Import("Core/TestFiles")
+local Env = require("@finalUNC/Core/Env")
+local TestFiles = require("@finalUNC/Core/TestFiles")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Check: {[string]: any} = {}
+type Test = Types.TestBase
+
+local Check = {}
 
 local StopText: string = "finalUNC stopped this check"
 local CleanupLimit: number = 15
-local Describe: (any) -> string = Values.Describe
+local Describe: (unknown) -> string = Values.Describe
 
-Check.Describe = Values.Describe
-Check.IsTemporary, Check.CanRemove, Check.Clear = TestFiles.IsTemporary, TestFiles.CanRemove, TestFiles.Clear
-
-function Check.New(Definition: any, Case: any, Target: any, Name: string?): any
-    return Env.NewObject(Check, {
-        Target = Target,
-        TargetName = Name or Definition.Name,
-        Definition = Definition,
-        Case = Case,
-        Notes = {},
-        Undo = {},
-        Asserts = 0,
-        Closed = false
-    })
-end
-
-function Check:Fail(What: string, Expected: any, Got: any): never
+function Check.Fail(self: Test, What: string, Expected: string, Got: string): never
     if not self.Failure and not self.SkipReason then
         self.Failure = {
             What = What,
             Expected = Expected,
-            Got = Got
+            Got = Got,
         }
     end
 
     error(StopText, 0)
 end
 
-function Check:Skip(Reason: string): never
+function Check.Skip(self: Test, Reason: string): never
     if not self.Failure and not self.SkipReason then
         self.SkipReason = Reason
     end
@@ -44,17 +31,17 @@ function Check:Skip(Reason: string): never
     error(StopText, 0)
 end
 
-function Check:Unproven(Reason: string): never
+function Check.Unproven(self: Test, Reason: string): never
     self.NeedsLobby = not self.Failure and not self.SkipReason
 
     return self:Skip(Reason)
 end
 
-function Check:Note(Text: string): ()
+function Check.Note(self: Test, Text: string): ()
     self.Notes[#self.Notes + 1] = Text
 end
 
-function Check:Defer(Action: () -> ()): ()
+function Check.Defer(self: Test, Action: () -> ()): ()
     if self.Closed then
         Env.Call(Action)
         return
@@ -63,15 +50,15 @@ function Check:Defer(Action: () -> ()): ()
     self.Undo[#self.Undo + 1] = Action
 end
 
-function Check:Has(Path: string): any
+function Check.Has(self: Test, Path: string): any
     return Env.Resolve(Path)
 end
 
-function Check:Find(Name: string): any
+function Check.Find(self: Test, Name: string): any
     return (Env.Find(Name))
 end
 
-function Check:Need(Name: string): any
+function Check.Need(self: Test, Name: string): any
     local Found: any = Env.Find(Name)
 
     if Found == nil then
@@ -81,7 +68,7 @@ function Check:Need(Name: string): any
     return Found
 end
 
-function Check:Equal(Got: any, Want: any, What: string): any
+function Check.Equal<T>(self: Test, Got: T, Want: unknown, What: string): T
     self.Asserts += 1
 
     if not Values.AreEqual(Got, Want) then
@@ -93,7 +80,7 @@ function Check:Equal(Got: any, Want: any, What: string): any
     return Got
 end
 
-function Check:Differs(Got: any, Other: any, What: string): any
+function Check.Differs<T>(self: Test, Got: T, Other: unknown, What: string): T
     self.Asserts += 1
 
     if Values.AreEqual(Got, Other) then
@@ -103,15 +90,15 @@ function Check:Differs(Got: any, Other: any, What: string): any
     return Got
 end
 
-function Check:True(Got: any, What: string): ()
+function Check.True(self: Test, Got: unknown, What: string): ()
     self:Equal(Got, true, What)
 end
 
-function Check:False(Got: any, What: string): ()
+function Check.False(self: Test, Got: unknown, What: string): ()
     self:Equal(Got, false, What)
 end
 
-function Check:Type(Got: any, Want: string, What: string): any
+function Check.Type(self: Test, Got: any, Want: string, What: string): any
     self.Asserts += 1
 
     local Kind: string = Values.TypeOf(Got)
@@ -123,38 +110,38 @@ function Check:Type(Got: any, Want: string, What: string): any
     return Got
 end
 
-function Check:OneOf(Got: any, Allowed: {any}, What: string): any
+function Check.OneOf<T>(self: Test, Got: T, Allowed: { unknown }, What: string): T
     self.Asserts += 1
 
-    for _, v: any in Allowed do
+    for _, v: unknown in Allowed do
         if Values.AreEqual(Got, v) then
             return Got
         end
     end
 
-    local Names: {string} = {}
+    local Names: { string } = {}
 
-    for _, v: any in Allowed do
+    for _, v: unknown in Allowed do
         table.insert(Names, Describe(v))
     end
 
     return self:Fail(What, `one of {table.concat(Names, ", ")}`, Describe(Got))
 end
 
-function Check:Near(Got: any, Want: number, Tolerance: number, What: string): any
+function Check.Near(self: Test, Got: unknown, Want: number, Tolerance: number, What: string): number
     self.Asserts += 1
 
-    if type(Got) ~= "number" or Got ~= Got or math.abs(Got - Want) > Tolerance then
-        self:Fail(What, `{Describe(Want)}, plus or minus {Describe(Tolerance)}`, Describe(Got))
+    if type(Got) == "number" and math.abs(Got - Want) <= Tolerance then
+        return Got
     end
 
-    return Got
+    return self:Fail(What, `{Describe(Want)}, plus or minus {Describe(Tolerance)}`, Describe(Got))
 end
 
-function Check:Same(Got: any, Want: any, What: string): any
+function Check.Same<T>(self: Test, Got: T, Want: unknown, What: string): T
     self.Asserts += 1
 
-    local Where: string?, A: any, B: any = Values.Difference(Got, Want)
+    local Where: string?, A: unknown, B: unknown = Values.Difference(Got, Want)
 
     if Where then
         self:Fail(`{What} (at {Where})`, Describe(B), Describe(A))
@@ -163,10 +150,8 @@ function Check:Same(Got: any, Want: any, What: string): any
     return Got
 end
 
-function Check:Contains(List: any, Value: any, What: string): any
-    self:Type(List, "table", What)
-
-    local Key: any = Values.Find(List, Value)
+function Check.Contains(self: Test, List: unknown, Value: unknown, What: string): any
+    local Key: unknown = Values.Find(self:Type(List, "table", What), Value)
 
     if Key == nil then
         self:Fail(What, `a list that contains {Describe(Value)}`, `{Describe(List)} without it`)
@@ -175,33 +160,35 @@ function Check:Contains(List: any, Value: any, What: string): any
     return Key
 end
 
-function Check:Lacks(List: any, Value: any, What: string): ()
-    self:Type(List, "table", What)
-
-    if Values.Find(List, Value) ~= nil then
+function Check.Lacks(self: Test, List: unknown, Value: unknown, What: string): ()
+    if Values.Find(self:Type(List, "table", What), Value) ~= nil then
         self:Fail(What, `a list without {Describe(Value)}`, `{Describe(List)} that contains it`)
     end
 end
 
-local function StopIfDecided(self: any): ()
+local function StopIfDecided(self: Test): ()
     if self.Failure or self.SkipReason then
         error(StopText, 0)
     end
 end
 
-local function ReadRejection(self: any, What: string, Success: boolean, ...: any): any
+local function ReadRejection(self: Test, What: string, Success: boolean, ...: any): any
     StopIfDecided(self)
 
     if Success then
         local HasResult: boolean = select("#", ...) > 0
 
-        self:Fail(What, "an error", HasResult and `no error, and it returned {Describe((...))}` or "no error and no return value")
+        self:Fail(
+            What,
+            "an error",
+            HasResult and `no error, and it returned {Describe((...))}` or "no error and no return value"
+        )
     end
 
     return (...)
 end
 
-function Check:Rejects(What: string, Action: (...any) -> ...any, ...: any): any
+function Check.Rejects(self: Test, What: string, Action: (...any) -> ...any, ...: any): any
     self.Asserts += 1
 
     if not Env.IsCallable(Action) then
@@ -211,7 +198,7 @@ function Check:Rejects(What: string, Action: (...any) -> ...any, ...: any): any
     return ReadRejection(self, What, pcall(Action, ...))
 end
 
-local function ReadResults(self: any, What: string, Success: boolean, ...: any): ...any
+local function ReadResults(self: Test, What: string, Success: boolean, ...: any): ...any
     StopIfDecided(self)
 
     if not Success then
@@ -221,19 +208,19 @@ local function ReadResults(self: any, What: string, Success: boolean, ...: any):
     return ...
 end
 
-function Check:Runs(What: string, Action: (...any) -> ...any, ...: any): ...any
+function Check.Runs(self: Test, What: string, Action: (...any) -> ...any, ...: any): ...any
     self.Asserts += 1
 
     return ReadResults(self, What, pcall(Action, ...))
 end
 
-function Check:Try(Action: (...any) -> ...any, ...: any): (boolean, ...any)
+function Check.Try(self: Test, Action: (...any) -> ...any, ...: any): (boolean, ...any)
     self.Asserts += 1
 
     return pcall(Action, ...)
 end
 
-function Check:GivesNone(What: string, Action: (...any) -> ...any, ...: any): ()
+function Check.GivesNone(self: Test, What: string, Action: (...any) -> ...any, ...: any): ()
     local Success: boolean, Result: any = pcall(Action, ...)
 
     if not Success then
@@ -244,7 +231,7 @@ function Check:GivesNone(What: string, Action: (...any) -> ...any, ...: any): ()
     self:Equal(Result, nil, `the result of {What} (an error is also correct)`)
 end
 
-function Check:Connect(Signal: any, Listener: (...any) -> ...any): any
+function Check.Connect(self: Test, Signal: any, Listener: (...any) -> ...any): any
     local Connection: any = Signal:Connect(Listener)
 
     self:Defer(function()
@@ -256,11 +243,11 @@ function Check:Connect(Signal: any, Listener: (...any) -> ...any): any
     return Connection
 end
 
-function Check:Random(Length: number?): string
+function Check.Random(self: Test, Length: number?): string
     return Values.RandomText(Length or 12)
 end
 
-function Check:Path(Extension: string?): string
+function Check.Path(self: Test, Extension: string?): string
     local Path: string = TestFiles.NewName(Extension)
 
     self:Defer(function()
@@ -270,12 +257,16 @@ function Check:Path(Extension: string?): string
     return Path
 end
 
-function Check:Make(ClassName: string, Properties: {[string]: any}?): any
+function Check.Make(self: Test, ClassName: string, Properties: { [string]: any }?): any
     local Object: any, Parent: any = Instance.new(ClassName), nil
     local Kind: string = Values.TypeOf(Object)
 
     if Kind ~= "Instance" then
-        self:Fail(`the object that Instance.new("{ClassName}") made`, "an Instance of Roblox", `a {Kind} that imitates one`)
+        self:Fail(
+            `the object that Instance.new("{ClassName}") made`,
+            "an Instance of Roblox",
+            `a {Kind} that imitates one`
+        )
     end
 
     self:Defer(function()
@@ -297,17 +288,17 @@ function Check:Make(ClassName: string, Properties: {[string]: any}?): any
     return Object
 end
 
-function Check:Until(Condition: () -> any, Seconds: number?): boolean
+function Check.Until(self: Test, Condition: () -> unknown, Seconds: number?): boolean
     return Env.Wait(Seconds or 3, Condition)
 end
 
-function Check:Release(): {string}
+function Check.Release(self: Test): { string }
     self.Closed = true
 
-    local Problems: {string} = {}
+    local Problems: { string } = {}
 
     for Position: number = #self.Undo, 1, -1 do
-        local Success: boolean, Result: any = Env.Within(CleanupLimit, self.Undo[Position])
+        local Success: boolean, Result: unknown = Env.Within(CleanupLimit, self.Undo[Position])
 
         if not Success then
             Problems[#Problems + 1] = type(Result) == "string" and Result or Describe(Result)
@@ -317,6 +308,55 @@ function Check:Release(): {string}
     end
 
     return Problems
+end
+
+function Check.New(Definition: Types.Definition, Case: Types.Case, Target: any, Name: string?): Types.Test
+    return {
+        Target = Target,
+        TargetName = Name or Definition.Name,
+        Definition = Definition,
+        Case = Case,
+        Notes = {},
+        Undo = {},
+        Asserts = 0,
+        Closed = false,
+
+        Describe = Values.Describe,
+        IsTemporary = TestFiles.IsTemporary,
+        CanRemove = TestFiles.CanRemove,
+        Clear = TestFiles.Clear,
+
+        Equal = Check.Equal,
+        Differs = Check.Differs,
+        True = Check.True,
+        False = Check.False,
+        Type = Check.Type,
+        OneOf = Check.OneOf,
+        Near = Check.Near,
+        Same = Check.Same,
+        Contains = Check.Contains,
+        Lacks = Check.Lacks,
+        Rejects = Check.Rejects,
+        Runs = Check.Runs,
+        GivesNone = Check.GivesNone,
+        Try = Check.Try,
+        Fail = Check.Fail,
+
+        Need = Check.Need,
+        Find = Check.Find,
+        Has = Check.Has,
+        Skip = Check.Skip,
+        Unproven = Check.Unproven,
+        Note = Check.Note,
+
+        Defer = Check.Defer,
+        Connect = Check.Connect,
+        Make = Check.Make,
+        Path = Check.Path,
+        Random = Check.Random,
+        Until = Check.Until,
+        Release = Check.Release,
+    }
 end
 
 return Check

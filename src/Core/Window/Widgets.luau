@@ -1,31 +1,42 @@
-local Theme: {[string]: any} = Import("Core/Window/Theme")
+local Theme = require("@finalUNC/Core/Window/Theme")
+local Types = require("@finalUNC/Types")
+local WindowTypes = require("@finalUNC/Core/Window/Types")
 
-local Widgets: {[string]: any} = {}
+type Properties = WindowTypes.Properties
+type View = WindowTypes.View
+type Weight = WindowTypes.Weight
 
-local Colors: {[string]: Color3} = Theme.Colors
-local TextLimit: number = 4000
-
-local WidthGroups: {{any}} = {
-    {3.4, "!',.:;I`ijl"},
-    {4, " |"},
-    {4.5, "()-"},
-    {5, "[]ft"},
-    {5.4, "\"*/1\\_r"},
-    {6, "^{}"},
-    {6.4, "Jsxz"},
-    {7, "+7<=>?Tkvy"},
-    {7.5, "$EFLSZac"},
-    {8.5, "0ABKR"},
-    {9.3, "UV#&CDGHN"},
-    {10, "OQw"},
-    {12, "%@MWm"}
+type WidthGroup = {
+    Width: number,
+    Letters: string,
 }
 
-local Widths: {[string]: number} = {}
+local Widgets = {}
 
-for _, v: {any} in WidthGroups do
-    for Letter: string in string.gmatch(v[2], ".") do
-        Widths[Letter] = v[1]
+local Colors = Theme.Colors
+local TextLimit: number = 4000
+
+local WidthGroups: { WidthGroup } = {
+    { Width = 3.4, Letters = "!',.:;I`ijl" },
+    { Width = 4, Letters = " |" },
+    { Width = 4.5, Letters = "()-" },
+    { Width = 5, Letters = "[]ft" },
+    { Width = 5.4, Letters = '"*/1\\_r' },
+    { Width = 6, Letters = "^{}" },
+    { Width = 6.4, Letters = "Jsxz" },
+    { Width = 7, Letters = "+7<=>?Tkvy" },
+    { Width = 7.5, Letters = "$EFLSZac" },
+    { Width = 8.5, Letters = "0ABKR" },
+    { Width = 9.3, Letters = "UV#&CDGHN" },
+    { Width = 10, Letters = "OQw" },
+    { Width = 12, Letters = "%@MWm" },
+}
+
+local Widths: { [string]: number } = {}
+
+for _, v: WidthGroup in WidthGroups do
+    for Letter: string in string.gmatch(v.Letters, ".") do
+        Widths[Letter] = v.Width
     end
 end
 
@@ -39,7 +50,7 @@ function Widgets.Measure(Text: string): number
     return math.ceil(Total)
 end
 
-function Widgets.Plain(Value: any): string
+function Widgets.Plain(Value: unknown): string
     local Text: string = string.gsub(tostring(Value), "\t", "    ")
 
     if #Text > TextLimit then
@@ -48,12 +59,14 @@ function Widgets.Plain(Value: any): string
 
     local Unsafe: string = utf8.len(Text) and "[^\n\32-\126\128-\255]" or "[^\n\32-\126]"
 
-    return (string.gsub(Text, Unsafe, function(Byte: string): string
-        return string.format("\\x%02X", string.byte(Byte))
-    end))
+    return (
+        string.gsub(Text, Unsafe, function(Byte: string): string
+            return string.format("\\x%02X", string.byte(Byte))
+        end)
+    )
 end
 
-function Widgets.Line(Value: any): string
+function Widgets.Line(Value: unknown): string
     return (string.gsub(Widgets.Plain(Value), "%s+", " "))
 end
 
@@ -61,9 +74,7 @@ local function Assign(Object: any, Key: string, Value: any): ()
     Object[Key] = Value
 end
 
-function Widgets.Make(ClassName: string, Parent: any, Properties: {[string]: any}): any
-    local Object: any = Instance.new(ClassName)
-
+function Widgets.Make<T>(Object: T & Instance, Parent: Instance?, Properties: Properties): T
     for Key: string, Value: any in Properties do
         pcall(Assign, Object, Key, Value)
     end
@@ -73,52 +84,14 @@ function Widgets.Make(ClassName: string, Parent: any, Properties: {[string]: any
     return Object
 end
 
-function Widgets.Box(Parent: any, Properties: {[string]: any}, ClassName: string?): any
+function Widgets.Fill<T>(Object: T & Instance, Parent: Instance?, Properties: Properties): T
     Properties.BorderSizePixel = 0
     Properties.BackgroundTransparency = Properties.BackgroundTransparency or Properties.BackgroundColor3 and 0 or 1
 
-    return Widgets.Make(ClassName or "Frame", Parent, Properties)
+    return Widgets.Make(Object, Parent, Properties)
 end
 
-function Widgets.Round(Object: any, Radius: number): any
-    return Widgets.Make("UICorner", Object, {
-        CornerRadius = UDim.new(0, Radius)
-    })
-end
-
-function Widgets.Outline(Object: any, Color: Color3, Thickness: number): any
-    return Widgets.Make("UIStroke", Object, {
-        Color = Color,
-        Thickness = Thickness,
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    })
-end
-
-function Widgets.Pad(Object: any, Left: number, Right: number, Top: number, Bottom: number): any
-    return Widgets.Make("UIPadding", Object, {
-        PaddingLeft = UDim.new(0, Left),
-        PaddingRight = UDim.new(0, Right),
-        PaddingTop = UDim.new(0, Top),
-        PaddingBottom = UDim.new(0, Bottom)
-    })
-end
-
-function Widgets.Stack(Object: any, Direction: string, Gap: number, Side: string?): any
-    return Widgets.Make("UIListLayout", Object, {
-        FillDirection = Enum.FillDirection[Direction],
-        HorizontalAlignment = Enum.HorizontalAlignment[Side or "Left"],
-        VerticalAlignment = Enum.VerticalAlignment[Direction == "Horizontal" and "Center" or "Top"],
-        SortOrder = Enum.SortOrder.LayoutOrder,
-        Padding = UDim.new(0, Gap)
-    })
-end
-
-function Widgets.Place(Object: any, X: number, Y: number, Width: number, Height: number): ()
-    Object.Position = UDim2.fromOffset(X, Y)
-    Object.Size = UDim2.fromOffset(math.max(Width, 0), math.max(Height, 0))
-end
-
-function Widgets.Text(Parent: any, Weight: string, Size: number, Properties: {[string]: any}, ClassName: string?): any
+function Widgets.Write<T>(Object: T & Instance, Parent: Instance?, Weight: Weight, Size: number, Properties: Properties): T
     Properties.FontFace = Theme.Fonts[Weight]
     Properties.TextSize = Size
     Properties.TextColor3 = Properties.TextColor3 or Colors.Text
@@ -127,73 +100,146 @@ function Widgets.Text(Parent: any, Weight: string, Size: number, Properties: {[s
     Properties.RichText = false
     Properties.AutoLocalize = false
 
-    return Widgets.Box(Parent, Properties, ClassName or "TextLabel")
+    return Widgets.Fill(Object, Parent, Properties)
 end
 
-function Widgets.Paragraph(Parent: any, Weight: string, Size: number, Order: number, Color: Color3): any
+function Widgets.Box(Parent: Instance?, Properties: Properties): Frame
+    return Widgets.Fill(Instance.new("Frame"), Parent, Properties)
+end
+
+function Widgets.Text(Parent: Instance, Weight: Weight, Size: number, Properties: Properties): TextLabel
+    return Widgets.Write(Instance.new("TextLabel"), Parent, Weight, Size, Properties)
+end
+
+function Widgets.SetFont(Object: TextLabel | TextButton, Weight: Weight): ()
+    local Font: Font? = Theme.Fonts[Weight]
+
+    if Font then
+        Object.FontFace = Font
+    end
+end
+
+function Widgets.Round(Object: Instance, Radius: number): ()
+    Widgets.Make(Instance.new("UICorner"), Object, {
+        CornerRadius = UDim.new(0, Radius),
+    })
+end
+
+function Widgets.Outline(Object: Instance, Color: Color3, Thickness: number): UIStroke
+    return Widgets.Make(Instance.new("UIStroke"), Object, {
+        Color = Color,
+        Thickness = Thickness,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    })
+end
+
+function Widgets.Pad(Object: Instance, Left: number, Right: number, Top: number, Bottom: number): UIPadding
+    return Widgets.Make(Instance.new("UIPadding"), Object, {
+        PaddingLeft = UDim.new(0, Left),
+        PaddingRight = UDim.new(0, Right),
+        PaddingTop = UDim.new(0, Top),
+        PaddingBottom = UDim.new(0, Bottom),
+    })
+end
+
+function Widgets.StackDown(Object: Instance, Gap: number): ()
+    Widgets.Make(Instance.new("UIListLayout"), Object, {
+        FillDirection = Enum.FillDirection.Vertical,
+        HorizontalAlignment = Enum.HorizontalAlignment.Left,
+        VerticalAlignment = Enum.VerticalAlignment.Top,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, Gap),
+    })
+end
+
+function Widgets.StackAcross(Object: Instance, Gap: number, Side: Enum.HorizontalAlignment?): UIListLayout
+    return Widgets.Make(Instance.new("UIListLayout"), Object, {
+        FillDirection = Enum.FillDirection.Horizontal,
+        HorizontalAlignment = Side or Enum.HorizontalAlignment.Left,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, Gap),
+    })
+end
+
+function Widgets.Place(Object: GuiObject, X: number, Y: number, Width: number, Height: number): ()
+    Object.Position = UDim2.fromOffset(X, Y)
+    Object.Size = UDim2.fromOffset(math.max(Width, 0), math.max(Height, 0))
+end
+
+function Widgets.Paragraph(Parent: Instance, Weight: Weight, Size: number, Order: number, Color: Color3): TextLabel
     return Widgets.Text(Parent, Weight, Size, {
         LayoutOrder = Order,
         TextColor3 = Color,
         TextWrapped = true,
         TextYAlignment = Enum.TextYAlignment.Top,
         AutomaticSize = Enum.AutomaticSize.Y,
-        Size = UDim2.fromScale(1, 0)
+        Size = UDim2.fromScale(1, 0),
     })
 end
 
-function Widgets.Scroll(Parent: any): any
-    return Widgets.Box(Parent, {
+function Widgets.Scroll(Parent: Instance): ScrollingFrame
+    return Widgets.Fill(Instance.new("ScrollingFrame"), Parent, {
         ScrollBarThickness = 6,
         ScrollBarImageColor3 = Colors.Scroll,
         ScrollingDirection = Enum.ScrollingDirection.Y,
         CanvasSize = UDim2.new(),
-        Selectable = false
-    }, "ScrollingFrame")
+        Selectable = false,
+    })
 end
 
-function Widgets.Page(Parent: any): any
-    local Scroll: any = Widgets.Scroll(Parent)
+function Widgets.Page(Parent: Instance): ScrollingFrame
+    local Scroll: ScrollingFrame = Widgets.Scroll(Parent)
 
     Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    Widgets.Stack(Scroll, "Vertical", 8)
+    Widgets.StackDown(Scroll, 8)
     Widgets.Pad(Scroll, 20, 20, 14, 20)
 
     return Scroll
 end
 
-function Widgets.Button(View: any, Parent: any, Properties: {[string]: any}, Action: () -> ()): any
+function Widgets.Button(View: View, Parent: Instance, Properties: Properties, Action: () -> ()): TextButton
     Properties.AutoButtonColor = false
     Properties.SelectionImageObject = View.Halo
 
-    local Object: any = Widgets.Text(Parent, "Medium", Theme.Small, Properties, "TextButton")
+    local Object: TextButton = Widgets.Write(Instance.new("TextButton"), Parent, "Medium", Theme.Small, Properties)
 
-    View:Listen(Object.Activated, Action)
+    View:Listen(Object.Activated, function(): ()
+        Action()
+    end)
 
     return Object
 end
 
-function Widgets.Hover(View: any, Object: any, Rest: Color3, Over: Color3): ()
+function Widgets.Hover(View: View, Object: GuiObject, Rest: Color3, Over: Color3): ()
     View:Listen(Object.MouseEnter, function(): ()
         View:Animate(Object, 0.1, {
-            BackgroundColor3 = Over
+            BackgroundColor3 = Over,
         })
     end)
     View:Listen(Object.MouseLeave, function(): ()
         View:Animate(Object, 0.1, {
-            BackgroundColor3 = Rest
+            BackgroundColor3 = Rest,
         })
     end)
 end
 
-function Widgets.Action(View: any, Parent: any, Order: number, Text: string, IsPrimary: boolean, Action: () -> ()): any
+function Widgets.Action(
+    View: View,
+    Parent: Instance,
+    Order: number,
+    Text: string,
+    IsPrimary: boolean,
+    Action: () -> ()
+): TextButton
     local Rest: Color3 = IsPrimary and Colors.Accent or Colors.Raise
-    local Object: any = Widgets.Button(View, Parent, {
+    local Object: TextButton = Widgets.Button(View, Parent, {
         Text = Text,
         LayoutOrder = Order,
         BackgroundColor3 = Rest,
         TextXAlignment = Enum.TextXAlignment.Center,
         AutomaticSize = Enum.AutomaticSize.X,
-        Size = UDim2.fromOffset(0, 30)
+        Size = UDim2.fromOffset(0, 30),
     }, Action)
 
     Widgets.Round(Object, 6)
@@ -203,22 +249,23 @@ function Widgets.Action(View: any, Parent: any, Order: number, Text: string, IsP
     return Object
 end
 
-function Widgets.NewIcon(Parent: any): any
-    local Icon: any = {}
-
-    Icon.Object = Widgets.Text(Parent, "Strong", 13, {
+function Widgets.NewIcon(Parent: Instance): WindowTypes.Icon
+    local Object: TextLabel = Widgets.Text(Parent, "Strong", 13, {
         BackgroundColor3 = Colors.Green,
         TextColor3 = Colors.Base,
-        TextXAlignment = Enum.TextXAlignment.Center
+        TextXAlignment = Enum.TextXAlignment.Center,
     })
-    Widgets.Round(Icon.Object, 7)
-    Icon.Ring = Widgets.Outline(Icon.Object, Colors.Green, 2)
 
-    return Icon
+    Widgets.Round(Object, 7)
+
+    return {
+        Object = Object,
+        Ring = Widgets.Outline(Object, Colors.Green, 2),
+    }
 end
 
-function Widgets.DrawIcon(Icon: any, State: string, X: number, Y: number): ()
-    local Look: any = Theme.Looks[State] or Theme.Looks.Waiting
+function Widgets.DrawIcon(Icon: WindowTypes.Icon, State: WindowTypes.LookName, X: number, Y: number): ()
+    local Look: WindowTypes.Look = Theme.Looks[State] or Theme.Looks.Waiting
     local IsSolid: boolean = Look.Fill == "Full"
     local Inset: number, Size: number = IsSolid and 0 or 2, IsSolid and 14 or 10
 
@@ -232,56 +279,73 @@ function Widgets.DrawIcon(Icon: any, State: string, X: number, Y: number): ()
     if Icon.Half then
         Icon.Half.Enabled = Look.Fill == "Half"
     elseif Look.Fill == "Half" then
-        Icon.Half = Widgets.Make("UIGradient", Icon.Object, {
+        Icon.Half = Widgets.Make(Instance.new("UIGradient"), Icon.Object, {
             Transparency = NumberSequence.new({
                 NumberSequenceKeypoint.new(0, 0),
                 NumberSequenceKeypoint.new(0.5, 0),
                 NumberSequenceKeypoint.new(0.501, 1),
-                NumberSequenceKeypoint.new(1, 1)
-            })
+                NumberSequenceKeypoint.new(1, 1),
+            }),
         })
     end
 end
 
-function Widgets.NewSign(Parent: any): any
-    local Sign: any = {}
+function Widgets.NewSign(Parent: Instance): { Frame }
+    local Sign: { Frame } = {}
 
     for Stroke: number = 1, 2 do
         Sign[Stroke] = Widgets.Box(Parent, {
-            BackgroundColor3 = Colors.Muted
+            BackgroundColor3 = Colors.Muted,
         })
     end
 
     return Sign
 end
 
-function Widgets.DrawSign(Sign: any, IsOpen: boolean, X: number, Y: number): ()
+function Widgets.DrawSign(Sign: { Frame }, IsOpen: boolean, X: number, Y: number): ()
     Widgets.Place(Sign[1], X, Y + 4, 10, 2)
     Widgets.Place(Sign[2], X + 4, Y, 2, 10)
     Sign[2].Visible = not IsOpen
 end
 
-function Widgets.NewBar(Parent: any, Properties: {[string]: any}): any
+function Widgets.NewBar(Parent: Instance, Properties: Properties): WindowTypes.Bar
     Properties.BackgroundColor3 = Colors.Border
 
-    local Bar: any = {
-        Object = Widgets.Box(Parent, Properties),
-        Pieces = {}
+    local Object: Frame = Widgets.Box(Parent, Properties)
+
+    Widgets.Round(Object, 5)
+
+    return {
+        Object = Object,
+        Pieces = {},
     }
-
-    Widgets.Round(Bar.Object, 5)
-
-    return Bar
 end
 
-function Widgets.FillBar(Bar: any, Width: number, Height: number, Total: number, Parts: {{any}}): ()
+local function PieceOf(Bar: WindowTypes.Bar, Index: number, Color: Color3): Frame
+    if not Bar.Pieces[Index] then
+        Bar.Pieces[Index] = Widgets.Box(Bar.Object, {
+            BackgroundColor3 = Color,
+        })
+        Widgets.Round(Bar.Pieces[Index], 5)
+    end
+
+    return Bar.Pieces[Index]
+end
+
+function Widgets.FillBar(
+    Bar: WindowTypes.Bar,
+    Width: number,
+    Height: number,
+    Total: number,
+    Shares: { WindowTypes.Share }
+): ()
     local Gap: number, Least: number = 2, math.min(Height, 8)
     local Used: number, Sum: number, Left: number = 0, 0, 0
 
-    for _, v: {any} in Parts do
-        if v[2] > 0 then
+    for _, v: WindowTypes.Share in Shares do
+        if v.Count > 0 then
             Used += 1
-            Sum += v[2]
+            Sum += v.Count
         end
     end
 
@@ -291,28 +355,21 @@ function Widgets.FillBar(Bar: any, Width: number, Height: number, Total: number,
 
     Bar.Object.BackgroundTransparency = IsFull and 1 or 0
 
-    for _, v: {any} in Parts do
-        if v[2] <= 0 then
+    for _, v: WindowTypes.Share in Shares do
+        if v.Count <= 0 then
             continue
         end
 
         Index += 1
 
-        if not Bar.Pieces[Index] then
-            Bar.Pieces[Index] = Widgets.Box(Bar.Object, {
-                BackgroundColor3 = v[1]
-            })
-            Widgets.Round(Bar.Pieces[Index], 5)
-        end
-
-        local Piece: any = Bar.Pieces[Index]
-        local Length: number = math.floor(Least + Free * v[2] / math.max(Total, 1))
+        local Piece: Frame = PieceOf(Bar, Index, v.Color)
+        local Length: number = math.floor(Least + Free * v.Count / math.max(Total, 1))
 
         if IsFull and Index == Used then
             Length = Width - Left
         end
 
-        Piece.BackgroundColor3 = v[1]
+        Piece.BackgroundColor3 = v.Color
         Piece.Visible = true
         Widgets.Place(Piece, Left, 0, Length, Height)
         Left += Length + Gap
@@ -323,20 +380,23 @@ function Widgets.FillBar(Bar: any, Width: number, Height: number, Total: number,
     end
 end
 
-function Widgets.StatusParts(Counts: {[string]: number}, IsLit: ((string) -> boolean)?): {{any}}
-    local Parts: {{any}} = {}
+function Widgets.SharesOf(Counts: Types.Counts, IsLit: ((Types.Status) -> boolean)?): { WindowTypes.Share }
+    local Shares: { WindowTypes.Share } = {}
 
-    for _, v: string in Theme.Statuses do
+    for _, v: Types.Status in Theme.Statuses do
         local Color: Color3 = Theme.Looks[v].Color
 
         if IsLit and not IsLit(v) then
             Color = Color:Lerp(Colors.Base, 0.7)
         end
 
-        table.insert(Parts, {Color, Counts[v] or 0})
+        table.insert(Shares, {
+            Color = Color,
+            Count = Counts[v] or 0,
+        })
     end
 
-    return Parts
+    return Shares
 end
 
 return Widgets

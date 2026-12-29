@@ -1,23 +1,18 @@
-local Env: {[string]: any} = {}
+local Types = require("@finalUNC/Types")
 
-local Globals: {[string]: any} = getfenv()
+local Env = {}
+
+local Globals: { [string]: any } = getfenv()
 local CallLimit: number = 5
 local LongestFrame: number = 0.25
-local Aliases: {[string]: {string}} = {}
-local Stuck: {[any]: boolean} = setmetatable({}, {
-    __mode = "k"
+local Aliases: { [string]: { string } } = {}
+local Functions: { string } = {}
+local Stuck: { [unknown]: boolean } = setmetatable({}, {
+    __mode = "k",
 })
 
 local function Echo(Value: any): any
     return Value
-end
-
-function Env.NewObject(Methods: {[string]: any}, Fields: {[string]: any}): any
-    for Name: string, Method: any in Methods do
-        Fields[Name] = Method
-    end
-
-    return Fields
 end
 
 local function ReadStack(): string
@@ -26,11 +21,13 @@ end
 
 function Env.Try(Action: () -> ()): (boolean, any, string)
     local HasEnded: boolean, Stack: string = false, ""
-    local _, Problem: any = (xpcall or pcall)(function(): ()
+    local _, Problem: any = (xpcall or pcall)(function(): any
         Action()
         HasEnded = true
+
+        return nil
     end, function(Problem: any): any
-        local HasStack: boolean, Text: any = pcall(ReadStack)
+        local HasStack: boolean, Text: unknown = pcall(ReadStack)
 
         Stack = HasStack and type(Text) == "string" and Text or ""
 
@@ -40,10 +37,12 @@ function Env.Try(Action: () -> ()): (boolean, any, string)
     return HasEnded, Problem, Stack
 end
 
-local function CanCatch(): boolean
-    local Success: boolean, Value: any = pcall(Echo, 5)
+local function DoNothing(): () end
 
-    return Success == true and Value == 5 and Env.Try(Echo) == true
+local function CanCatch(): boolean
+    local Success: boolean, Value: unknown = pcall(Echo, 5)
+
+    return Success == true and Value == 5 and Env.Try(DoNothing) == true
 end
 
 function Env.IsHealthy(): boolean
@@ -53,12 +52,12 @@ function Env.IsHealthy(): boolean
 end
 
 function Env.Rest(): ()
-    if not Env.IsHealthy() or not pcall(task.wait) then
+    if not Env.IsHealthy() or not pcall(task.wait, 0) then
         game:GetService("RunService").Heartbeat:Wait()
     end
 end
 
-function Env.Wait(Seconds: number, IsDone: () -> any): boolean
+function Env.Wait(Seconds: number, IsDone: () -> unknown): boolean
     local Left: number, Last: number = Seconds, os.clock()
 
     repeat
@@ -183,14 +182,22 @@ function Env.Resolve(Path: string): any
     return Found
 end
 
-function Env.LearnAliases(Definitions: {any}): ()
-    for _, v: any in Definitions do
-        Aliases[v.Name] = v.Aliases
+function Env.Learn(Definitions: { Types.Definition }): ()
+    for _, v: Types.Definition in Definitions do
+        Aliases[v.Name] = v.Aliases or {}
+
+        if not v.Virtual and not v.IsValue then
+            Functions[#Functions + 1] = v.Name
+        end
     end
 end
 
-function Env.NamesOf(Name: string): {string}
-    local Names: {string} = {Name}
+function Env.FunctionNames(): { string }
+    return Functions
+end
+
+function Env.NamesOf(Name: string): { string }
+    local Names: { string } = { Name }
 
     for _, v: string in (Aliases[Name] or {}) do
         Names[#Names + 1] = v
@@ -199,7 +206,7 @@ function Env.NamesOf(Name: string): {string}
     return Names
 end
 
-function Env.FindFirst(Names: {string}): (any, string?)
+function Env.FindFirst(Names: { string }): (any, string?)
     for _, v: string in Names do
         local Found: any = Env.Resolve(v)
 
@@ -233,18 +240,18 @@ function Env.IsCallable(Value: any): boolean
     return type(Meta) ~= "table" or rawget(Meta, "__call") ~= nil
 end
 
-local function Label(Value: any): string
-    local Success: boolean, Text: any = pcall(tostring, Value)
+local function Label(Value: unknown): string
+    local Success: boolean, Text: unknown = pcall(tostring, Value)
 
     if not Success or type(Text) ~= "string" then
         return ""
     end
 
-    return (string.match(string.sub(string.gsub(Text, "[%c]", " "), 1, 60), "^%s*(.-)%s*$"))
+    return string.match(string.sub(string.gsub(Text, "[%c]", " "), 1, 60), "^%s*(.-)%s*$") or ""
 end
 
 function Env.Executor(): (string, string)
-    local Identify: any = Env.Find("identifyexecutor", {"getexecutorname"})
+    local Identify: any = Env.Find("identifyexecutor")
     local Success: boolean, Name: any, Version: any = Env.Call(Identify)
 
     Name = Success and type(Name) == "string" and Label(Name) or ""

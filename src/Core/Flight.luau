@@ -1,10 +1,15 @@
-local Env: {[string]: any} = Import("Core/Env")
+local Env = require("@finalUNC/Core/Env")
 
-local Flight: {[string]: any} = {}
+type Entry = {
+    Case: string,
+    Order: number,
+}
+
+local Flight = {}
 
 local Folder: string = "finalUNC"
 local Path: string = "finalUNC/finalUNC-flight.txt"
-local Active: {[string]: any} = {}
+local Active: { [string]: Entry } = {}
 local Started: number = 0
 local Write: any, Read: any = nil, nil
 
@@ -13,7 +18,7 @@ local function Save(): ()
         return
     end
 
-    local Lines: {string} = {}
+    local Lines: { string } = {}
 
     for Name: string in Active do
         table.insert(Lines, Name)
@@ -32,9 +37,9 @@ local function Save(): ()
     end
 end
 
-local function ReadNames(): {string}
-    local Names: {string} = {}
-    local Success: boolean, Text: any = Env.Call(Read, Path)
+local function ReadNames(): { string }
+    local Names: { string } = {}
+    local Success: boolean, Text: unknown = Env.Call(Read, Path)
 
     if not Success or type(Text) ~= "string" then
         return Names
@@ -54,20 +59,20 @@ local function ReadNames(): {string}
 end
 
 function Flight.PrepareFolder(): boolean
-    local Success: boolean, Found: any = Env.Call(Env.Resolve("isfolder"), Folder)
+    local Success: boolean, Found: unknown = Env.Call(Env.Resolve("isfolder"), Folder)
 
     return Success and Found == true or (Env.Call(Env.Resolve("makefolder"), Folder))
 end
 
-function Flight.Start(): {string}
+function Flight.Start(): { string }
     Write, Read = Env.Resolve("writefile"), Env.Resolve("readfile")
 
     if not Flight.PrepareFolder() then
         Write = nil
     end
 
-    local Success: boolean, Found: any = Env.Call(Env.Resolve("isfile"), Path)
-    local Names: {string} = Success and Found == true and ReadNames() or {}
+    local Success: boolean, Found: unknown = Env.Call(Env.Resolve("isfile"), Path)
+    local Names: { string } = Success and Found == true and ReadNames() or {}
 
     Save()
 
@@ -75,13 +80,15 @@ function Flight.Start(): {string}
 end
 
 function Flight.Mark(Name: string, Case: string): ()
-    if not Active[Name] then
+    local Last: Entry? = Active[Name]
+
+    if not Last then
         Started += 1
     end
 
     Active[Name] = {
         Case = string.gsub(Case, "%c", " "),
-        Order = Active[Name] and Active[Name].Order or Started
+        Order = Last and Last.Order or Started,
     }
     Save()
 end

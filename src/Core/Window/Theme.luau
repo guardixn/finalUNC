@@ -1,19 +1,7 @@
-type Look = {
-    Color: Color3,
-    Back: Color3,
-    Fill: string,
-    Letter: string
-}
+local Types = require("@finalUNC/Types")
+local WindowTypes = require("@finalUNC/Core/Window/Types")
 
-local Theme: {[string]: any} = {
-    Title = "finalUNC",
-    Small = 17,
-    Body = 19,
-    Large = 26,
-    Huge = 40
-}
-
-local Colors: {[string]: Color3} = {
+local Colors = {
     Base = Color3.fromRGB(23, 24, 26),
     Panel = Color3.fromRGB(29, 30, 33),
     Card = Color3.fromRGB(35, 37, 40),
@@ -34,19 +22,19 @@ local Colors: {[string]: Color3} = {
     RedBack = Color3.fromRGB(58, 33, 35),
     Violet = Color3.fromRGB(167, 139, 250),
     VioletBack = Color3.fromRGB(43, 38, 64),
-    Gray = Color3.fromRGB(139, 144, 152)
+    Gray = Color3.fromRGB(139, 144, 152),
 }
 
-local function NewLook(Color: Color3, Back: Color3, Fill: string, Letter: string): Look
+local function NewLook(Color: Color3, Back: Color3, Fill: "Full" | "Half" | "Ring", Letter: string): WindowTypes.Look
     return {
         Color = Color,
         Back = Back,
         Fill = Fill,
-        Letter = Letter
+        Letter = Letter,
     }
 end
 
-local Looks: {[string]: Look} = {
+local Looks: { [WindowTypes.LookName]: WindowTypes.Look } = {
     Working = NewLook(Colors.Green, Colors.GreenBack, "Full", ""),
     Partial = NewLook(Colors.Amber, Colors.AmberBack, "Half", ""),
     Broken = NewLook(Colors.Red, Colors.RedBack, "Full", "X"),
@@ -54,55 +42,66 @@ local Looks: {[string]: Look} = {
     Skipped = NewLook(Colors.Gray, Colors.Raise, "Full", "-"),
     Running = NewLook(Colors.AccentText, Colors.AccentBack, "Half", ""),
     Waiting = NewLook(Colors.Scroll, Colors.Raise, "Ring", ""),
-    Notice = NewLook(Colors.Amber, Colors.AmberBack, "Full", "!")
+    Notice = NewLook(Colors.Amber, Colors.AmberBack, "Full", "!"),
 }
 
 Looks.Passed, Looks.Failed, Looks.NotRun = Looks.Working, Looks.Broken, Looks.Missing
 
-local function NewFont(Family: string, Weight: string): Font?
-    local Success: boolean, Result: any = pcall(function(): Font
-        return Font.new(`rbxasset://fonts/families/{Family}.json`, Enum.FontWeight[Weight])
+local function NewFont(Family: string, Weight: Enum.FontWeight): Font?
+    local Success: boolean, Result: Font = pcall(function(): Font
+        return Font.new(`rbxasset://fonts/families/{Family}.json`, Weight)
     end)
 
     return Success and Result or nil
 end
 
-Theme.Colors, Theme.Looks = Colors, Looks
-
-Theme.Fonts = {
-    Body = NewFont("BuilderSans", "Regular"),
-    Medium = NewFont("BuilderSans", "Medium"),
-    Strong = NewFont("BuilderSans", "Bold"),
-    Code = NewFont("BuilderMono", "Regular")
+local Fonts: { [WindowTypes.Weight]: Font? } = {
+    Body = NewFont("BuilderSans", Enum.FontWeight.Regular),
+    Medium = NewFont("BuilderSans", Enum.FontWeight.Medium),
+    Strong = NewFont("BuilderSans", Enum.FontWeight.Bold),
+    Code = NewFont("BuilderMono", Enum.FontWeight.Regular),
 }
 
-Theme.Statuses = {"Working", "Partial", "Broken", "Missing", "Skipped"}
+local Statuses: { Types.Status } = { "Working", "Partial", "Broken", "Missing", "Skipped" }
 
-Theme.Ranks = {
+local Ranks: { [Types.Status]: number } = {
     Broken = 1,
     Partial = 2,
     Missing = 3,
     Running = 4,
     Waiting = 5,
     Skipped = 6,
-    Working = 7
+    Working = 7,
 }
 
-Theme.Meanings = {
+local Meanings: { [Types.Status]: string } = {
     Working = "Every check that ran passed.",
     Partial = "The main behavior works, but an edge case failed.",
     Broken = "A core check failed, so scripts cannot rely on this function.",
     Missing = "This executor does not have this function.",
-    Skipped = "It needs something that this game lacks, or a setting that is off."
+    Skipped = "It needs something that this game lacks, or a setting that is off.",
 }
 
-Theme.Filters = {
-    Failed = {Broken = true, Partial = true},
-    Broken = {Broken = true},
-    Partial = {Partial = true},
-    Missing = {Missing = true},
-    Skipped = {Skipped = true},
-    Working = {Working = true}
+local Filters: { [WindowTypes.Filter]: { [Types.Status]: boolean } } = {
+    Failed = { Broken = true, Partial = true },
+    Broken = { Broken = true },
+    Partial = { Partial = true },
+    Missing = { Missing = true },
+    Skipped = { Skipped = true },
+    Working = { Working = true },
 }
 
-return Theme
+return {
+    Title = "finalUNC",
+    Small = 17,
+    Body = 19,
+    Large = 26,
+    Huge = 40,
+    Colors = Colors,
+    Looks = Looks,
+    Fonts = Fonts,
+    Statuses = Statuses,
+    Ranks = Ranks,
+    Meanings = Meanings,
+    Filters = Filters,
+}

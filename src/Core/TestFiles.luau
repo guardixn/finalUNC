@@ -1,17 +1,17 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Values: {[string]: any} = Import("Core/Values")
+local Env = require("@finalUNC/Core/Env")
+local Values = require("@finalUNC/Core/Values")
 
-local TestFiles: {[string]: any} = {}
+local TestFiles = {}
 
 local NameLength: number = 14
 
-local IsProbing: {[string]: boolean}, IsExact: {[string]: boolean} = {}, {}
-local Kept: {string} = {}
+local IsProbing: { [string]: boolean }, IsExact: { [string]: boolean } = {}, {}
+local Kept: { string } = {}
 
 local function IsTemporaryName(Name: string): boolean
     local Letters: string?, Ending: string? = string.match(Name, "^finalUNC%-([%l%d]+)(.*)$")
 
-    if not Letters or #Letters ~= NameLength then
+    if not Letters or not Ending or #Letters ~= NameLength then
         return false
     end
 
@@ -49,7 +49,7 @@ local function Ask(Name: string, Path: string): boolean
         return false
     end
 
-    local Success: boolean, Found: any = Env.Call(Action, Path)
+    local Success: boolean, Found: unknown = Env.Call(Action, Path)
 
     return Success and Found == true
 end
@@ -70,7 +70,8 @@ end
 
 local function RemovesOnlyItsPath(Name: string, Folder: string): boolean
     local IsForFiles: boolean = Name == "delfile"
-    local Targets: {string}, Neighbor: string = {`{Folder}/{Folder}.txt`, `{Folder}/{Folder}`}, `{Folder}/{Folder}-keep.txt`
+    local Targets: { string }, Neighbor: string =
+        { `{Folder}/{Folder}.txt`, `{Folder}/{Folder}` }, `{Folder}/{Folder}-keep.txt`
 
     Env.Call(Env.Resolve("makefolder"), Folder)
     Env.Call(Env.Resolve("writefile"), Neighbor, "finalUNC")
@@ -110,7 +111,7 @@ local function Probe(Name: string): ()
         return
     end
 
-    local Success: boolean, Result: any = pcall(RemovesOnlyItsPath, Name, Folder)
+    local Success: boolean, Result: unknown = pcall(RemovesOnlyItsPath, Name, Folder)
 
     IsExact[Name] = Success and Result == true
 
@@ -150,15 +151,15 @@ function TestFiles.Clear(Path: string): ()
     KeepIfPresent(Path)
 end
 
-local function ListTemporary(): {string}
-    local Names: {string} = {}
+local function ListTemporary(): { string }
+    local Names: { string } = {}
     local Success: boolean, Paths: any = Env.Call(Env.Resolve("listfiles"), "")
 
     if not Success or type(Paths) ~= "table" then
         return Names
     end
 
-    for _, v: any in next, Paths do
+    for _, v: unknown in next, Paths do
         local Name: string? = type(v) == "string" and string.match(v, "([^/\\]+)$") or nil
 
         if Name and TestFiles.IsTemporary(Name) and not table.find(Names, Name) then
@@ -169,12 +170,12 @@ local function ListTemporary(): {string}
     return Names
 end
 
-function TestFiles.ClearAll(): {string}
+function TestFiles.ClearAll(): { string }
     for _, v: string in ListTemporary() do
         Env.Call(TestFiles.Clear, v)
     end
 
-    local Left: {string} = ListTemporary()
+    local Left: { string } = ListTemporary()
 
     for _, v: string in Kept do
         if Exists(v) and not table.find(Left, v) then

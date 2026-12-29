@@ -1,155 +1,190 @@
-local Theme: {[string]: any} = Import("Core/Window/Theme")
-local Widgets: {[string]: any} = Import("Core/Window/Widgets")
-local Overview: {[string]: any} = Import("Core/Window/Overview")
-local Details: {[string]: any} = Import("Core/Window/Details")
-local Guide: {[string]: any} = Import("Core/Window/Guide")
+local Details = require("@finalUNC/Core/Window/Details")
+local Guide = require("@finalUNC/Core/Window/Guide")
+local Overview = require("@finalUNC/Core/Window/Overview")
+local Theme = require("@finalUNC/Core/Window/Theme")
+local Types = require("@finalUNC/Types")
+local Widgets = require("@finalUNC/Core/Window/Widgets")
+local WindowTypes = require("@finalUNC/Core/Window/Types")
 
-local Panel: {[string]: any} = {}
+type View = WindowTypes.View
 
-local Colors: {[string]: Color3} = Theme.Colors
+local Panel = {}
+
+local Colors = Theme.Colors
 local ToolsHeight: number = 46
 local ProofWidth: number = 680
+local SmallWidth: number = 480
 
-local function NewSide(Tools: any, Side: string): any
-    local Object: any = Widgets.Box(Tools, {
+local function NewSide(Tools: Frame, Side: Enum.HorizontalAlignment): Frame
+    local Object: Frame = Widgets.Box(Tools, {
         Position = UDim2.fromOffset(12, 0),
-        Size = UDim2.new(1, -24, 1, 0)
+        Size = UDim2.new(1, -24, 1, 0),
     })
 
-    Widgets.Stack(Object, "Horizontal", 6, Side)
+    Widgets.StackAcross(Object, 6, Side)
 
     return Object
 end
 
-local function BuildTools(View: any): ()
-    local Parts: any = View.Parts
-    local Tools: any = Widgets.Box(Parts.Panel, {
-        Size = UDim2.new(1, 0, 0, ToolsHeight)
+local function BuildTools(View: View, Parent: Frame): ()
+    local Object: Frame = Widgets.Box(Parent, {
+        Size = UDim2.new(1, 0, 0, ToolsHeight),
     })
-    local Left: any, Right: any = NewSide(Tools, "Left"), NewSide(Tools, "Right")
+    local Left: Frame = NewSide(Object, Enum.HorizontalAlignment.Left)
+    local Right: Frame = NewSide(Object, Enum.HorizontalAlignment.Right)
 
-    Widgets.Box(Tools, {
+    Widgets.Box(Object, {
         BackgroundColor3 = Colors.Border,
         Position = UDim2.new(0, 0, 1, -1),
-        Size = UDim2.new(1, 0, 0, 1)
+        Size = UDim2.new(1, 0, 0, 1),
     })
-    Parts.Back = Widgets.Action(View, Left, 1, "Back", false, function(): ()
-        View:ShowList()
-    end)
-    Parts.ToOverview = Widgets.Action(View, Left, 2, "Overview", false, function(): ()
-        View:ShowOverview()
-    end)
-    Parts.Heading = Widgets.Text(Left, "Strong", Theme.Body, {
+
+    local Heading: TextLabel = Widgets.Text(Left, "Strong", Theme.Body, {
         Text = "Overview",
         LayoutOrder = 3,
         AutomaticSize = Enum.AutomaticSize.X,
-        Size = UDim2.fromOffset(0, 24)
+        Size = UDim2.fromOffset(0, 24),
     })
-    Widgets.Pad(Parts.Heading, 4, 0, 0, 0)
-    Parts.Previous = Widgets.Action(View, Left, 4, "<", false, function(): ()
-        View:Jump(-1)
-    end)
-    Parts.Next = Widgets.Action(View, Left, 5, ">", false, function(): ()
-        View:Jump(1)
-    end)
-    Parts.Where = Widgets.Text(Left, "Body", Theme.Small, {
+    local Where: TextLabel = Widgets.Text(Left, "Body", Theme.Small, {
         LayoutOrder = 6,
         TextColor3 = Colors.Muted,
         AutomaticSize = Enum.AutomaticSize.X,
-        Size = UDim2.fromOffset(0, 24)
+        Size = UDim2.fromOffset(0, 24),
     })
-    Widgets.Pad(Parts.Where, 4, 0, 0, 0)
-    Parts.CopyOne = Widgets.Action(View, Right, 1, "Copy", false, function(): ()
-        View:CopySelected()
-    end)
-    Parts.RunOne = Widgets.Action(View, Right, 2, "Run again", false, function(): ()
-        View:Rerun({View.Selected})
-    end)
-    Parts.ToFailure = Widgets.Action(View, Right, 3, "Go to first failure", true, function(): ()
-        View:ShowFirstFailure()
-    end)
+
+    Widgets.Pad(Heading, 4, 0, 0, 0)
+    Widgets.Pad(Where, 4, 0, 0, 0)
+    View.Parts.Tools = {
+        Back = Widgets.Action(View, Left, 1, "Back", false, function(): ()
+            View:ShowList()
+        end),
+        ToOverview = Widgets.Action(View, Left, 2, "Overview", false, function(): ()
+            View:ShowOverview()
+        end),
+        Heading = Heading,
+        Previous = Widgets.Action(View, Left, 4, "<", false, function(): ()
+            View:Jump(-1)
+        end),
+        Next = Widgets.Action(View, Left, 5, ">", false, function(): ()
+            View:Jump(1)
+        end),
+        Where = Where,
+        CopyOne = Widgets.Action(View, Right, 1, "Copy", false, function(): ()
+            View:CopySelected()
+        end),
+        RunOne = Widgets.Action(View, Right, 2, "Run again", false, function(): ()
+            if View.Selected then
+                View:Rerun({ View.Selected })
+            end
+        end),
+        ToFailure = Widgets.Action(View, Right, 3, "Go to first failure", true, function(): ()
+            View:ShowFirstFailure()
+        end),
+    }
 end
 
-function Panel.Build(View: any): ()
-    local Object: any = Widgets.Box(View.Parts.Root, {
+function Panel.Build(View: View): ()
+    local Object: Frame = Widgets.Box(View.Root, {
         BackgroundColor3 = Colors.Panel,
-        ClipsDescendants = true
+        ClipsDescendants = true,
     })
 
     Widgets.Round(Object, 6)
     View.Parts.Panel = Object
-    View:Guard("details bar", BuildTools)
-    View:Guard("overview", Overview.Build)
-    View:Guard("details", Details.Build)
-    View:Guard("guide", Guide.Build)
+    View:Guard("details bar", BuildTools, Object)
+    View:Guard("overview", Overview.Build, Object)
+    View:Guard("details", Details.Build, Object)
+    View:Guard("guide", Guide.Build, Object)
 end
 
-function Panel.Arrange(View: any): ()
-    local Parts: any = View.Parts
-    local Left: number = View.IsCompact and 8 or View.Side
+local function PageOf(View: View, Mode: WindowTypes.Mode): ScrollingFrame?
+    local Parts: WindowTypes.Parts = View.Parts
+
+    if Mode == "Overview" then
+        return Parts.Overview and Parts.Overview.Object
+    elseif Mode == "Details" then
+        return Parts.Details and Parts.Details.Object
+    end
+
+    return Parts.Guide and Parts.Guide.Object
+end
+
+local Modes: { WindowTypes.Mode } = { "Overview", "Details", "Guide" }
+
+function Panel.Arrange(View: View): ()
+    local Object: Frame?, Left: number = View.Parts.Panel, View.IsCompact and 8 or View.Side
     local Width: number, Height: number = View.Width - Left - 8, View.Height - View.Top - 8
 
     View.PanelWidth, View.PanelHeight = Width, Height - ToolsHeight
-    Parts.Panel.Visible = View:Shows("Panel")
-    Widgets.Place(Parts.Panel, Left, View.Top, Width, Height)
 
-    for _, v: string in {"Overview", "Details", "Guide"} do
-        if Parts[v] then
-            Widgets.Place(Parts[v], 0, ToolsHeight, Width - 3, Height - ToolsHeight - 3)
+    if Object then
+        Object.Visible = View:Shows("Panel")
+        Widgets.Place(Object, Left, View.Top, Width, Height)
+    end
+
+    for _, v: WindowTypes.Mode in Modes do
+        local Page: ScrollingFrame? = PageOf(View, v)
+
+        if Page then
+            Widgets.Place(Page, 0, ToolsHeight, Width - 3, Height - ToolsHeight - 3)
         end
     end
 end
 
-local function DescribePlace(View: any): string
-    local List: {any}, Position: number? = View.Catalog:Failures(View.Selected)
-    local Count: number = #List
+local function DescribePlace(View: View): string
+    local List: { Types.Record }, Position: number? = View.Catalog:Failures(View.Selected)
+    local Count: number, Unproven: number = #List, View.Summary and View.Summary.Unproven or 0
     local Failures: string = `{Count} {Count == 1 and "failure" or "failures"}`
 
     if View.Mode == "Details" and Position then
-        return View.PanelWidth < 480 and `{Position} of {Count}` or `Failure {Position} of {Count}`
-    end
-
-    if View.Mode == "Overview" and not View:IsReady() then
+        return View.PanelWidth < SmallWidth and `{Position} of {Count}` or `Failure {Position} of {Count}`
+    elseif View.Mode ~= "Overview" then
+        return Failures
+    elseif not View:IsReady() then
         return `{View.Done} of {View.Total} functions tested`
     end
 
-    local Text: string = View.Mode == "Overview" and Count == 0 and "no function failed" or Failures
-    local Unproven: number = View:IsReady() and View.Summary.Unproven or 0
+    local Text: string = Count == 0 and "no function failed" or Failures
 
-    if View.Mode ~= "Overview" or Unproven == 0 or View.PanelWidth < ProofWidth then
+    if Unproven == 0 or View.PanelWidth < ProofWidth then
         return Text
     end
 
     return `{Text}, {Unproven} {Unproven == 1 and "needs" or "need"} the lobby for the full proof`
 end
 
-function Panel.PaintTools(View: any): ()
-    local Parts: any = View.Parts
+function Panel.PaintTools(View: View): ()
+    local Tools = View.Parts.Tools
     local IsDetails: boolean, IsOverview: boolean = View.Mode == "Details", View.Mode == "Overview"
+    local IsSmall: boolean = View.PanelWidth < SmallWidth
     local HasFailures: boolean = View.Catalog:FirstFailure() ~= nil
 
-    Parts.Back.Visible = View.IsCompact
-    Parts.ToOverview.Visible = not IsOverview and not View.IsCompact
-    Parts.Heading.Visible = IsOverview
-    Parts.Previous.Visible, Parts.Next.Visible = IsDetails, IsDetails
-    Parts.CopyOne.Visible, Parts.RunOne.Visible = IsDetails, IsDetails
-    Parts.ToFailure.Visible = IsOverview and HasFailures and View:IsReady()
-    Parts.ToFailure.Text = View.PanelWidth < 480 and "First failure" or "Go to first failure"
-    Parts.RunOne.Text = View.PanelWidth < 480 and "Run" or "Run again"
-    Parts.Where.Visible = View.Mode ~= "Guide"
-    Parts.Where.Text = DescribePlace(View)
+    if not Tools then
+        return
+    end
 
-    for _, v: string in {"Previous", "Next"} do
-        Parts[v].TextTransparency = HasFailures and 0 or 0.55
+    Tools.Back.Visible = View.IsCompact
+    Tools.ToOverview.Visible = not IsOverview and not View.IsCompact
+    Tools.Heading.Visible = IsOverview
+    Tools.CopyOne.Visible, Tools.RunOne.Visible = IsDetails, IsDetails
+    Tools.ToFailure.Visible = IsOverview and HasFailures and View:IsReady()
+    Tools.ToFailure.Text = IsSmall and "First failure" or "Go to first failure"
+    Tools.RunOne.Text = IsSmall and "Run" or "Run again"
+    Tools.Where.Visible = View.Mode ~= "Guide"
+    Tools.Where.Text = DescribePlace(View)
+
+    for _, v: TextButton in { Tools.Previous, Tools.Next } do
+        v.Visible = IsDetails
+        v.TextTransparency = HasFailures and 0 or 0.55
     end
 end
 
-function Panel.Paint(View: any): ()
-    local Parts: any = View.Parts
+function Panel.Paint(View: View): ()
+    for _, v: WindowTypes.Mode in Modes do
+        local Page: ScrollingFrame? = PageOf(View, v)
 
-    for _, v: string in {"Overview", "Details", "Guide"} do
-        if Parts[v] then
-            Parts[v].Visible = View.Mode == v
+        if Page then
+            Page.Visible = View.Mode == v
         end
     end
 

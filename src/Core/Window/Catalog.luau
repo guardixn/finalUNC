@@ -1,13 +1,17 @@
-local Categories: {any} = Import("Core/Categories")
-local Theme: {[string]: any} = Import("Core/Window/Theme")
+local Categories = require("@finalUNC/Core/Categories")
+local Theme = require("@finalUNC/Core/Window/Theme")
+local Types = require("@finalUNC/Types")
+local WindowTypes = require("@finalUNC/Core/Window/Types")
 
-local Catalog: {[string]: any} = {}
+type Self = WindowTypes.Catalog
+
+local Catalog = {}
 Catalog.__index = Catalog
 
-local function CountChecks(Record: any): (number, number)
+local function CountChecks(Record: Types.Record): (number, number)
     local Passed: number, Total: number = 0, 0
 
-    for _, v: any in Record.Cases do
+    for _, v: Types.CaseResult in Record.Cases do
         if v.State ~= "Skipped" then
             Total += 1
             Passed += v.State == "Passed" and 1 or 0
@@ -17,15 +21,15 @@ local function CountChecks(Record: any): (number, number)
     return Passed, Total
 end
 
-function Catalog.IsSettled(Record: any): boolean
+function Catalog.IsSettled(Record: Types.Record): boolean
     return Record.Status ~= "Waiting" and Record.Status ~= "Running"
 end
 
-function Catalog.IsFailure(Record: any): boolean
+function Catalog.IsFailure(Record: Types.Record): boolean
     return Record.Status == "Broken" or Record.Status == "Partial" or Record.Status == "Missing"
 end
 
-function Catalog.StateOf(Record: any, Case: any): string
+function Catalog.StateOf(Record: Types.Record, Case: Types.CaseResult): Types.State
     if Catalog.IsSettled(Record) and (Case.State == "Waiting" or Case.State == "Running") then
         return "NotRun"
     end
@@ -33,17 +37,24 @@ function Catalog.StateOf(Record: any, Case: any): string
     return Case.State
 end
 
-local function AddSection(self: any, Name: string, Names: {string}, Groups: {[string]: any}): ()
-    local Section: any = {
+local function AddSection(
+    self: Self,
+    Name: string,
+    Names: { Types.Category },
+    Groups: { [Types.Category]: WindowTypes.Group }
+): ()
+    local Section: WindowTypes.Section = {
         Name = Name,
-        Groups = {}
+        Groups = {},
     }
 
-    for _, v: string in Names do
-        if Groups[v] and not Groups[v].Section then
-            Groups[v].Section = Name
-            table.insert(Section.Groups, Groups[v])
-            table.insert(self.Groups, Groups[v])
+    for _, v: Types.Category in Names do
+        local Group: WindowTypes.Group? = Groups[v]
+
+        if Group and not Group.Section then
+            Group.Section = Name
+            table.insert(Section.Groups, Group)
+            table.insert(self.Groups, Group)
         end
     end
 
@@ -52,8 +63,8 @@ local function AddSection(self: any, Name: string, Names: {string}, Groups: {[st
     end
 end
 
-function Catalog.New(Records: {any}): any
-    local self: any = setmetatable({
+function Catalog.New(Records: { Types.Record }): Self
+    local self: Self = setmetatable({
         Records = Records,
         Sections = {},
         Groups = {},
@@ -62,17 +73,17 @@ function Catalog.New(Records: {any}): any
         Known = {},
         Shelf = {},
         Tallies = {},
-        Counts = {}
+        Counts = {},
     }, Catalog)
 
-    local Groups: {[string]: any}, Names: {string} = {}, {}
+    local Groups: { [Types.Category]: WindowTypes.Group }, Names: { Types.Category } = {}, {}
 
-    for Position: number, v: any in Records do
+    for Position: number, v: Types.Record in Records do
         if not Groups[v.Category] then
             Groups[v.Category] = {
                 Name = v.Category,
                 Sorted = {},
-                Counts = {}
+                Counts = {},
             }
             table.insert(Names, v.Category)
         end
@@ -82,24 +93,27 @@ function Catalog.New(Records: {any}): any
         self.PositionOf[v] = Position
     end
 
-    for _, v: any in Categories do
+    for _, v: Categories.Group in Categories do
         AddSection(self, v.Name, v.Categories, Groups)
     end
 
     AddSection(self, "Your checks", Names, Groups)
 
-    for _, v: any in Records do
+    for _, v: Types.Record in Records do
         self:Settle(v)
     end
 
     return self
 end
 
-function Catalog:Settle(Record: any, KeepsShelf: boolean?): boolean
-    local Old: string?, New: string = self.Known[Record], Record.Status
+function Catalog.Settle(self: Self, Record: Types.Record, KeepsShelf: boolean?): boolean
+    local Old: Types.Status?, New: Types.Status = self.Known[Record], Record.Status
     local Passed: number, Total: number = CountChecks(Record)
 
-    self.Tallies[Record] = {Passed, Total}
+    self.Tallies[Record] = {
+        Passed = Passed,
+        Total = Total,
+    }
 
     if Old == New then
         return false
@@ -111,7 +125,7 @@ function Catalog:Settle(Record: any, KeepsShelf: boolean?): boolean
         self.Shelf[Record] = New
     end
 
-    for _, Counts: {[string]: number} in {self.Counts, self.GroupOf[Record].Counts} do
+    for _, Counts: Types.Counts in { self.Counts, self.GroupOf[Record].Counts } do
         Counts[New] = (Counts[New] or 0) + 1
 
         if Old then
@@ -122,13 +136,13 @@ function Catalog:Settle(Record: any, KeepsShelf: boolean?): boolean
     return true
 end
 
-function Catalog:Sort(): ()
-    for _, v: any in self.Records do
+function Catalog.Sort(self: Self): ()
+    for _, v: Types.Record in self.Records do
         self.Shelf[v] = v.Status
     end
 
-    for _, Group: any in self.Groups do
-        table.sort(Group.Sorted, function(a: any, b: any): boolean
+    for _, Group: WindowTypes.Group in self.Groups do
+        table.sort(Group.Sorted, function(a: Types.Record, b: Types.Record): boolean
             local Left: number, Right: number = Theme.Ranks[a.Status] or 0, Theme.Ranks[b.Status] or 0
 
             return Left == Right and self.PositionOf[a] < self.PositionOf[b] or Left < Right
@@ -136,11 +150,11 @@ function Catalog:Sort(): ()
     end
 end
 
-function Catalog:IsPerfect(Group: any): boolean
+function Catalog.IsPerfect(self: Self, Group: WindowTypes.Group): boolean
     return (Group.Counts.Working or 0) == #Group.Sorted
 end
 
-function Catalog:Matches(Record: any, Filter: string, Query: string): boolean
+function Catalog.Matches(self: Self, Record: Types.Record, Filter: WindowTypes.Filter, Query: string): boolean
     if Filter ~= "All" and not Theme.Filters[Filter][self.Shelf[Record]] then
         return false
     end
@@ -148,11 +162,11 @@ function Catalog:Matches(Record: any, Filter: string, Query: string): boolean
     return Query == "" or string.find(string.lower(Record.Name), Query, 1, true) ~= nil
 end
 
-function Catalog:Failures(Selected: any?): ({any}, number?)
-    local List: {any}, Position: number? = {}, nil
+function Catalog.Failures(self: Self, Selected: Types.Record?): ({ Types.Record }, number?)
+    local List: { Types.Record }, Position: number? = {}, nil
 
-    for _, Group: any in self.Groups do
-        for _, v: any in Group.Sorted do
+    for _, Group: WindowTypes.Group in self.Groups do
+        for _, v: Types.Record in Group.Sorted do
             if Catalog.IsFailure(v) then
                 table.insert(List, v)
                 Position = v == Selected and #List or Position
@@ -163,10 +177,10 @@ function Catalog:Failures(Selected: any?): ({any}, number?)
     return List, Position
 end
 
-function Catalog:FirstFailure(): any
-    local List: {any} = self:Failures()
+function Catalog.FirstFailure(self: Self): Types.Record?
+    local List: { Types.Record } = self:Failures()
 
-    for _, v: any in List do
+    for _, v: Types.Record in List do
         if v.Status == "Broken" then
             return v
         end
