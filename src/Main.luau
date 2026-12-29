@@ -1,14 +1,20 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Flight: {[string]: any} = Import("Core/Flight")
-local Session: {[string]: any} = Import("Core/Session")
-local Settings: {[string]: any} = Import("Core/Settings")
-local TestFiles: {[string]: any} = Import("Core/TestFiles")
-local Values: {[string]: any} = Import("Core/Values")
-local Definitions: {any} = Import("Definitions")
+local Definitions = require("@finalUNC/Definitions")
+local Env = require("@finalUNC/Core/Env")
+local Flight = require("@finalUNC/Core/Flight")
+local Session = require("@finalUNC/Core/Session")
+local Settings = require("@finalUNC/Core/Settings")
+local Teleport = require("@finalUNC/Support/Teleport")
+local TestFiles = require("@finalUNC/Core/TestFiles")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+
+local Main = {
+    Definitions = Definitions,
+}
 
 local Print: (...any) -> (), Warn: (...any) -> () = print, warn
 
-local function DescribeCrash(Names: {string}): string
+local function DescribeCrash(Names: { string }): string
     if #Names == 1 then
         return `the last run stopped during {Names[1]}. That function can crash Roblox, unless you closed the game yourself`
     end
@@ -16,14 +22,8 @@ local function DescribeCrash(Names: {string}): string
     return `the last run stopped while these functions ran: {table.concat(Names, ", ")}. One of them can crash Roblox, unless you closed the game yourself. Set Debug = true to run them one at a time`
 end
 
-local function Teleport(): ()
-    local IsLoaded: boolean, Module: any = pcall(Import, "Support/Teleport")
-
-    if not IsLoaded then
-        return
-    end
-
-    local Success: boolean, Started: any, Reason: any = pcall(Module.Launch)
+local function StartTeleport(): ()
+    local Success: boolean, Started: boolean, Reason: string = pcall(Teleport.Launch)
 
     if not Success then
         Warn(`finalUNC could not start the teleport check: {tostring(Started)}`)
@@ -33,10 +33,10 @@ local function Teleport(): ()
 end
 
 local function Run(): ()
-    Env.LearnAliases(Definitions)
+    Env.Learn(Definitions)
 
-    local Options: any, Problems: {string} = Settings.Read()
-    local Jobs: {any} = Settings.Select(Options, Definitions, Problems)
+    local Options: Types.Options, Problems: { string } = Settings.Read()
+    local Jobs: { Types.Job } = Settings.Select(Options, Definitions, Problems)
 
     if Options.Seed == 0 then
         Options.Seed = Values.RandomNumber(1, 999999)
@@ -44,13 +44,13 @@ local function Run(): ()
 
     Values.Reseed(Options.Seed)
 
-    local Current: any = Session.New(Options, Jobs)
+    local Current: Session.Session = Session.New(Options, Jobs)
 
     if Options.Window then
         Current:OpenWindow()
     end
 
-    local Crashed: {string} = Flight.Start()
+    local Crashed: { string } = Flight.Start()
 
     if #Crashed > 0 then
         table.insert(Problems, DescribeCrash(Crashed))
@@ -65,11 +65,11 @@ local function Run(): ()
     Current:Run(Jobs)
 
     if Options.Teleport then
-        Teleport()
+        StartTeleport()
     end
 end
 
-return function(): ()
+function Main.Start(): ()
     if Session.IsRunning() then
         Warn("finalUNC is already running. Wait until it finishes.")
         return
@@ -77,11 +77,17 @@ return function(): ()
 
     shared.finalUNCRunning = os.clock()
 
-    local Success: boolean, Problem: any, Stack: string = Env.Try(Run)
+    local Success: boolean, Problem: unknown, Stack: string = Env.Try(Run)
 
     shared.finalUNCRunning = nil
 
     if not Success then
-        Warn(`finalUNC stopped with an internal error: {tostring(Problem or "xpcall does not call the function that it gets")}\n{Stack}`)
+        Warn(
+            `finalUNC stopped with an internal error: {tostring(
+                Problem or "xpcall does not call the function that it gets"
+            )}\n{Stack}`
+        )
     end
 end
+
+return Main

@@ -1,0 +1,10 @@
+{
+    "languageMode": "strict",
+    "lint": {
+        "DeprecatedApi": false,
+        "ForRange": false
+    },
+    "aliases": {
+        "finalUNC": "."
+    }
+}
