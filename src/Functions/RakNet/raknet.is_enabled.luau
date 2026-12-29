@@ -27,9 +27,7 @@ local Definition: Types.Definition = {
                     Flag = Test:Runs(`{Test.TargetName} with no argument`, Flag)
                 end
 
-                Test:Type(Flag, "boolean", "the answer")
-
-                if not Flag then
+                if not Test:Type(Flag, "boolean", "the answer") then
                     Test:Note("Some executors hide the other functions of the library while it is off")
                     Test:Skip("the packet library is off. Turn it on in the executor and run the test again")
                 end

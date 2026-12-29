@@ -1,13 +1,14 @@
 local PacketChecks = require("@finalUNC/Support/PacketChecks")
+local PacketRecorder = require("@finalUNC/Support/PacketRecorder")
 local Proof = require("@finalUNC/Support/Proof")
 local RakNet = require("@finalUNC/Support/RakNet")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"raknet.addsendhook">
 
-local function CheckRange(Test: Test, Sample: any, Field: string, Maximum: number): ()
-    local Value = Test:Type(Sample[Field], "number", `Packet.{Field}`)
-    local Minimum: number = Sample.Transport == "RbxTransport" and -1 or 0
+local function CheckRange(Test: Test, Sample: PacketRecorder.Sample, Field: string, Maximum: number): ()
+    local Value: number = Test:Type(Sample.Fields[Field], "number", `Packet.{Field}`)
+    local Minimum: number = Sample.Fields.Transport == "RbxTransport" and -1 or 0
 
     if Value % 1 ~= 0 or Value < Minimum or Value > Maximum then
         Test:Fail(`Packet.{Field}`, `a whole number from {Minimum} to {Maximum}`, tostring(Value))
@@ -94,7 +95,7 @@ local Definition: Types.Definition = {
             Expect = "Priority is 0 to 3, Reliability is 0 to 7 and OrderingChannel is 0 to 31, all whole numbers. On Lynx, -1 is correct when Transport is RbxTransport",
             Fix = "Read the three values from the arguments of the Send function, in the order of its declaration. A value outside its range usually means that you read the wrong register or stack slot",
             Run = function(Test: Test)
-                for _, v: any in RakNet.Traffic(Test, "Send").Samples do
+                for _, v: PacketRecorder.Sample in RakNet.Traffic(Test, "Send").Samples do
                     CheckRange(Test, v, "Priority", 3)
                     CheckRange(Test, v, "Reliability", 7)
                     CheckRange(Test, v, "OrderingChannel", 31)
@@ -107,9 +108,9 @@ local Definition: Types.Definition = {
             Expect = "both members are functions. The check does not call them",
             Fix = "Add SetData and Block to the packet object, so that a script can change or stop a packet",
             Run = function(Test: Test)
-                for _, v: any in RakNet.Traffic(Test, "Send").Samples do
-                    Test:Equal(v.SetData, "function", "the type of Packet.SetData")
-                    Test:Equal(v.Block, "function", "the type of Packet.Block")
+                for _, v: PacketRecorder.Sample in RakNet.Traffic(Test, "Send").Samples do
+                    Test:Equal(v.Fields.SetData, "function", "the type of Packet.SetData")
+                    Test:Equal(v.Fields.Block, "function", "the type of Packet.Block")
                 end
             end,
         },
@@ -119,7 +120,7 @@ local Definition: Types.Definition = {
             Expect = "two reads in one callback give the same bytes",
             Fix = "Copy the bytes from the data pointer of the BitStream. BitStream::Read moves the read offset, so a second read starts at the end and gives nothing",
             Run = function(Test: Test)
-                for _, v: any in RakNet.Traffic(Test, "Send").Samples do
+                for _, v: PacketRecorder.Sample in RakNet.Traffic(Test, "Send").Samples do
                     Test:True(
                         v.Again == PacketChecks.Payload(Test, v),
                         "the second read of AsString is equal to the first"

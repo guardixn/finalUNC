@@ -1,4 +1,5 @@
 local PacketChecks = require("@finalUNC/Support/PacketChecks")
+local PacketRecorder = require("@finalUNC/Support/PacketRecorder")
 local Proof = require("@finalUNC/Support/Proof")
 local RakNet = require("@finalUNC/Support/RakNet")
 local Types = require("@finalUNC/Types")
@@ -91,7 +92,7 @@ local Definition: Types.Definition = {
             Expect = "on the net library, two calls of GetData give two different buffers",
             Fix = "Make a buffer with lua_newbuffer on each call and copy the bytes into it. With one shared buffer, a script that writes to its copy changes the real packet",
             Run = function(Test: Test)
-                for _, v: any in PacketChecks.NetTraffic(Test, "Send").Samples do
+                for _, v: PacketRecorder.Sample in PacketChecks.NetTraffic(Test, "Send").Samples do
                     Test:True(v.IsNewBuffer, "the second result of Packet:GetData is another buffer")
                 end
             end,
@@ -112,7 +113,7 @@ local Definition: Types.Definition = {
                     return Recorder.Last
                 end, 5)
 
-                local Packet: any = Recorder.Last
+                local Packet = Recorder.Last
 
                 PacketChecks.Remove(Test, Recorder)
 
@@ -120,11 +121,9 @@ local Definition: Types.Definition = {
                     Test:Skip("the client sent no packet in 5 seconds")
                 end
 
-                local Success: boolean, Data: any = pcall(function()
+                Test:GivesNone("GetData after the listener ended", function(): any
                     return Packet:GetData()
                 end)
-
-                Test:True(not Success or Data == nil, "GetData gives no data after the listener ended")
             end,
         },
     }),
