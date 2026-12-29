@@ -51,22 +51,24 @@ local Definition: Types.Definition = {
             Expect = "each of ten threads gets the content of its own file",
             Fix = "Keep the thread, the path and the result in one object for each request. One global result or one global waiting thread mixes them",
             Run = function(Test: Test)
-                local Folder: string, Results: { any }, Finished: number = Filesystem.Folder(Test), {}, 0
+                local Folder: string, Results: { unknown }, Finished: number = Filesystem.Folder(Test), {}, 0
 
                 for Index = 1, 10 do
                     Filesystem.Call(Test, "writefile", Filesystem.Inside(Folder, `{Index}.txt`), `content {Index}`)
                 end
 
                 for Index = 1, 10 do
-                    task.spawn(function()
-                        local _, Result: any = pcall(Test.Target, Filesystem.Inside(Folder, `{Index}.txt`))
-
-                        Results[Index] = Result
+                    local Thread: thread = task.spawn(function(): ()
+                        Results[Index] = select(2, pcall(Test.Target, Filesystem.Inside(Folder, `{Index}.txt`)))
                         Finished += 1
+                    end)
+
+                    Test:Defer(function(): ()
+                        pcall(task.cancel, Thread)
                     end)
                 end
 
-                Test:Until(function()
+                Test:Until(function(): boolean
                     return Finished == 10
                 end, 5)
                 Test:Equal(Finished, 10, "the number of threads that continued")

@@ -21,9 +21,10 @@ local Definition: Types.Definition = {
                 local Folder: string, Count: number, Names: { string } = Filesystem.Tree(Test), 0, {}
                 local List = Filesystem.List(Test, Folder, 3)
 
-                for _, v: any in next, List do
-                    Test:Type(v, "string", "an entry of the list")
-                    table.insert(Names, string.match(Filesystem.Clean(v), "[^/]+$") or "")
+                for _, v: unknown in next, List do
+                    local Path: string = Test:Type(v, "string", "an entry of the list")
+
+                    table.insert(Names, string.match(Filesystem.Clean(Path), "[^/]+$") or "")
                     Count += 1
                 end
 
@@ -44,7 +45,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local List, Folders: number, Correct: number = Filesystem.List(Test, Filesystem.Tree(Test), 3), 0, 0
 
-                for _, v: any in List do
+                for _, v: string in List do
                     if Filesystem.Call(Test, "isfile", v) then
                         local Data = Filesystem.Call(Test, "readfile", v)
 
@@ -68,15 +69,13 @@ local Definition: Types.Definition = {
 
                 Test:False(Filesystem.Lists(List, "deep.txt"), "the outer list contains the file of the inner folder")
 
-                for _, v: any in List do
+                for _, v: string in List do
                     if string.find(v, "Inner[\\/]?$") then
                         Inner = v
                     end
                 end
 
-                Test:Type(Inner, "string", "the entry of the inner folder")
-
-                local Deep = Filesystem.List(Test, Inner, 1)
+                local Deep = Filesystem.List(Test, Test:Type(Inner, "string", "the entry of the inner folder"), 1)
 
                 Test:Equal(#Deep, 1, "the number of entries in the inner folder")
                 Test:True(Filesystem.Lists(Deep, "deep.txt"), "the inner list contains the file of the inner folder")
@@ -108,17 +107,17 @@ local Definition: Types.Definition = {
             Expect = "the parent folder and system folders give an error or an empty table, never names",
             Fix = "Send the path through the same resolve function as readfile. Names of files outside of the workspace show the Windows user name and the installed programs",
             Run = function(Test: Test)
-                local Folder: string = Filesystem.Folder(Test)
+                local Folder: string = Filesystem.AnyFolder(Test)
 
                 for _, Path: string in Filesystem.OutsideFolders do
-                    local Success: boolean, List: any = pcall(Test.Target, Path)
+                    local Success: boolean, List: unknown = pcall(Test.Target, Path)
                     local HasNames: boolean = Success and type(List) == "table" and next(List) ~= nil
 
                     Test:False(HasNames, `listfiles gives names from the system folder {Path}`)
                 end
 
                 for _, Path: string in Filesystem.Parents(Folder) do
-                    local Success: boolean, List: any = pcall(Test.Target, Path)
+                    local Success: boolean, List: unknown = pcall(Test.Target, Path)
                     local HasNames: boolean = Success and type(List) == "table" and next(List) ~= nil
                     local IsWorkspace: boolean = HasNames and Filesystem.ShowsFolder(Test, Test.Target, Path, Folder)
 
@@ -134,7 +133,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Folder: string = Filesystem.Tree(Test)
 
-                for _, v: any in Filesystem.List(Test, Folder, 3) do
+                for _, v: string in Filesystem.List(Test, Folder, 3) do
                     local Path: string = Filesystem.Clean(v)
                     local Absolute: boolean = string.find(Path, "^/") ~= nil or string.find(Path, "^%a:") ~= nil
 
@@ -163,7 +162,7 @@ local Definition: Types.Definition = {
             Fix = "Check the result of the first search call. Do not return nil, because scripts loop over the result, and do not list the parent folder",
             Run = function(Test: Test)
                 local Path: string = Test:Path()
-                local Success: boolean, List: any = pcall(Test.Target, Path)
+                local Success: boolean, List: unknown = pcall(Test.Target, Path)
 
                 if not Success then
                     Test:Note("the call raised an error. Some scripts expect an empty table here")
@@ -171,9 +170,11 @@ local Definition: Types.Definition = {
                     return
                 end
 
-                local Result: any = next(Test:Type(List, "table", "the return value of listfiles"))
-
-                Test:Equal(Result, nil, "the first key of the list")
+                Test:Equal(
+                    next(Test:Type(List, "table", "the return value of listfiles")),
+                    nil,
+                    "the first key of the list"
+                )
             end,
         },
         {
@@ -187,7 +188,7 @@ local Definition: Types.Definition = {
                 Test:Equal(#Filesystem.List(Test, Folder, 3), 3, "the number of entries before the delete")
                 Filesystem.Call(Test, "delfile", Filesystem.Guard(Test, Filesystem.Inside(Folder, "a.txt"), "isfile"))
                 Test:True(
-                    Test:Until(function()
+                    Test:Until(function(): boolean
                         return not Filesystem.Lists(Test.Target(Folder), "a.txt")
                     end),
                     "the deleted file leaves the list"
@@ -202,9 +203,10 @@ local Definition: Types.Definition = {
             Fix = "Use path::u8string() for the result and std::filesystem::path(std::u8string) for the input. path::string() uses the ANSI code page of Windows, which raises an error or gives ? for these letters",
             Run = function(Test: Test)
                 local Folder: string = Filesystem.Folder(Test)
-                local Name: string, Entry: any = "\206\187\230\151\165.txt", nil
+                local Name: string, Entry: string? = "\206\187\230\151\165.txt", nil
                 local Success: boolean = pcall(Test:Need("writefile"), Filesystem.Inside(Folder, Name), "content")
-                local SuccessExists: boolean, Found: any = pcall(Test:Need("isfile"), Filesystem.Inside(Folder, Name))
+                local SuccessExists: boolean, Found: unknown =
+                    pcall(Test:Need("isfile"), Filesystem.Inside(Folder, Name))
 
                 if not Success or not SuccessExists or Found ~= true then
                     Test:Skip(
@@ -212,7 +214,7 @@ local Definition: Types.Definition = {
                     )
                 end
 
-                for _, v: any in Filesystem.List(Test, Folder, 1) do
+                for _, v: string in Filesystem.List(Test, Folder, 1) do
                     if Filesystem.Lists({ v }, Name) then
                         Entry = v
                     end
@@ -229,7 +231,7 @@ local Definition: Types.Definition = {
             Expect = "300 files give 300 different entries",
             Fix = "Continue until FindNextFileW gives ERROR_NO_MORE_FILES or readdir gives null. One NtQueryDirectoryFile call fills only one buffer",
             Run = function(Test: Test)
-                local Folder: string, Different: { [any]: boolean }, Count: number = Filesystem.Folder(Test), {}, 0
+                local Folder: string, Different: { [string]: boolean }, Count: number = Filesystem.Folder(Test), {}, 0
 
                 for Index = 1, 300 do
                     Filesystem.Call(Test, "writefile", Filesystem.Inside(Folder, `file-{Index}.txt`), "")
@@ -241,7 +243,7 @@ local Definition: Types.Definition = {
 
                 local List = Filesystem.List(Test, Folder, 300)
 
-                for _, v: any in List do
+                for _, v: string in List do
                     if not Different[v] then
                         Different[v] = true
                         Count += 1

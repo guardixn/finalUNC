@@ -41,7 +41,7 @@ local Definition: Types.Definition = {
             Expect = "exactly false if the path is a folder",
             Fix = "std::filesystem::exists and GetFileAttributesW also succeed for folders. Use is_regular_file, or check FILE_ATTRIBUTE_DIRECTORY",
             Run = function(Test: Test)
-                Test:False(Test:Runs("isfile on a folder", Test.Target, Filesystem.Folder(Test)), "the return value")
+                Test:False(Test:Runs("isfile on a folder", Test.Target, Filesystem.AnyFolder(Test)), "the return value")
             end,
         },
         {
@@ -62,8 +62,8 @@ local Definition: Types.Definition = {
             Expect = "a path to a system file gives false or an error, never true",
             Fix = "Send the path through the same resolve function as readfile. Many executors protect readfile and writefile but forget isfile, and then a script can find out which programs are installed",
             Run = function(Test: Test)
-                for _, Path: string in Filesystem.Paths(Filesystem.Folder(Test)) do
-                    local Success: boolean, Found: any = pcall(Test.Target, Path)
+                for _, Path: string in Filesystem.Paths(Filesystem.AnyFolder(Test)) do
+                    local Success: boolean, Found: unknown = pcall(Test.Target, Path)
 
                     Test:False(Success and Found ~= nil and Found ~= false, `isfile on the system file {Path}`)
                 end

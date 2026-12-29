@@ -1,6 +1,7 @@
 local Assets = require("@finalUNC/Support/Assets")
 local FileWatcher = require("@finalUNC/Support/FileWatcher")
 local Filesystem = require("@finalUNC/Support/Filesystem")
+local Identity = require("@finalUNC/Support/Identity")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
@@ -59,7 +60,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Folder: string = Filesystem.Tree(Test)
                 local Seen = FileWatcher.Watch(Test, Folder)
-                local Grow: () -> () = FileWatcher.Grow(Test, Filesystem.Inside(Folder, "a.txt"))
+                local Grow: (Turn: number) -> () = FileWatcher.Grow(Test, Filesystem.Inside(Folder, "a.txt"))
 
                 FileWatcher.WaitForQuiet(Test, Seen)
                 Test:True(FileWatcher.Poke(Test, Seen, Grow), "the signal fired after the first change")
@@ -78,7 +79,7 @@ local Definition: Types.Definition = {
 
                 FileWatcher.WaitForQuiet(Test, Seen)
                 Test:True(
-                    FileWatcher.Poke(Test, Seen, function(Turn: number)
+                    FileWatcher.Poke(Test, Seen, function(Turn: number): ()
                         Filesystem.Call(Test, "writefile", Filesystem.Inside(Folder, `new-{Turn}.txt`), "content")
                     end),
                     "a signal fired after the new file"
@@ -95,7 +96,7 @@ local Definition: Types.Definition = {
                 local Seen = FileWatcher.Watch(Test, Folder, nil, true)
                 local Path: string = Filesystem.Inside(Filesystem.Inside(Folder, "Inner"), "deep.txt")
 
-                if type(Seen.IsRecursive) ~= "boolean" then
+                if not Seen.HasDepth then
                     Test:Skip(
                         "the watchers of this executor have no member Recursive, and not every executor watches inner folders"
                     )
@@ -153,13 +154,13 @@ local Definition: Types.Definition = {
         {
             Name = "callback has the rights of the script",
             Level = "Strict",
-            Expect = "in the callback checkcaller gives true, and CoreGui is readable if the script can read it",
+            Expect = "in the callback checkcaller gives true, and Instance:GetDebugId() works if the script can call it",
             Fix = "Resume the callback on an executor thread with the identity of the script that connected it. A thread from the pool of the game has the rights of a game script",
             Run = function(Test: Test)
                 local CheckCaller, Folder: string = Test:Need("checkcaller"), Filesystem.Tree(Test)
-                local IsOurs: any, CanRead: any = nil, nil
-                local Seen = FileWatcher.Watch(Test, Folder, function()
-                    IsOurs, CanRead = select(2, pcall(CheckCaller)), Filesystem.CanReadCoreGui()
+                local IsOurs: boolean, HasRight: boolean, Object = false, false, Test:Make("Folder")
+                local Seen = FileWatcher.Watch(Test, Folder, function(): ()
+                    IsOurs, HasRight = CheckCaller(), Identity.CanReadId(Object)
                 end)
 
                 FileWatcher.WaitForQuiet(Test, Seen)
@@ -168,7 +169,7 @@ local Definition: Types.Definition = {
 
                 Test:True(Result, "the signal fired after the change")
                 Test:True(IsOurs, "checkcaller in the callback")
-                Test:True(CanRead or not Filesystem.CanReadCoreGui(), "the callback can read CoreGui, like the script")
+                Identity.CheckRights(Test, HasRight, "the callback of OnChanged")
             end,
         },
         {
@@ -180,7 +181,7 @@ local Definition: Types.Definition = {
                 local Folder: string = Filesystem.Tree(Test)
                 local First, Second = FileWatcher.Watch(Test, Folder), FileWatcher.Watch(Test, Folder)
 
-                if not First.Destroy then
+                if not First.CanStop then
                     Test:Skip("the watchers of this executor have no Destroy method, and no standard requires it")
                 end
 

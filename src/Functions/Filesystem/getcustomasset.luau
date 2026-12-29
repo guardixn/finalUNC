@@ -5,7 +5,7 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getcustomasset">
 
-local function GetId(Test: Test, Path: string): any
+local function GetId(Test: Test, Path: string): string
     return Test:Runs("getcustomasset on a PNG file", Test.Target, Path)
 end
 
@@ -47,7 +47,7 @@ local Definition: Types.Definition = {
             Expect = "TimeLength of a Sound with the returned ID is the length of a sound that finalUNC made just now, with a random length",
             Fix = "Copy the bytes of this file and return the address of this copy. The ID of another file gives another length, and 0 means that Roblox found no sound",
             Run = function(Test: Test)
-                Assets.CheckSound(Test, function(Data: string, Extension: string): any
+                Assets.CheckSound(Test, function(Data: string, Extension: string): string
                     return GetId(Test, Filesystem.File(Test, Data, Extension))
                 end)
             end,
@@ -83,7 +83,7 @@ local Definition: Types.Definition = {
             Expect = "three different images with the same file name in three folders give three different IDs",
             Fix = "Do not name the copy after the file name alone, because the second image then replaces the first in each script that shows it. Use a hash of the bytes, or keep the folders in the name",
             Run = function(Test: Test)
-                local Folder: string, Ids: { any } = Filesystem.Folder(Test), {}
+                local Folder: string, Ids: { string } = Filesystem.Folder(Test), {}
 
                 for Index: number, Data: string in { Assets.Red, Assets.Blue, `{Assets.Red}{Test:Random()}` } do
                     local Parent: string = Index == 1 and Folder or Filesystem.Inside(Folder, `Folder{Index}`)
@@ -131,7 +131,7 @@ local Definition: Types.Definition = {
             Expect = "an error, or a result that is not a content ID, if the file does not exist",
             Fix = "Check that the file exists and that the copy worked, and raise an error if not. An ID for nothing shows an empty image, and the script cannot see why",
             Run = function(Test: Test)
-                local Success: boolean, Id: any = pcall(Test.Target, Test:Path(".png"))
+                local Success: boolean, Id: unknown = pcall(Test.Target, Test:Path(".png"))
                 local HasId: boolean = Success and Assets.IsContent(Id)
 
                 Test:False(HasId, "the call returned a content ID for a file that does not exist")

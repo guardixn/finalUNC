@@ -18,7 +18,10 @@ local Definition: Types.Definition = {
             Expect = "exactly true for a folder that makefolder made",
             Fix = "Return std::filesystem::is_directory with lua_pushboolean",
             Run = function(Test: Test)
-                Test:True(Test:Runs("isfolder on a folder", Test.Target, Filesystem.Folder(Test)), "the return value")
+                Test:True(
+                    Test:Runs("isfolder on a folder", Test.Target, Filesystem.AnyFolder(Test)),
+                    "the return value"
+                )
             end,
         },
         {
@@ -65,16 +68,16 @@ local Definition: Types.Definition = {
             Expect = "the parent folder and system folders give false or an error, never true",
             Fix = "Send the path through the same resolve function as readfile. A search for the text ../ misses a plain .. and ..\\, so split on both separators and compare each component",
             Run = function(Test: Test)
-                local Folder: string = Filesystem.Folder(Test)
+                local Folder: string = Filesystem.AnyFolder(Test)
 
                 for _, Path: string in Filesystem.OutsideFolders do
-                    local Success: boolean, Found: any = pcall(Test.Target, Path)
+                    local Success: boolean, Found: unknown = pcall(Test.Target, Path)
 
                     Test:False(Success and Found ~= nil and Found ~= false, `isfolder on the system folder {Path}`)
                 end
 
                 for _, Path: string in Filesystem.Parents(Folder) do
-                    local Success: boolean, Found: any = pcall(Test.Target, Path)
+                    local Success: boolean, Found: unknown = pcall(Test.Target, Path)
                     local SeesParent: boolean = Success
                         and Found == true
                         and not Filesystem.IsClamped(Test, Path, Folder)

@@ -45,11 +45,11 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Path: string, Running: boolean = Filesystem.NewPath(Test, "delfile", ".bin"), true
 
-                Test:Defer(function()
+                Test:Defer(function(): ()
                     Running = false
                 end)
 
-                task.spawn(function()
+                task.spawn(function(): ()
                     while Running do
                         for Index = 1, 50 do
                             string.rep(tostring(Index), 10000)

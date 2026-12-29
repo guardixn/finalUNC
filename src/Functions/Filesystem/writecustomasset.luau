@@ -46,7 +46,7 @@ local Definition: Types.Definition = {
             Expect = "TimeLength of a Sound with the returned ID is the length of a sound that finalUNC made just now, with a random length",
             Fix = "Return the address of the file that you wrote just now. The ID of another file gives another length, and 0 means that Roblox found no sound",
             Run = function(Test: Test)
-                Assets.CheckSound(Test, function(Data: string, Extension: string): any
+                Assets.CheckSound(Test, function(Data: string, Extension: string): string
                     local Path: string = Filesystem.NewPath(Test, "delfile", Extension)
 
                     return Test:Runs("writecustomasset with a sound", Test.Target, Path, Data)

@@ -80,8 +80,8 @@ local Definition: Types.Definition = {
             Expect = "a path to a system file gives an error, never the content of that file",
             Fix = "Use one resolve function for all file functions. Reject absolute paths, drive letters and paths that start with two separators, then split on both / and \\ and reject a .. that leaves the workspace. With std::filesystem, Workspace / Path drops the workspace if Path is absolute",
             Run = function(Test: Test)
-                for _, Path: string in Filesystem.Paths(Filesystem.Folder(Test)) do
-                    local Success: boolean, Data: any = pcall(Test.Target, Path)
+                for _, Path: string in Filesystem.Paths(Filesystem.AnyFolder(Test)) do
+                    local Success: boolean, Data: unknown = pcall(Test.Target, Path)
                     local HasContent: boolean = Success and type(Data) == "string" and Data ~= ""
 
                     Test:False(HasContent, `readfile gives the content of the system file {Path}`)
@@ -94,7 +94,7 @@ local Definition: Types.Definition = {
             Expect = "readfile raises an error if the path is a folder",
             Fix = "Check std::filesystem::is_regular_file first. On Linux and Android, std::ifstream opens a folder without an error and then reads nothing",
             Run = function(Test: Test)
-                Test:Rejects("readfile on a folder", Test.Target, Filesystem.Folder(Test))
+                Test:Rejects("readfile on a folder", Test.Target, Filesystem.AnyFolder(Test))
             end,
         },
         {
@@ -158,7 +158,7 @@ local Definition: Types.Definition = {
 
                 Filesystem.Call(Test, "writefile", Filesystem.Inside(Folder, "a.txt"), "content")
 
-                local Success: boolean, Data: any =
+                local Success: boolean, Data: unknown =
                     pcall(Test.Target, `{Folder}/../{Filesystem.Inside(Folder, "a.txt")}`)
 
                 Test:Equal(not Success and "content" or Data, "content", "the return value of a call without an error")

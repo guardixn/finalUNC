@@ -10,9 +10,9 @@ local function Count(Key: string, Step: number): string
 end
 
 local function RunFile(Test: Test, Path: string): ()
-    local Result = Test:Runs("dofile on a correct file", Test.Target, Path)
+    local Results = table.pack(Test:Runs("dofile on a correct file", Test.Target, Path))
 
-    if type(Result) == "function" then
+    if type(Results[1]) == "function" then
         Test:Skip("this dofile returns the file as a function and does not run it. The first check counts that")
     end
 end
@@ -39,7 +39,7 @@ local Definition: Types.Definition = {
                 local Key: string, Globals = Filesystem.Key(Test)
 
                 Test:Runs("dofile on a correct file", Test.Target, Filesystem.File(Test, Count(Key, 1), ".lua"))
-                Test:Until(function()
+                Test:Until(function(): unknown
                     return Globals[Key]
                 end)
                 Settle()
@@ -57,7 +57,7 @@ local Definition: Types.Definition = {
 
                 Globals[From] = Value
                 RunFile(Test, Filesystem.File(Test, `getgenv().{To} = {From}`, ".lua"))
-                Test:Until(function()
+                Test:Until(function(): unknown
                     return Globals[To]
                 end)
                 Test:Equal(Globals[To], Value, "the executor global that the file read by its name")
@@ -76,7 +76,7 @@ local Definition: Types.Definition = {
                     RunFile(Test, Path)
                 end
 
-                Test:Until(function()
+                Test:Until(function(): boolean
                     return (Globals[Key] or 0) >= 3
                 end)
                 Settle()
@@ -95,7 +95,7 @@ local Definition: Types.Definition = {
                 pcall(Test.Target, Filesystem.File(Test, `{Count(Key, 1)}\nlocal = 1`, ".lua"))
                 RunFile(Test, Filesystem.File(Test, Count(Control, 1), ".lua"))
                 Test:True(
-                    Test:Until(function()
+                    Test:Until(function(): unknown
                         return Globals[Control]
                     end),
                     "the correct file ran after the one with the error"
@@ -115,7 +115,7 @@ local Definition: Types.Definition = {
                 local Path: string = Filesystem.File(Test, `task.wait()\n{Count(Key, 1)}`, ".lua")
 
                 RunFile(Test, Path)
-                Test:Until(function()
+                Test:Until(function(): unknown
                     return Globals[Key]
                 end)
                 Test:Equal(Globals[Key], 1, "the number of times that the line after task.wait ran")
@@ -131,12 +131,12 @@ local Definition: Types.Definition = {
                 local Path: string = Filesystem.File(Test, Count(Key, 1), ".lua")
 
                 RunFile(Test, Path)
-                Test:Until(function()
+                Test:Until(function(): unknown
                     return Globals[Key]
                 end)
                 Filesystem.Call(Test, "writefile", Path, Count(Key, 10))
                 RunFile(Test, Path)
-                Test:Until(function()
+                Test:Until(function(): boolean
                     return Globals[Key] ~= 1
                 end)
                 Test:Equal(Globals[Key], 11, "1 from the old code plus 10 from the new code")

@@ -1,4 +1,5 @@
 local Assets = require("@finalUNC/Support/Assets")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Filesystem = require("@finalUNC/Support/Filesystem")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
@@ -47,7 +48,7 @@ local Definition: Types.Definition = {
             Fix = "Return the closure itself. If you wrap it, forward lua_gettop(L) arguments and use LUA_MULTRET for the results",
             Run = function(Test: Test)
                 local Path: string = Filesystem.File(Test, 'return select("#", ...), nil, "end"', ".lua")
-                local Chunk: (...any) -> ...any = Filesystem.Load(Test, Path)
+                local Chunk: ExecutorTypes.Function = Filesystem.Load(Test, Path)
                 local Results = table.pack(Test:Runs("the loaded function", Chunk, nil, 2, nil))
 
                 Test:Equal(Results.n, 3, "the number of results")
@@ -70,11 +71,11 @@ local Definition: Types.Definition = {
             Fix = "Do not keep compiled files in a table with the path as the key",
             Run = function(Test: Test)
                 local Path: string = Filesystem.File(Test, "return 1", ".lua")
-                local First: (...any) -> ...any = Filesystem.Load(Test, Path)
+                local First: ExecutorTypes.Function = Filesystem.Load(Test, Path)
 
                 Filesystem.Call(Test, "writefile", Path, "return 2")
 
-                local Second: (...any) -> ...any = Filesystem.Load(Test, Path)
+                local Second: ExecutorTypes.Function = Filesystem.Load(Test, Path)
 
                 Test:Equal(First(), 1, "the result of the first function")
                 Test:Equal(Second(), 2, "the result of the second function")
@@ -86,7 +87,7 @@ local Definition: Types.Definition = {
             Expect = "a file with zero bytes gives a function that returns nothing",
             Fix = "An empty text is a correct Luau program. Do not treat a size of 0 as a failed read",
             Run = function(Test: Test)
-                local Chunk: (...any) -> ...any = Filesystem.Load(Test, Filesystem.File(Test, "", ".lua"))
+                local Chunk: ExecutorTypes.Function = Filesystem.Load(Test, Filesystem.File(Test, "", ".lua"))
 
                 Test:Equal(select("#", Test:Runs("the loaded function", Chunk)), 0, "the number of results")
             end,
@@ -115,7 +116,7 @@ local Definition: Types.Definition = {
             Fix = "Return the closure without a wrapper that hides errors. The error belongs to the thread that calls the function",
             Run = function(Test: Test)
                 local Marker: string = Test:Random()
-                local Chunk: (...any) -> ...any =
+                local Chunk: ExecutorTypes.Function =
                     Filesystem.Load(Test, Filesystem.File(Test, `error("{Marker}", 0)`, ".lua"))
                 local Problem = Test:Rejects("the loaded function", Chunk)
                 local HasMarker: boolean = string.find(tostring(Problem), Marker, 1, true) ~= nil
