@@ -93,6 +93,8 @@ A frame length has three forms: 7 bits up to 125, a 2-byte number up to 65535, a
 
 The checks use the public echo servers httpbin.io, echo.websocket.org and httpbingo.org. They send only random text and fixed bytes. One check connects to a web page whose address ends like the one of an echo server. A function that only gives the text back, without a connection, answers there too.
 
+The checks count only when [request](request.md) or [game:HttpGet](game.HttpGet.md) downloads a real picture from the web. This is no full proof: a function that knows the addresses of these servers can still write the echo itself.
+
 ## What finalUNC checks
 
 <!-- checks:start -->

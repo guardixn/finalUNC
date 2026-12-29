@@ -70,7 +70,7 @@ Usual mistakes:
 - `true` turns the cache on in place of off.
 - A reply arrives after `task.cancel`, and the dead thread is resumed.
 
-One check downloads a picture of 8090 bytes and compares its bytes, because a script can write the reply of an echo service itself.
+A script can write the reply of an echo service itself. So one check downloads a picture of 8090 bytes and compares its bytes, and the other checks count only when this picture arrives.
 
 ## What finalUNC checks
 

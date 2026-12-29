@@ -115,7 +115,7 @@ Settings for libcurl:
 - Set `CURLOPT_ACCEPT_ENCODING` to an empty string, and turn on `CURLOPT_FOLLOWLOCATION`.
 - Take the text of the status from your own table when the reply has none. HTTP/2 does not send it.
 
-The checks use the public echo services httpbin.io, httpbingo.org and httpbin.org. They send only random text and fixed bytes, and the report never shows a body or a header value. A script can write an echo itself, so one check downloads a picture of 8090 bytes from the same services and compares its bytes. If no service answers, also not through `game:HttpGet`, the checks are skipped.
+The checks use the public echo services httpbin.io, httpbingo.org and httpbin.org. They send only random text and fixed bytes, and the report never shows a body or a header value. A script can write an echo itself, so one check downloads a picture of 8090 bytes from the same services and compares its bytes. The other checks count only when this picture arrives. If no service answers, also not through `game:HttpGet`, the checks are skipped.
 
 ## What finalUNC checks
 
@@ -137,13 +137,16 @@ The checks use the public echo services httpbin.io, httpbingo.org and httpbin.or
 | supports PUT, PATCH and DELETE | Strict | the server receives each method, and the body of PUT and PATCH | Set CURLOPT_CUSTOMREQUEST to the method, and send the body also for PUT and PATCH, not only for POST |
 | supports HEAD | Strict | HEAD gives the status 200 with an empty Body | Accept the method, because sUNC lists it, and set CURLOPT_NOBODY for it. Without this option the client waits for a body that never comes |
 | supports OPTIONS | Strict | OPTIONS gives the list of methods that the server allows | Accept the method, because sUNC lists it, and send it with CURLOPT_CUSTOMREQUEST. Do not replace it with GET |
-| sends binary and large bodies complete | Strict | all 256 byte values arrive at the server without a change, and 200000 bytes come back complete | Read Body with lua_tolstring and give its length to the HTTP library, because a C string ends at the first zero byte. In the write callback, append each part and do not keep only the last one |
+| keeps binary data | Strict | all 256 byte values arrive at the server without a change | Read Body with lua_tolstring and give its length to the HTTP library, because a C string ends at the first zero byte |
+| sends large data | Strict | 200000 bytes arrive complete, and the large reply is complete too | Do not copy Body into a buffer with a fixed size. In the write callback, append each part and do not keep only the last one |
 | sends a body without a type as plain data | Strict | a POST request with a Body and no Content-Type header is not sent as a form | libcurl adds the type application/x-www-form-urlencoded to each POST body, and the server then reads the text as a form. When the script gives no Content-Type, remove this default with the header line Content-Type: and no value |
 | decompresses the reply | Strict | Body has the plain text of a reply that the server sent with gzip | Turn on automatic decompression: CURLOPT_ACCEPT_ENCODING with an empty string, or WINHTTP_OPTION_DECOMPRESSION. The raw data starts with the bytes 1F 8B |
-| follows redirects | Strict | two 302 replies lead to the last page, and a 307 reply sends the same method and body again | Turn on redirects (CURLOPT_FOLLOWLOCATION, or keep the WinHTTP default). After a 307 or 308, send the same method and body to the new address. Many download links depend on this |
+| follows redirects | Strict | two 302 replies lead to the last page | Turn on redirects (CURLOPT_FOLLOWLOCATION, or keep the WinHTTP default). Many download links depend on this |
+| a 307 redirect repeats the request | Strict | after a 307 reply, the new address gets the same method and the same body | After a 307 or 308, send the method and the body again. Only a 301, 302 or 303 can change a POST into a GET |
 | sends the Cookies field | Strict | the server receives each entry of Cookies in the Cookie header | Join the entries of the Cookies table as name=value with a semicolon and a space between them, and send them as one Cookie header (CURLOPT_COOKIE) |
 | two requests at the same time get their own replies | Strict | each thread receives the reply to its own request | Keep the reply buffer, the headers and the waiting thread in one object for each request. A static buffer or one global waiting thread mixes the replies |
-| a request that cannot work is not a success | Strict | a missing options table raises an error. A host that does not exist gives an error, a text with the reason, or Success = false | Check the argument with luaL_checktype(L, 1, LUA_TTABLE). When the transfer fails, raise an error in the waiting thread or return Success = false. Never return Success = true without a status from a server |
+| rejects missing options | Strict | request(nil) raises an error | Check the argument with luaL_checktype(L, 1, LUA_TTABLE) before you start the request |
+| a server that does not exist is not a success | Strict | an error, a text with the reason, or Success = false | When the transfer fails, raise an error in the waiting thread or return Success = false. Never return Success = true without a status from a server |
 <!-- checks:end -->
 
 ## See also

@@ -58,7 +58,7 @@ Register the C function of `game:HttpGet` under this name, and accept both forms
 > [!WARNING]
 > A second function with its own code often misses the list of blocked addresses. Use one function for all names.
 
-One check downloads the same picture as in [game.HttpGet](game.HttpGet.md), because a script can write the reply of an echo service itself.
+One check downloads the same picture as in [game.HttpGet](game.HttpGet.md), and the other checks count only when it arrives.
 
 ## What finalUNC checks
 

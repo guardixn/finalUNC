@@ -59,7 +59,7 @@ Share the code with `request` and return only the `Body` field. The stack has `g
 - Read the data with `lua_tolstring` and give its length to the HTTP library. A C string ends at the first zero byte.
 - Replace the form type that libcurl adds by itself with the third argument.
 
-A script can write the reply to a POST request itself. So the checks first download a picture with [request](request.md) or [game:HttpGet](game.HttpGet.md), and they are skipped when neither of them gets it.
+A script can write the reply to a POST request itself. So the checks count only when [request](request.md) or [game:HttpGet](game.HttpGet.md) downloads a picture from the same services.
 
 ## What finalUNC checks
 

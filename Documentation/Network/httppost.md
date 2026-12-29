@@ -57,7 +57,7 @@ Accept both lists. If argument 1 is not a string, remove it from the stack and c
 
 Give the length of the data to the HTTP library, because a C string ends at the first zero byte.
 
-A script can write the reply to a POST request itself. So the checks first download a picture with [request](request.md) or [game:HttpGet](game.HttpGet.md), and they are skipped when neither of them gets it.
+A script can write the reply to a POST request itself. So the checks count only when [request](request.md) or [game:HttpGet](game.HttpGet.md) downloads a picture from the same services.
 
 ## What finalUNC checks
 
