@@ -20,10 +20,10 @@ Letters are one color. Amber is only for the full stop. The one exception is the
 ## Space and size
 
 - Clear space: two full stops wide on every side.
-- `mark-*.svg`: from 48 px wide.
-- `icon-*.svg` (round pictures): from 40 px. Its gaps are wider, so it stays sharp when small.
+- `mark-*`: from 48 px wide.
+- `icon-*` (profile pictures): from 40 px. Its gaps are wider, so it stays sharp when small.
 - `mark-small-32.svg`: exactly 32 px. `mark-small-16.svg`: exactly 16 px.
-- `wordmark-*.svg`: from 90 px wide.
+- `wordmark-*`: from 90 px wide.
 
 ## Do not
 
