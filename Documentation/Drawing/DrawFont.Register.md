@@ -71,7 +71,7 @@ Common mistakes:
 - The font is collected while a `Text` still uses it. Keep a reference.
 
 > [!NOTE]
-> The checks use a font of 628 bytes that is part of finalUNC. Its letter A is a white box, so no file is needed. With `Prompt = true`, you count the boxes on the screen, which proves that the text has this font. Without an answer, the result counts only if `DrawFont.Register` is a C function.
+> The checks use a font of 628 bytes that is part of finalUNC. Its letter A is a white box, so no file is needed. With `Prompt = true`, you count the boxes on the screen, which proves that the text has this font. Without your answer, the function has no result.
 
 ## What finalUNC checks
 

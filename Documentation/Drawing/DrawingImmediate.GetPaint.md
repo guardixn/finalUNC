@@ -90,7 +90,7 @@ Common mistakes:
 - `Rectangle` treats `Size` as the second corner.
 
 > [!NOTE]
-> With `Prompt = true`, you read a number on the screen that `Line`, `FilledRectangle`, `FilledTriangle` and `FilledQuad` form. Without an answer, the result counts only if `DrawingImmediate.GetPaint` is a C function.
+> With `Prompt = true`, you read a number on the screen that `Line`, `FilledRectangle`, `FilledTriangle` and `FilledQuad` form. Without your answer, the function has no result, because a script cannot see a shape.
 
 ## What finalUNC checks
 

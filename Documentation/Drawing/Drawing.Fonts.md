@@ -64,7 +64,7 @@ Common mistakes:
 - One file is used for all four numbers, so a table in `Monospace` does not line up.
 
 > [!NOTE]
-> If `Drawing.new` is a Luau function, finalUNC skips these checks until you read a number on the screen, see [Drawing.new](Drawing.new.md).
+> A script cannot see a drawing. So these checks count only with `Prompt = true`, after you read a number on the screen, see [Drawing.new](Drawing.new.md).
 
 ## What finalUNC checks
 

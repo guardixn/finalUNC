@@ -61,7 +61,7 @@ Common mistakes:
 - No check of the type. The renderer then reads a string pointer as a number.
 
 > [!NOTE]
-> If `Drawing.new` is a Luau function, finalUNC skips these checks until you read a number on the screen, see [Drawing.new](Drawing.new.md).
+> A script cannot see a drawing. So these checks count only with `Prompt = true`, after you read a number on the screen, see [Drawing.new](Drawing.new.md).
 
 ## What finalUNC checks
 

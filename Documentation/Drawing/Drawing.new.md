@@ -117,7 +117,7 @@ Common mistakes:
 - `TextBounds` is the number of letters times a fixed width, so `WWW` and `iii` have the same size.
 
 > [!NOTE]
-> No script can read the pixels of the overlay, and a Luau table can keep the same properties. So finalUNC counts the result only if `Drawing.new` is a C function and `Stats.InstanceCount` of Roblox does not grow with each drawing. With `Prompt = true`, you give the full proof: you read a number on the screen, and each of its seven digits is made with another type. An executor whose `Drawing.new` is a Luau function needs this answer, or its Drawing functions are skipped.
+> No script can read the pixels of the overlay, and a table without a renderer can keep the same properties. So the Drawing functions have a result only with `Prompt = true`. You read a number on the screen, and each of its seven digits is made with another type. One correct answer counts for all functions that work with `Drawing.new`.
 
 ## What finalUNC checks
 

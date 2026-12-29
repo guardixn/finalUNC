@@ -53,7 +53,7 @@ Common mistakes:
 - A texture is released a second time in the next call. Set the pointer to null after the release.
 
 > [!WARNING]
-> finalUNC calls this function, so the drawings of your other scripts disappear during the test. Run those scripts again to get them back. With `Prompt = true`, you also read a number that is drawn after the call at the place of the old shapes.
+> finalUNC calls this function, so the drawings of your other scripts disappear during the test. Run those scripts again to get them back. The result counts only with `Prompt = true`: you read a number that is drawn after the call at the place of the old shapes.
 
 ## What finalUNC checks
 
