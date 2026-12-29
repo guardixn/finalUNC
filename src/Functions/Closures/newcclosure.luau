@@ -1,9 +1,12 @@
-local Closures: {[string]: any} = Import("Support/Closures")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Closures = require("@finalUNC/Support/Closures")
+local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
+
+type Test = Types.TestOf<"newcclosure">
 
 local MostLevels: number = 6
 
-local function Wrap(Test: any, Body: (...any) -> ...any): (...any) -> ...any
+local function Wrap(Test: Test, Body: (...any) -> ...any): (...any) -> ...any
     return Test:Type(
         Test:Runs("newcclosure with a Luau function", Test.Target, Body),
         "function",
@@ -11,7 +14,7 @@ local function Wrap(Test: any, Body: (...any) -> ...any): (...any) -> ...any
     )
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "newcclosure",
     Category = "Closures",
     Tier = "Standard",
@@ -23,7 +26,7 @@ return {
             Level = "Core",
             Expect = "debug.info of a game script gives the source [C] for the wrapper, and a yield in the same wrapper stops the coroutine of the caller",
             Fix = "Create a native closure with lua_pushcclosurek. A Luau wrapper, or a list that only makes iscclosure lie, does not change isC. A function from coroutine.wrap is native, but it cannot pass on a yield",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Waiter: (...any) -> ...any = Closures.NewWaiter()
                 local Wrapped: (...any) -> ...any = Wrap(Test, Waiter)
 
@@ -34,43 +37,43 @@ return {
                     Witness.IsNative(Witness.Game(Test), Wrapped),
                     "whether the wrapper is a C function for a game script"
                 )
-            end
+            end,
         },
         {
             Name = "passes all values",
             Level = "Core",
             Expect = "each argument and each result goes through, with nil in the middle and at the end, and also with no values",
             Fix = "Call the function with lua_gettop(L) - 1 arguments and LUA_MULTRET, then return the new stack size. A count that stops at nil loses values",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Wrapped: (...any) -> ...any = Wrap(Test, function(...: any): ...any
                     return ...
                 end)
 
                 Closures.Gives(Test, "the results for (nil, 2, nil)", table.pack(nil, 2, nil), Wrapped, nil, 2, nil)
                 Closures.Gives(Test, "the results without arguments", table.pack(), Wrapped)
-            end
+            end,
         },
         {
             Name = "works for each call",
             Level = "Core",
             Expect = "the wrapped function runs on each of three calls: 1, 2, 3",
             Fix = "Do not return coroutine.wrap(Target). It works once, and the second call raises the error for a dead coroutine",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Wrapped: (...any) -> ...any = Wrap(Test, (Closures.NewCounter()))
 
                 for Index = 1, 3 do
                     Closures.Gives(Test, `the result of call {Index}`, table.pack(Index), Wrapped)
                 end
-            end
+            end,
         },
         {
             Name = "each wrapper runs its own function",
             Level = "Core",
             Expect = "three wrappers give the results of their own functions, in any order",
             Fix = "Find the wrapped function through the Closure of the running frame. One global slot for the wrapped function makes each wrapper run the newest function",
-            Run = function(Test: any)
-                local Labels: {string} = {"first", "second", "third"}
-                local Wrappers: {(...any) -> ...any} = {}
+            Run = function(Test: Test)
+                local Labels: { string } = { "first", "second", "third" }
+                local Wrappers: { (...any) -> ...any } = {}
 
                 for Index: number, v: string in Labels do
                     Wrappers[Index] = Wrap(Test, Closures.Echo(v))
@@ -85,14 +88,14 @@ return {
                         5
                     )
                 end
-            end
+            end,
         },
         {
             Name = "coroutine.yield works inside",
             Level = "Core",
             Expect = "a yield in the wrapped function stops the coroutine of the caller, and the resume values reach the function",
             Fix = "Give the C closure a continuation that returns its results, and return -1 when lua_call comes back with a yield, as luaL_callyieldable does. Without a continuation the yield raises an error. With a new coroutine for each call the yield ends the call too early",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Wrapped: (...any) -> ...any = Wrap(Test, function(First: number): (number, nil)
                     return coroutine.yield(First + 1) * 2, nil
                 end)
@@ -108,14 +111,14 @@ return {
                     table.pack(true, 20, nil),
                     "the results after the resume"
                 )
-            end
+            end,
         },
         {
             Name = "task.wait works inside",
             Level = "Core",
             Expect = "a wrapped function that waits returns its results after the wait",
             Fix = "Let the scheduler resume the thread that called the wrapper. The continuation of the C closure then returns the results",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Wrapped: (...any) -> ...any = Wrap(Test, function(Value: any): (any, string)
                     task.wait()
 
@@ -123,15 +126,15 @@ return {
                 end)
 
                 Closures.Gives(Test, "the results after task.wait", table.pack(5, "after"), Wrapped, 5)
-            end
+            end,
         },
         {
             Name = "runs on the thread of the caller",
             Level = "Strict",
             Expect = "coroutine.running() is the same inside and outside of the wrapper, and the wrapper is on the call stack of the function",
             Fix = "Call the function on the same lua_State. A wrapper with its own coroutine changes the thread, its identity and its call stack",
-            Run = function(Test: any)
-                local Game: any, Callers: {any} = Witness.Game(Test), {}
+            Run = function(Test: Test)
+                local Game, Callers: { any } = Witness.Game(Test), {}
                 local Wrapped: (...any) -> ...any = Wrap(Test, function(): thread
                     for Level = 2, MostLevels do
                         Callers[Level] = Game.debug.info(Level, "f")
@@ -147,31 +150,31 @@ return {
                     Wrapped
                 )
                 Test:Contains(Callers, Wrapped, "the functions on the call stack inside the wrapper")
-            end
+            end,
         },
         {
             Name = "an error has no Luau position",
             Level = "Strict",
-            Expect = "error(\"boom\") in the wrapped function gives a message with \"boom\" and without a line number, when pcall calls the wrapper",
-            Fix = "A C function has no current line, so its errors have no position. Catch the error in the handler, remove the \"source:line: \" part that the wrapped function added, and raise it again",
-            Run = function(Test: any)
+            Expect = 'error("boom") in the wrapped function gives a message with "boom" and without a line number, when pcall calls the wrapper',
+            Fix = 'A C function has no current line, so its errors have no position. Catch the error in the handler, remove the "source:line: " part that the wrapped function added, and raise it again',
+            Run = function(Test: Test)
                 local Wrapped: (...any) -> ...any = Wrap(Test, function(): never
                     error("boom")
                 end)
-                local Text: any = Test:Rejects("the wrapper of a function that calls error", Wrapped)
+                local Text = Test:Rejects("the wrapper of a function that calls error", Wrapped)
 
                 Test:Type(Text, "string", "the error")
                 Test:True(string.find(Text, "boom", 1, true) ~= nil, "whether the error still contains its text")
                 Test:Equal(string.match(Text, ":%d+:"), nil, "the line number in the error text")
-            end
+            end,
         },
         {
             Name = "error values stay the same",
             Level = "Strict",
             Expect = "a table arrives as the same table, before and after a yield, and a string of 5000 bytes with a zero byte arrives in full",
-            Fix = "Raise the original value again with lua_error. luaL_error with \"%s\" turns tables into strings and stops at the first zero byte. In the continuation, check the status argument, because an error after a yield arrives there",
-            Run = function(Test: any)
-                local Object: {any} = {}
+            Fix = 'Raise the original value again with lua_error. luaL_error with "%s" turns tables into strings and stops at the first zero byte. In the continuation, check the status argument, because an error after a yield arrives there',
+            Run = function(Test: Test)
+                local Object: { any } = {}
                 local Text: string = `{string.rep("a", 2500)}\0{string.rep("b", 2499)}`
                 local Raise: (...any) -> ...any = Wrap(Test, function(Problem: any): never
                     error(Problem, 0)
@@ -179,19 +182,26 @@ return {
 
                 Test:Equal(Test:Rejects("a wrapper that raises a table", Raise, Object), Object, "the table error")
                 Test:Equal(Test:Rejects("a wrapper that raises a long string", Raise, Text), Text, "the string error")
-                Test:Equal(Test:Rejects("a wrapper that raises a table after task.wait", Wrap(Test, function(): never
-                    task.wait()
-                    error(Object)
-                end)), Object, "the table error after a yield")
-            end
+                Test:Equal(
+                    Test:Rejects(
+                        "a wrapper that raises a table after task.wait",
+                        Wrap(Test, function(): never
+                            task.wait()
+                            error(Object)
+                        end)
+                    ),
+                    Object,
+                    "the table error after a yield"
+                )
+            end,
         },
         {
             Name = "can call itself",
             Level = "Strict",
             Expect = "a factorial that goes through the wrapper 20 times gives 20!",
             Fix = "Find the wrapped function through the closure of the running frame, L->ci->func. A global slot for the current function is wrong after the first inner call",
-            Run = function(Test: any)
-                local State: {[string]: any} = {}
+            Run = function(Test: Test)
+                local State: { [string]: any } = {}
                 local Want: number = 1
 
                 for Number = 1, 20 do
@@ -206,14 +216,14 @@ return {
                     return Number * State.Factorial(Number - 1)
                 end)
                 Closures.Gives(Test, "the factorial of 20", table.pack(Want), State.Factorial, 20)
-            end
+            end,
         },
         {
             Name = "two threads can wait inside",
             Level = "Strict",
             Expect = "each thread gets its own values back, also when the second thread ends first",
             Fix = "Keep all data of a call on the stack of its lua_State. Do not store the current call in a global or in the wrapper entry",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Wrapped: (...any) -> ...any = Wrap(Test, function(Value: any): ...any
                     return Value, (coroutine.yield())
                 end)
@@ -238,67 +248,69 @@ return {
                     table.pack(true, "a", 1),
                     "the results of the first thread"
                 )
-            end
+            end,
         },
         {
             Name = "the wrapped function stays alive",
             Level = "Core",
             Expect = "after a garbage collection, 200 wrappers still return the values of their own functions",
             Fix = "Hold the wrapped function in a registry reference, and free it only when the collector frees the wrapper. A weak table or a raw pointer lets the function die",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Closures.KeepsFunctions(Test, Wrap)
-            end
+            end,
         },
         {
             Name = "works as a callback of table.sort",
             Level = "Strict",
             Expect = "table.sort accepts a wrapped comparator, and a comparator that yields gives a normal error",
             Fix = "Use lua_call and let lua_yield refuse the yield. If the wrapper hides the C-call boundary, the VM leaves table.sort in the middle and its state is damaged",
-            Run = function(Test: any)
-                local List: {number} = {3, 1, 2}
-                local Compare: any = Wrap(Test, function(A: number, B: number): boolean
+            Run = function(Test: Test)
+                local List: { number } = { 3, 1, 2 }
+                local Compare = Wrap(Test, function(A: number, B: number): boolean
                     return A < B
                 end)
-                local CompareLater: any = Wrap(Test, function(A: number, B: number): boolean
+                local CompareLater = Wrap(Test, function(A: number, B: number): boolean
                     coroutine.yield()
 
                     return A < B
                 end)
 
                 Test:Runs("table.sort with a wrapped comparator", table.sort, List, Compare)
-                Test:Same(List, {1, 2, 3}, "the sorted list")
-                Test:Rejects("table.sort with a comparator that yields", table.sort, {3, 1, 2}, CompareLater)
-            end
+                Test:Same(List, { 1, 2, 3 }, "the sorted list")
+                Test:Rejects("table.sort with a comparator that yields", table.sort, { 3, 1, 2 }, CompareLater)
+            end,
         },
         {
             Name = "shows no upvalues",
             Level = "Strict",
             Expect = "debug.getupvalues gives an empty table for the wrapper, or raises an error because it is a C function",
             Fix = "Do not keep the wrapped function in c.upvals, because scripts can read it there. Use a side map with the Closure pointer as the key",
-            Run = function(Test: any)
-                local GetUpvalues: any = Test:Need("debug.getupvalues")
+            Run = function(Test: Test)
+                local GetUpvalues = Test:Need("debug.getupvalues")
                 local Success: boolean, Result: any = pcall(GetUpvalues, Wrap(Test, Closures.Echo("value")))
 
                 Test:Same(Success and Result or {}, {}, "the upvalues of the wrapper")
-            end
+            end,
         },
         {
             Name = "uses the given name",
             Level = "Strict",
             Expect = "debug.info shows the second argument as the name of the wrapper, also after a garbage collection. An executor without this argument skips the check",
             Fix = "Pass the name as the debugname of lua_pushcclosurek. Since release 0.732 the VM makes a Luau string from it. An older VM keeps only your pointer, so give it a copy that lives as long as the wrapper",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Closures.UsesName(Test, "newcclosure")
-            end
+            end,
         },
         {
             Name = "rejects values that are not functions",
             Level = "Strict",
             Expect = "a number, a string, a table and nil raise an error",
             Fix = "Check the argument with luaL_checktype(L, 1, LUA_TFUNCTION) when newcclosure runs, not at the first call of the wrapper",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Closures.RejectsValues(Test, "newcclosure")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

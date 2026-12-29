@@ -1,8 +1,11 @@
-local Closures: {[string]: any} = Import("Support/Closures")
-local Filters: {[string]: any} = Import("Support/Filters")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Closures = require("@finalUNC/Support/Closures")
+local Filters = require("@finalUNC/Support/Filters")
+local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
 
-return {
+type Test = Types.TestOf<"CallerFilter.new">
+
+local Definition: Types.Definition = {
     Name = "CallerFilter.new",
     Category = "Closures",
     Tier = "Extended",
@@ -14,23 +17,23 @@ return {
             Level = "Core",
             Expect = "a call of your script goes to the hook with false, and to the original with true",
             Fix = "Ask the same question as checkcaller: does the thread that makes the call belong to the executor? Then compare the answer with Invert",
-            Run = function(Test: any)
-                local Mine: any = Filters.Route(Test, Test:Runs("CallerFilter.new(false)", Test.Target, false))
-                local Others: any = Filters.Route(Test, Test:Runs("CallerFilter.new(true)", Test.Target, true))
+            Run = function(Test: Test)
+                local Mine = Filters.Route(Test, Test:Runs("CallerFilter.new(false)", Test.Target, false))
+                local Others = Filters.Route(Test, Test:Runs("CallerFilter.new(true)", Test.Target, true))
 
                 Filters.Goes(Test, Mine, "hook", "your own call and Invert = false")
                 Filters.Goes(Test, Others, "original", "your own call and Invert = true")
-            end
+            end,
         },
         {
             Name = "knows calls of the game",
             Level = "Core",
             Expect = "a call of a game script goes to the original with false, and to the hook with true, also in a coroutine that the game script made",
             Fix = "Look at the thread and not at the function. The function that getfilter returns is always executor code",
-            Run = function(Test: any)
-                local Mine: any = Filters.Route(Test, Test:Runs("CallerFilter.new(false)", Test.Target, false))
-                local Others: any = Filters.Route(Test, Test:Runs("CallerFilter.new(true)", Test.Target, true))
-                local Game: any, Globals: any = Witness.Game(Test), getfenv(0)
+            Run = function(Test: Test)
+                local Mine = Filters.Route(Test, Test:Runs("CallerFilter.new(false)", Test.Target, false))
+                local Others = Filters.Route(Test, Test:Runs("CallerFilter.new(true)", Test.Target, true))
+                local Game, Globals: any = Witness.Game(Test), getfenv(0)
 
                 Test:Equal(
                     (Witness.Run(Test, Mine)),
@@ -49,29 +52,31 @@ return {
                     "original",
                     "the function that runs for a call in a coroutine of the game and Invert = false"
                 )
-            end
+            end,
         },
         {
             Name = "works after a wait",
             Level = "Strict",
             Expect = "the thread of your script still counts as yours after task.wait",
             Fix = "Read the mark of the thread that calls. A global flag from the start of the script is wrong when the scheduler resumes the thread",
-            Run = function(Test: any)
-                local Mine: any = Filters.Route(Test, Test:Runs("CallerFilter.new(false)", Test.Target, false))
+            Run = function(Test: Test)
+                local Mine = Filters.Route(Test, Test:Runs("CallerFilter.new(false)", Test.Target, false))
 
                 task.wait()
                 Filters.Goes(Test, Mine, "hook", "your own call after task.wait")
-            end
+            end,
         },
         {
             Name = "shows its setting",
             Level = "Strict",
             Expect = "Invert gives true or false",
             Fix = "Answer this name in __index of the filter object",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:True(Test:Runs("CallerFilter.new(true)", Test.Target, true).Invert, "the property Invert")
                 Test:False(Test:Runs("CallerFilter.new(false)", Test.Target, false).Invert, "the property Invert")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

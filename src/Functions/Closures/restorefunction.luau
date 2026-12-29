@@ -1,8 +1,11 @@
-local Closures: {[string]: any} = Import("Support/Closures")
-local Hooks: {[string]: any} = Import("Support/Hooks")
-local Proof: {[string]: any} = Import("Support/Proof")
+local Closures = require("@finalUNC/Support/Closures")
+local Hooks = require("@finalUNC/Support/Hooks")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
-local function CheckPair(Test: any, Kind: any, Hook: any): ()
+type Test = Types.TestOf<"restorefunction">
+
+local function CheckPair(Test: Test, Kind: any, Hook: any): ()
     local Pair: string = `{Kind.Name} with {Hook.Name}`
     local Target: (...any) -> ...any = Kind.Make(Test, Closures.Echo("old"))
 
@@ -14,11 +17,11 @@ local function CheckPair(Test: any, Kind: any, Hook: any): ()
     Closures.Gives(Test, `the results of {Pair} after the restore`, table.pack("old", Input), Target, Input)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "restorefunction",
     Category = "Closures",
     Tier = "Standard",
-    Aliases = {"restorefunc", "restoreclosure"},
+    Aliases = { "restorefunc", "restoreclosure" },
     Lane = "Hooks",
     Purpose = "Removes every hook from a function, so it runs its first original code again",
     Signature = "restorefunction(Target: (...any) -> ...any): ()",
@@ -28,44 +31,44 @@ return {
             Level = "Core",
             Expect = "Text:reverse() gives the reversed text again after a hook on string.reverse and a restore",
             Fix = "Write the old c.f and c.cont back into the Closure object. For Text:reverse(), the VM reads the function from the metatable of strings, so a new function in a table does not reach this call",
-            Run = function(Test: any)
-                local Trap: any = Hooks.SetTrap(Test)
+            Run = function(Test: Test)
+                local Trap = Hooks.SetTrap(Test)
 
                 Test:Runs("restorefunction for string.reverse", Test.Target, Hooks.Method)
                 Test:Equal(Trap.Read(), Trap.Plain, "the result of Text:reverse() after the restore")
-            end
+            end,
         },
         {
             Name = "removes a hook",
             Level = "Core",
             Expect = "a Luau function and a C function give their old results again, after a Luau hook and after a C hook",
             Fix = "Write back the entry point that the target had before the first hook. For a C function, put c.f and c.cont back together and leave c.upvals alone",
-            Run = function(Test: any)
-                for _, v: any in {Closures.Luau, Closures.Native} do
+            Run = function(Test: Test)
+                for _, v: any in { Closures.Luau, Closures.Native } do
                     CheckPair(Test, v, Closures.LuauHook)
                     CheckPair(Test, v, Closures.NativeHook)
                 end
-            end
+            end,
         },
         {
             Name = "works with newcclosure functions",
             Level = "Core",
             Expect = "a newcclosure target runs its wrapped function again, and each type of target loses a newcclosure hook",
             Fix = "Put the old entry back in the wrapper map, not only c.f. Without its entry, the generic newcclosure handler runs the hook or finds nothing",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 CheckPair(Test, Closures.Luau, Closures.WrappedHook)
                 CheckPair(Test, Closures.Native, Closures.WrappedHook)
                 CheckPair(Test, Closures.Wrapped, Closures.LuauHook)
                 CheckPair(Test, Closures.Wrapped, Closures.NativeHook)
                 CheckPair(Test, Closures.Wrapped, Closures.WrappedHook)
-            end
+            end,
         },
         {
             Name = "removes all hooks at once",
             Level = "Core",
             Expect = "one call after three hooks brings back the first original function",
             Fix = "Save the state of the target only when it has no entry in the hook map yet. If each hook overwrites the saved state, one restore goes back only one step",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 for _, v: any in Closures.Kinds(Test) do
                     local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
 
@@ -77,14 +80,14 @@ return {
                     Test:Runs(`restorefunction for {v.Name} with three hooks`, Test.Target, Target)
                     Closures.Gives(Test, `the results of {v.Name} after one restore`, table.pack("old", 5), Target, 5)
                 end
-            end
+            end,
         },
         {
             Name = "works again and again",
             Level = "Core",
             Expect = "ten rounds of hook and restore on one function give the right result each time",
             Fix = "Delete the entry of the target from the hook map on each restore. An entry that stays makes the next hook save a wrong original",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 for _, v: any in Closures.Kinds(Test) do
                     local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
 
@@ -112,14 +115,14 @@ return {
                         )
                     end
                 end
-            end
+            end,
         },
         {
             Name = "restores only the given function",
             Level = "Core",
             Expect = "a second function with the same hook stays hooked",
             Fix = "Use the Closure pointer of the target as the key of the hook map. A key that comes from the hook, the proto or the C function removes other hooks too",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 for _, v: any in Closures.Kinds(Test) do
                     local First: (...any) -> ...any = v.Make(Test, Closures.Echo("first"))
                     local Second: (...any) -> ...any = v.Make(Test, Closures.Echo("second"))
@@ -145,28 +148,28 @@ return {
                         5
                     )
                 end
-            end
+            end,
         },
         {
             Name = "raises an error without a hook",
             Level = "Strict",
             Expect = "a function that never had a hook gives an error, as the sUNC docs say, and the function still works",
             Fix = "Look up the target in the hook map first and call luaL_error when it has no entry. A silent return hides mistakes in scripts",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 for _, v: any in Closures.Kinds(Test) do
                     local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
 
                     Test:Rejects(`restorefunction for {v.Name} that never had a hook`, Test.Target, Target)
                     Closures.Gives(Test, `the results of {v.Name} after the error`, table.pack("old", 5), Target, 5)
                 end
-            end
+            end,
         },
         {
             Name = "a second restore changes nothing",
             Level = "Strict",
             Expect = "a second restore acts like a restore of a function that never had a hook, and the target keeps its old behavior",
             Fix = "Remove the map entry on a restore. If you restore with a hook to the original, the entry stays and the target keeps an extra layer",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local HasNoError: boolean = pcall(Test.Target, Closures.Echo("never hooked"))
 
                 for _, v: any in Closures.Kinds(Test) do
@@ -182,14 +185,14 @@ return {
                     )
                     Closures.Gives(Test, `the results of {v.Name} after both calls`, table.pack("old", 5), Target, 5)
                 end
-            end
+            end,
         },
         {
             Name = "keeps the live upvalues",
             Level = "Strict",
             Expect = "a counter that the original changed during the hook goes on from its last value",
             Fix = "Do not save and write back upvalue values. Leave the UpVal pointers in the target, so all functions that share them see one value",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Target: () -> number, Read: () -> number = Closures.NewCounter()
 
                 Test:Equal(Target(), 1, "the count before the hook")
@@ -203,25 +206,30 @@ return {
                 Test:Runs("restorefunction for the counter", Test.Target, Target)
                 Closures.Gives(Test, "the count from the restored function", table.pack(3), Target)
                 Test:Equal(Read(), 3, "the count that another function reads")
-            end
+            end,
         },
         {
             Name = "brings back the debug information",
             Level = "Strict",
-            Expect = "debug.info(Target, \"slna\") gives the same values as before the hook",
+            Expect = 'debug.info(Target, "slna") gives the same values as before the hook',
             Fix = "Restore the proto of a Luau target, or c.debugname and isC of a C target. Save these fields once, before the first hook",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 for _, v: any in Closures.Kinds(Test) do
                     local function Target(First: any, ...: any): ...any
                         return v, First, ...
                     end
 
                     local Function: (...any) -> ...any = v.Make(Test, Target)
-                    local Before: any = table.pack(debug.info(Function, "slna"))
+                    local Before = table.pack(debug.info(Function, "slna"))
 
-                    for _, Hook: (...any) -> ...any in {Closures.Natives.Absolute, function(): string
-                        return "new"
-                    end} do
+                    for _, Hook: (...any) -> ...any in
+                        {
+                            Closures.Natives.Absolute,
+                            function(): string
+                                return "new"
+                            end,
+                        }
+                    do
                         Hooks.Replace(Test, Function, Hook)
                     end
 
@@ -233,14 +241,14 @@ return {
                         `debug.info of {v.Name} after the restore`
                     )
                 end
-            end
+            end,
         },
         {
             Name = "every original still works",
             Level = "Strict",
             Expect = "after the restore, the first original runs the real function and the second original runs the first hook",
             Fix = "Do not free the saved closures on a restore. Scripts can keep the originals, so let the garbage collector decide",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 for _, v: any in Closures.Kinds(Test) do
                     local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
                     local First: (...any) -> ...any = Hooks.Replace(Test, Target, Closures.NewHook("hook 1"))
@@ -249,7 +257,13 @@ return {
                     Hooks.NeedResult(Test, First, 5, "old")
                     Hooks.NeedResult(Test, Second, 5, "hook 1")
                     Test:Runs(`restorefunction for {v.Name}`, Test.Target, Target)
-                    Closures.Gives(Test, `the results of the first original of {v.Name}`, table.pack("old", 5), First, 5)
+                    Closures.Gives(
+                        Test,
+                        `the results of the first original of {v.Name}`,
+                        table.pack("old", 5),
+                        First,
+                        5
+                    )
                     Closures.Gives(
                         Test,
                         `the results of the second original of {v.Name}`,
@@ -258,19 +272,19 @@ return {
                         5
                     )
                 end
-            end
+            end,
         },
         {
             Name = "works from inside the hook",
             Level = "Strict",
             Expect = "a hook that restores its own target still returns its values, and the next call runs the original",
             Fix = "The hook is on the call stack at this moment. Do not free the hook, its stub or its map entry data while a CallInfo uses it, and do not touch its upvalues",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 for _, v: any in Closures.Kinds(Test) do
-                    local State: {[string]: any} = {
+                    local State: { [string]: any } = {
                         Restore = Test.Target,
-                        Fixed = {"fixed"},
-                        Target = v.Make(Test, Closures.Echo("old"))
+                        Fixed = { "fixed" },
+                        Target = v.Make(Test, Closures.Echo("old")),
                     }
 
                     Hooks.Replace(Test, State.Target, function(): ...any
@@ -280,10 +294,7 @@ return {
                         return State.Fixed, "tail"
                     end)
 
-                    local Results: any = table.pack(Test:Runs(
-                        `the call of the hook that restores {v.Name}`,
-                        State.Target
-                    ))
+                    local Results = table.pack(Test:Runs(`the call of the hook that restores {v.Name}`, State.Target))
 
                     if not State.Ran then
                         Test:Skip("this check also needs a hookfunction that works")
@@ -302,18 +313,18 @@ return {
                         5
                     )
                 end
-            end
+            end,
         },
         {
             Name = "a waiting hook can finish",
             Level = "Strict",
             Expect = "a thread that waits in the hook during the restore gets its results when it goes on",
             Fix = "On a resume, the VM calls the c.cont that the closure has at that moment. Keep a continuation that can finish the old frame, and keep the hook alive until the frame ends",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 for _, v: any in Closures.Kinds(Test) do
                     local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
-                    local State: {[string]: any} = {
-                        Fixed = {"fixed"}
+                    local State: { [string]: any } = {
+                        Fixed = { "fixed" },
                     }
 
                     local Thread: thread = coroutine.create(function(): ...any
@@ -321,12 +332,12 @@ return {
                     end)
 
                     State.Original = Hooks.Replace(Test, Target, function(): ...any
-                        local Answer: any = coroutine.yield("in the hook")
+                        local Answer = coroutine.yield("in the hook")
 
                         return State.Fixed, Answer, State.Original()
                     end)
 
-                    local Success: boolean, Place: any = coroutine.resume(Thread)
+                    local Success: boolean, Place = coroutine.resume(Thread)
 
                     if not Success or Place ~= "in the hook" then
                         Test:Skip("this check also needs a hookfunction that works with hooks that yield")
@@ -340,15 +351,15 @@ return {
                         `the results of the thread that waited in the hook of {v.Name}`
                     )
                 end
-            end
+            end,
         },
         {
             Name = "a builtin is native again",
             Level = "Strict",
             Expect = "a copy of math.frexp gives its own results and its own error text again",
             Fix = "Put c.f, c.cont and c.debugname of the target back. luaL_argerror reads the name in the error text from c.debugname of the running closure",
-            Run = function(Test: any)
-                local Split: any = Closures.Copy(Test, Closures.Natives.Split)
+            Run = function(Test: Test)
+                local Split = Closures.Copy(Test, Closures.Natives.Split)
                 local Works: boolean, Before: any = pcall(Split, {})
 
                 if Works or not pcall(Split, 8) then
@@ -364,16 +375,18 @@ return {
                     Before,
                     "the error text of the copy of math.frexp"
                 )
-            end
+            end,
         },
         {
             Name = "rejects values that are not functions",
             Level = "Strict",
             Expect = "a number, a string, a table and nil raise an error",
             Fix = "Check the argument with luaL_checktype(L, 1, LUA_TFUNCTION)",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Closures.RejectsValues(Test, "restorefunction")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

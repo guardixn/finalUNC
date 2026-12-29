@@ -1,14 +1,17 @@
-local Closures: {[string]: any} = Import("Support/Closures")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Closures = require("@finalUNC/Support/Closures")
+local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
 
-local function NewStack(Inner: () -> ...any): {[string]: (...any) -> ...any}
+type Test = Types.TestOf<"setstackhidden">
+
+local function NewStack(Inner: () -> ...any): { [string]: (...any) -> ...any }
     local Calls: number = 0
-    local Stack: {[string]: (...any) -> ...any} = {}
+    local Stack: { [string]: (...any) -> ...any } = {}
 
     local function FinalHiddenFrame(): ...any
         Calls += 1
 
-        local Results: any = table.pack(Inner())
+        local Results = table.pack(Inner())
 
         return table.unpack(Results, 1, Results.n)
     end
@@ -16,7 +19,7 @@ local function NewStack(Inner: () -> ...any): {[string]: (...any) -> ...any}
     local function FinalOuterFrame(): ...any
         Calls += 1
 
-        local Results: any = table.pack(Stack.Hidden())
+        local Results = table.pack(Stack.Hidden())
 
         return table.unpack(Results, 1, Results.n)
     end
@@ -26,11 +29,11 @@ local function NewStack(Inner: () -> ...any): {[string]: (...any) -> ...any}
     return Stack
 end
 
-local function ReadLevels(Info: any): {any}
-    local Found: {any} = {}
+local function ReadLevels(Info: any): { any }
+    local Found: { any } = {}
 
     for Level = 1, 12 do
-        local Function: any = Info(Level, "f")
+        local Function = Info(Level, "f")
 
         if Function then
             table.insert(Found, Function)
@@ -40,18 +43,18 @@ local function ReadLevels(Info: any): {any}
     return Found
 end
 
-local function Hide(Test: any, Target: (...any) -> ...any): ()
+local function Hide(Test: Test, Target: (...any) -> ...any): ()
     Test:Defer(function()
         pcall(Test.Target, Target, false)
     end)
     Test:Runs("setstackhidden(Function, true)", Test.Target, Target, true)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "setstackhidden",
     Category = "Closures",
     Tier = "Extended",
-    Aliases = {"sethiddenstack"},
+    Aliases = { "sethiddenstack" },
     Purpose = "Hides a function from the call stack, so stack functions skip it",
     Signature = "setstackhidden(Target: ((...any) -> ...any) | number, Hidden: boolean): ()",
     Cases = {
@@ -60,10 +63,10 @@ return {
             Level = "Core",
             Expect = "debug.info of a game script gives the hidden function for no stack level, in the first call and in the next call",
             Fix = "Mark the closure and skip marked frames where lua_getinfo looks up a level. Keep the mark after the call ends",
-            Run = function(Test: any)
-                local Info: any = Witness.Game(Test).debug.info
-                local Stack: any = NewStack(function(): {any}
-                    local Found: {any} = ReadLevels(Info)
+            Run = function(Test: Test)
+                local Info = Witness.Game(Test).debug.info
+                local Stack = NewStack(function(): { any }
+                    local Found: { any } = ReadLevels(Info)
 
                     return Found
                 end)
@@ -71,23 +74,23 @@ return {
                 Test:Contains(Stack.Outer(), Stack.Hidden, "the call stack before setstackhidden")
                 Hide(Test, Stack.Hidden)
 
-                for _, v: string in {"first", "second"} do
+                for _, v: string in { "first", "second" } do
                     Test:Lacks(
                         Test:Runs(`the {v} call with a hidden function`, Stack.Outer),
                         Stack.Hidden,
                         `the call stack in the {v} call`
                     )
                 end
-            end
+            end,
         },
         {
             Name = "false shows the function again",
             Level = "Core",
             Expect = "after setstackhidden(Function, false), the function is at level 2 again",
             Fix = "Read the second argument and clear the mark when it is false",
-            Run = function(Test: any)
-                local Info: any = Witness.Game(Test).debug.info
-                local Stack: any = NewStack(function(): any
+            Run = function(Test: Test)
+                local Info = Witness.Game(Test).debug.info
+                local Stack = NewStack(function(): any
                     return (Info(2, "f"))
                 end)
 
@@ -95,16 +98,16 @@ return {
                 Test:Differs(Stack.Outer(), Stack.Hidden, "the function at level 2 while it is hidden")
                 Test:Runs("setstackhidden(Function, false)", Test.Target, Stack.Hidden, false)
                 Test:Equal(Stack.Outer(), Stack.Hidden, "the function at level 2 after it is shown again")
-            end
+            end,
         },
         {
             Name = "debug.traceback does not name the function",
             Level = "Core",
             Expect = "the traceback text has the name of the function before the call and not after it",
             Fix = "Filter in lua_getinfo and not only in debug.info. debug.traceback walks the levels with lua_getinfo too",
-            Run = function(Test: any)
-                local ReadText: any = Witness.Game(Test).debug.traceback
-                local Stack: any = NewStack(function(): string
+            Run = function(Test: Test)
+                local ReadText = Witness.Game(Test).debug.traceback
+                local Stack = NewStack(function(): string
                     return ReadText()
                 end)
 
@@ -118,21 +121,21 @@ return {
                     nil,
                     "the name of the hidden function in the traceback"
                 )
-            end
+            end,
         },
         {
             Name = "the next caller takes its level",
             Level = "Strict",
             Expect = "level 1 is the running function and level 2 is the caller of the hidden function",
             Fix = "Count only visible frames when you look up a level. If you return nothing for the hidden level, the hole shows that something is hidden",
-            Run = function(Test: any)
-                local State: {[string]: any} = {}
+            Run = function(Test: Test)
+                local State: { [string]: any } = {}
 
                 State.Inner = function(): ...any
                     return debug.info(1, "f"), (debug.info(2, "f"))
                 end
 
-                local Stack: any = NewStack(State.Inner)
+                local Stack = NewStack(State.Inner)
 
                 Hide(Test, Stack.Hidden)
                 Closures.Gives(
@@ -141,35 +144,35 @@ return {
                     table.pack(State.Inner, Stack.Outer),
                     Stack.Outer
                 )
-            end
+            end,
         },
         {
             Name = "getfenv skips the function",
             Level = "Strict",
             Expect = "getfenv(2) does not give the environment of the hidden function",
             Fix = "getfenv finds its level with lua_getinfo. Put the filter there and not in a hook on debug.info",
-            Run = function(Test: any)
-                local Stack: any = NewStack(function(): any
+            Run = function(Test: Test)
+                local Stack = NewStack(function(): any
                     return getfenv(2)
                 end)
 
-                local Environment: {[string]: any} = setmetatable({}, {
-                    __index = getfenv()
+                local Environment: { [string]: any } = setmetatable({}, {
+                    __index = getfenv(),
                 })
 
                 setfenv(Stack.Hidden, Environment)
                 Test:Equal(Stack.Outer(), Environment, "getfenv(2) before setstackhidden")
                 Hide(Test, Stack.Hidden)
                 Test:Differs(Stack.Outer(), Environment, "getfenv(2) with the hidden function")
-            end
+            end,
         },
         {
             Name = "error positions skip the function",
             Level = "Strict",
-            Expect = "error(\"boom\", 2) below the hidden function gives exactly \"boom\" when pcall is the next caller",
+            Expect = 'error("boom", 2) below the hidden function gives exactly "boom" when pcall is the next caller',
             Fix = "luaL_where uses lua_getinfo with the level. With the filter there, level 2 is pcall, which has no line, so the message gets no position",
-            Run = function(Test: any)
-                local Stack: any = NewStack(function(): never
+            Run = function(Test: Test)
+                local Stack = NewStack(function(): never
                     error("boom", 2)
                 end)
 
@@ -184,49 +187,49 @@ return {
                     "boom",
                     "the error text with the hidden function"
                 )
-            end
+            end,
         },
         {
             Name = "accepts a stack level",
             Level = "Strict",
             Expect = "setstackhidden(1, true) hides the function that calls it, or the caller of that function in executors that count from 0",
             Fix = "Accept a number as the first argument and find the function with lua_getinfo. Luau counts the caller of a C function as level 1. Athena counts it as level 0. Say in your docs which rule you use",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Set: any = Test.Target
-                local Inner: (...any) -> ...any = function(): {any}
+                local Inner: (...any) -> ...any = function(): { any }
                     Set(1, true)
 
-                    local Found: {any} = ReadLevels(debug.info)
+                    local Found: { any } = ReadLevels(debug.info)
 
                     return Found
                 end
-                local Stack: any = NewStack(Inner)
+                local Stack = NewStack(Inner)
                 local Missing: number = 0
 
-                for _, v: (...any) -> ...any in {Inner, Stack.Hidden} do
+                for _, v: (...any) -> ...any in { Inner, Stack.Hidden } do
                     Test:Defer(function()
                         pcall(Set, v, false)
                     end)
                 end
 
-                local Found: any = Test:Runs("a function that calls setstackhidden(1, true)", Stack.Outer)
+                local Found = Test:Runs("a function that calls setstackhidden(1, true)", Stack.Outer)
 
-                for _, v: (...any) -> ...any in {Inner, Stack.Hidden} do
+                for _, v: (...any) -> ...any in { Inner, Stack.Hidden } do
                     Missing += table.find(Found, v) and 0 or 1
                 end
 
                 Test:Contains(Found, Stack.Outer, "the call stack")
                 Test:Equal(Missing, 1, "how many of the two inner functions the call stack does not show")
-            end
+            end,
         },
         {
             Name = "hides newcclosure functions",
             Level = "Strict",
             Expect = "no stack level gives a hidden function that newcclosure made",
             Fix = "Store the mark for each Closure pointer, so it works without a proto. C frames are visible in debug.info too",
-            Run = function(Test: any)
-                local Wrapped: (...any) -> ...any = Closures.Wrap(Test, function(): {any}
-                    local Found: {any} = ReadLevels(debug.info)
+            Run = function(Test: Test)
+                local Wrapped: (...any) -> ...any = Closures.Wrap(Test, function(): { any }
+                    local Found: { any } = ReadLevels(debug.info)
 
                     return Found
                 end)
@@ -237,15 +240,15 @@ return {
 
                 Hide(Test, Wrapped)
                 Test:Lacks(Test:Runs("a call of the hidden wrapper", Wrapped), Wrapped, "the call stack")
-            end
+            end,
         },
         {
             Name = "a hidden function works as before",
             Level = "Strict",
             Expect = "arguments, results, yields and errors of a hidden function do not change",
             Fix = "Change only the code that looks up stack levels. Do not remove the CallInfo of the function and do not wrap the function",
-            Run = function(Test: any)
-                local Object: {any} = {}
+            Run = function(Test: Test)
+                local Object: { any } = {}
                 local Calls: number = 0
 
                 local function Target(First: any, ...: any): ...any
@@ -278,14 +281,14 @@ return {
                     Object,
                     "the error value"
                 )
-            end
+            end,
         },
         {
             Name = "returns nothing",
             Level = "Strict",
             Expect = "the call has no return value",
             Fix = "Return 0 from the C function",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Target: (...any) -> ...any = Closures.Echo("value")
 
                 Closures.Gives(
@@ -304,19 +307,21 @@ return {
                     Target,
                     false
                 )
-            end
+            end,
         },
         {
             Name = "rejects bad targets",
             Level = "Strict",
             Expect = "nil, a string, a table and a negative level raise an error",
             Fix = "Accept only LUA_TFUNCTION and LUA_TNUMBER, and check that the level is not negative and exists",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:Rejects("setstackhidden with nil", Test.Target, nil, true)
                 Test:Rejects("setstackhidden with a string", Test.Target, "print", true)
                 Test:Rejects("setstackhidden with a table", Test.Target, {}, true)
                 Test:Rejects("setstackhidden with level -1", Test.Target, -1, true)
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

@@ -1,14 +1,17 @@
-local Closures: {[string]: any} = Import("Support/Closures")
-local Hooks: {[string]: any} = Import("Support/Hooks")
-local Proof: {[string]: any} = Import("Support/Proof")
+local Closures = require("@finalUNC/Support/Closures")
+local Hooks = require("@finalUNC/Support/Hooks")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
-local function Protect(Test: any, Target: (...any) -> ...any, What: string): ()
-    local Results: any = table.pack(Test:Runs(`makeunhookable for {What}`, Test.Target, Target))
+type Test = Types.TestOf<"makeunhookable">
+
+local function Protect(Test: Test, Target: (...any) -> ...any, What: string): ()
+    local Results = table.pack(Test:Runs(`makeunhookable for {What}`, Test.Target, Target))
 
     Test:Equal(Results.n, 0, `the number of results of makeunhookable for {What}`)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "makeunhookable",
     Category = "Closures",
     Tier = "Extended",
@@ -21,7 +24,7 @@ return {
             Level = "Core",
             Expect = "hookfunction raises an error or does nothing, and the function keeps its old behavior",
             Fix = "Put the Closure in a set, and look there in hookfunction before the first change. Check it in every function that can install a hook",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 for _, v: any in Closures.Kinds(Test) do
                     local Probe: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
                     local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
@@ -32,37 +35,35 @@ return {
                     pcall(Hooks.Need(Test), Target, Closures.NewHook("new"))
                     Closures.Gives(Test, `the results of {v.Name} after hookfunction`, table.pack("old", 5), Target, 5)
                 end
-            end
+            end,
         },
         {
             Name = "leaves other functions alone",
             Level = "Strict",
             Expect = "a second function from the same source line still accepts a hook",
             Fix = "Use the Closure pointer as the key. A mark on the proto or on the C function protects too many functions",
-            Run = function(Test: any)
-                local Target: (...any) -> ...any, Sibling: (...any) -> ...any = Closures.Echo("old"), Closures.Echo("old")
+            Run = function(Test: Test)
+                local Target: (...any) -> ...any, Sibling: (...any) -> ...any =
+                    Closures.Echo("old"), Closures.Echo("old")
 
                 Protect(Test, Target, "the first function")
                 Test:Defer(function()
                     Hooks.Restore(Sibling)
                 end)
-                Test:Runs(
-                    "hookfunction for the second function",
-                    Hooks.Need(Test),
-                    Sibling,
-                    Closures.NewHook("new")
-                )
+                Test:Runs("hookfunction for the second function", Hooks.Need(Test), Sibling, Closures.NewHook("new"))
                 Closures.Gives(Test, "the results of the second function", table.pack("new", 5), Sibling, 5)
-            end
+            end,
         },
         {
             Name = "refuses values that are not functions",
             Level = "Strict",
             Expect = "a number, a string, a table and nil raise an error",
             Fix = "Check the argument with luaL_checktype(L, 1, LUA_TFUNCTION)",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Closures.RejectsValues(Test, "makeunhookable")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

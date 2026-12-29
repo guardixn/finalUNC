@@ -1,8 +1,11 @@
-local Closures: {[string]: any} = Import("Support/Closures")
-local Hooks: {[string]: any} = Import("Support/Hooks")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Closures = require("@finalUNC/Support/Closures")
+local Hooks = require("@finalUNC/Support/Hooks")
+local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
 
-return {
+type Test = Types.TestOf<"checkcaller">
+
+local Definition: Types.Definition = {
     Name = "checkcaller",
     Category = "Closures",
     Tier = "Standard",
@@ -15,45 +18,45 @@ return {
             Level = "Core",
             Expect = "true for a direct call and for a call inside pcall",
             Fix = "Mark the thread of each script when you start it, and read the mark from the lua_State of the call. Push a boolean",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Success: boolean, Result: any = pcall(Test.Target)
 
                 Test:True(Test.Target(), "the result of a direct call")
                 Test:True(Success, "whether checkcaller works inside pcall")
                 Test:True(Result, "the result inside pcall")
-            end
+            end,
         },
         {
             Name = "true after a wait",
             Level = "Core",
             Expect = "true after task.wait, when the scheduler of the game resumed the thread",
             Fix = "Store the mark on the thread. A global flag that you set while a script starts is wrong after the first yield",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 task.wait()
                 Test:True(Test.Target(), "the result after task.wait")
-            end
+            end,
         },
         {
             Name = "true in task.spawn",
             Level = "Core",
             Expect = "true in a new thread that your script starts with task.spawn",
             Fix = "Copy the mark to child threads. The callback L->global->cb.userthread runs for each new thread and gives you its parent",
-            Run = function(Test: any)
-                local State: {[string]: any} = {}
+            Run = function(Test: Test)
+                local State: { [string]: any } = {}
 
                 task.spawn(function()
                     State.Success, State.Result = pcall(Test.Target)
                 end)
                 Test:True(State.Success and State.Result, "the result in the new thread")
-            end
+            end,
         },
         {
             Name = "true in a hook when you call",
             Level = "Core",
             Expect = "a hook sees true when your own script calls the hooked function",
             Fix = "Ask about the lua_State that runs the hook. If your C handler runs the hook on another thread, that thread needs the mark of the caller",
-            Run = function(Test: any)
-                for _, v: any in {Closures.Luau, Closures.Native} do
+            Run = function(Test: Test)
+                for _, v: any in { Closures.Luau, Closures.Native } do
                     local Target: (...any) -> ...any = v.Make(Test, Closures.Echo("old"))
                     local Check: any = Test.Target
 
@@ -61,7 +64,7 @@ return {
                         return "new", Check()
                     end)
 
-                    local First: any, Result: any = Test:Runs(`a call of {v.Name} with checkcaller in the hook`, Target)
+                    local First, Result = Test:Runs(`a call of {v.Name} with checkcaller in the hook`, Target)
 
                     if First ~= "new" then
                         Test:Skip("this check also needs a hookfunction that works")
@@ -69,42 +72,48 @@ return {
 
                     Test:True(Result, `the result in the hook of {v.Name}`)
                 end
-            end
+            end,
         },
         {
             Name = "false when the game calls",
             Level = "Core",
             Expect = "a function of your script sees false when a script of the game calls it, as in a hook",
             Fix = "Decide by the thread and not by the running function. A hook is always executor code, so its proto or its environment tells you nothing about the caller",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Check: any = Test.Target
 
-                Test:False(Witness.Run(Test, function(): any
-                    return (Check())
-                end), "the result on the thread of a game script")
-            end
+                Test:False(
+                    Witness.Run(Test, function(): any
+                        return (Check())
+                    end),
+                    "the result on the thread of a game script"
+                )
+            end,
         },
         {
             Name = "a new thread belongs to its maker",
             Level = "Core",
             Expect = "in a coroutine that only runs a function of your script, true if your script made the coroutine, and false if a script of the game made it",
             Fix = "Copy the mark from the parent thread in the callback L->global->cb.userthread. Do not look for functions of the game on the stack or in the globals of the thread",
-            Run = function(Test: any)
-                local Game: any, Globals: any, Check: any = Witness.Game(Test), getfenv(0), Test.Target
+            Run = function(Test: Test)
+                local Game, Globals: any, Check: any = Witness.Game(Test), getfenv(0), Test.Target
 
                 Test:True(Closures.AskInCoroutine(Game, Globals, Check), "the result in a coroutine of this script")
-                Test:False(Witness.Run(Test, function(): any
-                    return Closures.AskInCoroutine(Game, Globals, Check)
-                end), "the result in a coroutine of a game script")
-            end
+                Test:False(
+                    Witness.Run(Test, function(): any
+                        return Closures.AskInCoroutine(Game, Globals, Check)
+                    end),
+                    "the result in a coroutine of a game script"
+                )
+            end,
         },
         {
             Name = "true in other new threads",
             Level = "Strict",
             Expect = "true in coroutine.create, coroutine.wrap, task.defer and task.delay",
             Fix = "Copy the mark in the userthread callback of the VM, because it runs for all these functions. A hook on task.spawn alone misses the others",
-            Run = function(Test: any)
-                local Results: {[string]: any} = {}
+            Run = function(Test: Test)
+                local Results: { [string]: any } = {}
 
                 local function Write(Name: string): ()
                     local Success: boolean, Result: any = pcall(Test.Target)
@@ -120,19 +129,19 @@ return {
                     return Results["task.defer"] ~= nil and Results["task.delay"] ~= nil
                 end)
 
-                for _, v: string in {"coroutine.create", "coroutine.wrap", "task.defer", "task.delay"} do
+                for _, v: string in { "coroutine.create", "coroutine.wrap", "task.defer", "task.delay" } do
                     Test:True(Results[v], `the result in a thread from {v}`)
                 end
-            end
+            end,
         },
         {
             Name = "true in a signal callback",
             Level = "Strict",
             Expect = "true in a function that your script connected to a signal",
             Fix = "The engine runs the callback on another thread than the one that called Connect. Copy the mark from the parent thread in the userthread callback of the VM",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Event: BindableEvent = Test:Make("BindableEvent")
-                local State: {[string]: any} = {}
+                local State: { [string]: any } = {}
 
                 Event.Event:Connect(function()
                     State.Success, State.Result = pcall(Test.Target)
@@ -147,17 +156,17 @@ return {
                 end
 
                 Test:True(State.Success and State.Result, "the result in the callback")
-            end
+            end,
         },
         {
             Name = "stays true in many threads",
             Level = "Strict",
             Expect = "20 threads that wait at the same time get true each of five times",
             Fix = "Do not keep only the last started thread. Each thread needs its own mark, for example in its thread userdata",
-            Run = function(Test: any)
-                local State: {[string]: number} = {
+            Run = function(Test: Test)
+                local State: { [string]: number } = {
                     Done = 0,
-                    Wrong = 0
+                    Wrong = 0,
                 }
 
                 for _ = 1, 20 do
@@ -181,20 +190,22 @@ return {
                 end, 8)
                 Test:Equal(State.Done, 20, "the number of threads that finished")
                 Test:Equal(State.Wrong, 0, "the number of wrong results")
-            end
+            end,
         },
         {
             Name = "keeps the thread identity",
             Level = "Strict",
             Expect = "getthreadidentity gives the same number before and after the call",
             Fix = "Only read the thread data. Do not change the identity to find out who calls",
-            Run = function(Test: any)
-                local GetIdentity: any = Test:Need("getthreadidentity")
-                local Before: any = GetIdentity()
+            Run = function(Test: Test)
+                local GetIdentity = Test:Need("getthreadidentity")
+                local Before = GetIdentity()
 
                 Test.Target()
                 Test:Equal(GetIdentity(), Before, "the identity after checkcaller")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
