@@ -2,6 +2,8 @@
 
 One page for each of the 320 functions and protections. A page has the syntax, the behavior, an example, notes for people who build an executor, and the checks that finalUNC runs (2359 in total).
 
+A page is wrong or not clear? Open an [issue](https://github.com/sevenv1/finalUNC/issues) or ask on [Discord](https://discord.gg/nvvkcE4dfQ).
+
 | Tier | Meaning |
 | --- | --- |
 | Standard | sUNC or UNC documents it |
