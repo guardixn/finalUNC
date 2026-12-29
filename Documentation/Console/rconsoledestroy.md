@@ -55,7 +55,7 @@ Common mistakes:
 - A window handle from the first console is used for the second one. Call `GetConsoleWindow` each time.
 
 > [!NOTE]
-> A script can see the window only with `rconsolehidden`. A flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if both are C functions, or if you answer a question with `Prompt = true`. If your console was open before the test, finalUNC opens it again, but the old text can be gone.
+> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it lost the focus when the console opened and got it back after this call, or if you answer a question with `Prompt = true`. If your console was open before the test, finalUNC opens it again, but the old text can be gone.
 
 ## What finalUNC checks
 

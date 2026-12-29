@@ -51,7 +51,7 @@ Common mistakes:
 - An own flag that changes only here. After `rconsolecreate` or `rconsolehide`, the next toggle does nothing.
 
 > [!NOTE]
-> A script can see the window only with `rconsolehidden`. A flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if both are C functions, or if you answer a question with `Prompt = true`.
+> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it got the focus back after the first call and lost it after the second one, or if you answer a question with `Prompt = true`.
 
 ## What finalUNC checks
 

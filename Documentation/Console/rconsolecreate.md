@@ -55,7 +55,7 @@ Common mistakes:
 - The calls are counted, so one `rconsoledestroy` does not close the window.
 
 > [!NOTE]
-> A script can see the window only with `rconsolehidden`. A flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if both are C functions, or if you answer a question with `Prompt = true`.
+> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it lost the focus when the console opened, or if you answer a question with `Prompt = true`.
 
 ## What finalUNC checks
 

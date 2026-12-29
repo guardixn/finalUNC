@@ -51,7 +51,7 @@ Common mistakes:
 - The function is an alias of `rconsoletoggle`, so a second call shows the window.
 
 > [!NOTE]
-> A script can see the window only with `rconsolehidden`. A flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if both are C functions, or if you answer a question with `Prompt = true`. It then also asks if the text is still there.
+> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it lost the focus when the console opened and got it back after this call, or if you answer a question with `Prompt = true`. It then also asks if the text is still there.
 
 ## What finalUNC checks
 

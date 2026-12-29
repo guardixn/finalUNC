@@ -54,7 +54,7 @@ Common mistakes:
 - The number from Windows is pushed as it is. In Luau, 0 is a true value.
 
 > [!NOTE]
-> A flag in a Luau script can imitate this function. So the result counts only if it is a C function, or if it says the same as you with `Prompt = true`.
+> A flag in a Luau script can imitate this function. So the result counts only if it changes together with the focus that Roblox reports when the console opens and closes, or if it says the same as you with `Prompt = true`.
 
 ## What finalUNC checks
 
