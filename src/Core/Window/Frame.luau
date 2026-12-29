@@ -15,6 +15,7 @@ local Frame = {
 
 local Colors = Theme.Colors
 local Margin: number = 8
+local TopBar: number = 58
 local MinWidth: number, MinHeight: number = 480, 340
 local ToastSeconds: number = 3
 
@@ -269,7 +270,7 @@ local function PickSize(Width: number, Height: number): (number, number)
     local Wide: number = math.clamp(Width * 0.646, 1240, 1640)
     local Tall: number = math.clamp(Height * 0.7225, 780, 1040)
 
-    return math.floor(math.min(Wide, Width * 0.92)), math.floor(math.min(Tall, Height * 0.92))
+    return math.floor(math.min(Wide, Width * 0.92)), math.floor(math.min(Tall, Height * 0.92, Height - TopBar - Margin))
 end
 
 function Frame.Fit(View: View): ()
@@ -285,6 +286,10 @@ function Frame.Fit(View: View): ()
     if not View.IsPlaced then
         View.X = math.floor((Width - View.Width) / 2)
         View.Y = math.floor((Height - View.Height) / 2)
+
+        if View.Height <= Height - TopBar - Margin then
+            View.Y = math.max(View.Y, TopBar)
+        end
     end
 
     View.IsCompact = View.Width < 760 or View.Height < 440
