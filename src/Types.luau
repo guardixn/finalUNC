@@ -89,7 +89,7 @@ export type Failure = {
     Got: string,
 }
 
--- The kinds that Test:Type knows, and the type that it gives back for each of them.
+-- The kinds that Test:Type knows, and the type that it gives back for each of them. Any other name gives unknown.
 export type Kinds = {
     boolean: boolean,
     buffer: buffer,
@@ -108,27 +108,39 @@ export type Kinds = {
     userdata: any,
     Vector2: Vector2,
     Vector3: Vector3,
+    [string]: unknown,
 }
 
--- The classes that Test:Make can make.
+-- The classes that the checks make. Test:Make also takes the name of any other class, and then it gives an Instance.
 export type Classes = {
     Actor: Actor,
     AnimationRigData: AnimationRigData,
+    Attachment: Attachment,
+    Beam: Beam,
     BinaryStringValue: BinaryStringValue,
     BindableEvent: BindableEvent,
     BindableFunction: BindableFunction,
+    BlockMesh: BlockMesh,
+    BoolValue: BoolValue,
+    BrickColorValue: BrickColorValue,
+    CFrameValue: CFrameValue,
     ClickDetector: ClickDetector,
+    Color3Value: Color3Value,
+    Decal: Decal,
     Fire: Fire,
     Folder: Folder,
     Frame: Frame,
     Humanoid: Humanoid,
     ImageLabel: ImageLabel,
+    IntValue: IntValue,
     LocalScript: LocalScript,
     Model: Model,
     ModuleScript: ModuleScript,
     NumberValue: NumberValue,
     ObjectValue: ObjectValue,
     Part: Part,
+    ParticleEmitter: ParticleEmitter,
+    PointLight: PointLight,
     ProximityPrompt: ProximityPrompt,
     RemoteFunction: RemoteFunction,
     ScreenGui: ScreenGui,
@@ -139,7 +151,11 @@ export type Classes = {
     TextBox: TextBox,
     TextButton: TextButton,
     TextLabel: TextLabel,
+    Trail: Trail,
     UICorner: UICorner,
+    Vector3Value: Vector3Value,
+    ViewportFrame: ViewportFrame,
+    [string]: Instance,
 }
 
 -- The Test object without the function under test.
@@ -157,6 +173,7 @@ export type TestBase = {
     Failure: Failure?,
     SkipReason: string?,
     NeedsLobby: boolean?,
+    NeedsUser: boolean?,
 
     read Describe: (Value: unknown) -> string,
     read IsTemporary: (Path: string) -> boolean,
@@ -168,7 +185,7 @@ export type TestBase = {
     read True: (self: TestBase, Got: unknown, What: string) -> (),
     read False: (self: TestBase, Got: unknown, What: string) -> (),
     read Type: <K>(self: TestBase, Got: unknown, Want: K | "", What: string) -> index<Kinds, K>,
-    read OneOf: <T>(self: TestBase, Got: T, Allowed: { unknown }, What: string) -> T,
+    read OneOf: <T>(self: TestBase, Got: T, Allowed: { any }, What: string) -> T,
     read Near: (self: TestBase, Got: unknown, Want: number, Tolerance: number, What: string) -> number,
     read Same: <T>(self: TestBase, Got: T, Want: unknown, What: string) -> T,
     read Contains: (self: TestBase, List: unknown, Value: unknown, What: string) -> any,
@@ -226,6 +243,7 @@ export type CaseResult = {
     Stack: string?,
     Reason: string?,
     NeedsLobby: boolean?,
+    NeedsUser: boolean?,
 }
 
 export type Record = {
@@ -286,6 +304,7 @@ export type Summary = {
     Protections: number,
     ProtectionsTested: number,
     Unproven: number,
+    Unanswered: number,
     Problem: string?,
     Counts: Counts,
     ChecksPassed: number,

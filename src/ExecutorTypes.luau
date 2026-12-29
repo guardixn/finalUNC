@@ -1,6 +1,9 @@
 export type Function = (...any) -> ...any
 export type Table = { [any]: any }
 
+-- A function, a level of the stack, or a thread with a level after it.
+export type DebugInfo = (Target: Function | number | thread, ...string | number) -> ...any
+
 export type SignalConnection = {
     Disconnect: (self: SignalConnection) -> (),
 }
@@ -110,11 +113,22 @@ export type FunctionInfo = {
 }
 
 export type Drawing = {
+    Visible: boolean,
+    ZIndex: number,
+    Transparency: number,
+    Color: Color3,
+    Destroy: (self: Drawing) -> (),
+    Remove: (self: Drawing) -> (),
     [string]: any,
 }
 
 export type DrawFont = {
     GetTextBounds: (self: DrawFont, Size: number, Text: string) -> Vector2,
+}
+
+export type DrawFontOptions = {
+    PixelSize: number,
+    Glyphs: { { number } }?,
 }
 
 export type DirectoryWatcher = {
@@ -167,6 +181,19 @@ export type WebSocket = {
     OnClose: Signal<...any>,
 }
 
+export type JsonOptions = {
+    pretty: boolean?,
+    sortKeys: boolean?,
+    useNull: boolean?,
+    maxDepth: number?,
+}
+
+export type FileDialogOptions = {
+    title: string?,
+    defaultPath: string?,
+    extensionFilter: any?,
+}
+
 export type RakNetPacket = {
     AsString: string,
     AsBuffer: buffer,
@@ -191,6 +218,13 @@ export type DecompilerFormatter = {
     ColumnLimit: number,
     AppendSemicolons: boolean,
     EmitParameterTypes: boolean,
+}
+
+export type DisassemblerOptions = {
+    Recursive: boolean?,
+    ShowLines: boolean?,
+    ShowConstants: boolean?,
+    StringPreviewMax: number?,
 }
 
 export type DecompilerOptions = {
@@ -314,29 +348,31 @@ export type Functions = {
     ["crypt.hash"]: (Data: string, Algorithm: string) -> string,
     ["crypt.hmac"]: (Key: string, Data: string, Algorithm: string) -> string,
     ["crypt.random"]: (Length: number) -> string,
-    ["debug.getcallstack"]: (Thread: thread?) -> { { func: Function, currentline: number? } },
+    ["debug.getcallstack"]: (Thread: thread?) -> { { func: Function, currentline: number?, line: number? } },
     ["debug.getconstant"]: (Target: Function | number, Index: number) -> any,
     ["debug.getconstants"]: (Target: Function | number) -> { [number]: any },
     ["debug.getinfo"]: (Target: Function | number, Fields: string?) -> FunctionInfo,
     ["debug.getproto"]: (Target: Function | number, Index: number, Activated: boolean?) -> any,
     ["debug.getprotos"]: (Target: Function | number) -> { any },
     ["debug.getsafeenv"]: (Target: Table | Function | thread) -> boolean,
-    ["debug.getstack"]: (Level: number, Index: number?) -> any,
+    ["debug.getstack"]: ((Level: number, Index: number?) -> any)
+        & ((Thread: thread, Level: number, Index: number?) -> any),
     ["debug.getupvalue"]: (Target: Function | number, Index: number) -> any,
     ["debug.getupvalues"]: (Target: Function | number) -> { [number]: any },
-    ["debug.info"]: (Target: Function | number, Options: string) -> ...any,
+    ["debug.info"]: DebugInfo,
     ["debug.isvalidlevel"]: (Level: number, Thread: thread?) -> boolean,
     ["debug.setconstant"]: (Target: Function | number, Index: number, Value: any) -> (),
     ["debug.setinfo"]: (Target: Function, Info: { [string]: any }) -> (),
     ["debug.setname"]: (Target: Function, Name: string) -> (),
     ["debug.setproto"]: (Target: Function | number, Index: number, New: Function) -> (),
     ["debug.setsafeenv"]: (Target: Table | Function | thread, Enabled: boolean) -> (),
-    ["debug.setstack"]: (Level: number, Index: number, Value: any) -> (),
+    ["debug.setstack"]: ((Level: number, Index: number, Value: any) -> ())
+        & ((Thread: thread, Level: number, Index: number, Value: any) -> ()),
     ["debug.setupvalue"]: (Target: Function | number, Index: number, Value: any) -> (),
     getreg: () -> Table,
     cleardrawcache: () -> (),
-    ["DrawFont.Register"]: (Data: string, Options: { PixelSize: number, Glyphs: { { number } }? }) -> DrawFont?,
-    ["Drawing.Fonts"]: { UI: number, System: number, Plex: number, Monospace: number },
+    ["DrawFont.Register"]: (Data: string, Options: DrawFontOptions) -> DrawFont?,
+    ["Drawing.Fonts"]: { [string]: number },
     ["Drawing.new"]: (Type: string) -> Drawing,
     ["DrawingImmediate.GetPaint"]: (ZIndex: number?) -> RBXScriptSignal,
     getrenderproperty: (Object: Drawing, Property: string) -> any,
@@ -344,10 +380,10 @@ export type Functions = {
     setrenderproperty: (Object: Drawing, Property: string, Value: any) -> (),
     base64decode: (Data: string) -> string,
     base64encode: (Data: string) -> string,
-    ["json.decode"]: (Text: string, Options: any?) -> any,
-    ["json.decodeSafe"]: (Text: string, Options: any?) -> (boolean, any, string?, number?),
-    ["json.encode"]: (Value: any, Options: any?) -> string,
-    ["json.validate"]: (Text: string, Options: any?) -> (boolean, string?, number?),
+    ["json.decode"]: (Text: string, Options: JsonOptions?) -> any,
+    ["json.decodeSafe"]: (Text: string, Options: JsonOptions?) -> (boolean, any, string?, number?),
+    ["json.encode"]: (Value: any, Options: JsonOptions?) -> string,
+    ["json.validate"]: (Text: string, Options: JsonOptions?) -> (boolean, string?, number?),
     lz4compress: (Data: string) -> string,
     lz4decompress: (Data: string, Size: number?) -> string,
     zstdcompress: (Data: string, Level: number?) -> string,
@@ -356,7 +392,7 @@ export type Functions = {
     getgc: (IncludeTables: boolean?) -> { any },
     getgenv: () -> Table,
     getmenv: (Module: ModuleScript) -> Table?,
-    getoriginalenv: (Target: any?) -> any,
+    getoriginalenv: (Target: any?) -> Table,
     getrenv: () -> Table,
     getscriptglobals: () -> { _G: any, shared: any },
     getsenv: (Script: LocalScript | ModuleScript | Script) -> Table?,
@@ -376,9 +412,9 @@ export type Functions = {
     loadfileasync: (Path: string) -> (Function?, string?),
     makefolder: (Path: string) -> (),
     movefile: (Path: string, NewPath: string) -> (),
-    openfiledialog: (Options: any?) -> any?,
-    openfilesdialog: (Options: any?) -> { any }?,
-    openfolderdialog: (Options: any?) -> any?,
+    openfiledialog: (Options: FileDialogOptions?) -> any?,
+    openfilesdialog: (Options: FileDialogOptions?) -> { any }?,
+    openfolderdialog: (Options: FileDialogOptions?) -> any?,
     readfile: (Path: string) -> string,
     readfileasync: (Path: string) -> string,
     renamefile: (Path: string, NewPath: string) -> (),
@@ -406,7 +442,7 @@ export type Functions = {
     fireproximityprompt: (Prompt: ProximityPrompt) -> (),
     firetouchinterest: (Toucher: BasePart, Target: BasePart, Toggle: boolean | number) -> (),
     getcallbackthread: (Object: Instance, Property: string) -> thread?,
-    getcallbackvalue: (Object: Instance, Property: string) -> any?,
+    getcallbackvalue: (Object: Instance, Property: string) -> Function?,
     gethui: () -> BasePlayerGui | Folder,
     getinstances: () -> { Instance },
     getnilinstances: () -> { Instance },
@@ -432,6 +468,7 @@ export type Functions = {
     setrawmetatable: <T>(Object: T, Metatable: Table) -> T,
     setreadonly: (Table: Table, State: boolean) -> (),
     bit: { [string]: (...number) -> number },
+    debug: { [string]: any },
     clearqueueonteleport: () -> (),
     get_process_identifier: () -> number,
     getclipboard: () -> string?,
@@ -443,10 +480,10 @@ export type Functions = {
     identifyexecutor: () -> (string, string),
     queueonteleport: (Code: string) -> (),
     setclipboard: (Text: string) -> (),
-    setfflag: (Name: string, Value: string) -> boolean?,
+    setfflag: (Name: string, Value: string | number | boolean) -> boolean?,
     setfpscap: (Fps: number) -> (),
     setrbxclipboard: (Data: string) -> (),
-    ["game.HttpGet"]: (self: DataModel, Url: string, NoCache: any?) -> string,
+    ["game.HttpGet"]: (self: DataModel, Url: string, NoCache: boolean?) -> string,
     ["game.HttpPost"]: (self: DataModel, Url: string, Data: string, ContentType: string?) -> string,
     httpget: (Url: string) -> string,
     httppost: (Url: string, Data: string, ContentType: string?) -> string,
@@ -477,10 +514,10 @@ export type Functions = {
     setthreadidentity: (Identity: number) -> (),
     ["Regex.Escape"]: (Text: string) -> string,
     ["Regex.new"]: (Pattern: string) -> Regex,
-    decompile: (Script: LuaSourceContainer) -> string,
+    decompile: (Script: LuaSourceContainer, Options: DecompilerOptions?) -> string,
     ["DecompilerFormatter.new"]: () -> DecompilerFormatter,
     ["DecompilerOptions.new"]: () -> DecompilerOptions,
-    disassemble: (Function: Function, Options: any?) -> string,
+    disassemble: (Function: Function, Options: DisassemblerOptions?) -> string,
     ["game.GetObjects"]: (self: DataModel, Asset: string) -> { Instance },
     getcallingscript: () -> (BaseScript | ModuleScript)?,
     getloadedmodules: () -> { ModuleScript },
@@ -495,9 +532,9 @@ export type Functions = {
     iscorescript: (Script: LuaSourceContainer) -> boolean,
     ismoduleloaded: (Module: ModuleScript) -> boolean,
     require: (Module: ModuleScript) -> any,
-    saveinstance: (Root: Instance, Options: any?) -> string?,
+    saveinstance: (Root: Instance, Options: SaveInstanceOptions | { [string]: any } | nil) -> string?,
     ["SaveInstanceOptions.new"]: () -> SaveInstanceOptions,
-    saveplace: (Options: any?) -> (),
+    saveplace: (Options: SaveInstanceOptions | { [string]: any } | nil) -> (),
     cansignalreplicate: (Signal: RBXScriptSignal) -> boolean,
     cfiresignal: (Signal: RBXScriptSignal, ...any) -> (),
     defersignal: (Signal: RBXScriptSignal, ...any) -> (),
@@ -529,7 +566,7 @@ export type Functions = {
     getallthreads: () -> { thread },
     isexecutorthread: (Thread: thread?) -> boolean,
     ["oth.get_original_thread"]: () -> thread?,
-    ["oth.get_root_callback"]: () -> Function?,
+    ["oth.get_root_callback"]: (Target: Function?) -> Function?,
     ["oth.hook"]: (Target: Function, Hook: Function, Filter: Filter?) -> Function,
     ["oth.is_hook_thread"]: () -> boolean,
     ["oth.is_hooked"]: (Target: Function) -> boolean,
@@ -540,9 +577,9 @@ export type Functions = {
     ["json.unescape"]: (Text: string) -> string,
     ["json.escape"]: (Text: string) -> string,
     ["json.quote"]: (Text: string) -> string,
-    ["json.array"]: (List: { any }) -> { any },
-    ["json.object"]: (Fields: Table) -> Table,
-    ["json.encodePretty"]: (Value: any, Options: any?) -> string,
+    ["json.array"]: (List: { any }?) -> { any },
+    ["json.object"]: (Fields: Table?) -> Table,
+    ["json.encodePretty"]: (Value: any, Options: JsonOptions?) -> string,
 }
 
 export type Name = keyof<Functions>
