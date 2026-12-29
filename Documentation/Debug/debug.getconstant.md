@@ -81,4 +81,4 @@ In the finalUNC lobby, the server puts ten game functions with ten words in a ra
 
 - [`debug.getconstants`](debug.getconstants.md): all constants
 - [`debug.setconstant`](debug.setconstant.md): changes the constant
-- sUNC: <https://docs.sunc.su/Debug/getconstant/>
+- sUNC: <https://docs.sunc.io/Debug/getconstant/>

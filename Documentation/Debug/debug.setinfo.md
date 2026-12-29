@@ -89,7 +89,7 @@ finalUNC also reads the name with `debug.info` of a game script, because your ow
 | short_src changes the source | Strict | with short_src alone, the short source contains the new text | A Proto has no short source field. Write the text to Proto.source, with the = mark so that Luau shows it unchanged |
 | changes the line of the definition | Strict | after a new currentline, or linedefined in some executors, debug.info(Function, "l") gives this number | Write the field currentline to Proto.linedefined. Leave the line table of the instructions unchanged |
 | changes all closures of the function | Strict | a second closure of the same source function has the new name too | Write to the Proto that all closures share. Do not keep the new facts in a table with the closure as key |
-| other functions keep the same name | Strict | a different function with an equal name keeps its name | Point debugname to a new TString. Do not write into the bytes of the old one, because Luau uses it for all equal strings |
+| other functions keep the same name | Strict | of two functions with an equal name, only the one that gets a new name changes | Point debugname to a new TString. Do not write into the bytes of the old one, because Luau uses it for all equal strings |
 | bad field changes nothing | Strict | a table as source raises an error, and the name in the same call does not change | Check the types of all fields before you write the first one |
 <!-- checks:end -->
 

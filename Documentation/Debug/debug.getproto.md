@@ -75,13 +75,14 @@ print(debug.info(Real, "n")) --> Inner
 
 ## What finalUNC checks
 
-In the finalUNC lobby, the server puts ten game functions with ten words in a random order, and only the server knows the order. So a function that knows only your own scripts cannot pass there. The words are in the inner functions, and the check reads them with `getconstants`. In other games, the check reads the inner function of `FlagUtil.getUserFlag`, a default script of Roblox.
+In the finalUNC lobby, the server puts ten game functions with ten words in a random order, and only the server knows the order. So a function that knows only your own scripts cannot pass there. The words are in the inner functions, and the check reads them with `debug.info` and `getconstants`. The active mode needs no second function: each game function returns its word only when it gets its own inner function back. In other games, the check reads the inner function of `FlagUtil.getUserFlag`, a default script of Roblox.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | returns the inner function at the index | Core | index 1 gives a function or a ProtoProxy | Read p[index - 1] of the Proto and return it as an inactive closure or as a proxy userdata |
-| reads an inner function of the game | Core | in the finalUNC lobby, proto 1 of ten game functions has the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text | Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let getconstants accept the value that you return |
+| reads an inner function of the game | Core | in the finalUNC lobby, the names or the constants of proto 1 of ten game functions have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text | Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let debug.info and getconstants accept the value that you return |
+| active mode finds the closures of the game | Core | in the finalUNC lobby, ten game functions each give their word when they get their own inner function, and the server knows the ten words | Walk the whole heap, not only the closures of your scripts. Luau keeps the closure of an inner function that captures nothing in the constants of the outer Proto, and each call uses it again |
 | active mode finds the living closure | Core | with true as third argument, the result is a table that contains the closure that the script holds | Walk all objects of the garbage collector and collect each Luau closure whose l.p is this Proto. Do not create a new closure |
 | C function raises an error | Core | debug.getproto(math.abs, 1) raises an error | Check isC first and raise an error. A C closure has no Proto, so l.p is a wrong pointer |
 | result has the constants of the inner function | Strict | getconstants of proto 1 has the text of the first inner function, and getconstants of proto 2 does not | Keep the order of Proto.p, which is the order in the source. Let getconstants accept the value that getproto returns |
@@ -98,4 +99,4 @@ In the finalUNC lobby, the server puts ten game functions with ten words in a ra
 
 - [`debug.getprotos`](debug.getprotos.md): all inner functions
 - [`hookproto`](../Closures/hookproto.md): changes all closures of an inner function
-- sUNC: <https://docs.sunc.su/Debug/getproto/>
+- sUNC: <https://docs.sunc.io/Debug/getproto/>

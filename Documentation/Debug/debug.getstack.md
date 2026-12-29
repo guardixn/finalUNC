@@ -92,4 +92,4 @@ In the finalUNC lobby, a script of the game holds a random text in a local varia
 - [`debug.setstack`](debug.setstack.md): writes a slot
 - [`debug.isvalidlevel`](debug.isvalidlevel.md): asks if the level exists
 - [`debug.getupvalues`](debug.getupvalues.md): the captured variables
-- sUNC: <https://docs.sunc.su/Debug/getstack/>
+- sUNC: <https://docs.sunc.io/Debug/getstack/>

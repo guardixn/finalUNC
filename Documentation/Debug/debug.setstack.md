@@ -93,4 +93,4 @@ In the finalUNC lobby, a script of the game uses its own function after the chan
 
 - [`debug.getstack`](debug.getstack.md): finds the slot
 - [`debug.setupvalue`](debug.setupvalue.md): changes a captured variable
-- sUNC: <https://docs.sunc.su/Debug/setstack/>
+- sUNC: <https://docs.sunc.io/Debug/setstack/>

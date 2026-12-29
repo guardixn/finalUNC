@@ -86,4 +86,4 @@ In the finalUNC lobby, a script of the game holds a random number and a random t
 - [`debug.getupvalue`](debug.getupvalue.md): one upvalue
 - [`debug.setupvalue`](debug.setupvalue.md): changes one
 - [`filtergc`](../Environment/filtergc.md): finds a function by its upvalues
-- sUNC: <https://docs.sunc.su/Debug/getupvalues/>
+- sUNC: <https://docs.sunc.io/Debug/getupvalues/>

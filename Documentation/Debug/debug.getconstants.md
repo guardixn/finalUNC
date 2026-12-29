@@ -94,4 +94,4 @@ In the finalUNC lobby, the server puts ten game functions with ten words in a ra
 - [`debug.getconstant`](debug.getconstant.md): one constant
 - [`debug.setconstant`](debug.setconstant.md): changes one
 - [`filtergc`](../Environment/filtergc.md): finds a function by its constants
-- sUNC: <https://docs.sunc.su/Debug/getconstants/>
+- sUNC: <https://docs.sunc.io/Debug/getconstants/>

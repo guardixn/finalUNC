@@ -84,4 +84,4 @@ In the finalUNC lobby, a script of the game holds a random number in an upvalue,
 
 - [`debug.getupvalues`](debug.getupvalues.md): all upvalues
 - [`debug.setupvalue`](debug.setupvalue.md): changes the value
-- sUNC: <https://docs.sunc.su/Debug/getupvalue/>
+- sUNC: <https://docs.sunc.io/Debug/getupvalue/>

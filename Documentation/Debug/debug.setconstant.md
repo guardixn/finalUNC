@@ -100,4 +100,4 @@ In the finalUNC lobby, a script of the game uses its own function after the chan
 - [`debug.getconstants`](debug.getconstants.md): finds the index
 - [`debug.setupvalue`](debug.setupvalue.md): changes a captured variable
 - [`hookfunction`](../Closures/hookfunction.md): replaces the whole function
-- sUNC: <https://docs.sunc.su/Debug/setconstant/>
+- sUNC: <https://docs.sunc.io/Debug/setconstant/>

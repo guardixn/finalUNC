@@ -64,13 +64,13 @@ task.cancel(Thread)
 
 ## What finalUNC checks
 
-One check starts a thread with the `task` library of a game script. Your own functions do not see that call, so only the real registry has the thread.
+One check starts a thread with the `task` library of a game script. Your own functions do not see that call, so only the real registry has the thread. In the finalUNC lobby, the check also looks for the thread of the script `Waiting`, which waits in `task.wait` since before your executor started.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | registry holds a waiting thread | Core | the result is a table, and a thread that waits in task.wait is a value in it | Push the value at LUA_REGISTRYINDEX, or a copy of it. Roblox keeps each waiting thread there with lua_ref, so an empty table is wrong |
-| registry holds a thread that the game started | Core | a thread that waits after task.spawn and task.wait of a game script is a value in it too | Return the registry of the VM. A list of the threads that your own task library started does not have the threads of the game |
+| registry holds a thread that the game started | Core | a thread that waits after task.spawn and task.wait of a game script is a value in it too. In the finalUNC lobby, so is the thread of the script Waiting, which runs since the player joined | Return the registry of the VM. A list of the threads that your own task library started does not have the threads of the game |
 | each call shows the current content | Strict | a thread that starts after the first call is in the result of a later call | Return the registry itself. If you return a copy to protect the engine, make a new copy for each call and never save one |
 | registry is not a table of globals | Strict | the result is not getgenv() and not shared | LUA_REGISTRYINDEX and LUA_GLOBALSINDEX are two different pseudo indexes. Use the first one |
 <!-- checks:end -->
@@ -79,5 +79,5 @@ One check starts a thread with the `task` library of a game script. Your own fun
 
 - [`getgc`](../Environment/getgc.md): all objects, also those without a reference here
 - [`getallthreads`](../Threads/getallthreads.md): only the threads
-- sUNC: <https://docs.sunc.su/Environment/getreg/>
+- sUNC: <https://docs.sunc.io/Environment/getreg/>
 - Athena docs: <https://getathena.gg/docs/environment/getreg>

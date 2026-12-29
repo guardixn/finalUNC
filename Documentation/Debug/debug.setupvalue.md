@@ -95,4 +95,4 @@ In the finalUNC lobby, a script of the game uses its own function after the chan
 
 - [`debug.getupvalues`](debug.getupvalues.md): finds the index
 - [`debug.setconstant`](debug.setconstant.md): changes a constant
-- sUNC: <https://docs.sunc.su/Debug/setupvalue/>
+- sUNC: <https://docs.sunc.io/Debug/setupvalue/>

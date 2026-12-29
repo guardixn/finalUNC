@@ -73,13 +73,13 @@ print(#debug.getprotos(Outer())) --> 0
 
 ## What finalUNC checks
 
-In the finalUNC lobby, the server puts ten game functions with ten words in a random order, and only the server knows the order. So a function that knows only your own scripts cannot pass there. The words are in the inner functions, and the check reads them with `getconstants`. In other games, the check reads the inner function of `FlagUtil.getUserFlag`, a default script of Roblox.
+In the finalUNC lobby, the server puts ten game functions with ten words in a random order, and only the server knows the order. So a function that knows only your own scripts cannot pass there. The words are in the inner functions, and the check reads them with `debug.info` and `getconstants`. In other games, the check reads the inner function of `FlagUtil.getUserFlag`, a default script of Roblox.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | returns the direct inner functions | Core | a function with two inner functions gives a list of 2, although one of them contains a third function | Copy p[0] to p[sizep - 1] of the Proto. Do not add the protos of the inner functions |
-| reads the inner functions of the game | Core | in the finalUNC lobby, ten game functions give one proto each, and these have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text | Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let getconstants accept the value that you return |
+| reads the inner functions of the game | Core | in the finalUNC lobby, ten game functions give one proto each, and their names or their constants have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text | Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let debug.info and getconstants accept the value that you return |
 | function without inner functions gives an empty list | Core | the list has no entries | Return a new empty table when sizep is 0. Do not return nil and do not add the function itself |
 | C function raises an error | Core | debug.getprotos(math.abs) raises an error | Check isC first and raise an error. A C closure has no Proto, so l.p is a wrong pointer |
 | entries have the constants of the inner functions | Core | getconstants of entry 1 has the text of the first inner function, and getconstants of entry 2 does not | Keep the order of Proto.p, which is the order in the source. Let getconstants accept the entries of the list |
@@ -94,4 +94,4 @@ In the finalUNC lobby, the server puts ten game functions with ten words in a ra
 
 - [`debug.getproto`](debug.getproto.md): one inner function, and its living closures
 - [`debug.getconstants`](debug.getconstants.md): accepts the entries
-- sUNC: <https://docs.sunc.su/Debug/getprotos/>
+- sUNC: <https://docs.sunc.io/Debug/getprotos/>
