@@ -1,16 +1,25 @@
 local Bytes = require("@finalUNC/Support/Bytes")
 local EchoServers = require("@finalUNC/Support/EchoServers")
 local Network = require("@finalUNC/Support/Network")
+local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"request">
 
-local MissingPage: { [string]: any } = {
+local MissingPage: EchoServers.Query = {
     Path = "/status/404",
     Method = "GET",
     Status = 404,
 }
+
+local function CheckMessage(Test: Test, Message: unknown, Text: string): ()
+    local Lower: string = string.lower(Test:Type(Message, "string", "StatusMessage"))
+
+    if not string.find(Lower, Text, 1, true) then
+        Test:Fail("StatusMessage", `a text that contains {Text}, in any letter case`, Test.Describe(Message))
+    end
+end
 
 local Definition: Types.Definition = {
     Name = "request",
@@ -21,7 +30,7 @@ local Definition: Types.Definition = {
     Timeout = 120,
     Purpose = "Sends one HTTP request, waits for the reply and returns it as a table",
     Signature = "request(Options: {Url: string, Method: string, Headers: {[string]: string}?, Body: string?, Cookies: {[string]: string}?}): {Success: boolean, StatusCode: number, StatusMessage: string, Headers: {[string]: string}, Body: string}",
-    Cases = {
+    Cases = Proof.AfterEach(Network.NewWebProof(), {
         {
             Name = "returns a complete reply table",
             Level = "Core",
@@ -34,9 +43,8 @@ local Definition: Types.Definition = {
                 Test:Equal(Reply.Status, 200, "StatusCode")
                 Test:Equal(Reply.Success, true, "Success")
                 Test:Type(Reply.Message, "string", "StatusMessage")
-                Test:Equal(type(Reply.Headers), "table", "the type of Headers")
 
-                for Key: any, Value: any in next, Reply.Headers do
+                for Key: unknown, Value: unknown in next, Test:Type(Reply.Headers, "table", "Headers") do
                     Test:True(
                         type(Key) == "string" and type(Value) == "string",
                         "each reply header has a string name and a string value"
@@ -85,9 +93,7 @@ local Definition: Types.Definition = {
                 local Reply = Network.Fetch(Test, "a POST request with text", {
                     Path = "/anything",
                     Method = "POST",
-                    Headers = {
-                        ["Content-Type"] = "text/plain",
-                    },
+                    Type = "text/plain",
                     Body = Text,
                     Json = true,
                 })
@@ -112,20 +118,14 @@ local Definition: Types.Definition = {
             Level = "Core",
             Expect = "the game runs more frames while the server waits for half a second",
             Fix = "Do the transfer on a worker thread. Yield the Luau thread with lua_yield, and resume it from the Roblox task scheduler when the reply is complete",
-            Run = function(Test: Test)
-                Network.CheckFrames(Test, {
-                    Method = "GET",
-                })
-            end,
+            Run = Network.CheckFrames,
         },
         {
             Name = "a waiting thread can be cancelled",
             Level = "Strict",
             Expect = "task.cancel ends three threads that wait for a reply. They never continue, and the next request gets its own reply",
             Fix = "Keep a reference to the waiting thread, and check its state before you resume it. If the script cancelled it, drop the reply. Script hubs cancel a slow download after some seconds, and a resume of a dead thread can close the client",
-            Run = function(Test: Test)
-                Network.CheckCancel(Test)
-            end,
+            Run = Network.CheckCancel,
         },
         {
             Name = "runs coroutine.finally of a waiting thread",
@@ -159,13 +159,8 @@ local Definition: Types.Definition = {
                     Status = 404,
                 })
 
-                for Text: string, Message: any in { ["ok"] = Good.Message, ["not found"] = Missing.Message } do
-                    Test:Type(Message, "string", "StatusMessage")
-
-                    if not string.find(string.lower(Message), Text, 1, true) then
-                        Test:Fail("StatusMessage", `text that contains {Text}`, Test.Describe(Message))
-                    end
-                end
+                CheckMessage(Test, Good.Message, "ok")
+                CheckMessage(Test, Missing.Message, "not found")
             end,
         },
         {
@@ -178,7 +173,7 @@ local Definition: Types.Definition = {
                 local Agent = EchoServers.Header(List, "User-Agent")
                 local Named: boolean = false
 
-                for Key: any in next, List do
+                for Key: unknown in next, List do
                     local Name: string = string.lower(tostring(Key))
 
                     for _, Ending: string in { "fingerprint$", "user%-identifier$", "signature$" } do
@@ -202,7 +197,7 @@ local Definition: Types.Definition = {
             Fix = "Set the method to GET before you read the options table, and replace it only if the Method field is not nil. Never send another method",
             Run = function(Test: Test)
                 local Url: string = `{Network.Live(Test).Host}/anything`
-                local State: string = EchoServers.Attempt(10, function()
+                local State: string = EchoServers.Attempt(10, function(): unknown
                     return Test.Target({
                         Url = Url,
                     })
@@ -239,9 +234,7 @@ local Definition: Types.Definition = {
                     local Reply = Network.Fetch(Test, `a {Method} request`, {
                         Path = "/anything",
                         Method = Method,
-                        Headers = {
-                            ["Content-Type"] = "text/plain",
-                        },
+                        Type = "text/plain",
                         Body = Text,
                         Json = true,
                     })
@@ -293,41 +286,18 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "sends binary and large bodies complete",
+            Name = "keeps binary data",
             Level = "Strict",
-            Expect = "all 256 byte values arrive at the server without a change, and 200000 bytes come back complete",
-            Fix = "Read Body with lua_tolstring and give its length to the HTTP library, because a C string ends at the first zero byte. In the write callback, append each part and do not keep only the last one",
-            Run = function(Test: Test)
-                local Upload = Network.Fetch(Test, "a POST request with 256 different bytes", {
-                    Path = "/anything",
-                    Method = "POST",
-                    Headers = {
-                        ["Content-Type"] = "application/octet-stream",
-                    },
-                    Body = Bytes.All,
-                    Json = true,
-                })
-
-                Bytes.Equal(
-                    Test,
-                    Network.Payload(Upload.Json.data),
-                    Bytes.All,
-                    "the binary body that the server received"
-                )
-
-                local Text: string = string.rep(Test:Random(10), 20000)
-                local Large = Network.Fetch(Test, "a POST request with 200000 bytes", {
-                    Path = "/anything",
-                    Method = "POST",
-                    Headers = {
-                        ["Content-Type"] = "text/plain",
-                    },
-                    Body = Text,
-                    Json = true,
-                })
-
-                Bytes.Equal(Test, Network.Payload(Large.Json.data), Text, "the large body after both ways")
-            end,
+            Expect = "all 256 byte values arrive at the server without a change",
+            Fix = "Read Body with lua_tolstring and give its length to the HTTP library, because a C string ends at the first zero byte",
+            Run = Network.CheckBinary,
+        },
+        {
+            Name = "sends large data",
+            Level = "Strict",
+            Expect = "200000 bytes arrive complete, and the large reply is complete too",
+            Fix = "Do not copy Body into a buffer with a fixed size. In the write callback, append each part and do not keep only the last one",
+            Run = Network.CheckLarge,
         },
         {
             Name = "sends a body without a type as plain data",
@@ -373,33 +343,27 @@ local Definition: Types.Definition = {
         {
             Name = "follows redirects",
             Level = "Strict",
-            Expect = "two 302 replies lead to the last page, and a 307 reply sends the same method and body again",
-            Fix = "Turn on redirects (CURLOPT_FOLLOWLOCATION, or keep the WinHTTP default). After a 307 or 308, send the same method and body to the new address. Many download links depend on this",
+            Expect = "two 302 replies lead to the last page",
+            Fix = "Turn on redirects (CURLOPT_FOLLOWLOCATION, or keep the WinHTTP default). Many download links depend on this",
+            Run = Network.CheckRedirects,
+        },
+        {
+            Name = "a 307 redirect repeats the request",
+            Level = "Strict",
+            Expect = "after a 307 reply, the new address gets the same method and the same body",
+            Fix = "After a 307 or 308, send the method and the body again. Only a 301, 302 or 303 can change a POST into a GET",
             Run = function(Test: Test)
-                local Reply = Network.Fetch(Test, "a request with two redirects", {
-                    Path = "/redirect/2",
-                    Method = "GET",
-                    Json = true,
-                })
-
-                Test:True(
-                    string.find(Reply.Json.url, "/get$") ~= nil,
-                    "the reply comes from the last page of the redirects"
-                )
-
                 local Text: string = Test:Random()
-                local Again = Network.Fetch(Test, "a POST request with a 307 redirect", {
+                local Reply = Network.Fetch(Test, "a POST request with a 307 redirect", {
                     Path = "/redirect-to?url=/anything&status_code=307",
                     Method = "POST",
-                    Headers = {
-                        ["Content-Type"] = "text/plain",
-                    },
+                    Type = "text/plain",
                     Body = Text,
                     Json = true,
                 })
 
-                Test:Equal(Again.Json.method, "POST", "the method after a 307 redirect")
-                Bytes.Equal(Test, Network.Payload(Again.Json.data), Text, "the body after a 307 redirect")
+                Test:Equal(Reply.Json.method, "POST", "the method after a 307 redirect")
+                Bytes.Equal(Test, Network.Payload(Reply.Json.data), Text, "the body after a 307 redirect")
             end,
         },
         {
@@ -436,7 +400,7 @@ local Definition: Types.Definition = {
             Fix = "Keep the reply buffer, the headers and the waiting thread in one object for each request. A static buffer or one global waiting thread mixes the replies",
             Run = function(Test: Test)
                 local One: string, Two: string = Test:Random(), Test:Random()
-                local Replies: { any } = Network.FetchAll(Test, "two requests at the same time", {
+                local Replies: { EchoServers.Reply } = Network.FetchAll(Test, "two requests at the same time", {
                     { Path = `/get?probe={One}`, Method = "GET", Json = true },
                     { Path = `/get?probe={Two}`, Method = "GET", Json = true },
                 })
@@ -454,16 +418,25 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "a request that cannot work is not a success",
+            Name = "rejects missing options",
             Level = "Strict",
-            Expect = "a missing options table raises an error. A host that does not exist gives an error, a text with the reason, or Success = false",
-            Fix = "Check the argument with luaL_checktype(L, 1, LUA_TTABLE). When the transfer fails, raise an error in the waiting thread or return Success = false. Never return Success = true without a status from a server",
+            Expect = "request(nil) raises an error",
+            Fix = "Check the argument with luaL_checktype(L, 1, LUA_TTABLE) before you start the request",
             Run = function(Test: Test)
                 Network.Live(Test)
                 Network.MustRaise(Test, "request(nil)", nil)
+            end,
+        },
+        {
+            Name = "a server that does not exist is not a success",
+            Level = "Strict",
+            Expect = "an error, a text with the reason, or Success = false",
+            Fix = "When the transfer fails, raise an error in the waiting thread or return Success = false. Never return Success = true without a status from a server",
+            Run = function(Test: Test)
+                Network.Live(Test)
 
                 local Url: string = `https://{Test:Random()}.invalid/`
-                local State: string, Reply = EchoServers.Attempt(30, function()
+                local State: string, Reply = EchoServers.Attempt(30, function(): unknown
                     return Test.Target({
                         Url = Url,
                         Method = "GET",
@@ -483,11 +456,11 @@ local Definition: Types.Definition = {
                     return
                 end
 
-                Test:Equal(type(Reply), "table", "the type of the reply from a host that does not exist")
-                Test:Equal(Reply.Success, false, "Success for a host that does not exist")
+                Test:Equal(type(Reply), "table", "the type of the reply from a server that does not exist")
+                Test:Equal(Reply.Success, false, "Success for a server that does not exist")
             end,
         },
-    },
+    }),
 }
 
 return Definition

@@ -1,5 +1,7 @@
 local Bytes = require("@finalUNC/Support/Bytes")
+local EchoServers = require("@finalUNC/Support/EchoServers")
 local Network = require("@finalUNC/Support/Network")
+local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"game.HttpPost">
@@ -13,7 +15,7 @@ local Definition: Types.Definition = {
     Timeout = 120,
     Purpose = "Sends a POST request with a body and returns the body of the reply as a string",
     Signature = "game:HttpPost(Url: string, Data: string, ContentType: string?): string",
-    Cases = {
+    Cases = Proof.AfterEach(Network.NewWebProof(), {
         {
             Name = "sends the data and returns the reply",
             Level = "Core",
@@ -37,19 +39,19 @@ local Definition: Types.Definition = {
             Expect = "game:HttpPost(Url, Data, Type) gives the same kind of result as game.HttpPost(game, Url, Data, Type)",
             Fix = "A method call uses __namecall and a read of the field uses __index. Answer the name HttpPost in both metamethods of game",
             Run = function(Test: Test)
-                local Marker: string = Test:Random()
+                local Game: any, Marker: string = game, Test:Random()
 
                 Network.Fetch(Test, "a method call on game", {
                     Path = "/anything",
                     Json = true,
-                    Send = function(Url: string): any
+                    Send = function(Url: string): unknown
                         if Test.TargetName == "game.HttpPostAsync" then
-                            return game:HttpPostAsync(Url, Marker, "text/plain")
+                            return Game:HttpPostAsync(Url, Marker, "text/plain")
                         end
 
-                        return game:HttpPost(Url, Marker, "text/plain")
+                        return Game:HttpPost(Url, Marker, "text/plain")
                     end,
-                    Check = function(Reply: any): string?
+                    Check = function(Reply: EchoServers.Reply): string?
                         return Bytes.Difference(Network.Payload(Reply.Json.data), Marker)
                     end,
                 })
@@ -60,12 +62,7 @@ local Definition: Types.Definition = {
             Level = "Core",
             Expect = "the game runs more frames while the server waits for half a second",
             Fix = "Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete",
-            Run = function(Test: Test)
-                Network.CheckFrames(Test, {
-                    Body = Test:Random(),
-                    Type = "text/plain",
-                })
-            end,
+            Run = Network.CheckFrames,
         },
         {
             Name = "sends the content type",
@@ -79,44 +76,14 @@ local Definition: Types.Definition = {
             Level = "Strict",
             Expect = "all 256 byte values arrive without a change",
             Fix = "Read the data with lua_tolstring and give its length to the HTTP library. A C string ends at the first zero byte",
-            Run = function(Test: Test)
-                local Reply = Network.Fetch(Test, "a request with 256 different bytes", {
-                    Path = "/anything",
-                    Body = Bytes.All,
-                    Type = "application/octet-stream",
-                    Json = true,
-                    Check = function(Reply: any): string?
-                        return Bytes.Difference(Network.Payload(Reply.Json.data), Bytes.All)
-                    end,
-                })
-
-                Bytes.Equal(
-                    Test,
-                    Network.Payload(Reply.Json.data),
-                    Bytes.All,
-                    "the binary data that the server received"
-                )
-            end,
+            Run = Network.CheckBinary,
         },
         {
             Name = "sends large data",
             Level = "Strict",
             Expect = "200000 bytes arrive complete, and the large reply is complete too",
             Fix = "Do not copy the data into a buffer with a fixed size, and append each part of the reply until the transfer ends",
-            Run = function(Test: Test)
-                local Text: string = string.rep(Test:Random(10), 20000)
-                local Reply = Network.Fetch(Test, "a request with 200000 bytes", {
-                    Path = "/anything",
-                    Body = Text,
-                    Type = "text/plain",
-                    Json = true,
-                    Check = function(Reply: any): string?
-                        return Bytes.Difference(Network.Payload(Reply.Json.data), Text)
-                    end,
-                })
-
-                Bytes.Equal(Test, Network.Payload(Reply.Json.data), Text, "the large data that the server received")
-            end,
+            Run = Network.CheckLarge,
         },
         {
             Name = "rejects a missing URL",
@@ -128,7 +95,7 @@ local Definition: Types.Definition = {
                 Network.MustRaise(Test, "game:HttpPost(nil, Data)", game, nil, Test:Random(), "text/plain")
             end,
         },
-    },
+    }),
 }
 
 return Definition

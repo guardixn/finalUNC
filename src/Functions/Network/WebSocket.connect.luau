@@ -1,5 +1,6 @@
 local Bytes = require("@finalUNC/Support/Bytes")
 local Network = require("@finalUNC/Support/Network")
+local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 local WebSockets = require("@finalUNC/Support/WebSockets")
 
@@ -14,7 +15,7 @@ local Definition: Types.Definition = {
     Timeout = 120,
     Purpose = "Opens a WebSocket connection and returns an object that sends and receives messages",
     Signature = "WebSocket.connect(Url: string): {Send: (self, Message: string) -> (), Close: (self) -> (), OnMessage: Signal<string>, OnClose: Signal<>}",
-    Cases = {
+    Cases = Proof.AfterEach(Network.NewWebProof(), {
         {
             Name = "sends and receives a text message",
             Level = "Core",
@@ -30,8 +31,8 @@ local Definition: Types.Definition = {
             Expect = "OnClose fires after the script calls Close",
             Fix = "Fire OnClose from the one function that ends a connection, so a local close and a remote close both reach it",
             Run = function(Test: Test)
-                WebSockets.Talk(Test, "OnClose after Close", function(Link: any): string?
-                    local Success: boolean = pcall(function()
+                WebSockets.Talk(Test, "OnClose after Close", function(Link: WebSockets.Link): string?
+                    local Success: boolean = pcall(function(): ()
                         Link.Socket:Close()
                     end)
 
@@ -39,7 +40,7 @@ local Definition: Types.Definition = {
                         return "an error from Close"
                     end
 
-                    local Fired: boolean = Test:Until(function()
+                    local Fired: boolean = Test:Until(function(): boolean
                         return Link.Closes > 0
                     end, 12)
 
@@ -60,18 +61,18 @@ local Definition: Types.Definition = {
             Expect = "one event, also when the script calls Close again",
             Fix = "Keep a closed flag in the socket object. Set it before you fire OnClose, and return at once when it is already set",
             Run = function(Test: Test)
-                WebSockets.Talk(Test, "the number of OnClose events", function(Link: any): string?
+                WebSockets.Talk(Test, "the number of OnClose events", function(Link: WebSockets.Link): string?
                     for _ = 1, 2 do
-                        pcall(function()
+                        pcall(function(): ()
                             Link.Socket:Close()
                         end)
 
-                        Test:Until(function()
+                        Test:Until(function(): boolean
                             return Link.Closes > 0
                         end, 12)
                     end
 
-                    Test:Until(function()
+                    Test:Until(function(): boolean
                         return Link.Closes > 1
                     end, 0.5)
 
@@ -85,9 +86,13 @@ local Definition: Types.Definition = {
             Expect = "a text with a zero byte, Cyrillic letters and an emoji comes back with the same bytes",
             Fix = "Use lua_tolstring in Send and lua_pushlstring for OnMessage. A zero byte is valid UTF-8, but it ends a C string",
             Run = function(Test: Test)
-                WebSockets.Talk(Test, "a text with a zero byte and UTF-8 letters", function(Link: any): string?
-                    return WebSockets.Echo(Test, Link, `{Test:Random()}\0\208\191\226\156\147\240\159\152\128`)
-                end)
+                WebSockets.Talk(
+                    Test,
+                    "a text with a zero byte and UTF-8 letters",
+                    function(Link: WebSockets.Link): string?
+                        return WebSockets.Echo(Test, Link, `{Test:Random()}\0\208\191\226\156\147\240\159\152\128`)
+                    end
+                )
             end,
         },
         {
@@ -96,7 +101,7 @@ local Definition: Types.Definition = {
             Expect = "messages of 125, 126, 65535 and 65536 bytes come back, each one in a single event",
             Fix = "A frame has a 7-bit length up to 125, then 126 with 2 bytes, then 127 with 8 bytes. Collect the parts of a message until the FIN bit is set (in WinHTTP, until the type is not a FRAGMENT type), then fire OnMessage one time",
             Run = function(Test: Test)
-                WebSockets.Talk(Test, "a large message", function(Link: any): string?
+                WebSockets.Talk(Test, "a large message", function(Link: WebSockets.Link): string?
                     for _, Size: number in { 125, 126, 65535, 65536 } do
                         local Start: string = `{Size} {Test:Random()} `
                         local Problem: string? = WebSockets.Echo(Test, Link, `{Start}{string.rep("x", Size - #Start)}`)
@@ -116,7 +121,7 @@ local Definition: Types.Definition = {
             Expect = "20 messages come back in the order in which the script sent them, and none is lost or repeated",
             Fix = "Put received messages in one queue (first in, first out) and fire them from the task scheduler. Do not start a new thread for each message",
             Run = function(Test: Test)
-                WebSockets.Talk(Test, "the order of 20 messages", function(Link: any): string?
+                WebSockets.Talk(Test, "the order of 20 messages", function(Link: WebSockets.Link): string?
                     local Marker: string, Sent: { string } = Test:Random(), {}
 
                     for Number = 1, 20 do
@@ -137,7 +142,7 @@ local Definition: Types.Definition = {
 
                     local Received: { string } = {}
 
-                    for _, v: any in Link.Messages do
+                    for _, v: unknown in Link.Messages do
                         if type(v) == "string" and string.find(v, Marker, 1, true) then
                             table.insert(Received, v)
                         end
@@ -158,7 +163,7 @@ local Definition: Types.Definition = {
                 local Link = WebSockets.NeedStrictServer(Test)
                 local Problem: string? = WebSockets.Say(Link, Bytes.All, true)
 
-                Test:Until(function()
+                Test:Until(function(): boolean
                     return #Link.Messages > 0 or Link.Closes > 0
                 end, not Problem and 6 or 0)
 
@@ -178,7 +183,7 @@ local Definition: Types.Definition = {
             Expect = "a text comes back from an echo server with a ws:// address",
             Fix = "Read the scheme of the URL. Use port 80 without TLS for ws://, and port 443 with TLS for wss://. In WinHTTP, set WINHTTP_FLAG_SECURE only for wss://",
             Run = function(Test: Test)
-                WebSockets.TalkPlain(Test, "a text message over ws://", function(Link: any): string?
+                WebSockets.TalkPlain(Test, "a text message over ws://", function(Link: WebSockets.Link): string?
                     return WebSockets.Echo(Test, Link, Test:Random())
                 end)
             end,
@@ -189,7 +194,7 @@ local Definition: Types.Definition = {
             Expect = "OnClose fires after the server ends the connection",
             Fix = "In the read loop, treat a close frame, the end of the TCP stream and a read error as a closed connection, and call the same function that Close uses",
             Run = function(Test: Test)
-                WebSockets.TalkLimited(Test, "OnClose after the server closed", function(Link: any): string?
+                WebSockets.TalkLimited(Test, "OnClose after the server closed", function(Link: WebSockets.Link): string?
                     local Problem: string? = WebSockets.Echo(Test, Link, Test:Random(50))
                         or WebSockets.Say(Link, Test:Random(200))
 
@@ -197,7 +202,7 @@ local Definition: Types.Definition = {
                         return Problem
                     end
 
-                    local Fired: boolean = Test:Until(function()
+                    local Fired: boolean = Test:Until(function(): boolean
                         return Link.Closes > 0
                     end, 12)
 
@@ -223,17 +228,17 @@ local Definition: Types.Definition = {
             Expect = "a Send after Close does nothing or raises an error, and its text never comes back",
             Fix = "Check the closed flag at the start of Send. Keep the native socket alive with a reference count while the Luau object exists, because a freed handle can crash the game",
             Run = function(Test: Test)
-                WebSockets.Talk(Test, "a Send after Close", function(Link: any): string?
+                WebSockets.Talk(Test, "a Send after Close", function(Link: WebSockets.Link): string?
                     local Text: string = Test:Random()
 
-                    pcall(function()
+                    pcall(function(): ()
                         Link.Socket:Close()
                     end)
 
                     WebSockets.Say(Link, Text)
 
-                    local Came: boolean = Test:Until(function()
-                        return table.find(Link.Messages, Text) ~= nil
+                    local Came: boolean = Test:Until(function(): boolean
+                        return WebSockets.Has(Link, Text)
                     end, 0.5)
 
                     return Came and "the text of the Send came back" or nil
@@ -246,7 +251,7 @@ local Definition: Types.Definition = {
             Expect = "each socket receives only the messages of its own connection",
             Fix = "Give each connection its own object with its own signals. Do not keep the handlers in one global list",
             Run = function(Test: Test)
-                WebSockets.Talk(Test, "the messages of two open sockets", function(Link: any): string?
+                WebSockets.Talk(Test, "the messages of two open sockets", function(Link: WebSockets.Link): string?
                     local One: string, Two: string = Test:Random(), Test:Random()
                     local Other, Problem: string? = WebSockets.Dial(Test, Link.Url)
 
@@ -262,8 +267,8 @@ local Definition: Types.Definition = {
                         return Problem
                     end
 
-                    local Mixed: boolean = Test:Until(function()
-                        return table.find(Link.Messages, Two) ~= nil or table.find(Other.Messages, One) ~= nil
+                    local Mixed: boolean = Test:Until(function(): boolean
+                        return WebSockets.Has(Link, Two) or WebSockets.Has(Other, One)
                     end, 0.3)
 
                     return Mixed and "a socket received the message of the other socket" or nil
@@ -276,9 +281,9 @@ local Definition: Types.Definition = {
             Expect = "after Disconnect only the other handler of OnMessage runs",
             Fix = "Remove the handler from the list of the signal in Disconnect. A real RBXScriptSignal from a BindableEvent does this for you",
             Run = function(Test: Test)
-                WebSockets.Talk(Test, "a handler after Disconnect", function(Link: any): string?
-                    local One: string, Two: string, Heard: { [any]: boolean } = Test:Random(), Test:Random(), {}
-                    local Connection = Link.Socket.OnMessage:Connect(function(Message: any)
+                WebSockets.Talk(Test, "a handler after Disconnect", function(Link: WebSockets.Link): string?
+                    local One: string, Two: string, Heard: { [string]: boolean } = Test:Random(), Test:Random(), {}
+                    local Connection = Link.Socket.OnMessage:Connect(function(Message: string): ()
                         Heard[Message] = true
                     end)
 
@@ -289,7 +294,7 @@ local Definition: Types.Definition = {
                     end
 
                     if
-                        not Test:Until(function()
+                        not Test:Until(function(): boolean
                             return Heard[One]
                         end, 2)
                     then
@@ -304,7 +309,7 @@ local Definition: Types.Definition = {
                 end)
             end,
         },
-    },
+    }),
 }
 
 return Definition

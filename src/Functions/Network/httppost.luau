@@ -1,5 +1,6 @@
 local Bytes = require("@finalUNC/Support/Bytes")
 local Network = require("@finalUNC/Support/Network")
+local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"httppost">
@@ -13,7 +14,7 @@ local Definition: Types.Definition = {
     Timeout = 120,
     Purpose = "Sends a POST request with a body and returns the body of the reply, as a global function",
     Signature = "httppost(Url: string, Data: string, ContentType: string?): string",
-    Cases = {
+    Cases = Proof.AfterEach(Network.NewWebProof(), {
         {
             Name = "sends the data and returns the reply",
             Level = "Core",
@@ -43,21 +44,7 @@ local Definition: Types.Definition = {
             Level = "Strict",
             Expect = "all 256 byte values arrive without a change",
             Fix = "Read the data with lua_tolstring and give its length to the HTTP library. A C string ends at the first zero byte",
-            Run = function(Test: Test)
-                local Reply = Network.Fetch(Test, "a request with 256 different bytes", {
-                    Path = "/anything",
-                    Body = Bytes.All,
-                    Type = "application/octet-stream",
-                    Json = true,
-                })
-
-                Bytes.Equal(
-                    Test,
-                    Network.Payload(Reply.Json.data),
-                    Bytes.All,
-                    "the binary data that the server received"
-                )
-            end,
+            Run = Network.CheckBinary,
         },
         {
             Name = "rejects missing arguments",
@@ -69,7 +56,7 @@ local Definition: Types.Definition = {
                 Network.MustRaise(Test, "httppost(nil)", nil)
             end,
         },
-    },
+    }),
 }
 
 return Definition

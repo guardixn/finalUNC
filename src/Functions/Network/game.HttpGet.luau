@@ -1,18 +1,19 @@
 local EchoServers = require("@finalUNC/Support/EchoServers")
 local Network = require("@finalUNC/Support/Network")
+local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"game.HttpGet">
 
 local function ReadId(Test: Test, Path: string, NoCache: boolean?): string
-    local Id: any = nil
+    local Id: unknown = nil
 
     Network.Fetch(Test, "a request for a new id", {
         Path = Path,
-        Send = function(Address: string): any
+        Send = function(Address: string): unknown
             return Test.Target(game, Address, NoCache)
         end,
-        Check = function(Reply: any): string?
+        Check = function(Reply: EchoServers.Reply): string?
             local Json = EchoServers.Decode(Reply.Body)
 
             Id = Json and Json.uuid
@@ -21,7 +22,7 @@ local function ReadId(Test: Test, Path: string, NoCache: boolean?): string
         end,
     })
 
-    return Id
+    return tostring(Id)
 end
 
 local Definition: Types.Definition = {
@@ -33,7 +34,7 @@ local Definition: Types.Definition = {
     Timeout = 120,
     Purpose = "Sends a GET request and returns the body of the reply as a string",
     Signature = "game:HttpGet(Url: string, NoCache: any?): string",
-    Cases = {
+    Cases = Proof.AfterEach(Network.NewWebProof(), {
         {
             Name = "returns the body as a string",
             Level = "Core",
@@ -58,12 +59,14 @@ local Definition: Types.Definition = {
             Expect = "game:HttpGet(Url) gives the same kind of result as game.HttpGet(game, Url)",
             Fix = "A method call uses __namecall and a read of the field uses __index. Answer the name HttpGet in both metamethods of game",
             Run = function(Test: Test)
-                Network.FetchMarker(Test, "a method call on game", function(Url: string): any
+                local Game: any = game
+
+                Network.FetchMarker(Test, "a method call on game", function(Url: string): unknown
                     if Test.TargetName == "game.HttpGetAsync" then
-                        return game:HttpGetAsync(Url)
+                        return Game:HttpGetAsync(Url)
                     end
 
-                    return game:HttpGet(Url)
+                    return Game:HttpGet(Url)
                 end)
             end,
         },
@@ -72,18 +75,14 @@ local Definition: Types.Definition = {
             Level = "Core",
             Expect = "the game runs more frames while the server waits for half a second",
             Fix = "Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete",
-            Run = function(Test: Test)
-                Network.CheckFrames(Test, {})
-            end,
+            Run = Network.CheckFrames,
         },
         {
             Name = "a waiting thread can be cancelled",
             Level = "Strict",
             Expect = "task.cancel ends three threads that wait for a reply. They never continue, and the next request gets its own reply",
             Fix = "Keep a reference to the waiting thread, and check its state before you resume it. If the script cancelled it, drop the reply. Script hubs cancel a slow download after some seconds, and a resume of a dead thread can close the client",
-            Run = function(Test: Test)
-                Network.CheckCancel(Test)
-            end,
+            Run = Network.CheckCancel,
         },
         {
             Name = "runs coroutine.finally of a waiting thread",
@@ -100,7 +99,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Reply = Network.Fetch(Test, "a large reply", {
                     Path = "/bytes/100000?seed=7",
-                    Check = function(Reply: any): string?
+                    Check = function(Reply: EchoServers.Reply): string?
                         return #Reply.Body ~= 100000 and `{#Reply.Body} bytes instead of 100000` or nil
                     end,
                 })
@@ -116,7 +115,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Network.Fetch(Test, "a compressed reply", {
                     Path = "/gzip",
-                    Check = function(Reply: any): string?
+                    Check = function(Reply: EchoServers.Reply): string?
                         if string.sub(Reply.Body, 1, 2) == "\31\139" then
                             return "a body that is still compressed"
                         end
@@ -133,15 +132,7 @@ local Definition: Types.Definition = {
             Level = "Strict",
             Expect = "two 302 replies lead to the body of the last page",
             Fix = "Turn on redirects (CURLOPT_FOLLOWLOCATION, or keep the WinHTTP default). Script links often redirect to another address",
-            Run = function(Test: Test)
-                Network.Fetch(Test, "a request with two redirects", {
-                    Path = "/redirect/2",
-                    Json = true,
-                    Check = function(Reply: any): string?
-                        return not string.find(Reply.Json.url, "/get$") and "a reply from another page" or nil
-                    end,
-                })
-            end,
+            Run = Network.CheckRedirects,
         },
         {
             Name = "accepts true as the second argument",
@@ -153,7 +144,7 @@ local Definition: Types.Definition = {
                     Test:Skip("this executor only has the engine method, and its second argument is an enum")
                 end
 
-                Network.FetchMarker(Test, "a call with true as the second argument", function(Url: string): any
+                Network.FetchMarker(Test, "a call with true as the second argument", function(Url: string): unknown
                     return Test.Target(game, Url, true)
                 end)
             end,
@@ -188,8 +179,10 @@ local Definition: Types.Definition = {
             Expect = "game.HttpGet(workspace.Parent, Url) gives the reply, because workspace.Parent is the same DataModel",
             Fix = "Check that the first argument is an Instance of the class DataModel. Do not compare it with one saved userdata. Dex and other tools get game in this way",
             Run = function(Test: Test)
-                Network.FetchMarker(Test, "a call with workspace.Parent", function(Url: string): any
-                    return Test.Target(workspace.Parent, Url)
+                local Parent: any = workspace.Parent
+
+                Network.FetchMarker(Test, "a call with workspace.Parent", function(Url: string): unknown
+                    return Test.Target(Parent, Url)
                 end)
             end,
         },
@@ -203,7 +196,7 @@ local Definition: Types.Definition = {
                 Network.MustRaise(Test, "game:HttpGet(nil)", game, nil)
             end,
         },
-    },
+    }),
 }
 
 return Definition

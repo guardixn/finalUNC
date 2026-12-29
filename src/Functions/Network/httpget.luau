@@ -1,4 +1,5 @@
 local Network = require("@finalUNC/Support/Network")
+local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"httpget">
@@ -12,7 +13,7 @@ local Definition: Types.Definition = {
     Timeout = 120,
     Purpose = "Sends a GET request and returns the body of the reply, as a global function",
     Signature = "httpget(Url: string): string",
-    Cases = {
+    Cases = Proof.AfterEach(Network.NewWebProof(), {
         {
             Name = "returns the body as a string",
             Level = "Core",
@@ -36,9 +37,7 @@ local Definition: Types.Definition = {
             Level = "Core",
             Expect = "the game runs more frames while the server waits for half a second",
             Fix = "Yield the Luau thread and do the transfer on a worker thread, as in game:HttpGet",
-            Run = function(Test: Test)
-                Network.CheckFrames(Test, {})
-            end,
+            Run = Network.CheckFrames,
         },
         {
             Name = "rejects a missing URL",
@@ -50,7 +49,7 @@ local Definition: Types.Definition = {
                 Network.MustRaise(Test, "httpget(nil)", nil)
             end,
         },
-    },
+    }),
 }
 
 return Definition
