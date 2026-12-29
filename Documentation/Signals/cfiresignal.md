@@ -62,12 +62,14 @@ Common mistakes:
 
 ## What finalUNC checks
 
+The first check fires `Sound.DidLoop` of a new `Sound` with a random text and a random number. Nothing in Luau can cause this event with these values. In the finalUNC lobby, a private function of a game script also counts its calls, and the server compares the count.
+
 On a new instance, no safe check can see if engine connections run. finalUNC finds a renamed [firesignal](firesignal.md) in another way: it passes a table through `BindableEvent.Event`. The engine gives the function a copy, and `firesignal` gives it the same table.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| runs each connected function once | Core | cfiresignal(NumberValue.Changed, Number) with a random number runs both connected functions one time with this number | Convert the values to the types in the event signature and call the fire function of the event descriptor with the instance |
+| runs each connected function once | Core | Sound.DidLoop of a new Sound has three connected functions. Each one runs one time with the random text and the random number of the call | Convert the values to the types in the event signature and call the fire function of the event descriptor with the instance. Do not cause the event in another way: nothing in Luau makes a Sound without a file loop |
 | runs the function of a game script | Core | in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls cfiresignal, and compares the count | Fire the event descriptor of the engine. It calls each slot of the signal, whoever connected it |
 | passes an Instance | Strict | cfiresignal(Folder.ChildAdded, Object) gives the function the same Instance | Put a shared pointer to the instance in the engine value. The event code then pushes the normal userdata for that instance |
 | converts the values as the engine does | Strict | a table that goes through BindableEvent.Event arrives as a copy with the same content, because the engine converts it | Convert the values to engine values and fire the event descriptor. If the same table arrives, the function is only a second name for firesignal, and engine connections get nothing |

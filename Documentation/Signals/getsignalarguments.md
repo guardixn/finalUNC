@@ -39,7 +39,7 @@ getsignalarguments(Signal: RBXScriptSignal): {string}
 - An event with free values, such as `BindableEvent.Event`, has no defined result.
 
 > [!NOTE]
-> The pages of Athena and one old page of Wave say that this function returns values and not types. All other documents say types, so finalUNC tests types. If the list for `AncestryChanged` is empty, the main checks are skipped, and only the strict ones count.
+> The pages of Athena and one old page of Wave say that this function returns values and not types. All other documents say types, so finalUNC tests types. If the list for `AncestryChanged` is empty, all checks are skipped.
 
 ## Errors
 
@@ -69,12 +69,12 @@ Common mistakes:
 
 ## What finalUNC checks
 
-`ReflectionService` knows the parameters of each event. finalUNC picks five random events and compares the count.
+`ReflectionService` knows the parameters of each event. finalUNC picks five random events and compares the count. Most signals come from a clone without a parent, so a function that searches the game for the Instance of a signal finds nothing.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| gives two types for AncestryChanged | Core | Folder.AncestryChanged gives {"Instance", "Instance"} | Walk the parameter list in the signature of the event descriptor and add the reflection name of each type |
+| gives two types for AncestryChanged | Core | AncestryChanged of a cloned Folder without a parent gives {"Instance", "Instance"} | Walk the parameter list in the signature of the event descriptor and add the reflection name of each type. The signal holds the descriptor, so do not search the game for the Instance |
 | separates events with the same name | Core | Part.Touched has 1 type and Humanoid.Touched has 2. TextButton.Activated has 2 types and Tool.Activated has none | Use the event descriptor of the signal. tostring(Signal) gives only the name of the event, so a table with event names as keys is wrong |
 | agrees with the reflection data of Roblox | Strict | for five random events of random classes, the number of types is the number of parameters that ReflectionService gives | Check the offset and the entry size of the parameter list. A wrong offset gives counts such as 178 or 227 on some events only |
 | names the type of the value and not of the event | Strict | Folder.Changed gives string or Property, which is the name of Roblox for the type, and NumberValue.Changed gives a number type | NumberValue has its own Changed event. Use the event descriptor of the signal, not a table with event names as keys |

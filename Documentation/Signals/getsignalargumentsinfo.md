@@ -62,12 +62,12 @@ Common mistakes:
 
 ## What finalUNC checks
 
-`ReflectionService` knows the parameters of each event. finalUNC picks five random events and compares the names.
+`ReflectionService` knows the parameters of each event. finalUNC picks five random events and compares the names. Most signals come from a clone without a parent, so a function that searches the game for the Instance of a signal finds nothing.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| gives a name and a type | Core | Part.Touched gives one entry with the Name otherPart and an object type | Make one table for each parameter of the event signature. The keys are Name and Type, with a capital first letter |
+| gives a name and a type | Core | Touched of a cloned Part without a parent gives one entry with the Name otherPart and an object type | Make one table for each parameter of the event signature. The keys are Name and Type, with a capital first letter. The signal holds the event descriptor, so do not search the game for the Instance |
 | keeps the order of the values | Core | Folder.AncestryChanged gives the names child and parent, in this order | Read the names from the parameter list of this event descriptor, from the first parameter to the last one |
 | separates events with the same name | Core | Humanoid.Touched gives the names touchingPart and humanoidPart, although Part.Touched gives otherPart | Use the event descriptor of the signal. tostring(Signal) gives only the name of the event, so a table with event names as keys is wrong |
 | gives different types for one event | Strict | InputBegan gives input with an object type and gameProcessedEvent with a boolean type | Read the type of each parameter, and use the reflection name of the type, not the name of the C++ class |

@@ -69,12 +69,14 @@ Common mistakes:
 
 ## What finalUNC checks
 
+The first check fires `Sound.DidLoop` of a new `Sound` with a random text and a random number. Nothing in Luau can cause this event with these values, so the function must really call what is connected.
+
 In the finalUNC lobby, a private function of a game script counts its calls. The server picks how often finalUNC calls `firesignal` and compares the count.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| runs each connected function once | Core | three connections each run one time with the random number of the call | Walk the whole slot list of the signal. Read the next pointer before each call, because the function can disconnect its own slot |
+| runs each connected function once | Core | Sound.DidLoop of a new Sound has three connected functions. Each one runs one time with the random text and the random number of the call | Walk the whole slot list of the signal. Read the next pointer before each call, because the function can disconnect its own slot. BindableEvent:Fire and a write to a property cannot make this event |
 | runs the function of a game script | Core | in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls firesignal, and compares the count | Call each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game |
 | runs a Once function one time | Strict | of two firesignal calls, only the first one runs a function from Signal:Once(), with its 3 values | A Once slot is a normal Luau slot with a flag. Call its function, and disconnect the slot before the call, as the engine does |
 | wakes a thread in Wait | Strict | a thread in Signal:Wait() continues with the 3 values of firesignal | A slot from Wait has a thread and no function. Resume that thread with the values. A loop over Connection.Function misses it |

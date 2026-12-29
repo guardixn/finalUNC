@@ -54,17 +54,17 @@ print(getconnectionthread(Entry) == Entry.Thread) --> true
 
 Common mistakes:
 
-- A new thread is made for each call.
+- A new thread is made for each call, or the newest thread comes back.
 - The `lua_State` pointer comes back as a number or a light userdata.
 
 ## What finalUNC checks
 
-One thread connects the function and another one asks for it, so a function that returns its own thread fails. If the result is a third thread, only the lobby can show that it belongs to the right script.
+Five threads connect one function each, and another thread asks. A function that returns its own thread fails. If one of the results is not the thread that called `Connect`, this check is skipped, because only the finalUNC lobby can show that a thread belongs to the right script.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| returns the thread of the connection | Core | a thread for a connection that another thread made. It is not the thread that asks | Push the thread that the Luau slot refers to with lua_getref. Do not return the lua_State of the caller, a number, a pointer or nil |
+| returns the thread of the connection | Core | five threads each make one connection. For each connection, the result is a thread, and not the thread that asks. A pass counts only if it is the thread that called Connect | Push the thread that the Luau slot refers to with lua_getref. Do not return the lua_State of the caller, the newest thread, a number, a pointer or nil |
 | returns the thread of a game script | Core | in the lobby, a thread that runs the script Signals, for a connection of this script | Push the thread of the slot, whoever connected it. A new thread from lua_newthread has no stack, so it tells a script nothing |
 | agrees with Connection.Thread | Strict | the result is the same thread as the Thread field from getconnections | Use the same reference in both places. Do not make a new thread for the result |
 <!-- checks:end -->

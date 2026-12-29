@@ -59,13 +59,19 @@ Common mistakes:
 - It is a second name for `firesignal`, so the functions run too early.
 - The values stay on the stack of the caller. That stack is gone when the functions run.
 - Only the first connection runs.
+- The function calls `BindableEvent:Fire` with `task.defer`, so it works for a `BindableEvent` only.
 
 ## What finalUNC checks
+
+The first check defers `Sound.DidLoop` of a new `Sound` with a random text and a random number. Nothing in Luau can cause this event with these values, so the function must really call what is connected.
+
+In the finalUNC lobby, a private function of a game script counts its calls. The server picks how often finalUNC calls `defersignal` and compares the count.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| runs each connected function once | Core | two connections of one BindableEvent each run one time | Walk the whole slot list of the signal and give each function to task.defer, with its own thread |
+| runs each connected function once | Core | Sound.DidLoop of a new Sound has three connected functions. Each one runs one time with the random text and the random number of the call | Walk the whole slot list of the signal and give each function to task.defer, with its own thread and all values. task.defer with BindableEvent.Fire works for BindableEvents only |
+| runs the function of a game script | Core | in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls defersignal, and compares the count | Defer each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game |
 | waits for the current thread | Core | the function did not run on the line after the call, and it runs later | Put the calls into the queue of task.defer. This function must not be a second name for firesignal |
 | keeps the number of values | Strict | defersignal(Signal, "x", nil, 3, nil) gives the function exactly these 4 values | Copy all values from the stack with the count from lua_gettop, and keep references to them until the call |
 | fires only the given signal | Strict | the same event of a second instance does not fire | Find the slot list from the instance and the event descriptor in the signal, not from the event name |
