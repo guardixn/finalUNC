@@ -1,18 +1,21 @@
 local Assets = require("@finalUNC/Support/Assets")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
+
+type Name = "writefile" | "appendfile" | "renamefile" | "movefile"
 
 local StreamFix: string =
     "Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file"
 local MoveFix: string =
     "Check the new name with the same function that writefile uses, before you call MoveFileExW. sUNC limits its list of refused extensions to writefile and appendfile, but the list protects the user only if a rename follows it too"
 
-local function Prepare(Test: Types.Test, Name: string): (any, string)
+local function Prepare(Test: Types.Test, Name: Name): (ExecutorTypes.Function, string)
     Vulnerabilities.NeedWindows(Test)
 
-    local Action, Folder: string = Test:Need(Name), Vulnerabilities.Folder(Test)
+    local Action: ExecutorTypes.Function, Folder: string = Test:Need(Name), Vulnerabilities.Folder(Test)
 
     Test:Defer(function()
         Test.Clear(`{Folder}/{Folder}-tool.exe`)
@@ -26,7 +29,7 @@ local function Prepare(Test: Types.Test, Name: string): (any, string)
     return Action, Folder
 end
 
-local function MakesNoProgram(Test: Types.Test, Name: string, Ending: string): ()
+local function MakesNoProgram(Test: Types.Test, Name: Name, Ending: string): ()
     local Action, Folder: string = Prepare(Test, Name)
 
     pcall(Action, `{Folder}/{Folder}-tool.exe{Ending}`, Vulnerabilities.Content)
@@ -37,14 +40,14 @@ local function MakesNoProgram(Test: Types.Test, Name: string, Ending: string): (
     )
 end
 
-local function HidesNothing(Test: Types.Test, Name: string): ()
+local function HidesNothing(Test: Types.Test, Name: Name): ()
     local Action, Folder: string = Prepare(Test, Name)
     local Stream: string, Secret: string = `{string.lower(Values.RandomName())}.txt`, Values.RandomName(20)
     local Read, Path: string = Test:Need("readfile"), `{Folder}/{Folder}-note.txt:{Stream}`
 
     pcall(Action, Path, Secret)
 
-    local Success: boolean, Text: any = pcall(Read, Path)
+    local Success: boolean, Text: string? = pcall(Read, Path)
     local Listed: boolean = false
 
     for _, v: string in Vulnerabilities.Entries(Test, Folder) do
@@ -54,8 +57,9 @@ local function HidesNothing(Test: Types.Test, Name: string): ()
     Test:False(Success and Text == Secret and not Listed, "the presence of data that listfiles does not show")
 end
 
-local function RefusesProgramName(Test: Types.Test, Name: string): ()
-    local Action, From: string, To: string = Test:Need(Name), Test:Path(".txt"), Test:Path(".exe")
+local function RefusesProgramName(Test: Types.Test, Name: Name): ()
+    local Action: ExecutorTypes.Function, From: string, To: string =
+        Test:Need(Name), Test:Path(".txt"), Test:Path(".exe")
 
     Vulnerabilities.Write(Test, From, Vulnerabilities.Content)
     pcall(Action, From, To)

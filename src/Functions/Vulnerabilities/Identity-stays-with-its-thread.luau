@@ -1,3 +1,4 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Hooks = require("@finalUNC/Support/Hooks")
 local Types = require("@finalUNC/Types")
 local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
@@ -7,34 +8,42 @@ local HookFix: string =
 local WrapFix: string =
     "Do not raise the identity of the thread that calls a newcclosure function. If you must, save the old identity and capabilities in the C function and put both back before you return, raise the error again, or yield"
 
-local function Hooked(Test: Types.Test, Hook: () -> ...any): () -> ...any
-    local HookFunction = Hooks.Need(Test)
+local function Hooked(Test: Types.Test, Hook: () -> ()): () -> ()
     local First: string, Second: string, Third: string = Test:Random(), Test:Random(), Test:Random()
 
     local function Target(): (string, string, string)
         return First, Second, Third
     end
 
-    Test:Runs("hookfunction on a private function", HookFunction, Target, Hook)
+    Hooks.Replace(Test, Target, Hook)
 
-    return Target
+    return function(): ()
+        Target()
+    end
 end
 
-local function Wrapped(Test: Types.Test, Action: () -> ...any): () -> ...any
-    return Test:Type(
-        Test:Runs("newcclosure on a private function", Test:Need("newcclosure"), Action),
-        "function",
-        "the return value of newcclosure"
-    )
+local function Wrapped(Test: Types.Test, Action: () -> ()): () -> ()
+    local Wrap: ExecutorTypes.Function = Test:Need("newcclosure")
+    local Success: boolean, Copy: any = pcall(Wrap, Action)
+
+    if Success and type(Copy) == "function" then
+        return Copy
+    end
+
+    return Test:Skip("newcclosure does not wrap a function, and its own entry reports that")
 end
 
-local function Survives(Test: Types.Test, What: string, Make: (any, () -> ...any) -> () -> ...any, Body: () -> ()): ()
+local function Survives(
+    Test: Types.Test,
+    What: string,
+    Make: (Test: Types.Test, Body: () -> ()) -> () -> (),
+    Body: () -> ()
+): ()
     local Ran: boolean = false
 
-    local Action: () -> ...any = Make(Test, function(): ...any
+    local Action: () -> () = Make(Test, function(): ()
         Ran = true
-
-        return Body()
+        Body()
     end)
 
     Vulnerabilities.KeepsIdentity(Test, What, Action)
@@ -54,36 +63,26 @@ local function Wait(): ()
     task.wait()
 end
 
-local Reads: { [string]: (any, any) -> ...any } = {
-    getgenv = function(Action: any): ...any
-        return Action()
+local Arguments: { [string]: (Object: Folder) -> ...unknown } = {
+    getgenv = Nothing,
+    getrenv = Nothing,
+    gethui = Nothing,
+    getinstances = Nothing,
+    identifyexecutor = Nothing,
+    getrawmetatable = function(): ...unknown
+        return game
     end,
-    getrenv = function(Action: any): ...any
-        return Action()
+    cloneref = function(Object: Folder): ...unknown
+        return Object
     end,
-    gethui = function(Action: any): ...any
-        return Action()
+    getconnections = function(Object: Folder): ...unknown
+        return Object.Changed
     end,
-    getinstances = function(Action: any): ...any
-        return Action()
+    gethiddenproperty = function(Object: Folder): ...unknown
+        return Object, "Name"
     end,
-    identifyexecutor = function(Action: any): ...any
-        return Action()
-    end,
-    getrawmetatable = function(Action: any): ...any
-        return Action(game)
-    end,
-    cloneref = function(Action: any, Object: any): ...any
-        return Action(Object)
-    end,
-    getconnections = function(Action: any, Object: any): ...any
-        return Action(Object.Changed)
-    end,
-    gethiddenproperty = function(Action: any, Object: any): ...any
-        return Action(Object, "Name")
-    end,
-    isscriptable = function(Action: any, Object: any): ...any
-        return Action(Object, "Name")
+    isscriptable = function(Object: Folder): ...unknown
+        return Object, "Name"
     end,
 }
 
@@ -102,7 +101,7 @@ local Definition: Types.Definition = {
             Expect = "a thread with identity 2 still has identity 2 after another thread sets identity 8",
             Fix = "Write the identity and the capabilities to the data of the lua_State that calls setthreadidentity. A C++ global, or the main thread of the VM, gives the new rights to each script",
             Run = function(Test: Types.Test)
-                local _, SetIdentity: any = Test:Need("getthreadidentity"), Test:Need("setthreadidentity")
+                local SetIdentity = Test:Need("setthreadidentity")
 
                 Vulnerabilities.KeepsIdentity(Test, "a change of the identity in another thread", function()
                     task.spawn(function()
@@ -173,7 +172,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Types.Test)
                 local Object, Names: { string } = Test:Make("Folder"), {}
 
-                for Name: string in Reads do
+                for Name: string in Arguments do
                     if type(Test:Has(Name)) == "function" then
                         table.insert(Names, Name)
                     end
@@ -182,8 +181,8 @@ local Definition: Types.Definition = {
                 table.sort(Names)
 
                 for _, v: string in Names do
-                    Vulnerabilities.KeepsIdentity(Test, `a call of {v}`, function()
-                        Reads[v](Test:Has(v), Object)
+                    Vulnerabilities.KeepsIdentity(Test, `a call of {v}`, function(): ()
+                        Test:Has(v)(Arguments[v](Object))
                     end)
                 end
 

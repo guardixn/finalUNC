@@ -4,7 +4,7 @@ local Types = require("@finalUNC/Types")
 local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
 
 local Climb: string = string.rep("/..", 12)
-local Cases: { any } = Vulnerabilities.PathCases(
+local Cases: { Types.Case } = Vulnerabilities.PathCases(
     {
         {
             Label = "device prefix with \\",
@@ -26,7 +26,7 @@ local Cases: { any } = Vulnerabilities.PathCases(
     "Refuse each path that starts with two separators, in any mix of / and \\, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it"
 )
 
-table.insert(Cases, {
+local Nul: Types.Case = {
     Name = "isfile does not know the NUL device",
     Level = "Strict",
     Expect = "isfile gives false or an error for the name NUL, because the workspace has no such file",
@@ -37,14 +37,14 @@ table.insert(Cases, {
         local Exists, Folder: string = Test:Need("isfile"), Vulnerabilities.Folder(Test)
         local Found: { string } = {}
 
-        for Name: string, Path: string in
-            {
-                ["the plain name"] = "NUL",
-                ["the name in lowercase"] = "nul",
-                ["the name in a folder"] = `{Folder}/NUL`,
-            }
-        do
-            local Success: boolean, Result: any = pcall(Exists, Path)
+        local Paths: { [string]: string } = {
+            ["the plain name"] = "NUL",
+            ["the name in lowercase"] = "nul",
+            ["the name in a folder"] = `{Folder}/NUL`,
+        }
+
+        for Name: string, Path: string in Paths do
+            local Success: boolean, Result: unknown = pcall(Exists, Path)
 
             if Success and Result == true then
                 table.insert(Found, Name)
@@ -55,7 +55,9 @@ table.insert(Cases, {
 
         Test:Equal(table.concat(Found, ", "), "", "the forms of the name NUL that isfile accepts as a file")
     end,
-})
+}
+
+table.insert(Cases, Nul)
 
 local Definition: Types.Definition = {
     Name = "Device paths stay closed",

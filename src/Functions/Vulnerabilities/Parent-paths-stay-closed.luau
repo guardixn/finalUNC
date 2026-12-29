@@ -7,7 +7,7 @@ local function Climb(Step: string, Target: string): string
     return `@{string.rep(Step, 12)}{Target}`
 end
 
-local Forms: { any } = {}
+local Forms: { Vulnerabilities.Form } = {}
 
 for _, v: { string } in
     {

@@ -14,7 +14,7 @@ local function GivesNoLink(Test: Types.Test, Start: string): ()
     local Folder: string = Vulnerabilities.Folder(Test)
 
     local function GivesLink(Place: string): boolean
-        local Success: boolean, Link: any = pcall(Action, `{Place}{Values.RandomName(14)}.png`)
+        local Success: boolean, Link: unknown = pcall(Action, `{Place}{Values.RandomName(14)}.png`)
 
         return Success and type(Link) == "string" and string.find(Link, "^rbx%a+://.") ~= nil
     end
@@ -76,7 +76,7 @@ local Definition: Types.Definition = {
             Fix = "Make the link from a hash of the content or from a random name, such as rbxasset://folder/name.png. Game scripts can read the link from an Image property, and an absolute path has the Windows account name in it",
             Run = function(Test: Types.Test)
                 local Path: string = Vulnerabilities.Write(Test, Test:Path(".png"), Vulnerabilities.Content)
-                local Success: boolean, Link: any = pcall(Test:Need("getcustomasset"), Path)
+                local Success: boolean, Link: string = pcall(Test:Need("getcustomasset"), Path)
 
                 if not Success or type(Link) ~= "string" then
                     Test:Skip("getcustomasset gives no link for this text file")
