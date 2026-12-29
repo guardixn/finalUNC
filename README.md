@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/github/readme-dark.svg">
-    <img alt="finalUNC, the final UNC test" src="assets/brand/github/readme-light.svg" width="640">
+    <source media="(prefers-color-scheme: dark)" srcset="logo-assets/svg/banners/readme-header-dark.svg">
+    <img alt="finalUNC, the final UNC test" src="logo-assets/svg/banners/readme-header-light.svg" width="640">
   </picture>
 </h1>
 
