@@ -1,7 +1,8 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Lobby: {[string]: any} = Import("Support/Lobby")
+local Env = require("@finalUNC/Core/Env")
+local Lobby = require("@finalUNC/Support/Lobby")
+local Types = require("@finalUNC/Types")
 
-local Metamethods: {[string]: any} = {}
+local Metamethods = {}
 
 function Metamethods.NewMetamethod(Label: string): (...any) -> ...any
     local A: any, B: any, C: any, D: any, E: any, F: any = {}, {}, {}, {}, {}, {}
@@ -11,8 +12,8 @@ function Metamethods.NewMetamethod(Label: string): (...any) -> ...any
     end
 end
 
-function Metamethods.Hook(Test: any, Object: any, Metamethod: string, Action: (...any) -> ...any): any
-    local Original: any = Test:Runs(`hookmetamethod on {Metamethod}`, Test.Target, Object, Metamethod, Action)
+function Metamethods.Hook(Test: Types.Test, Object: any, Metamethod: string, Action: (...any) -> ...any): any
+    local Original = Test:Runs(`hookmetamethod on {Metamethod}`, Test.Target, Object, Metamethod, Action)
 
     Test:Type(Original, "function", `the return value for {Metamethod}`)
     Test:Defer(function()
@@ -22,7 +23,7 @@ function Metamethods.Hook(Test: any, Object: any, Metamethod: string, Action: (.
     return Original
 end
 
-local function Trial(Test: any): ()
+local function Trial(Test: Types.Test): ()
     local Object: any = newproxy(true)
 
     getmetatable(Object).__index = Metamethods.NewMetamethod("Original")
@@ -31,7 +32,7 @@ local function Trial(Test: any): ()
         return "Hooked"
     end
 
-    local Original: any = Test:Runs("hookmetamethod on a private object", Test.Target, Object, "__index", Hook)
+    local Original = Test:Runs("hookmetamethod on a private object", Test.Target, Object, "__index", Hook)
 
     Test:Type(Original, "function", "the return value for a private object, tested before the hook on game")
     Test:Equal(
@@ -44,7 +45,13 @@ local function Trial(Test: any): ()
     Test:Equal(Object.Key, "Original:Key", "the restored field of a private object, tested before the hook on game")
 end
 
-function Metamethods.HookGame(Test: any, Metamethod: string, Object: any, Action: (...any) -> ...any, Filter: any): () -> ()
+function Metamethods.HookGame(
+    Test: Types.Test,
+    Metamethod: string,
+    Object: any,
+    Action: (...any) -> ...any,
+    Filter: any
+): () -> ()
     Trial(Test)
 
     local Original: any, Active: boolean = nil, true
@@ -92,8 +99,8 @@ function Metamethods.HookGame(Test: any, Metamethod: string, Object: any, Action
     return Restore
 end
 
-function Metamethods.SeenInGame(Test: any, Task: string, Metamethod: string, Action: (...any) -> ...any): boolean
-    local Look: any, Ask: any = Lobby.Find("Shared", "Objects.Witness"), Lobby.Find("Shared", "Remotes.Judge")
+function Metamethods.SeenInGame(Test: Types.Test, Task: string, Metamethod: string, Action: (...any) -> ...any): boolean
+    local Look, Ask = Lobby.Find("Shared", "Objects.Witness"), Lobby.Find("Shared", "Remotes.Judge")
     local Invoke: any = Look.Invoke
     local Restore: () -> () = Metamethods.HookGame(Test, Metamethod, nil, Action)
 

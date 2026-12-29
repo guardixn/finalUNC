@@ -1,8 +1,9 @@
-local Bytes: {[string]: any} = Import("Support/Bytes")
-local Env: {[string]: any} = Import("Core/Env")
-local Values: {[string]: any} = Import("Core/Values")
+local Bytes = require("@finalUNC/Support/Bytes")
+local Env = require("@finalUNC/Core/Env")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Drawing: {[string]: any} = {}
+local Drawing = {}
 
 local Picture: string = [[
     89504E470D0A1A0A0000000D4948445200000002000000020802000000FDD49A73000000124944415478DA63F8CFC0C000C20CFF
@@ -24,7 +25,7 @@ local Font: string = [[
     00000003000000000000000000000000000000000000000000000000000000000000
 ]]
 
-Drawing.Types = {"Line", "Text", "Image", "Circle", "Square", "Quad", "Triangle"}
+Drawing.Types = { "Line", "Text", "Image", "Circle", "Square", "Quad", "Triangle" }
 
 function Drawing.Picture(): string
     return Bytes.FromHex(Picture)
@@ -34,83 +35,83 @@ function Drawing.Font(): string
     return Bytes.FromHex(Font)
 end
 
-function Drawing.Properties(Kind: string): {any}
-    local Own: {[string]: {any}} = {
+function Drawing.Properties(Kind: string): { any }
+    local Own: { [string]: { any } } = {
         Line = {
-            {"From", Vector2.new(12, 34), Vector2.new(5, 6)},
-            {"To", Vector2.new(156, 78), Vector2.new(8, 9)},
-            {"Thickness", 3, 9}
+            { "From", Vector2.new(12, 34), Vector2.new(5, 6) },
+            { "To", Vector2.new(156, 78), Vector2.new(8, 9) },
+            { "Thickness", 3, 9 },
         },
         Text = {
-            {"Text", Values.RandomName(), Values.RandomName(20)},
-            {"Font", 3, 1},
-            {"Size", 24, 16},
-            {"Position", Vector2.new(120, 45), Vector2.new(5, 6)},
-            {"Center", false, true},
-            {"Outline", true, false},
-            {"OutlineColor", Color3.new(0.75, 0.25, 0.5), Color3.new(0.5, 0.75, 0.25)}
+            { "Text", Values.RandomName(), Values.RandomName(20) },
+            { "Font", 3, 1 },
+            { "Size", 24, 16 },
+            { "Position", Vector2.new(120, 45), Vector2.new(5, 6) },
+            { "Center", false, true },
+            { "Outline", true, false },
+            { "OutlineColor", Color3.new(0.75, 0.25, 0.5), Color3.new(0.5, 0.75, 0.25) },
         },
         Image = {
-            {"Size", Vector2.new(64, 32), Vector2.new(8, 9)},
-            {"Position", Vector2.new(120, 45), Vector2.new(5, 6)},
-            {"Rounding", 6, 1}
+            { "Size", Vector2.new(64, 32), Vector2.new(8, 9) },
+            { "Position", Vector2.new(120, 45), Vector2.new(5, 6) },
+            { "Rounding", 6, 1 },
         },
         Circle = {
-            {"NumSides", 40, 12},
-            {"Radius", 55, 21},
-            {"Position", Vector2.new(120, 45), Vector2.new(5, 6)},
-            {"Thickness", 3, 9},
-            {"Filled", false, true}
+            { "NumSides", 40, 12 },
+            { "Radius", 55, 21 },
+            { "Position", Vector2.new(120, 45), Vector2.new(5, 6) },
+            { "Thickness", 3, 9 },
+            { "Filled", false, true },
         },
         Square = {
-            {"Size", Vector2.new(64, 32), Vector2.new(8, 9)},
-            {"Position", Vector2.new(120, 45), Vector2.new(5, 6)},
-            {"Thickness", 3, 9},
-            {"Filled", false, true}
+            { "Size", Vector2.new(64, 32), Vector2.new(8, 9) },
+            { "Position", Vector2.new(120, 45), Vector2.new(5, 6) },
+            { "Thickness", 3, 9 },
+            { "Filled", false, true },
         },
         Quad = {
-            {"PointA", Vector2.new(10, 20), Vector2.new(1, 2)},
-            {"PointB", Vector2.new(30, 5), Vector2.new(3, 4)},
-            {"PointC", Vector2.new(50, 60), Vector2.new(5, 6)},
-            {"PointD", Vector2.new(70, 80), Vector2.new(7, 8)},
-            {"Thickness", 3, 9},
-            {"Filled", false, true}
+            { "PointA", Vector2.new(10, 20), Vector2.new(1, 2) },
+            { "PointB", Vector2.new(30, 5), Vector2.new(3, 4) },
+            { "PointC", Vector2.new(50, 60), Vector2.new(5, 6) },
+            { "PointD", Vector2.new(70, 80), Vector2.new(7, 8) },
+            { "Thickness", 3, 9 },
+            { "Filled", false, true },
         },
         Triangle = {
-            {"PointA", Vector2.new(10, 20), Vector2.new(1, 2)},
-            {"PointB", Vector2.new(30, 5), Vector2.new(3, 4)},
-            {"PointC", Vector2.new(50, 60), Vector2.new(5, 6)},
-            {"Thickness", 3, 9},
-            {"Filled", false, true}
-        }
+            { "PointA", Vector2.new(10, 20), Vector2.new(1, 2) },
+            { "PointB", Vector2.new(30, 5), Vector2.new(3, 4) },
+            { "PointC", Vector2.new(50, 60), Vector2.new(5, 6) },
+            { "Thickness", 3, 9 },
+            { "Filled", false, true },
+        },
     }
 
-    local List: {any} = Own[Kind]
+    local List: { any } = Own[Kind]
 
-    table.insert(List, {"ZIndex", 7, 2})
-    table.insert(List, {"Transparency", 0.25, 0.75})
+    table.insert(List, { "ZIndex", 7, 2 })
+    table.insert(List, { "Transparency", 0.25, 0.75 })
 
     if Kind ~= "Image" then
-        table.insert(List, {"Color", Color3.new(0.25, 0.5, 0.75), Color3.new(0.5, 0.25, 1)})
+        table.insert(List, { "Color", Color3.new(0.25, 0.5, 0.75), Color3.new(0.5, 0.25, 1) })
     end
 
-    table.insert(List, {"Visible", true, false})
+    table.insert(List, { "Visible", true, false })
 
     for Index: number, v: any in List do
         List[Index] = {
             Name = v[1],
-            Values = {v[2], v[3]}
+            Values = { v[2], v[3] },
         }
     end
 
     return List
 end
 
-local function Compare(Test: any, Got: any, Want: any, What: string): ()
+local function Compare(Test: Types.Test, Got: any, Want: any, What: string): ()
     if typeof(Want) == "Color3" then
         Test:Type(Got, "Color3", What)
 
-        for _, v: string in {"R", "G", "B"} do
+        for _, v: string in { "R", "G", "B" } do
             Test:Near(Got[v], Want[v], 0.005, `{What}.{v}`)
         end
     elseif type(Want) == "number" then
@@ -130,11 +131,11 @@ function Drawing.Destroy(Object: any): ()
     end
 end
 
-local function Create(Test: any, Kind: string): any
+local function Create(Test: Types.Test, Kind: string): any
     return Test:Runs(`Drawing.new("{Kind}")`, Test:Need("Drawing.new"), Kind)
 end
 
-function Drawing.Keep(Test: any, Object: any): any
+function Drawing.Keep(Test: Types.Test, Object: any): any
     Test:Defer(function()
         Drawing.Destroy(Object)
     end)
@@ -142,16 +143,16 @@ function Drawing.Keep(Test: any, Object: any): any
     return Object
 end
 
-function Drawing.New(Test: any, Kind: string): any
-    local Object: any = Drawing.Keep(Test, Create(Test, Kind))
+function Drawing.New(Test: Types.Test, Kind: string): any
+    local Object = Drawing.Keep(Test, Create(Test, Kind))
 
-    Test:OneOf(type(Object), {"table", "userdata"}, `the type of the result of Drawing.new("{Kind}")`)
+    Test:OneOf(type(Object), { "table", "userdata" }, `the type of the result of Drawing.new("{Kind}")`)
 
     return Object
 end
 
-function Drawing.Many(Test: any, Count: number, GetKind: (number) -> string): {any}
-    local Objects: {any} = {}
+function Drawing.Many(Test: Types.Test, Count: number, GetKind: (number) -> string): { any }
+    local Objects: { any } = {}
 
     Test:Defer(function()
         for _, v: any in Objects do
@@ -166,15 +167,15 @@ function Drawing.Many(Test: any, Count: number, GetKind: (number) -> string): {a
     return Objects
 end
 
-function Drawing.Exists(Test: any, Object: any, Want: boolean, What: string): ()
-    local Got: any = Test:Runs(`reading __OBJECT_EXISTS of {What}`, Env.Index, Object, "__OBJECT_EXISTS")
+function Drawing.Exists(Test: Types.Test, Object: any, Want: boolean, What: string): ()
+    local Got = Test:Runs(`reading __OBJECT_EXISTS of {What}`, Env.Index, Object, "__OBJECT_EXISTS")
 
     Test:Equal(Got, Want, `__OBJECT_EXISTS of {What}`)
 end
 
-function Drawing.RoundTrip(Test: any, Kind: string, Set: (any, string, any) -> (), Get: (any, string) -> any): ()
-    local Object: any = Drawing.New(Test, Kind)
-    local Properties: {any} = Drawing.Properties(Kind)
+function Drawing.RoundTrip(Test: Types.Test, Kind: string, Set: (any, string, any) -> (), Get: (any, string) -> any): ()
+    local Object = Drawing.New(Test, Kind)
+    local Properties: { any } = Drawing.Properties(Kind)
 
     for Round: number = 1, 2 do
         for _, v: any in Properties do
@@ -182,16 +183,16 @@ function Drawing.RoundTrip(Test: any, Kind: string, Set: (any, string, any) -> (
         end
 
         for _, v: any in Properties do
-            local Got: any = Test:Runs(`reading {Kind}.{v.Name}`, Get, Object, v.Name)
+            local Got = Test:Runs(`reading {Kind}.{v.Name}`, Get, Object, v.Name)
 
             Compare(Test, Got, v.Values[Round], `{Kind}.{v.Name} after all writes`)
         end
     end
 end
 
-function Drawing.ReadAll(Test: any, Kind: string): ()
-    local Object: any = Drawing.New(Test, Kind)
-    local Properties: {any} = Drawing.Properties(Kind)
+function Drawing.ReadAll(Test: Types.Test, Kind: string): ()
+    local Object = Drawing.New(Test, Kind)
+    local Properties: { any } = Drawing.Properties(Kind)
 
     for Round: number = 1, 2 do
         for _, v: any in Properties do
@@ -200,7 +201,7 @@ function Drawing.ReadAll(Test: any, Kind: string): ()
 
         for _, v: any in Properties do
             local What: string = `getrenderproperty with {Kind} and "{v.Name}"`
-            local Got: any = Test:Runs(What, Test.Target, Object, v.Name)
+            local Got = Test:Runs(What, Test.Target, Object, v.Name)
 
             Test:Type(Got, typeof(v.Values[Round]), What)
             Compare(Test, Got, Env.Index(Object, v.Name), What)
@@ -208,8 +209,8 @@ function Drawing.ReadAll(Test: any, Kind: string): ()
     end
 end
 
-local function KeepsValue(Test: any, Object: any, Name: string, Want: any, What: string): ()
-    local Got: any = Test:Runs(`reading {What}`, Env.Index, Object, Name)
+local function KeepsValue(Test: Types.Test, Object: any, Name: string, Want: any, What: string): ()
+    local Got = Test:Runs(`reading {What}`, Env.Index, Object, Name)
 
     Test:Type(Got, typeof(Want), What)
 
@@ -218,15 +219,15 @@ local function KeepsValue(Test: any, Object: any, Name: string, Want: any, What:
     end
 end
 
-function Drawing.RefusesWrongTypes(Test: any, Set: (any, string, any) -> ()): ()
-    local Wrong: {[string]: any} = {
+function Drawing.RefusesWrongTypes(Test: Types.Test, Set: (any, string, any) -> ()): ()
+    local Wrong: { [string]: any } = {
         ["a table"] = {},
         ["text"] = "wide",
-        ["a CFrame"] = CFrame.identity
+        ["a CFrame"] = CFrame.identity,
     }
 
     for _, Kind: string in Drawing.Types do
-        local Object: any = Drawing.New(Test, Kind)
+        local Object = Drawing.New(Test, Kind)
 
         for _, v: any in Drawing.Properties(Kind) do
             Env.NewIndex(Object, v.Name, v.Values[1])
@@ -241,8 +242,8 @@ function Drawing.RefusesWrongTypes(Test: any, Set: (any, string, any) -> ()): ()
     end
 end
 
-function Drawing.KeepsReadOnly(Test: any, Set: (any, string, any) -> ()): ()
-    local Object: any = Drawing.New(Test, "Text")
+function Drawing.KeepsReadOnly(Test: Types.Test, Set: (any, string, any) -> ()): ()
+    local Object = Drawing.New(Test, "Text")
 
     pcall(Set, Object, "TextBounds", Vector2.new(4321, 1234))
     pcall(Set, Object, "__OBJECT_EXISTS", false)
@@ -251,10 +252,10 @@ function Drawing.KeepsReadOnly(Test: any, Set: (any, string, any) -> ()): ()
     Drawing.Exists(Test, Object, true, "a live Text after a write of false")
 end
 
-function Drawing.HasNoUnknown(Test: any, Get: (any, string) -> any): ()
-    local Object: any, Name: string = Drawing.New(Test, "Line"), `Unknown{Test:Random(6)}`
+function Drawing.HasNoUnknown(Test: Types.Test, Get: (any, string) -> any): ()
+    local Object, Name: string = Drawing.New(Test, "Line"), `Unknown{Test:Random(6)}`
 
-    for _, When: string in {"before", "after"} do
+    for _, When: string in { "before", "after" } do
         local Success: boolean, Got: any = pcall(Get, Object, Name)
 
         Test:Equal(Success and Got or nil, nil, `an unknown property {When} a write to it`)
@@ -262,15 +263,17 @@ function Drawing.HasNoUnknown(Test: any, Get: (any, string) -> any): ()
     end
 end
 
-function Drawing.ReadsDestroyed(Test: any, Get: (any, string) -> any): ()
+function Drawing.ReadsDestroyed(Test: Types.Test, Get: (any, string) -> any): ()
     for _, Kind: string in Drawing.Types do
-        local Old: any = Drawing.New(Test, Kind)
+        local Old = Drawing.New(Test, Kind)
 
         Drawing.Destroy(Old)
 
-        for _, v: any in Drawing.Many(Test, 20, function()
-            return Kind
-        end) do
+        for _, v: any in
+            Drawing.Many(Test, 20, function()
+                return Kind
+            end)
+        do
             v.ZIndex = 1234
         end
 
@@ -292,12 +295,12 @@ function Drawing.ReadsDestroyed(Test: any, Get: (any, string) -> any): ()
     end
 end
 
-function Drawing.WritesDestroyed(Test: any, Set: (any, string, any) -> ()): ()
-    local Old: any = Drawing.New(Test, "Line")
+function Drawing.WritesDestroyed(Test: Types.Test, Set: (any, string, any) -> ()): ()
+    local Old = Drawing.New(Test, "Line")
 
     Drawing.Destroy(Old)
 
-    local Lines: {any} = Drawing.Many(Test, 50, function()
+    local Lines: { any } = Drawing.Many(Test, 50, function()
         return "Line"
     end)
 
@@ -313,7 +316,7 @@ function Drawing.WritesDestroyed(Test: any, Set: (any, string, any) -> ()): ()
     end
 end
 
-function Drawing.CountFrames(Test: any): () -> number
+function Drawing.CountFrames(Test: Types.Test): () -> number
     local Frames: number = 0
 
     Test:Connect(game:GetService("RunService").RenderStepped, function()
@@ -325,7 +328,7 @@ function Drawing.CountFrames(Test: any): () -> number
     end
 end
 
-function Drawing.WhenDrawn(Test: any, Object: any, What: string, Condition: () -> any): boolean
+function Drawing.WhenDrawn(Test: Types.Test, Object: any, What: string, Condition: () -> any): boolean
     if Object.Visible then
         return Test:Until(Condition, 2)
     end
@@ -350,25 +353,28 @@ function Drawing.WhenDrawn(Test: any, Object: any, What: string, Condition: () -
     return false
 end
 
-function Drawing.Measure(Test: any, Object: any, Condition: () -> any): boolean
+function Drawing.Measure(Test: Types.Test, Object: any, Condition: () -> any): boolean
     return Drawing.WhenDrawn(Test, Object, "measures a text", Condition)
 end
 
-function Drawing.WidthOf(Test: any, Font: number, Text: string): number
-    local Object: any = Drawing.New(Test, "Text")
+function Drawing.WidthOf(Test: Types.Test, Font: number, Text: string): number
+    local Object = Drawing.New(Test, "Text")
 
     Object.Font = Font
     Object.Size = 32
     Object.Text = Text
 
-    Test:True(Drawing.Measure(Test, Object, function()
-        return Object.TextBounds.X > 0
-    end), `TextBounds.X > 0 with font number {Font}`)
+    Test:True(
+        Drawing.Measure(Test, Object, function()
+            return Object.TextBounds.X > 0
+        end),
+        `TextBounds.X > 0 with font number {Font}`
+    )
 
     return Object.TextBounds.X
 end
 
-function Drawing.Time(Test: any, What: string, Limit: number, Action: () -> ()): number
+function Drawing.Time(Test: Types.Test, What: string, Limit: number, Action: () -> ()): number
     local Started: number = os.clock()
 
     Action()

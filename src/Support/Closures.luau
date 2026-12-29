@@ -1,25 +1,26 @@
-local Compile: {[string]: any} = Import("Support/Compile")
-local Hooks: {[string]: any} = Import("Support/Hooks")
-local Memory: {[string]: any} = Import("Support/Memory")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Compile = require("@finalUNC/Support/Compile")
+local Hooks = require("@finalUNC/Support/Hooks")
+local Memory = require("@finalUNC/Support/Memory")
+local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
 
-local Closures: {[string]: any} = {}
+local Closures = {}
 
 type Action = (...any) -> ...any
 
 type Kind = {
     Name: string,
-    Make: (Test: any, Body: Action) -> Action
+    Make: (Test: Types.Test, Body: Action) -> Action,
 }
 
-local NotFunctions: any = {1, "print", {}, n = 4}
-local WorkingWraps: {[any]: boolean} = {}
+local NotFunctions: any = { 1, "print", {}, n = 4 }
+local WorkingWraps: { [any]: boolean } = {}
 
 Closures.PairInput = -8
 Closures.Natives = {
     Absolute = math.abs,
     Root = math.sqrt,
-    Split = math.frexp
+    Split = math.frexp,
 }
 
 function Closures.Echo(Label: string): Action
@@ -33,8 +34,8 @@ function Closures.Echo(Label: string): Action
 end
 
 function Closures.NewHook(Label: string): Action
-    local State: {[string]: any} = {
-        Label = Label
+    local State: { [string]: any } = {
+        Label = Label,
     }
 
     return function(...: any): ...any
@@ -48,10 +49,10 @@ function Closures.NewSum(A: number, B: number, C: number, D: number, E: number):
     end
 end
 
-function Closures.NewReader(Marker: any): (() -> any, {[string]: any})
+function Closures.NewReader(Marker: any): (() -> any, { [string]: any })
     local Reads: number = 0
-    local Environment: {[string]: any} = {
-        FinalMarker = Marker
+    local Environment: { [string]: any } = {
+        FinalMarker = Marker,
     }
 
     local function Read(): any
@@ -88,7 +89,7 @@ local function IsWrapper(Result: any): boolean
 end
 
 local function CanWrap(Wrap: any): boolean
-    local State: {[string]: any} = {}
+    local State: { [string]: any } = {}
     local Success: boolean, Result: any = pcall(Wrap, function(Depth: number): any
         if Depth == 0 then
             return (coroutine.yield("inside"))
@@ -112,8 +113,8 @@ local function CanWrap(Wrap: any): boolean
     return Place == "inside" and Answer == "answer"
 end
 
-function Closures.Wrap(Test: any, Body: Action): Action
-    local Wrap: any = Test:Need("newcclosure")
+function Closures.Wrap(Test: Types.Test, Body: Action): Action
+    local Wrap = Test:Need("newcclosure")
 
     if WorkingWraps[Wrap] == nil then
         WorkingWraps[Wrap] = CanWrap(Wrap)
@@ -132,7 +133,7 @@ local function HasSameCode(First: Action, Second: Action): boolean
     return debug.info(First, "s") == debug.info(Second, "s") and debug.info(First, "l") == debug.info(Second, "l")
 end
 
-function Closures.Copy(Test: any, Target: Action): Action
+function Closures.Copy(Test: Types.Test, Target: Action): Action
     local Success: boolean, Result: any = pcall(Test:Need("clonefunction"), Target)
 
     if not Success or type(Result) ~= "function" or Result == Target or not HasSameCode(Result, Target) then
@@ -150,13 +151,13 @@ function Closures.AskInCoroutine(Game: any, Globals: any, Ask: () -> any): any
     end)()
 end
 
-function Closures.NeedNative(Test: any): ()
+function Closures.NeedNative(Test: Types.Test): ()
     if not Witness.IsNative(Witness.Game(Test), Closures.Wrap(Test, Closures.Echo("value"))) then
         Test:Skip("newcclosure does not make a C function, so this check proves nothing. See its own result")
     end
 end
 
-function Closures.NewAnswer(Test: any, Text: string): Action
+function Closures.NewAnswer(Test: Types.Test, Text: string): Action
     return (Compile.Try(`return "{Text}"`)) or Closures.Wrap(Test, function(): string
         return Text
     end)
@@ -166,25 +167,25 @@ Closures.Luau = {
     Name = "a Luau function",
     Make = function(_: any, Body: Action): Action
         return Body
-    end
+    end,
 }
 
 Closures.Native = {
     Name = "a C function",
     Make = function(_: any, Body: Action): Action
         return coroutine.wrap(function(...: any): ...any
-            local Packed: any = table.pack(...)
+            local Packed = table.pack(...)
 
             while true do
                 Packed = table.pack(coroutine.yield(Body(table.unpack(Packed, 1, Packed.n))))
             end
         end)
-    end
+    end,
 }
 
 Closures.Wrapped = {
     Name = "a newcclosure function",
-    Make = Closures.Wrap
+    Make = Closures.Wrap,
 }
 
 Closures.LuauHook = {
@@ -192,7 +193,7 @@ Closures.LuauHook = {
     Results = table.pack("hook", Closures.PairInput),
     Make = function(): Action
         return Closures.NewHook("hook")
-    end
+    end,
 }
 
 Closures.NativeHook = {
@@ -200,19 +201,19 @@ Closures.NativeHook = {
     Results = table.pack(math.abs(Closures.PairInput)),
     Make = function(): Action
         return Closures.Natives.Absolute
-    end
+    end,
 }
 
 Closures.WrappedHook = {
     Name = "a newcclosure hook",
     Results = table.pack("hook", Closures.PairInput),
-    Make = function(Test: any): Action
+    Make = function(Test: Types.Test): Action
         return Closures.Wrap(Test, Closures.NewHook("hook"))
-    end
+    end,
 }
 
-function Closures.Kinds(Test: any): {Kind}
-    local Kinds: {Kind} = {Closures.Luau, Closures.Native}
+function Closures.Kinds(Test: Types.Test): { Kind }
+    local Kinds: { Kind } = { Closures.Luau, Closures.Native }
 
     if type(Test:Find("newcclosure")) == "function" then
         table.insert(Kinds, Closures.Wrapped)
@@ -223,18 +224,18 @@ function Closures.Kinds(Test: any): {Kind}
     return Kinds
 end
 
-function Closures.Gives(Test: any, What: string, Want: any, Target: Action, ...: any): ()
+function Closures.Gives(Test: Types.Test, What: string, Want: any, Target: Action, ...: any): ()
     Test:Same(table.pack(Test:Runs(What, Target, ...)), Want, What)
 end
 
-function Closures.AgreesWithGame(Test: any, WantsNative: boolean): ()
-    local Game: any = Witness.Game(Test)
-    local Functions: {[string]: Action} = {
+function Closures.AgreesWithGame(Test: Types.Test, WantsNative: boolean): ()
+    local Game = Witness.Game(Test)
+    local Functions: { [string]: Action } = {
         ["math.abs"] = Closures.Natives.Absolute,
         ["string.reverse"] = Hooks.Method,
         ["typeof of a game script"] = Game.typeof,
         ["a coroutine.wrap function"] = Closures.Native.Make(Test, Closures.Echo("value")),
-        ["a function of this script"] = Closures.Echo("value")
+        ["a function of this script"] = Closures.Echo("value"),
     }
 
     local Success: boolean, Wrapper: any = pcall(Test:Find("newcclosure"), Closures.Echo("value"))
@@ -248,25 +249,28 @@ function Closures.AgreesWithGame(Test: any, WantsNative: boolean): ()
     end
 end
 
-function Closures.KeepsFunctions(Test: any, Wrap: (Test: any, Body: Action) -> Action): ()
-    local Wrappers: {Action} = {}
+function Closures.KeepsFunctions(Test: Types.Test, Wrap: (Test: Types.Test, Body: Action) -> Action): ()
+    local Wrappers: { Action } = {}
 
     for Index = 1, 200 do
-        local Value: {number} = {Index}
+        local Value: { number } = { Index }
 
-        table.insert(Wrappers, Wrap(Test, function(): {number}
-            return Value
-        end))
+        table.insert(
+            Wrappers,
+            Wrap(Test, function(): { number }
+                return Value
+            end)
+        )
     end
 
     Memory.Collect(Test)
 
     for Index: number, v: any in Wrappers do
-        Closures.Gives(Test, `the result of wrapper {Index}`, table.pack({Index}), v)
+        Closures.Gives(Test, `the result of wrapper {Index}`, table.pack({ Index }), v)
     end
 end
 
-function Closures.WaitsOnce(Test: any, Waiter: Action): ()
+function Closures.WaitsOnce(Test: Types.Test, Waiter: Action): ()
     local Thread: thread = coroutine.create(function(...: any): ...any
         return Waiter(...)
     end)
@@ -279,12 +283,12 @@ local function ReadNames(Target: Action): string
     return `{debug.info(Target, "n") or ""} {debug.info(Target, "s")}`
 end
 
-function Closures.UsesName(Test: any, Name: string): ()
-    local Names: {string} = {`Final{Test:Random()}`, `Final{Test:Random()}`}
+function Closures.UsesName(Test: Types.Test, Name: string): ()
+    local Names: { string } = { `Final{Test:Random()}`, `Final{Test:Random()}` }
     local Unnamed: Action = Test:Runs(Name, Test.Target, Closures.Echo("unnamed"))
-    local Wrappers: {Action} = {
+    local Wrappers: { Action } = {
         Test:Runs(`{Name} with a name`, Test.Target, Closures.Echo("first"), Names[1]),
-        Test:Runs(`{Name} with a second name`, Test.Target, Closures.Echo("second"), Names[2])
+        Test:Runs(`{Name} with a second name`, Test.Target, Closures.Echo("second"), Names[2]),
     }
 
     if ReadNames(Wrappers[1]) == ReadNames(Unnamed) then
@@ -300,7 +304,7 @@ function Closures.UsesName(Test: any, Name: string): ()
     end
 end
 
-function Closures.RejectsValues(Test: any, Name: string, ...: any): ()
+function Closures.RejectsValues(Test: Types.Test, Name: string, ...: any): ()
     for Position = 1, NotFunctions.n do
         local Value: any = NotFunctions[Position]
 
@@ -308,7 +312,7 @@ function Closures.RejectsValues(Test: any, Name: string, ...: any): ()
     end
 end
 
-function Closures.NeverTrue(Test: any): ()
+function Closures.NeverTrue(Test: Types.Test): ()
     for Position = 1, NotFunctions.n do
         local Value: any = NotFunctions[Position]
         local Success: boolean, Result: any = pcall(Test.Target, Value)

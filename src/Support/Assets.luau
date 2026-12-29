@@ -1,9 +1,10 @@
-local Bytes: {[string]: any} = Import("Support/Bytes")
-local Env: {[string]: any} = Import("Core/Env")
-local Proof: {[string]: any} = Import("Support/Proof")
-local Values: {[string]: any} = Import("Core/Values")
+local Bytes = require("@finalUNC/Support/Bytes")
+local Env = require("@finalUNC/Core/Env")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Assets: {[string]: any} = {}
+local Assets = {}
 
 local OwnImage: string, OwnSound: string = "rbxasset://textures/face.png", "rbxasset://sounds/action_jump.mp3"
 local FrameSeconds: number = 0.024
@@ -24,22 +25,22 @@ function Assets.IsContent(Id: any): boolean
     return type(Id) == "string" and (string.find(Id, "^rbxasset://.") or string.find(Id, "^rbxtemp://.")) ~= nil
 end
 
-local function IsDrawn(Test: any, Id: any): boolean
-    local Player: any = game:GetService("Players").LocalPlayer
+local function IsDrawn(Test: Types.Test, Id: any): boolean
+    local Player = game:GetService("Players").LocalPlayer
     local Screens: any = Player and Player:FindFirstChildOfClass("PlayerGui")
 
     if not Screens then
         Test:Skip("this game has no PlayerGui, so Roblox draws no image")
     end
 
-    local Screen: any = Test:Make("ScreenGui", {
-        Parent = Screens
+    local Screen = Test:Make("ScreenGui", {
+        Parent = Screens,
     })
-    local Label: any = Test:Make("ImageLabel", {
+    local Label = Test:Make("ImageLabel", {
         Size = UDim2.fromOffset(8, 8),
         BackgroundTransparency = 1,
         Image = Id,
-        Parent = Screen
+        Parent = Screen,
     })
 
     return Test:Until(function(): boolean
@@ -47,7 +48,7 @@ local function IsDrawn(Test: any, Id: any): boolean
     end, 3)
 end
 
-function Assets.CheckImage(Test: any, Id: any): ()
+function Assets.CheckImage(Test: Types.Test, Id: any): ()
     Test:Type(Id, "string", "the return value")
 
     if not IsDrawn(Test, OwnImage) then
@@ -57,12 +58,12 @@ function Assets.CheckImage(Test: any, Id: any): ()
     Test:True(IsDrawn(Test, Id), "IsLoaded of an ImageLabel with the returned content ID")
 end
 
-local Sounds: {any} = {
+local Sounds: { any } = {
     {
         Extension = ".mp3",
         Make = function(Frames: number): string
             return string.rep(SilentFrame, Frames)
-        end
+        end,
     },
     {
         Extension = ".wav",
@@ -70,15 +71,17 @@ local Sounds: {any} = {
             local Data: string = string.rep(WaveFrame, Frames)
             local Settings: string = string.pack("<I4I2I2I4I4I2I2", 16, 1, 1, 8000, 16000, 2, 16)
 
-            return string.pack("<c4I4c8", "RIFF", #Data + 36, "WAVEfmt ") .. Settings .. string.pack("<c4s4", "data", Data)
-        end
-    }
+            return string.pack("<c4I4c8", "RIFF", #Data + 36, "WAVEfmt ")
+                .. Settings
+                .. string.pack("<c4s4", "data", Data)
+        end,
+    },
 }
 
-local function ReadLength(Test: any, Id: any): number
-    local Sound: any = Test:Make("Sound", {
+local function ReadLength(Test: Types.Test, Id: any): number
+    local Sound = Test:Make("Sound", {
         SoundId = Id,
-        Parent = game:GetService("SoundService")
+        Parent = game:GetService("SoundService"),
     })
 
     Test:Until(function(): boolean
@@ -88,29 +91,30 @@ local function ReadLength(Test: any, Id: any): number
     return Sound.TimeLength
 end
 
-local function FindSoundProblem(Test: any, Store: (string, string) -> any): string?
+local function FindSoundProblem(Test: Types.Test, Store: (string, string) -> any): string?
     local Problem: string? = nil
 
     for _, v: any in Sounds do
         local Frames: number = Values.RandomNumber(40, 400)
-        local Id: any = Store(v.Make(Frames), v.Extension)
+        local Id = Store(v.Make(Frames), v.Extension)
         local Length: number = type(Id) == "string" and Id ~= "" and ReadLength(Test, Id) or 0
 
         if math.abs(Length - Frames * FrameSeconds) < FrameSeconds / 2 then
             return nil
         end
 
-        Problem = Problem or string.format("%.3f seconds for an %s file of %.3f seconds", Length, v.Extension, Frames * FrameSeconds)
+        Problem = Problem
+            or string.format("%.3f seconds for an %s file of %.3f seconds", Length, v.Extension, Frames * FrameSeconds)
     end
 
     return Problem
 end
 
-local function CanReadSounds(Test: any): boolean
+local function CanReadSounds(Test: Types.Test): boolean
     return ReadLength(Test, OwnSound) > 0
 end
 
-function Assets.CheckSound(Test: any, Store: (string, string) -> any): ()
+function Assets.CheckSound(Test: Types.Test, Store: (string, string) -> any): ()
     if not CanReadSounds(Test) then
         Test:Skip(`this client does not load its own sound {OwnSound}, so nothing shows if it can load another one`)
     end
@@ -120,7 +124,7 @@ function Assets.CheckSound(Test: any, Store: (string, string) -> any): ()
     Test:Equal(FindSoundProblem(Test, Store) or Correct, Correct, "TimeLength of a Sound with the returned content ID")
 end
 
-Assets.NeedDisk = Proof.Once(function(Test: any): string?
+Assets.NeedDisk = Proof.Once(function(Test: Types.Test): string?
     local Write: any, GetAsset: any = Env.Find("writefile"), Env.Find("getcustomasset")
 
     if not Write or not GetAsset then
@@ -139,7 +143,8 @@ Assets.NeedDisk = Proof.Once(function(Test: any): string?
         return Success and Id or ""
     end)
 
-    return Problem and "Roblox does not load a file from writefile and getcustomasset, so nothing proves that files are on the disk. Look at the results of getcustomasset and writefile first"
+    return Problem
+        and "Roblox does not load a file from writefile and getcustomasset, so nothing proves that files are on the disk. Look at the results of getcustomasset and writefile first"
 end)
 
 return Assets

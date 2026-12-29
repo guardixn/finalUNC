@@ -1,17 +1,18 @@
-local Input: {[string]: any} = Import("Support/Input")
-local Question: {[string]: any} = Import("Support/Question")
+local Input = require("@finalUNC/Support/Input")
+local Question = require("@finalUNC/Support/Question")
+local Types = require("@finalUNC/Types")
 
-local Clipboard: {[string]: any} = {}
+local Clipboard = {}
 
 local ControlKey: number, PasteKey: number = 0x11, 0x56
 local LongestLetter: number = 4
 local Proven: any = nil
 
-function Clipboard.Need(Test: any): (any, any)
-    local Get: any = Test:Need("getclipboard")
-    local Set: any = Test:Need("setclipboard")
+function Clipboard.Need(Test: Types.Test): (any, any)
+    local Get = Test:Need("getclipboard")
+    local Set = Test:Need("setclipboard")
     local Marker: string = Test:Random(20)
-    local Results: any = table.pack(pcall(Get, Marker))
+    local Results = table.pack(pcall(Get, Marker))
 
     if Test.Definition.Name ~= "getclipboard" and (not Results[1] or Results.n == 1 or Results[2] == Marker) then
         Test:Skip("getclipboard does not work here, so nothing can show what is on the clipboard")
@@ -44,7 +45,7 @@ function Clipboard.Need(Test: any): (any, any)
     return Get, Set
 end
 
-function Clipboard.Copies(Test: any, Get: any, Set: any, Value: any, Matches: (any) -> boolean): boolean
+function Clipboard.Copies(Test: Types.Test, Get: any, Set: any, Value: any, Matches: (any) -> boolean): boolean
     for _ = 1, 2 do
         Test:Runs("the write to the clipboard", Set, Value)
 
@@ -62,16 +63,16 @@ function Clipboard.Copies(Test: any, Get: any, Set: any, Value: any, Matches: (a
     return false
 end
 
-local function AddTextBox(Test: any): any
-    local Gui: any = Test:Make("ScreenGui", {
-        Name = Test:Random()
+local function AddTextBox(Test: Types.Test): any
+    local Gui = Test:Make("ScreenGui", {
+        Name = Test:Random(),
     })
-    local Box: any = Test:Make("TextBox", {
+    local Box = Test:Make("TextBox", {
         Size = UDim2.fromOffset(1, 1),
         BackgroundTransparency = 1,
         TextTransparency = 1,
         Text = "",
-        Parent = Gui
+        Parent = Gui,
     })
 
     if not Question.Show(Gui, true) then
@@ -82,7 +83,7 @@ local function AddTextBox(Test: any): any
 end
 
 local function Paste(Session: any, Press: any, Release: any): string
-    local Test: any, Box: any = Session.Test, AddTextBox(Session.Test)
+    local Test: Types.Test, Box = Session.Test, AddTextBox(Session.Test)
 
     Test:Defer(function()
         pcall(Release, PasteKey)
@@ -97,7 +98,7 @@ local function Paste(Session: any, Press: any, Release: any): string
         Test:Skip("a TextBox did not get the focus, so nothing could be pasted")
     end
 
-    for _, v: {any} in {{Press, ControlKey}, {Press, PasteKey}, {Release, PasteKey}, {Release, ControlKey}} do
+    for _, v: { any } in { { Press, ControlKey }, { Press, PasteKey }, { Release, PasteKey }, { Release, ControlKey } } do
         Session:Send("a key of Control and V", v[1], v[2])
         task.wait()
     end
@@ -113,22 +114,24 @@ local function Paste(Session: any, Press: any, Release: any): string
     return Text
 end
 
-local function CheckPaste(Test: any, Text: string): ()
-    local Press: any, Release: any = Test:Need("keypress"), Test:Need("keyrelease")
+local function CheckPaste(Test: Types.Test, Text: string): ()
+    local Press, Release = Test:Need("keypress"), Test:Need("keyrelease")
 
     Input.Run(Test, "Keys", {}, function(Session: any)
         local Pasted: string = Paste(Session, Press, Release)
 
         if #Pasted <= LongestLetter then
-            Test:Skip("Control and V from keypress paste nothing into a TextBox of Roblox, so nobody outside of the executor confirms the text")
+            Test:Skip(
+                "Control and V from keypress paste nothing into a TextBox of Roblox, so nobody outside of the executor confirms the text"
+            )
         end
 
         Test:True(Pasted == Text, "Control and V paste the text into a TextBox of Roblox")
     end)
 end
 
-function Clipboard.CheckCopy(Test: any, Text: string, What: string): ()
-    local Get: any, Set: any = Clipboard.Need(Test)
+function Clipboard.CheckCopy(Test: Types.Test, Text: string, What: string): ()
+    local Get, Set = Clipboard.Need(Test)
     local Good: boolean = Clipboard.Copies(Test, Get, Set, Text, function(Value: any)
         return type(Value) == "string" and string.gsub(Value, "\r\n", "\n") == Text
     end)
@@ -136,8 +139,8 @@ function Clipboard.CheckCopy(Test: any, Text: string, What: string): ()
     Test:True(Good, What)
 end
 
-function Clipboard.CheckRoundTrip(Test: any): ()
-    local Text: string, Get: any, Set: any = "", Test:Need("getclipboard"), Test:Need("setclipboard")
+function Clipboard.CheckRoundTrip(Test: Types.Test): ()
+    local Text: string, Get, Set = "", Test:Need("getclipboard"), Test:Need("setclipboard")
 
     if Proven and Proven.Get == Get and Proven.Set == Set and Proven.Name ~= Test.Definition.Name then
         Proven = nil
@@ -154,7 +157,7 @@ function Clipboard.CheckRoundTrip(Test: any): ()
     Proven = {
         Name = Test.Definition.Name,
         Get = Get,
-        Set = Set
+        Set = Set,
     }
 end
 

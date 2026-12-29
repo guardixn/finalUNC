@@ -1,13 +1,14 @@
-local Env: {[string]: any} = Import("Core/Env")
+local Env = require("@finalUNC/Core/Env")
+local Types = require("@finalUNC/Types")
 
-local ModelFiles: {[string]: any} = {}
+local ModelFiles = {}
 
 local HeaderSize: number = 32
 local ChunkHeaderSize: number = 16
 local ZstandardMagic: string = "\40\181\47\253"
 local PublicHat: string = "rbxassetid://1028606"
-local LoaderNames: {string} = {"getobjects", "GetObjects", "getobjectsasync", "get_objects"}
-local Extensions: {string} = {"", ".rbxm", ".rbxmx", ".rbxl", ".rbxlx"}
+local LoaderNames: { string } = { "getobjects", "GetObjects", "getobjectsasync", "get_objects" }
+local Extensions: { string } = { "", ".rbxm", ".rbxmx", ".rbxl", ".rbxlx" }
 
 local SampleFile: string = [[
 <roblox version="4">
@@ -24,12 +25,12 @@ local SampleFile: string = [[
     </Item>
 </roblox>]]
 
-local Entities: {[string]: string} = {
+local Entities: { [string]: string } = {
     lt = "<",
     gt = ">",
     amp = "&",
-    quot = "\"",
-    apos = "'"
+    quot = '"',
+    apos = "'",
 }
 
 function ModelFiles.IsBinary(Content: string): boolean
@@ -44,16 +45,16 @@ function ModelFiles.Count(Content: string): number
     return (string.unpack("<i4", Content, 21))
 end
 
-local function Unpack(Test: any, Data: string, Size: number): string?
+local function Unpack(Test: Types.Test, Data: string, Size: number): string?
     local IsZstandard: boolean = string.sub(Data, 1, 4) == ZstandardMagic
-    local Decompress: any = Test:Find(IsZstandard and "zstddecompress" or "lz4decompress")
+    local Decompress = Test:Find(IsZstandard and "zstddecompress" or "lz4decompress")
     local Success: boolean, Text: any = pcall(Decompress, Data, not IsZstandard and Size or nil)
 
     return Success and type(Text) == "string" and #Text == Size and Text or nil
 end
 
-local function ReadBinary(Test: any, Content: string): string?
-    local Parts: {string}, Position: number = {}, HeaderSize + 1
+local function ReadBinary(Test: Types.Test, Content: string): string?
+    local Parts: { string }, Position: number = {}, HeaderSize + 1
 
     while Position + ChunkHeaderSize <= #Content do
         local _, Packed: number, Size: number = string.unpack("<c4I4I4", Content, Position)
@@ -83,7 +84,7 @@ local function ReadEntity(Name: string): string?
     return Entities[Name] or Code and Code < 256 and string.char(Code) or nil
 end
 
-function ModelFiles.Text(Test: any, Content: string): string?
+function ModelFiles.Text(Test: Types.Test, Content: string): string?
     if ModelFiles.IsBinary(Content) then
         return ReadBinary(Test, Content)
     end
@@ -91,11 +92,12 @@ function ModelFiles.Text(Test: any, Content: string): string?
     return (string.gsub(Content, "&(#?%w+);", ReadEntity))
 end
 
-function ModelFiles.NeedText(Test: any, Content: string): string
-    return ModelFiles.Text(Test, Content) or Test:Skip("the file is compressed, and lz4decompress or zstddecompress of this executor cannot read it")
+function ModelFiles.NeedText(Test: Types.Test, Content: string): string
+    return ModelFiles.Text(Test, Content)
+        or Test:Skip("the file is compressed, and lz4decompress or zstddecompress of this executor cannot read it")
 end
 
-function ModelFiles.Holds(Test: any, Text: string, Words: {string}, Where: string): ()
+function ModelFiles.Holds(Test: Types.Test, Text: string, Words: { string }, Where: string): ()
     for _, v: string in Words do
         Test:True(string.find(Text, v, 1, true) ~= nil, `{Where} contains {v}`)
     end
@@ -109,7 +111,7 @@ local function CallMethod(Id: string): any
     return game:GetObjects(Id)
 end
 
-local function DestroyLater(Test: any, Objects: {any}): {any}
+local function DestroyLater(Test: Types.Test, Objects: { any }): { any }
     Test:Defer(function()
         for _, v: any in Objects do
             v:Destroy()
@@ -119,7 +121,7 @@ local function DestroyLater(Test: any, Objects: {any}): {any}
     return Objects
 end
 
-function ModelFiles.Try(Test: any, Load: any, Id: string): (any, string?)
+function ModelFiles.Try(Test: Types.Test, Load: any, Id: string): (any, string?)
     local Success: boolean, Result: any = pcall(Load, Id)
 
     if Success and IsList(Result) then
@@ -129,8 +131,8 @@ function ModelFiles.Try(Test: any, Load: any, Id: string): (any, string?)
     return nil, Success and `it returned {Test.Describe(Result)}` or `the error {tostring(Result)}`
 end
 
-function ModelFiles.Read(Test: any, Id: string): (any, string?)
-    local Objects: any, Problem: string? = ModelFiles.Try(Test, CallMethod, Id)
+function ModelFiles.Read(Test: Types.Test, Id: string): (any, string?)
+    local Objects, Problem: string? = ModelFiles.Try(Test, CallMethod, Id)
 
     local Load: any = Env.FindFirst(LoaderNames)
 
@@ -141,12 +143,12 @@ function ModelFiles.Read(Test: any, Id: string): (any, string?)
     return Objects, Problem
 end
 
-function ModelFiles.Method(Test: any, Id: string): (any, string?)
+function ModelFiles.Method(Test: Types.Test, Id: string): (any, string?)
     return ModelFiles.Try(Test, CallMethod, Id)
 end
 
-function ModelFiles.Asset(Test: any, Content: string): string?
-    local Write: any, GetAsset: any = Test:Find("writefile"), Test:Find("getcustomasset")
+function ModelFiles.Asset(Test: Types.Test, Content: string): string?
+    local Write, GetAsset = Test:Find("writefile"), Test:Find("getcustomasset")
     local Path: string = Test:Path(ModelFiles.IsBinary(Content) and ".rbxm" or ".rbxmx")
     local Success: boolean, Id: any = pcall(function()
         Write(Path, Content)
@@ -157,7 +159,7 @@ function ModelFiles.Asset(Test: any, Content: string): string?
     return Success and type(Id) == "string" and Id or nil
 end
 
-function ModelFiles.Open(Test: any, Content: string): (any, string?)
+function ModelFiles.Open(Test: Types.Test, Content: string): (any, string?)
     local Id: string? = ModelFiles.Asset(Test, Content)
 
     if not Id then
@@ -167,21 +169,21 @@ function ModelFiles.Open(Test: any, Content: string): (any, string?)
     return ModelFiles.Read(Test, Id)
 end
 
-function ModelFiles.Public(Test: any): (any, string?)
+function ModelFiles.Public(Test: Types.Test): (any, string?)
     return ModelFiles.Read(Test, PublicHat)
 end
 
 function ModelFiles.Sample(Name: string, Value: string): string
     local Text: string = string.gsub(SampleFile, "%u%u%u%u+", {
         NAME = Name,
-        VALUE = Value
+        VALUE = Value,
     })
 
     return Text
 end
 
-function ModelFiles.NeedOpen(Test: any, Content: string): {any}
-    local Objects: any, Problem: string? = ModelFiles.Open(Test, Content)
+function ModelFiles.NeedOpen(Test: Types.Test, Content: string): { any }
+    local Objects, Problem: string? = ModelFiles.Open(Test, Content)
 
     if Objects then
         return Objects
@@ -194,8 +196,8 @@ function ModelFiles.NeedOpen(Test: any, Content: string): {any}
     return Test:Skip("game:GetObjects does not load a file in this executor, see its own result")
 end
 
-local function ReadOptions(Test: any, Base: string, Decompile: boolean): any
-    local New: any = Test:Find("SaveInstanceOptions.new")
+local function ReadOptions(Test: Types.Test, Base: string, Decompile: boolean): any
+    local New = Test:Find("SaveInstanceOptions.new")
 
     if not New then
         return {
@@ -210,7 +212,7 @@ local function ReadOptions(Test: any, Base: string, Decompile: boolean): any
             ShutdownWhenDone = false,
             AntiIdle = false,
             ReadMe = false,
-            ShowStatus = false
+            ShowStatus = false,
         }
     end
 
@@ -220,20 +222,22 @@ local function ReadOptions(Test: any, Base: string, Decompile: boolean): any
         Test:Skip("SaveInstanceOptions.new does not work in this executor, see its own result")
     end
 
-    for Key: string, Value: any in {
-        FileName = Base,
-        FilePath = Base,
-        DecompileScripts = Decompile,
-        CopyToClipboard = false,
-        DisableCompression = true
-    } do
+    for Key: string, Value: any in
+        {
+            FileName = Base,
+            FilePath = Base,
+            DecompileScripts = Decompile,
+            CopyToClipboard = false,
+            DisableCompression = true,
+        }
+    do
         pcall(Env.NewIndex, Options, Key, Value)
     end
 
     return Options
 end
 
-local function ReadFolder(Test: any, Folder: string): {string}
+local function ReadFolder(Test: Types.Test, Folder: string): { string }
     local Success: boolean, Result: any = pcall(Test:Need("listfiles"), Folder)
 
     return Success and type(Result) == "table" and Result or {}
@@ -243,7 +247,7 @@ local function IsModel(Path: string): boolean
     return string.find(string.lower(Path), "%.rbx[ml]?x?$") ~= nil and not string.find(Path, "finalUNC-", 1, true)
 end
 
-local function NeedVisibleFolder(Test: any): ()
+local function NeedVisibleFolder(Test: Types.Test): ()
     local Folder: string = Test:Path()
 
     if not pcall(Test:Need("makefolder"), Folder) then
@@ -256,29 +260,35 @@ local function NeedVisibleFolder(Test: any): ()
         end
     end
 
-    Test:Skip(`listfiles does not show a new folder, so this check cannot see if {Test.Definition.Name} would overwrite one of your files`)
+    Test:Skip(
+        `listfiles does not show a new folder, so this check cannot see if {Test.Definition.Name} would overwrite one of your files`
+    )
 end
 
-local function ProtectFiles(Test: any): ()
-    local IsFolder: any = Test:Need("isfolder")
+local function ProtectFiles(Test: Types.Test): ()
+    local IsFolder = Test:Need("isfolder")
 
     for _, v: string in ReadFolder(Test, "") do
         if IsModel(v) then
-            Test:Skip(`the workspace folder has the Roblox file {v}. An executor that ignores the file name could overwrite it, so move it to another folder to run this check`)
+            Test:Skip(
+                `the workspace folder has the Roblox file {v}. An executor that ignores the file name could overwrite it, so move it to another folder to run this check`
+            )
         end
 
         local Success: boolean, Result: any = pcall(IsFolder, v)
 
         for _, Inner: string in (Success and Result == true and ReadFolder(Test, v) or {}) do
             if IsModel(Inner) and string.find(Inner, tostring(game.PlaceId), 1, true) then
-                Test:Skip(`the workspace folder has a saved copy of this place, {Inner}. An executor that ignores the file name could overwrite it, so move it to another folder to run this check`)
+                Test:Skip(
+                    `the workspace folder has a saved copy of this place, {Inner}. An executor that ignores the file name could overwrite it, so move it to another folder to run this check`
+                )
             end
         end
     end
 end
 
-local function FindFile(Test: any, Base: string, Before: {string}): string?
-    local IsFile: any = Test:Need("isfile")
+local function FindFile(Test: Types.Test, Base: string, Before: { string }): string?
+    local IsFile = Test:Need("isfile")
 
     for _, v: string in Extensions do
         if IsFile(`{Base}{v}`) then
@@ -295,8 +305,8 @@ local function FindFile(Test: any, Base: string, Before: {string}): string?
     return nil
 end
 
-local function ReadStable(Test: any, Path: string, Largest: number): any
-    local ReadFile: any, Content: any, Stable: number = Test:Need("readfile"), nil, 0
+local function ReadStable(Test: Types.Test, Path: string, Largest: number): any
+    local ReadFile, Content: any, Stable: number = Test:Need("readfile"), nil, 0
 
     Test:Until(function(): boolean
         local Success: boolean, Result: any = pcall(ReadFile, Path)
@@ -310,11 +320,13 @@ local function ReadStable(Test: any, Path: string, Largest: number): any
     return Content
 end
 
-local function RemoveLater(Test: any, Path: string, Base: string): boolean
+local function RemoveLater(Test: Types.Test, Path: string, Base: string): boolean
     local Name: string = string.gsub(Path, "^%.[/\\]", "")
 
     if string.sub(Name, 1, #Base) ~= Base or not Test.IsTemporary(Name) then
-        Test:Note(`the executor wrote {string.match(Name, "[^/\\]+$")}, not {Base}. finalUNC deletes only files with its own names, so you can delete this one by hand`)
+        Test:Note(
+            `the executor wrote {string.match(Name, "[^/\\]+$")}, not {Base}. finalUNC deletes only files with its own names, so you can delete this one by hand`
+        )
 
         return false
     end
@@ -326,14 +338,14 @@ local function RemoveLater(Test: any, Path: string, Base: string): boolean
     return true
 end
 
-function ModelFiles.Save(Test: any, Settings: {[string]: any}, Action: (any) -> ()): any
+function ModelFiles.Save(Test: Types.Test, Settings: { [string]: any }, Action: (any) -> ()): any
     NeedVisibleFolder(Test)
 
     if not Settings.IsKnown then
         ProtectFiles(Test)
     end
 
-    local Base: string, Before: {string} = Test:Path(), ReadFolder(Test, "")
+    local Base: string, Before: { string } = Test:Path(), ReadFolder(Test, "")
     local Path: string? = nil
 
     Test:Runs(Test.Definition.Name, Action, ReadOptions(Test, Base, Settings.Decompile))
@@ -344,20 +356,28 @@ function ModelFiles.Save(Test: any, Settings: {[string]: any}, Action: (any) -> 
     end, 15)
 
     if not Path then
-        Test:Fail("the new file in the workspace folder", `a new Roblox file with the name {Base}`, "no new Roblox file after 15 seconds")
+        Test:Fail(
+            "the new file in the workspace folder",
+            `a new Roblox file with the name {Base}`,
+            "no new Roblox file after 15 seconds"
+        )
     end
 
     local HasName: boolean = RemoveLater(Test, Path, Base)
     local Content: string = Test:Type(ReadStable(Test, Path, Settings.Largest), "string", "the content of the file")
 
     if #Content > Settings.Largest then
-        Test:Fail("the size of the file", `less than {Settings.Largest} bytes for {Settings.What}`, `{#Content} bytes, so the file has more than that`)
+        Test:Fail(
+            "the size of the file",
+            `less than {Settings.Largest} bytes for {Settings.What}`,
+            `{#Content} bytes, so the file has more than that`
+        )
     end
 
     return {
         Path = Path,
         HasName = HasName,
-        Content = Content
+        Content = Content,
     }
 end
 

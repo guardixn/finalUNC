@@ -1,6 +1,7 @@
-local Env: {[string]: any} = Import("Core/Env")
+local Env = require("@finalUNC/Core/Env")
+local Types = require("@finalUNC/Types")
 
-local Compile: {[string]: any} = {}
+local Compile = {}
 
 function Compile.Try(Source: string, Name: string?): (any, any)
     local Success: boolean, Chunk: any, Problem: any = pcall(Env.Find("loadstring"), Source, Name)
@@ -12,10 +13,10 @@ function Compile.Try(Source: string, Name: string?): (any, any)
     return type(Chunk) == "function" and Chunk or nil, Problem
 end
 
-function Compile.Need(Test: any, Source: string, Name: string?): (...any) -> ...any
+function Compile.Need(Test: Types.Test, Source: string, Name: string?): (...any) -> ...any
     Test:Need("loadstring")
 
-    local Chunk: any, Problem: any = Compile.Try(Source, Name)
+    local Chunk, Problem = Compile.Try(Source, Name)
 
     if not Chunk then
         Test:Skip(`loadstring did not compile the code that this check needs: {tostring(Problem)}`)

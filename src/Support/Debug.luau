@@ -1,10 +1,11 @@
-local Compile: {[string]: any} = Import("Support/Compile")
-local Env: {[string]: any} = Import("Core/Env")
-local GameModules: {[string]: any} = Import("Support/GameModules")
-local Lobby: {[string]: any} = Import("Support/Lobby")
-local Values: {[string]: any} = Import("Core/Values")
+local Compile = require("@finalUNC/Support/Compile")
+local Env = require("@finalUNC/Core/Env")
+local GameModules = require("@finalUNC/Support/GameModules")
+local Lobby = require("@finalUNC/Support/Lobby")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Debug: {[string]: any} = {}
+local Debug = {}
 
 Debug.Mixed = [[
 return function(Value, ...)
@@ -17,7 +18,7 @@ return function(Value, ...)
 end
 ]]
 
-local Templates: {[string]: string} = {
+local Templates: { [string]: string } = {
     Reply = [[
         return function(...)
             return "$Text"
@@ -62,17 +63,17 @@ local Templates: {[string]: string} = {
 
             return Sample
         end
-    ]]
+    ]],
 }
 
-local Fixed: {[string]: any} = {
+local Fixed: { [string]: any } = {
     Reply = {
         Function = function(...: any): string
             return "Kestrel"
         end,
         Words = {
-            Text = "Kestrel"
-        }
+            Text = "Kestrel",
+        },
     },
     Words = {
         Function = function(Value: any, ...: any): (any, any, any, any)
@@ -81,17 +82,17 @@ local Fixed: {[string]: any} = {
         Words = {
             First = "Osprey",
             Second = "Merlin",
-            Number = 98765.25
-        }
-    }
+            Number = 98765.25,
+        },
+    },
 }
 
-function Debug.Compile(Test: any, Source: string, ...: any): ...any
+function Debug.Compile(Test: Types.Test, Source: string, ...: any): ...any
     return Compile.Need(Test, Source, `={Values.RandomName()}`)(...)
 end
 
-function Debug.Build(Test: any, Template: string): (any, {[string]: any})
-    local Words: {[string]: any} = {}
+function Debug.Build(Test: Types.Test, Template: string): (any, { [string]: any })
+    local Words: { [string]: any } = {}
 
     local Source: string = string.gsub(Template, "%$(%a+)", function(Name: string): string
         if not Words[Name] then
@@ -104,7 +105,7 @@ function Debug.Build(Test: any, Template: string): (any, {[string]: any})
     return Debug.Compile(Test, Source), Words
 end
 
-function Debug.New(Test: any, Name: string): (any, {[string]: any})
+function Debug.New(Test: Types.Test, Name: string): (any, { [string]: any })
     if Fixed[Name] and not Compile.Try("return 1") then
         return Fixed[Name].Function, Fixed[Name].Words
     end
@@ -151,14 +152,14 @@ function Debug.Find(List: any, Value: any): number?
     return Found
 end
 
-function Debug.NewPair(Test: any): (any, any)
-    local Factory: any = Debug.New(Test, "Traced")
+function Debug.NewPair(Test: Types.Test): (any, any)
+    local Factory = Debug.New(Test, "Traced")
 
     return Factory(1), Factory(2)
 end
 
-function Debug.GameFunction(Test: any, Name: string): any
-    local Module: any = Lobby.NeedFixture(Test, "Shared", "Modules.Loaded", "a game function with known content")
+function Debug.GameFunction(Test: Types.Test, Name: string): any
+    local Module = Lobby.NeedFixture(Test, "Shared", "Modules.Loaded", "a game function with known content")
     local Function: any = Env.Read(GameModules.Require(Module), Name)
 
     if type(Function) ~= "function" then
@@ -168,12 +169,11 @@ function Debug.GameFunction(Test: any, Name: string): any
     return Function
 end
 
-function Debug.CheckImports(Test: any, ReadConstants: (any) -> any): ()
-    local Sample: any, Words: any =
-        Debug.Build(Test, "--!optimize 1\nreturn function() return math.floor, \"$Text\" end")
+function Debug.CheckImports(Test: Types.Test, ReadConstants: (any) -> any): ()
+    local Sample, Words = Debug.Build(Test, '--!optimize 1\nreturn function() return math.floor, "$Text" end')
 
     for Key: any, v: any in next, Test:Type(ReadConstants(Sample), "table", "the constants") do
-        Test:OneOf(v, {"math", "floor", Words.Text}, `constant {tostring(Key)}`)
+        Test:OneOf(v, { "math", "floor", Words.Text }, `constant {tostring(Key)}`)
     end
 
     if not Lobby.Exists() then
@@ -183,23 +183,22 @@ function Debug.CheckImports(Test: any, ReadConstants: (any) -> any): ()
     for Key: any, v: any in next, ReadConstants(Debug.GameFunction(Test, "Count")) do
         Test:OneOf(
             type(v),
-            {"number", "string", "boolean", "vector"},
+            { "number", "string", "boolean", "vector" },
             `the type of constant {tostring(Key)} of the game function`
         )
     end
 end
 
-function Debug.Shuffled(Test: any): (any, {any})
-    local Names: {string} = Values.Shuffle({"A", "B", "C", "D"})
-    local Contents: {[string]: any} = {
+function Debug.Shuffled(Test: Types.Test): (any, { any })
+    local Names: { string } = Values.Shuffle({ "A", "B", "C", "D" })
+    local Contents: { [string]: any } = {
         A = {},
         B = Values.RandomNumber(),
         C = Values.RandomName(),
-        D = function(): ()
-        end
+        D = function(): () end,
     }
     local Code: string = `local A, B, C, D = ... return function() return {table.concat(Names, ", ")} end`
-    local Order: {any} = {}
+    local Order: { any } = {}
 
     for Position: number, v: string in Names do
         Order[Position] = Contents[v]
@@ -208,7 +207,7 @@ function Debug.Shuffled(Test: any): (any, {any})
     return Debug.Compile(Test, Code, Contents.A, Contents.B, Contents.C, Contents.D), Order
 end
 
-function Debug.FlagReader(Test: any): (...any) -> ...any
+function Debug.FlagReader(Test: Types.Test): (...any) -> ...any
     return Test:Has("debug.issafeenv") or Test:Need("debug.getsafeenv")
 end
 
@@ -216,23 +215,25 @@ local function Absolute(Value: number): number
     return math.abs(Value)
 end
 
-function Debug.NewEnvironment(Test: any): (any, {[any]: any}, () -> boolean)
+function Debug.NewEnvironment(Test: Types.Test): (any, { [any]: any }, () -> boolean)
     local Code: string = "--!optimize 1\nreturn function(Value) return math.abs(Value) end"
-    local Sample: any = Compile.Try("return 1") and Debug.Compile(Test, Code) or Absolute
+    local Sample = Compile.Try("return 1") and Debug.Compile(Test, Code) or Absolute
     local Number: number = Values.RandomNumber()
-    local Space: {[any]: any} = {
+    local Space: { [any]: any } = {
         math = {
             abs = function(): string
                 return "own"
-            end
-        }
+            end,
+        },
     }
 
     Test:Need("setfenv")(Sample, Space)
 
-    return Sample, Space, function(): boolean
-        return Sample(-Number) == Number and Space.math.abs(Number) == "own"
-    end
+    return Sample,
+        Space,
+        function(): boolean
+            return Sample(-Number) == Number and Space.math.abs(Number) == "own"
+        end
 end
 
 return Debug

@@ -1,31 +1,32 @@
-local Env: {[string]: any} = Import("Core/Env")
+local Env = require("@finalUNC/Core/Env")
+local Types = require("@finalUNC/Types")
 
-local Filters: {[string]: any} = {}
+local Filters = {}
 
 type Sample = {
-    Settings: {any},
-    Matching: {any},
-    Other: {any}
+    Settings: { any },
+    Matching: { any },
+    Other: { any },
 }
 
-local Working: {[string]: boolean} = {}
+local Working: { [string]: boolean } = {}
 
-local Samples: {[string]: Sample} = {
+local Samples: { [string]: Sample } = {
     ["ArgumentFilter.new"] = {
-        Settings = {1, "a"},
-        Matching = {"a"},
-        Other = {"b"}
+        Settings = { 1, "a" },
+        Matching = { "a" },
+        Other = { "b" },
     },
     ["ArgCountFilter.new"] = {
-        Settings = {1},
-        Matching = {"a"},
-        Other = {"a", "b"}
+        Settings = { 1 },
+        Matching = { "a" },
+        Other = { "a", "b" },
     },
     ["TypeFilter.new"] = {
-        Settings = {1, "string"},
-        Matching = {"a"},
-        Other = {5}
-    }
+        Settings = { 1, "string" },
+        Matching = { "a" },
+        Other = { 5 },
+    },
 }
 
 local function Answer(Label: string): (...any) -> ...any
@@ -61,7 +62,7 @@ local function CanRoute(): boolean
     return false
 end
 
-function Filters.Make(Test: any, Name: string, ...: any): any
+function Filters.Make(Test: Types.Test, Name: string, ...: any): any
     local Success: boolean, Filter: any = pcall(Test:Need(Name), ...)
     local HasSample: boolean = Samples[Name] ~= nil and Test:Has("getfilter") ~= nil
     local CanProve: boolean = HasSample and Test.Definition.Name ~= "getfilter"
@@ -73,23 +74,23 @@ function Filters.Make(Test: any, Name: string, ...: any): any
     return Filter
 end
 
-function Filters.Route(Test: any, Filter: any): (...any) -> ...any
-    local Join: any = Test:Need("getfilter")
+function Filters.Route(Test: Types.Test, Filter: any): (...any) -> ...any
+    local Join = Test:Need("getfilter")
 
     if not CanRoute() then
         Test:Skip("this check also needs a getfilter that works")
     end
 
-    local Route: any = Test:Runs("getfilter with this filter", Join, Filter, Answer("original"), Answer("hook"))
+    local Route = Test:Runs("getfilter with this filter", Join, Filter, Answer("original"), Answer("hook"))
 
     return Test:Type(Route, "function", "the return value of getfilter")
 end
 
-function Filters.Goes(Test: any, Route: (...any) -> ...any, Want: string, What: string, ...: any): ()
+function Filters.Goes(Test: Types.Test, Route: (...any) -> ...any, Want: string, What: string, ...: any): ()
     Test:Equal((Test:Runs(`a call with {What}`, Route, ...)), Want, `the function that runs for {What}`)
 end
 
-function Filters.RouteMethods(Test: any, Filter: any): any
+function Filters.RouteMethods(Test: Types.Test, Filter: any): any
     local Object: any = newproxy(true)
 
     getmetatable(Object).__namecall = Filters.Route(Test, Filter)
@@ -97,7 +98,7 @@ function Filters.RouteMethods(Test: any, Filter: any): any
     return Object
 end
 
-function Filters.NeverMatches(Test: any, What: string, ...: any): ()
+function Filters.NeverMatches(Test: Types.Test, What: string, ...: any): ()
     local Success: boolean, Filter: any = pcall(Test.Target, ...)
 
     if not Success then

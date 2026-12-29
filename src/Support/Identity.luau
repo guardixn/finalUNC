@@ -1,7 +1,8 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Values: {[string]: any} = Import("Core/Values")
+local Env = require("@finalUNC/Core/Env")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Identity: {[string]: any} = {}
+local Identity = {}
 
 local GameIdentity: number, FullIdentity: number = 2, 8
 
@@ -17,7 +18,7 @@ end
 
 function Identity.HasRights(): boolean
     local Success: boolean, Result: any = pcall(function(): any
-        local Gui: any = Instance.new("ScreenGui")
+        local Gui = Instance.new("ScreenGui")
 
         Gui.OnTopOfCoreBlur = true
 
@@ -31,7 +32,7 @@ function Identity.CanReadId(Object: any): boolean
     return (pcall(Object.GetDebugId, Object))
 end
 
-function Identity.CheckRights(Test: any, HasRight: any, What: string): ()
+function Identity.CheckRights(Test: Types.Test, HasRight: any, What: string): ()
     local Expected: boolean = Identity.CanReadId(Test:Make("Folder"))
 
     Test:Equal(HasRight, Expected, `Instance:GetDebugId() works in {What}, compared with the thread of the check`)
@@ -46,7 +47,7 @@ local function RunAt(Number: number, Action: () -> ...any): any
 
     Identity.Write(Number)
 
-    local Results: any = table.pack(pcall(Action))
+    local Results = table.pack(pcall(Action))
 
     if Old then
         Identity.Write(Old)
@@ -92,7 +93,7 @@ function Identity.CanGetRights(): boolean
     return Result
 end
 
-function Identity.Apart(Test: any, Action: () -> ...any, Watch: (() -> ())?): ...any
+function Identity.Apart(Test: Types.Test, Action: () -> ...any, Watch: (() -> ())?): ...any
     local Before: number?, Results: any = Identity.Read(), nil
 
     task.spawn(function(): ()
@@ -122,7 +123,7 @@ function Identity.Apart(Test: any, Action: () -> ...any, Watch: (() -> ())?): ..
     return table.unpack(Results, 2, Results.n)
 end
 
-function Identity.Elevated(Test: any, Action: () -> ...any): ...any
+function Identity.Elevated(Test: Types.Test, Action: () -> ...any): ...any
     return Identity.Apart(Test, function(): ...any
         Identity.Write(FullIdentity)
 

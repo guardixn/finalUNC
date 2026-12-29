@@ -1,14 +1,17 @@
-local Witness: {[string]: any} = Import("Support/Witness")
+local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
 
-local FastFlags: {[string]: any} = {}
+local FastFlags = {}
 
 FastFlags.Names = {
     boolean = {
-        "FFlagHandleAltEnterFullscreenManually", "FFlagDebugGraphicsPreferD3D11", "FFlagDebugGraphicsPreferVulkan",
-        "FFlagDebugGraphicsPreferOpenGL"
+        "FFlagHandleAltEnterFullscreenManually",
+        "FFlagDebugGraphicsPreferD3D11",
+        "FFlagDebugGraphicsPreferVulkan",
+        "FFlagDebugGraphicsPreferOpenGL",
     },
-    number = {"FIntFRMMaxGrassDistance", "FIntFRMMinGrassDistance", "FIntGrassMovementReducedMotionFactor"},
-    string = {"FStringDebugGraphicsPreferredGPUName"}
+    number = { "FIntFRMMaxGrassDistance", "FIntFRMMinGrassDistance", "FIntGrassMovementReducedMotionFactor" },
+    string = { "FStringDebugGraphicsPreferredGPUName" },
 }
 
 function FastFlags.ShortName(Full: string): string
@@ -40,20 +43,20 @@ function FastFlags.Find(GetFlag: any, Kind: string, Only: string?): any
     local NeedsFullName: boolean = false
 
     if Kind == "string" then
-        local Known: any = FastFlags.Find(GetFlag, "boolean")
+        local Known = FastFlags.Find(GetFlag, "boolean")
 
         NeedsFullName = Known ~= nil and Known.Name == Known.Full
     end
 
-    for _, Full: string in (Only and {Only} or FastFlags.Names[Kind]) do
-        for _, Name: string in (NeedsFullName and {Full} or {FastFlags.ShortName(Full), Full}) do
+    for _, Full: string in (Only and { Only } or FastFlags.Names[Kind]) do
+        for _, Name: string in (NeedsFullName and { Full } or { FastFlags.ShortName(Full), Full }) do
             local Value: string? = FastFlags.Read(GetFlag, Kind, Name)
 
             if Value then
                 return {
                     Name = Name,
                     Full = Full,
-                    Value = Value
+                    Value = Value,
                 }
             end
         end
@@ -62,8 +65,8 @@ function FastFlags.Find(GetFlag: any, Kind: string, Only: string?): any
     return nil
 end
 
-function FastFlags.ReadFromEngine(Test: any, Full: string): string
-    local Game: any = Witness.Game(Test)
+function FastFlags.ReadFromEngine(Test: Types.Test, Full: string): string
+    local Game = Witness.Game(Test)
     local Success: boolean, Value: any = pcall(function()
         return Game.settings():GetFVariable(FastFlags.ShortName(Full))
     end)
@@ -88,7 +91,7 @@ end
 function FastFlags.Write(SetFlag: any, Kind: string, Name: string, Text: string): string?
     local Refusal: string?
 
-    for _, Value: any in {Text, ToNative(Kind, Text)} do
+    for _, Value: any in { Text, ToNative(Kind, Text) } do
         local Success: boolean, Result: any = pcall(SetFlag, Name, Value)
 
         if Success and Result ~= false then

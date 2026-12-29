@@ -1,20 +1,22 @@
-local Compile: {[string]: any} = Import("Support/Compile")
-local EchoServers: {[string]: any} = Import("Support/EchoServers")
-local Env: {[string]: any} = Import("Core/Env")
-local Identity: {[string]: any} = Import("Support/Identity")
-local Security: {[string]: any} = Import("Support/Security")
-local Values: {[string]: any} = Import("Core/Values")
+local Compile = require("@finalUNC/Support/Compile")
+local EchoServers = require("@finalUNC/Support/EchoServers")
+local Env = require("@finalUNC/Core/Env")
+local Identity = require("@finalUNC/Support/Identity")
+local Security = require("@finalUNC/Support/Security")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Compatibility: {[string]: any} = {}
+local Compatibility = {}
 
 type Feature = {
-    Names: {string},
-    Needs: {string}?,
-    Works: (any, any) -> boolean
+    Names: { string },
+    Needs: { string }?,
+    Works: (any, any) -> boolean,
 }
 
-Compatibility.GetIdentity = {"getthreadidentity", "getidentity", "getthreadcontext", "get_thread_identity"}
-Compatibility.SetIdentity = {"setthreadidentity", "setidentity", "setthreadcontext", "set_thread_identity", "syn_context_set"}
+Compatibility.GetIdentity = { "getthreadidentity", "getidentity", "getthreadcontext", "get_thread_identity" }
+Compatibility.SetIdentity =
+    { "setthreadidentity", "setidentity", "setthreadcontext", "set_thread_identity", "syn_context_set" }
 
 local function ReadsBack(Set: any, Get: any): boolean
     local Old: number?, Works: boolean = Identity.Read(), false
@@ -22,7 +24,7 @@ local function ReadsBack(Set: any, Get: any): boolean
     task.spawn(pcall, function()
         Set(8)
 
-        local High: any, HasRights: boolean = Get(), Identity.HasRights()
+        local High, HasRights: boolean = Get(), Identity.HasRights()
 
         Set(2)
         Works = High == 8 and HasRights == Identity.CanGetRights() and Get() == 2 and not Identity.HasRights()
@@ -35,9 +37,9 @@ local function ReadsBack(Set: any, Get: any): boolean
     return Works
 end
 
-local Captured: {string} = {"a table that the sample captured"}
+local Captured: { string } = { "a table that the sample captured" }
 
-local function Sample(): (string, {string})
+local function Sample(): (string, { string })
     return "a sample text", Captured
 end
 
@@ -45,16 +47,16 @@ local function IsListed(List: any, Value: any): boolean
     return type(List) == "table" and Values.Has(List, Value)
 end
 
-local Features: {[string]: Feature} = {
+local Features: { [string]: Feature } = {
     ["web requests"] = {
-        Names = {"request", "http_request", "http.request", "httprequest", "fluxus.request"},
-        Works = function(Test: any, Action: any): boolean
+        Names = { "request", "http_request", "http.request", "httprequest", "fluxus.request" },
+        Works = function(Test: Types.Test, Action: any): boolean
             local Marker: string = Test:Random()
 
             for _, v: string in EchoServers.Hosts do
                 local Success: boolean, Reply: any = pcall(Action, {
                     Url = `{v}/get?probe={Marker}`,
-                    Method = "GET"
+                    Method = "GET",
                 })
 
                 if Success and Reply.StatusCode == 200 and string.find(Reply.Body, Marker, 1, true) then
@@ -63,36 +65,36 @@ local Features: {[string]: Feature} = {
             end
 
             return false
-        end
+        end,
     },
     ["reading the identity"] = {
         Names = Compatibility.GetIdentity,
         Needs = Compatibility.SetIdentity,
         Works = function(_: any, Action: any): boolean
             return ReadsBack((Env.Find("setthreadidentity")), Action)
-        end
+        end,
     },
     ["setting the identity"] = {
         Names = Compatibility.SetIdentity,
         Needs = Compatibility.GetIdentity,
         Works = function(_: any, Action: any): boolean
             return ReadsBack(Action, (Env.Find("getthreadidentity")))
-        end
+        end,
     },
     ["the hidden interface"] = {
-        Names = {"gethui", "get_hidden_gui", "get_hui"},
-        Works = function(Test: any, Action: any): boolean
-            local Container: any, Screen: any = Action(), Test:Make("ScreenGui")
+        Names = { "gethui", "get_hidden_gui", "get_hui" },
+        Works = function(Test: Types.Test, Action: any): boolean
+            local Container, Screen = Action(), Test:Make("ScreenGui")
 
             Screen.Parent = Container
 
             return Values.TypeOf(Container) == "Instance" and Screen.Parent == Container
-        end
+        end,
     },
     ["the clipboard"] = {
-        Names = {"setclipboard", "toclipboard", "set_clipboard", "Clipboard.set"},
-        Needs = {"getclipboard", "fromclipboard"},
-        Works = function(Test: any, Action: any): boolean
+        Names = { "setclipboard", "toclipboard", "set_clipboard", "Clipboard.set" },
+        Needs = { "getclipboard", "fromclipboard" },
+        Works = function(Test: Types.Test, Action: any): boolean
             local Get: any, Text: string = Env.Find("getclipboard"), Values.RandomName(20)
 
             Action(Text)
@@ -100,80 +102,80 @@ local Features: {[string]: Feature} = {
             return Test:Until(function()
                 return Get() == Text
             end, 2)
-        end
+        end,
     },
     ["the garbage collector list"] = {
-        Names = {"getgc", "get_gc_objects"},
+        Names = { "getgc", "get_gc_objects" },
         Works = function(_: any, Action: any): boolean
             return IsListed(Action(), Sample)
-        end
+        end,
     },
     ["the constants of a function"] = {
-        Names = {"debug.getconstants", "getconstants", "getconsts"},
+        Names = { "debug.getconstants", "getconstants", "getconsts" },
         Works = function(_: any, Action: any): boolean
             return IsListed(Action(Sample), "a sample text")
-        end
+        end,
     },
     ["the upvalues of a function"] = {
-        Names = {"debug.getupvalues", "getupvalues", "getupvals"},
+        Names = { "debug.getupvalues", "getupvalues", "getupvals" },
         Works = function(_: any, Action: any): boolean
             return IsListed(Action(Sample), Captured)
-        end
+        end,
     },
     ["the check for a Luau function"] = {
-        Names = {"islclosure", "is_l_closure", "is_lclosure"},
+        Names = { "islclosure", "is_l_closure", "is_lclosure" },
         Works = function(_: any, Action: any): boolean
             return Action(Sample) == true and Action(print) == false
-        end
+        end,
     },
     ["the connections of a signal"] = {
-        Names = {"getconnections", "get_signal_cons", "get_connections"},
-        Works = function(Test: any, Action: any): boolean
-            local Event: any = Test:Make("BindableEvent")
+        Names = { "getconnections", "get_signal_cons", "get_connections" },
+        Works = function(Test: Types.Test, Action: any): boolean
+            local Event = Test:Make("BindableEvent")
 
             Event.Event:Connect(Sample)
 
             return #Action(Event.Event) == 1
-        end
+        end,
     },
     ["custom assets"] = {
-        Names = {"getcustomasset", "getsynasset"},
-        Needs = {"writefile"},
-        Works = function(Test: any, Action: any): boolean
+        Names = { "getcustomasset", "getsynasset" },
+        Needs = { "writefile" },
+        Works = function(Test: Types.Test, Action: any): boolean
             local Path: string = Test:Path(".txt")
 
             Env.Find("writefile")(Path, Path)
 
             return string.find(Action(Path), "^rbx%a+://.") ~= nil
-        end
+        end,
     },
     ["a second reference to an Instance"] = {
-        Names = {"cloneref", "clonereference"},
-        Works = function(Test: any, Action: any): boolean
-            local Object: any = Test:Make("Folder", {
-                Name = Test:Random()
+        Names = { "cloneref", "clonereference" },
+        Works = function(Test: Types.Test, Action: any): boolean
+            local Object = Test:Make("Folder", {
+                Name = Test:Random(),
             })
 
-            local Clone: any, Known: {[any]: boolean} = Action(Object), {
-                [Object] = true
+            local Clone, Known: { [any]: boolean } = Action(Object), {
+                [Object] = true,
             }
 
             return Values.TypeOf(Clone) == "Instance" and Clone.Name == Object.Name and not Known[Clone]
-        end
+        end,
     },
     ["a copy of a function"] = {
-        Names = {"clonefunction", "copyfunction", "clonefunc"},
+        Names = { "clonefunction", "copyfunction", "clonefunc" },
         Works = function(_: any, Action: any): boolean
-            local Copy: any = Action(Sample)
+            local Copy = Action(Sample)
 
             return Copy ~= Sample and Copy() == "a sample text"
-        end
+        end,
     },
     ["Instances without a parent"] = {
-        Names = {"getnilinstances", "get_nil_instances"},
-        Works = function(Test: any, Action: any): boolean
-            local Object: any = Test:Make("Folder", {
-                Name = Test:Random()
+        Names = { "getnilinstances", "get_nil_instances" },
+        Works = function(Test: Types.Test, Action: any): boolean
+            local Object = Test:Make("Folder", {
+                Name = Test:Random(),
             })
 
             for _, v: any in Action() do
@@ -183,11 +185,11 @@ local Features: {[string]: Feature} = {
             end
 
             return false
-        end
-    }
+        end,
+    },
 }
 
-local function Passes(Test: any, Feature: Feature, Action: any): boolean
+local function Passes(Test: Types.Test, Feature: Feature, Action: any): boolean
     local Success: boolean, Result: any = Env.Within(20, function(): boolean
         return Feature.Works(Test, Action)
     end)
@@ -195,8 +197,8 @@ local function Passes(Test: any, Feature: Feature, Action: any): boolean
     return Success and Result == true
 end
 
-local function KeepClipboard(Test: any, Name: string): ()
-    local Get: any, Set: any = Test:Need("getclipboard"), Test:Has(Name)
+local function KeepClipboard(Test: Types.Test, Name: string): ()
+    local Get, Set = Test:Need("getclipboard"), Test:Has(Name)
     local Success: boolean, Text: any = Env.Call(Get)
 
     if not Success or type(Text) ~= "string" or Text == "" then
@@ -208,8 +210,8 @@ local function KeepClipboard(Test: any, Name: string): ()
     end)
 end
 
-local function FindOthers(Test: any, Names: {string}): (string?, {string})
-    local First: string?, Others: {string} = nil, {}
+local function FindOthers(Test: Types.Test, Names: { string }): (string?, { string })
+    local First: string?, Others: { string } = nil, {}
 
     for _, v: string in Names do
         if Test:Has(v) == nil then
@@ -226,21 +228,21 @@ local function FindOthers(Test: any, Names: {string}): (string?, {string})
     return First, Others
 end
 
-function Compatibility.CompareWithMain(Test: any, What: string, Name: string): ()
+function Compatibility.CompareWithMain(Test: Types.Test, What: string, Name: string): ()
     local First: string? = FindOthers(Test, Features[What].Names)
 
     if not First then
         Test:Skip(`this executor has only {Name}, so there is no second name to compare`)
     end
 
-    Compatibility.CompareNames(Test, What, {First, Name})
+    Compatibility.CompareNames(Test, What, { First, Name })
 end
 
-function Compatibility.CompareNames(Test: any, What: string, Names: {string}?): ()
+function Compatibility.CompareNames(Test: Types.Test, What: string, Names: { string }?): ()
     Security.NeedPower(Test)
 
-    local Feature: Feature, Broken: {string} = Features[What], {}
-    local First: string?, Others: {string} = FindOthers(Test, Names or Feature.Names)
+    local Feature: Feature, Broken: { string } = Features[What], {}
+    local First: string?, Others: { string } = FindOthers(Test, Names or Feature.Names)
 
     if not First then
         Test:Skip(`this executor has no function for {What}`)
@@ -281,15 +283,15 @@ function Compatibility.CompareNames(Test: any, What: string, Names: {string}?): 
     Test:Equal(table.concat(Broken, ", "), "", `the names that do not work like {First}`)
 end
 
-function Compatibility.RunLibrary(Test: any, What: string, Source: string, ...: any): ...any
-    local Loader: any = Compile.Need(Test, "return loadstring and function(...) return loadstring(...) end")
+function Compatibility.RunLibrary(Test: Types.Test, What: string, Source: string, ...: any): ...any
+    local Loader = Compile.Need(Test, "return loadstring and function(...) return loadstring(...) end")
     local Success: boolean, Chunk: any = Env.Call(Loader)
 
     if not Success or type(Chunk) ~= "function" then
         Test:Skip("loadstring does not run source code with the globals of the script, and its own entry reports that")
     end
 
-    local Library: any = Test:Runs("a call of loadstring in a loaded script", Chunk, Source)
+    local Library = Test:Runs("a call of loadstring in a loaded script", Chunk, Source)
 
     Test:Type(Library, "function", "the library that a loaded script loads")
 
@@ -299,7 +301,7 @@ end
 function Compatibility.Rights(): any
     return {
         Identity = Identity.Read(),
-        IsRoblox = Identity.HasRights()
+        IsRoblox = Identity.HasRights(),
     }
 end
 

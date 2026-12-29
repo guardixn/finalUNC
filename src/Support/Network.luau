@@ -1,9 +1,10 @@
-local Bytes: {[string]: any} = Import("Support/Bytes")
-local EchoServers: {[string]: any} = Import("Support/EchoServers")
-local Threads: {[string]: any} = Import("Support/Threads")
-local Values: {[string]: any} = Import("Core/Values")
+local Bytes = require("@finalUNC/Support/Bytes")
+local EchoServers = require("@finalUNC/Support/EchoServers")
+local Threads = require("@finalUNC/Support/Threads")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Network: {[string]: any} = {}
+local Network = {}
 
 local LeastFrames: number = 3
 local Delay: number, ShortDelay: number = 0.5, 0.3
@@ -19,9 +20,9 @@ function Network.Payload(Text: any): any
     return Bytes.FromBase64((string.gsub(string.gsub(Encoded, "%-", "+"), "_", "/")))
 end
 
-function Network.MustRaise(Test: any, What: string, ...: any): ()
-    local Arguments: any = table.pack(...)
-    local State: string, Result: any = EchoServers.Attempt(20, function()
+function Network.MustRaise(Test: Types.Test, What: string, ...: any): ()
+    local Arguments = table.pack(...)
+    local State: string, Result = EchoServers.Attempt(20, function()
         return Test.Target(table.unpack(Arguments, 1, Arguments.n))
     end, EchoServers.Close)
 
@@ -47,7 +48,7 @@ local function IsPicture(Body: any): boolean
     return Sum == PictureSum
 end
 
-local function NeedWeb(Test: any): ()
+local function NeedWeb(Test: Types.Test): ()
     for _, Reader: any in EchoServers.OtherReaders(Test) do
         for _, Host: string in EchoServers.Hosts do
             local _, Body: any = EchoServers.Attempt(10, function()
@@ -60,10 +61,12 @@ local function NeedWeb(Test: any): ()
         end
     end
 
-    Test:Skip("a script can write the reply to a POST request itself, and neither request nor game:HttpGet gets a file from the web here")
+    Test:Skip(
+        "a script can write the reply to a POST request itself, and neither request nor game:HttpGet gets a file from the web here"
+    )
 end
 
-function Network.Live(Test: any, Fresh: boolean?): any
+function Network.Live(Test: Types.Test, Fresh: boolean?): any
     return EchoServers.Remember(Test, Fresh, function(Session: any)
         Session.Marker, Session.Value, Session.Header = Test:Random(), Test:Random(), `X-{Values.RandomName()}`
 
@@ -72,9 +75,9 @@ function Network.Live(Test: any, Fresh: boolean?): any
             Path = `/get?probe={Session.Marker}`,
             Method = "GET",
             Headers = {
-                [Session.Header] = Session.Value
+                [Session.Header] = Session.Value,
             },
-            Json = true
+            Json = true,
         }
 
         if IsPost then
@@ -82,7 +85,7 @@ function Network.Live(Test: any, Fresh: boolean?): any
             Query.Path, Query.Body, Query.Type = "/anything", Session.Marker, Session.Type
         end
 
-        local Replies: {any}, Host: string = EchoServers.Fetch(Test, nil, "the first request", {Query})
+        local Replies: { any }, Host: string = EchoServers.Fetch(Test, nil, "the first request", { Query })
 
         Session.Reply, Session.Host = Replies[1], Host
 
@@ -92,9 +95,9 @@ function Network.Live(Test: any, Fresh: boolean?): any
     end)
 end
 
-function Network.FetchAll(Test: any, What: string, Queries: {any}): {any}
-    local Session: any, Fixed: string? = Network.Live(Test), Queries[1].Host
-    local Replies: {any}, Host: string = EchoServers.Fetch(Test, Fixed or Session.Host, What, Queries)
+function Network.FetchAll(Test: Types.Test, What: string, Queries: { any }): { any }
+    local Session, Fixed: string? = Network.Live(Test), Queries[1].Host
+    local Replies: { any }, Host: string = EchoServers.Fetch(Test, Fixed or Session.Host, What, Queries)
 
     if not Fixed then
         Session.Host = Host
@@ -105,17 +108,17 @@ function Network.FetchAll(Test: any, What: string, Queries: {any}): {any}
     return Replies
 end
 
-function Network.Fetch(Test: any, What: string, Query: any): any
-    return Network.FetchAll(Test, What, {Query})[1]
+function Network.Fetch(Test: Types.Test, What: string, Query: any): any
+    return Network.FetchAll(Test, What, { Query })[1]
 end
 
-function Network.CheckPicture(Test: any): ()
-    local Reply: any = Network.Fetch(Test, "a request for a picture", {
+function Network.CheckPicture(Test: Types.Test): ()
+    local Reply = Network.Fetch(Test, "a request for a picture", {
         Path = PicturePath,
         Method = "GET",
         Check = function(Reply: any): string?
             return string.sub(Reply.Body, 1, 1) == "<" and "a web page and not the picture" or nil
-        end
+        end,
     })
 
     Test:Equal(Reply.Status, 200, "the status of the reply")
@@ -123,9 +126,9 @@ function Network.CheckPicture(Test: any): ()
     Test:True(IsPicture(Reply.Body), "the bytes are those of the picture on the server")
 end
 
-function Network.CheckType(Test: any): ()
-    local Session: any = Network.Live(Test)
-    local Kind: any = EchoServers.Header(Session.Reply.Json.headers, "Content-Type")
+function Network.CheckType(Test: Types.Test): ()
+    local Session = Network.Live(Test)
+    local Kind = EchoServers.Header(Session.Reply.Json.headers, "Content-Type")
 
     Test:True(
         type(Kind) == "string" and string.find(string.lower(Kind), Session.Type, 1, true) ~= nil,
@@ -141,7 +144,7 @@ function Network.HasMarker(Reply: any, Marker: string): string?
     return "a reply without the random query value"
 end
 
-function Network.FetchMarker(Test: any, What: string, Request: (string) -> any): ()
+function Network.FetchMarker(Test: Types.Test, What: string, Request: (string) -> any): ()
     local Marker: string = Test:Random()
 
     Network.Fetch(Test, What, {
@@ -150,23 +153,26 @@ function Network.FetchMarker(Test: any, What: string, Request: (string) -> any):
         Send = Request,
         Check = function(Reply: any): string?
             return Network.HasMarker(Reply, Marker)
-        end
+        end,
     })
 end
 
-function Network.CheckCancel(Test: any): ()
-    local Host: string, Waiting: {thread}, Returned: number = Network.Live(Test).Host, {}, 0
+function Network.CheckCancel(Test: Types.Test): ()
+    local Host: string, Waiting: { thread }, Returned: number = Network.Live(Test).Host, {}, 0
 
     for _ = 1, 3 do
-        table.insert(Waiting, task.spawn(function()
-            pcall(function()
-                EchoServers.Send(Test, Host, {
-                    Path = `/delay/{Delay}?probe={Test:Random()}`,
-                    Method = "GET"
-                })
+        table.insert(
+            Waiting,
+            task.spawn(function()
+                pcall(function()
+                    EchoServers.Send(Test, Host, {
+                        Path = `/delay/{Delay}?probe={Test:Random()}`,
+                        Method = "GET",
+                    })
+                end)
+                Returned += 1
             end)
-            Returned += 1
-        end))
+        )
     end
 
     local HasEnded: boolean = Test:Until(function()
@@ -183,41 +189,38 @@ function Network.CheckCancel(Test: any): ()
     end
 
     local Marker: string = Test:Random()
-    local Reply: any = Network.Fetch(Test, "a request after three cancelled requests", {
+    local Reply = Network.Fetch(Test, "a request after three cancelled requests", {
         Path = `/delay/{Delay}?probe={Marker}`,
         Method = "GET",
-        Json = true
+        Json = true,
     })
 
     Test:Equal(Network.HasMarker(Reply, Marker), nil, "the problem with the reply after the cancelled requests")
     Test:Equal(Returned, 0, "the number of cancelled threads that continued")
 end
 
-function Network.CheckFinally(Test: any): ()
+function Network.CheckFinally(Test: Types.Test): ()
     local Host: string = Network.Live(Test).Host
 
     Threads.CheckFinally(Test, function(): ()
         EchoServers.Send(Test, Host, {
             Path = `/get?probe={Test:Random()}`,
-            Method = "GET"
+            Method = "GET",
         })
     end)
 end
 
-function Network.CheckFrames(Test: any, Query: any): ()
+function Network.CheckFrames(Test: Types.Test, Query: any): ()
     Query.Path, Query.Json = `/delay/{ShortDelay}?probe={Test:Random()}`, true
 
-    local Reply: any = Network.Fetch(Test, "a request with a slow answer", Query)
+    local Reply = Network.Fetch(Test, "a request with a slow answer", Query)
 
     if Reply.Seconds < ShortDelay * 0.8 then
         Test:Skip("the echo service did not wait before it answered")
     end
 
     if Reply.Frames < LeastFrames then
-        Test:Fail(
-            "the frames that the game ran while the call waited", `{LeastFrames} or more`,
-            tostring(Reply.Frames)
-        )
+        Test:Fail("the frames that the game ran while the call waited", `{LeastFrames} or more`, tostring(Reply.Frames))
     end
 end
 

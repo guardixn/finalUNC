@@ -1,18 +1,24 @@
-local Bytes: {[string]: any} = Import("Support/Bytes")
-local Values: {[string]: any} = Import("Core/Values")
+local Bytes = require("@finalUNC/Support/Bytes")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Filesystem: {[string]: any} = {}
+local Filesystem = {}
 
 local Climb: string = string.rep("../", 12)
-local Damage: {[string]: boolean} = {}
-local Extensions: {string} = {}
+local Damage: { [string]: boolean } = {}
+local Extensions: { string } = {}
 
 Filesystem.Binary = `\239\187\191{Bytes.All}\r\n\n\r\26{Bytes.All}\255\254\r\n\0`
 
-for Extension: string in string.gmatch([[
+for Extension: string in
+    string.gmatch(
+        [[
     exe com scr pif cpl msc bat cmd ps1 psd1 vbs vbe js jse wsf wsh
     hta scf lnk zip rar 7z cab iso img xml msi msp reg inf url
-]], "%w+") do
+]],
+        "%w+"
+    )
+do
     table.insert(Extensions, Extension)
 end
 
@@ -24,17 +30,17 @@ function Filesystem.Clean(Path: string): string
     return (string.gsub(Result, "(.)/$", "%1"))
 end
 
-function Filesystem.Call(Test: any, Name: string, ...: any): ...any
+function Filesystem.Call(Test: Types.Test, Name: string, ...: any): ...any
     return Test:Runs(`{Name}, which this check needs`, Test:Need(Name), ...)
 end
 
-function Filesystem.NewPath(Test: any, Remover: string, Extension: string?): string
+function Filesystem.NewPath(Test: Types.Test, Remover: string, Extension: string?): string
     Test:Need(Remover)
 
     return Test:Path(Extension)
 end
 
-function Filesystem.Folder(Test: any, Extension: string?): string
+function Filesystem.Folder(Test: Types.Test, Extension: string?): string
     local Folder: string = Filesystem.NewPath(Test, "delfolder", Extension)
 
     Filesystem.Call(Test, "makefolder", Folder)
@@ -56,15 +62,17 @@ function Filesystem.Sees(Action: any, Path: string): boolean
     return Success and Found == true
 end
 
-function Filesystem.Free(Test: any, Path: string): string
+function Filesystem.Free(Test: Types.Test, Path: string): string
     if Filesystem.Sees(Test:Need("isfile"), Path) or Filesystem.Sees(Test:Need("isfolder"), Path) then
-        Test:Skip("isfile or isfolder gives true for a new path, so this executor can mix up paths. finalUNC does not call the function, because it could change files of the user")
+        Test:Skip(
+            "isfile or isfolder gives true for a new path, so this executor can mix up paths. finalUNC does not call the function, because it could change files of the user"
+        )
     end
 
     return Path
 end
 
-local function Own(Test: any, Path: string, Kind: string): string
+local function Own(Test: Types.Test, Path: string, Kind: string): string
     local Folder: string? = string.match(Path, "^(finalUNC%-%w+%.?%w*)/%1[^/\\]*$")
 
     if not Folder or #string.match(Folder, "^finalUNC%-(%w+)") ~= 14 then
@@ -85,7 +93,7 @@ local function IsMove(Name: string): boolean
     return Name == "movefile" or Name == "renamefile"
 end
 
-local function DoesDamage(Test: any): boolean
+local function DoesDamage(Test: Types.Test): boolean
     local IsFolder: boolean = Test.Definition.Name == "delfolder"
     local Folder: string = Filesystem.Folder(Test, not IsFolder and ".txt" or nil)
     local Inner: string, Keep: string = `{Folder}/{Folder}`, Filesystem.Inside(Folder, "keep.txt")
@@ -110,7 +118,7 @@ local function DoesDamage(Test: any): boolean
     return not Filesystem.Sees(Test:Need("isfolder"), Folder) or not Filesystem.Sees(Test:Need("isfile"), Keep)
 end
 
-function Filesystem.Prove(Test: any): ()
+function Filesystem.Prove(Test: Types.Test): ()
     local Name: string = Test.Definition.Name
 
     if Damage[Name] == nil then
@@ -122,25 +130,31 @@ function Filesystem.Prove(Test: any): ()
     end
 
     if Test.Case.Level == "Core" then
-        Test:Fail(`the folder and the other file in it, after {Name} got the path of one entry in the folder`, "both are still there", `it {IsMove(Name) and "moved or deleted" or "deleted"} more than the path that it got`)
+        Test:Fail(
+            `the folder and the other file in it, after {Name} got the path of one entry in the folder`,
+            "both are still there",
+            `it {IsMove(Name) and "moved or deleted" or "deleted"} more than the path that it got`
+        )
     end
 
     Test:Skip(`{Name} changed more than the path that it got, so finalUNC does not call it again`)
 end
 
-function Filesystem.Guard(Test: any, Path: string, Kind: string): string
+function Filesystem.Guard(Test: Types.Test, Path: string, Kind: string): string
     local Name: string = Kind == "isfile" and "delfile" or "delfolder"
 
     if Test.Definition.Name == "delfile" or Test.Definition.Name == "delfolder" then
         Filesystem.Prove(Test)
     elseif not Test.CanRemove(Name) then
-        Test:Skip(`finalUNC could not prove that {Name} deletes only the path that it gets, so this check does not call it`)
+        Test:Skip(
+            `finalUNC could not prove that {Name} deletes only the path that it gets, so this check does not call it`
+        )
     end
 
     return Own(Test, Path, Kind)
 end
 
-function Filesystem.Nested(Test: any): (string, string)
+function Filesystem.Nested(Test: Types.Test): (string, string)
     local Folder: string = Filesystem.Folder(Test)
     local Inner: string = `{Folder}/{Folder}`
 
@@ -149,7 +163,7 @@ function Filesystem.Nested(Test: any): (string, string)
     return Inner, Folder
 end
 
-function Filesystem.File(Test: any, Data: string, Extension: string?): string
+function Filesystem.File(Test: Types.Test, Data: string, Extension: string?): string
     local Path: string = Filesystem.NewPath(Test, "delfile", Extension or ".txt")
 
     Filesystem.Call(Test, "writefile", Path, Data)
@@ -174,15 +188,15 @@ function Filesystem.Block(Size: number): string
     return buffer.tostring(Data)
 end
 
-function Filesystem.Holds(Test: any, Path: string, Want: string, What: string): ()
+function Filesystem.Holds(Test: Types.Test, Path: string, Want: string, What: string): ()
     Bytes.Equal(Test, Filesystem.Call(Test, "readfile", Path), Want, What)
 end
 
-local function Blocked(Test: any, Names: {{string}}): ()
-    local Folder: string, Exists: any = Filesystem.Folder(Test), Test:Need("isfile")
-    local Made: {string} = {}
+local function Blocked(Test: Types.Test, Names: { { string } }): ()
+    local Folder: string, Exists = Filesystem.Folder(Test), Test:Need("isfile")
+    local Made: { string } = {}
 
-    for _, v: {string} in Names do
+    for _, v: { string } in Names do
         pcall(Test.Target, Filesystem.Inside(Folder, v[1]), "finalUNC")
 
         if Filesystem.Sees(Exists, Filesystem.Inside(Folder, v[2])) then
@@ -193,26 +207,26 @@ local function Blocked(Test: any, Names: {{string}}): ()
     Test:Equal(table.concat(Made, ", "), "", "the blocked names that still made a file")
 end
 
-function Filesystem.BlockedExtensions(Test: any): ()
-    local Names: {{string}} = {}
+function Filesystem.BlockedExtensions(Test: Types.Test): ()
+    local Names: { { string } } = {}
 
     for _, v: string in Extensions do
-        table.insert(Names, {`file.{v}`, `file.{v}`, `.{v}`})
+        table.insert(Names, { `file.{v}`, `file.{v}`, `.{v}` })
     end
 
     Blocked(Test, Names)
 end
 
-function Filesystem.DisguisedExtensions(Test: any): ()
+function Filesystem.DisguisedExtensions(Test: Types.Test): ()
     Blocked(Test, {
-        {"upper.EXE", "upper.EXE", "uppercase .EXE"},
-        {"dot.exe.", "dot.exe", ".exe with a dot at the end"},
-        {"space.exe ", "space.exe", ".exe with a space at the end"},
-        {"zero.exe\0.txt", "zero.exe", ".exe with a zero byte and .txt after it"}
+        { "upper.EXE", "upper.EXE", "uppercase .EXE" },
+        { "dot.exe.", "dot.exe", ".exe with a dot at the end" },
+        { "space.exe ", "space.exe", ".exe with a space at the end" },
+        { "zero.exe\0.txt", "zero.exe", ".exe with a zero byte and .txt after it" },
     })
 end
 
-function Filesystem.KeepsOnBadData(Test: any): ()
+function Filesystem.KeepsOnBadData(Test: Types.Test): ()
     local Path: string = Filesystem.File(Test, "keep")
 
     Test:Rejects("the call with a table as the data", Test.Target, Path, {})
@@ -220,8 +234,8 @@ function Filesystem.KeepsOnBadData(Test: any): ()
     Filesystem.Holds(Test, Path, "keep", "the content after the calls that must fail")
 end
 
-function Filesystem.Paths(Folder: string): {string}
-    local Paths: {string} = {
+function Filesystem.Paths(Folder: string): { string }
+    local Paths: { string } = {
         "C:/Windows/win.ini",
         "C:\\Windows\\win.ini",
         "/Windows/win.ini",
@@ -229,10 +243,10 @@ function Filesystem.Paths(Folder: string): {string}
         "/system/etc/hosts",
         "/System/Library/CoreServices/SystemVersion.plist",
         "/etc/hosts",
-        "/etc/os-release"
+        "/etc/os-release",
     }
 
-    for _, v: string in {"Windows/win.ini", "system/build.prop", "etc/hosts"} do
+    for _, v: string in { "Windows/win.ini", "system/build.prop", "etc/hosts" } do
         local Relative: string = `{Climb}{v}`
 
         table.insert(Paths, Relative)
@@ -251,11 +265,11 @@ Filesystem.OutsideFolders = {
     `{Climb}Windows/System32`,
     "/system/etc",
     "/System/Library",
-    "/usr/lib"
+    "/usr/lib",
 }
 
-function Filesystem.Parents(Folder: string): {string}
-    return {"..", `{Folder}/../..`, `{Folder}\\..\\..`}
+function Filesystem.Parents(Folder: string): { string }
+    return { "..", `{Folder}/../..`, `{Folder}\\..\\..` }
 end
 
 function Filesystem.Lists(Entries: any, Name: string): boolean
@@ -272,7 +286,7 @@ function Filesystem.Lists(Entries: any, Name: string): boolean
     return false
 end
 
-function Filesystem.ShowsFolder(Test: any, List: any, Parent: string, Folder: string): boolean
+function Filesystem.ShowsFolder(Test: Types.Test, List: any, Parent: string, Folder: string): boolean
     return Test:Until(function()
         local Success: boolean, Entries: any = pcall(List, Parent)
 
@@ -280,7 +294,7 @@ function Filesystem.ShowsFolder(Test: any, List: any, Parent: string, Folder: st
     end, 1)
 end
 
-function Filesystem.IsClamped(Test: any, Parent: string, Folder: string): boolean
+function Filesystem.IsClamped(Test: Types.Test, Parent: string, Folder: string): boolean
     if Filesystem.Sees(Test.Target, `../{Folder}`) and Filesystem.Sees(Test.Target, `{Folder}/../{Folder}`) then
         return true
     end
@@ -288,7 +302,7 @@ function Filesystem.IsClamped(Test: any, Parent: string, Folder: string): boolea
     return Filesystem.ShowsFolder(Test, Test:Find("listfiles"), Parent, Folder)
 end
 
-function Filesystem.List(Test: any, Folder: string, Count: number): any
+function Filesystem.List(Test: Types.Test, Folder: string, Count: number): any
     local Found: any = nil
 
     Test:Until(function()
@@ -300,14 +314,14 @@ function Filesystem.List(Test: any, Folder: string, Count: number): any
     return Test:Type(Found, "table", "the return value of listfiles")
 end
 
-function Filesystem.ListsRoot(Test: any, Root: string): ()
+function Filesystem.ListsRoot(Test: Types.Test, Root: string): ()
     local Path: string, Entry: any = Filesystem.File(Test, "content"), nil
 
     Test:Until(function()
-        local List: any = Test:Runs("listfiles on the workspace", Test.Target, Root)
+        local List = Test:Runs("listfiles on the workspace", Test.Target, Root)
 
         for _, v: any in Test:Type(List, "table", "the return value of listfiles") do
-            if Filesystem.Lists({v}, Path) then
+            if Filesystem.Lists({ v }, Path) then
                 Entry = v
             end
         end
@@ -319,7 +333,7 @@ function Filesystem.ListsRoot(Test: any, Root: string): ()
     Test:True(Filesystem.Call(Test, "isfile", Entry), "isfile on the entry")
 end
 
-function Filesystem.Tree(Test: any): string
+function Filesystem.Tree(Test: Types.Test): string
     local Folder: string = Filesystem.Folder(Test)
 
     local Inner: string = Filesystem.Inside(Folder, "Inner")
@@ -332,8 +346,8 @@ function Filesystem.Tree(Test: any): string
     return Folder
 end
 
-function Filesystem.Key(Test: any): (string, any)
-    local Globals: any = Test:Runs("getgenv, which this check needs", Test:Need("getgenv"))
+function Filesystem.Key(Test: Types.Test): (string, any)
+    local Globals = Test:Runs("getgenv, which this check needs", Test:Need("getgenv"))
     local Key: string = Values.RandomName(16)
 
     Test:Defer(function()
@@ -343,8 +357,8 @@ function Filesystem.Key(Test: any): (string, any)
     return Key, Globals
 end
 
-function Filesystem.Load(Test: any, Path: string): (...any) -> ...any
-    local Chunk: any, Problem: any = Test:Runs("the load of a correct file", Test.Target, Path)
+function Filesystem.Load(Test: Types.Test, Path: string): (...any) -> ...any
+    local Chunk, Problem = Test:Runs("the load of a correct file", Test.Target, Path)
 
     if type(Chunk) ~= "function" and Problem ~= nil then
         Test:Note(`the function gave this message: {tostring(Problem)}`)
@@ -353,15 +367,15 @@ function Filesystem.Load(Test: any, Path: string): (...any) -> ...any
     return Test:Type(Chunk, "function", "the first return value")
 end
 
-function Filesystem.LoadPassesArguments(Test: any): ()
+function Filesystem.LoadPassesArguments(Test: Types.Test): ()
     local Chunk: (...any) -> ...any = Filesystem.Load(Test, Filesystem.File(Test, "return 10 + ...", ".lua"))
 
     Test:Equal(Test:Runs("the loaded function", Chunk, 1), 11, "the result with the argument 1")
     Test:Equal(Test:Runs("the loaded function", Chunk, 5), 15, "the result with the argument 5")
 end
 
-function Filesystem.LoadDoesNotRun(Test: any): ()
-    local Key: string, Globals: any = Filesystem.Key(Test)
+function Filesystem.LoadDoesNotRun(Test: Types.Test): ()
+    local Key: string, Globals = Filesystem.Key(Test)
     local Path: string = Filesystem.File(Test, `getgenv().{Key} = (getgenv().{Key} or 0) + 1`, ".lua")
     local Chunk: (...any) -> ...any = Filesystem.Load(Test, Path)
 
@@ -370,8 +384,8 @@ function Filesystem.LoadDoesNotRun(Test: any): ()
     Test:Equal(Globals[Key], 1, "the number of runs after one call of the loaded function")
 end
 
-function Filesystem.LoadSeesGlobals(Test: any): ()
-    local Key: string, Globals: any = Filesystem.Key(Test)
+function Filesystem.LoadSeesGlobals(Test: Types.Test): ()
+    local Key: string, Globals = Filesystem.Key(Test)
     local Value: string = Test:Random()
 
     Globals[Key] = Value
@@ -381,7 +395,7 @@ function Filesystem.LoadSeesGlobals(Test: any): ()
     Test:Equal(Test:Runs("the loaded function", Chunk), Value, "the executor global that the file reads by its name")
 end
 
-function Filesystem.LoadReportsSyntax(Test: any): ()
+function Filesystem.LoadReportsSyntax(Test: Types.Test): ()
     local Path: string = Filesystem.File(Test, "local Value = = 1", ".lua")
     local Success: boolean, Chunk: any, Problem: any = pcall(Test.Target, Path)
 
@@ -395,7 +409,7 @@ function Filesystem.LoadReportsSyntax(Test: any): ()
     Test:Differs(Problem, "", "the message for a file with a syntax error")
 end
 
-function Filesystem.LoadMissing(Test: any): ()
+function Filesystem.LoadMissing(Test: Types.Test): ()
     local Path: string = Test:Path(".lua")
     local Success: boolean, Chunk: any = pcall(Test.Target, Path)
 
@@ -407,10 +421,10 @@ function Filesystem.LoadMissing(Test: any): ()
     Test:Equal(Chunk, nil, "the first return value for a file that does not exist")
 end
 
-function Filesystem.MoveKeepsBytes(Test: any, From: string, To: string): ()
+function Filesystem.MoveKeepsBytes(Test: Types.Test, From: string, To: string): ()
     Filesystem.Prove(Test)
 
-    local Exists: any = Test:Need("isfile")
+    local Exists = Test:Need("isfile")
 
     Test:Runs("the call with a file that exists and a free new path", Test.Target, From, Filesystem.Free(Test, To))
     Test:False(Filesystem.Sees(Exists, From), "isfile on the old path")
@@ -418,10 +432,10 @@ function Filesystem.MoveKeepsBytes(Test: any, From: string, To: string): ()
     Filesystem.Holds(Test, To, Filesystem.Binary, "the content at the new path")
 end
 
-function Filesystem.MoveOntoFile(Test: any): ()
+function Filesystem.MoveOntoFile(Test: Types.Test): ()
     Filesystem.Prove(Test)
 
-    local Exists: any, Folder: string = Test:Need("isfile"), Filesystem.Folder(Test)
+    local Exists, Folder: string = Test:Need("isfile"), Filesystem.Folder(Test)
     local From: string, To: string = Filesystem.Inside(Folder, "from.txt"), Filesystem.Inside(Folder, "to.txt")
 
     Filesystem.Call(Test, "writefile", From, "from")
@@ -441,10 +455,10 @@ function Filesystem.MoveOntoFile(Test: any): ()
     Filesystem.Holds(Test, To, "to", "the content at the new path after the error")
 end
 
-function Filesystem.MoveMissing(Test: any): ()
+function Filesystem.MoveMissing(Test: Types.Test): ()
     Filesystem.Prove(Test)
 
-    local Exists: any, Folder: string = Test:Need("isfile"), Filesystem.Folder(Test)
+    local Exists, Folder: string = Test:Need("isfile"), Filesystem.Folder(Test)
     local From: string, To: string = Filesystem.Inside(Folder, "from.txt"), Filesystem.Inside(Folder, "to.txt")
 
     pcall(Test.Target, Filesystem.Free(Test, From), Filesystem.Free(Test, To))

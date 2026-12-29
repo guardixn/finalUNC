@@ -1,71 +1,73 @@
-local Assets: {[string]: any} = Import("Support/Assets")
-local Env: {[string]: any} = Import("Core/Env")
-local Identity: {[string]: any} = Import("Support/Identity")
-local Values: {[string]: any} = Import("Core/Values")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Assets = require("@finalUNC/Support/Assets")
+local Env = require("@finalUNC/Core/Env")
+local Identity = require("@finalUNC/Support/Identity")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
 
-local Security: {[string]: any} = {}
+local Security = {}
 
 type Control = {
     Service: string,
     Method: string,
-    Call: (Service: any) -> ...any
+    Call: (Service: any) -> ...any,
 }
 
-local Controls: {[string]: Control} = {
+local Controls: { [string]: Control } = {
     string = {
         Service = "DataModel",
         Method = "FindFirstChild",
         Call = function(Service: any): ...any
             return Service:FindFirstChild()
-        end
+        end,
     },
     class = {
         Service = "Players",
         Method = "GetPlayerFromCharacter",
         Call = function(Service: any): ...any
             return Service:GetPlayerFromCharacter()
-        end
+        end,
     },
     int64 = {
         Service = "GroupService",
         Method = "GetGroupInfoAsync",
         Call = function(Service: any): ...any
             return Service:GetGroupInfoAsync()
-        end
+        end,
     },
     enum = {
         Service = "UserInputService",
         Method = "IsKeyDown",
         Call = function(Service: any): ...any
             return Service:IsKeyDown()
-        end
+        end,
     },
     int = {
         Service = "MicroProfilerService",
         Method = "GetDataSize",
         Call = function(Service: any): ...any
             return Service:GetDataSize()
-        end
+        end,
     },
     dictionary = {
         Service = "HttpService",
         Method = "RequestAsync",
         Call = function(Service: any): ...any
             return Service:RequestAsync()
-        end
+        end,
     },
     array = {
         Service = "UserService",
         Method = "GetUserInfosByUserIdsAsync",
         Call = function(Service: any): ...any
             return Service:GetUserInfosByUserIdsAsync()
-        end
-    }
+        end,
+    },
 }
 
-local NoRights: string = "this thread has only the rights of a game script, so Roblox itself refuses the call and there is nothing to protect"
-local Known: {[string]: any} = {}
+local NoRights: string =
+    "this thread has only the rights of a game script, so Roblox itself refuses the call and there is nothing to protect"
+local Known: { [string]: any } = {}
 local HasRights: boolean? = nil
 
 local function Normalize(Problem: any, Name: string): string
@@ -88,7 +90,7 @@ local function ErrorOf(Name: string, Action: (...any) -> ...any, ...: any): stri
     return Normalize(Problem, Name)
 end
 
-function Security.NeedPower(Test: any): ()
+function Security.NeedPower(Test: Types.Test): ()
     if HasRights == nil then
         HasRights = Identity.CanGetRights()
     end
@@ -98,12 +100,16 @@ function Security.NeedPower(Test: any): ()
     end
 end
 
-function Security.Root(Test: any): any
+function Security.Root(Test: Types.Test): any
     if Values.TypeOf(game) == "Instance" then
         return game
     end
 
-    return Test:Type(Witness.Game(Test).game, "Instance", "game in the globals of a game script, because the game of this script is a wrapper")
+    return Test:Type(
+        Witness.Game(Test).game,
+        "Instance",
+        "game in the globals of a game script, because the game of this script is a wrapper"
+    )
 end
 
 local function GetObject(Root: any, Name: string): any
@@ -150,7 +156,7 @@ local function GetMethods(Root: any, ClassName: string): any
     if Known[ClassName] == nil then
         local Success: boolean, List: any = pcall(function(): any
             return Root:GetService("ReflectionService"):GetMethodsOfClass(ClassName, {
-                Security = SecurityCapabilities.new(table.unpack(Enum.SecurityCapability:GetEnumItems()))
+                Security = SecurityCapabilities.new(table.unpack(Enum.SecurityCapability:GetEnumItems())),
             })
         end)
 
@@ -174,7 +180,13 @@ local function HasChanged(Root: any, ClassName: string, Method: string): boolean
     return false
 end
 
-function Security.Probe(Root: any, ServiceName: string, Method: string, Kind: string, Call: ((any) -> ...any)?): (string, string?)
+function Security.Probe(
+    Root: any,
+    ServiceName: string,
+    Method: string,
+    Kind: string,
+    Call: ((any) -> ...any)?
+): (string, string?)
     if not Controls[Kind] then
         return "unknown", `finalUNC has no safety check for a first parameter of type {Kind}`
     end
@@ -250,10 +262,10 @@ function Security.Probe(Root: any, ServiceName: string, Method: string, Kind: st
     return Verdict, Reason
 end
 
-local function TryForms(Test: any, Root: any, Entry: any): (string, string?)
-    local Open: {string}, Unknown: string? = {}, nil
+local function TryForms(Test: Types.Test, Root: any, Entry: any): (string, string?)
+    local Open: { string }, Unknown: string? = {}, nil
 
-    for _, IsColon: boolean in {true, false} do
+    for _, IsColon: boolean in { true, false } do
         local Call: any = IsColon and Entry.Call or nil
         local Verdict: string, Reason: string? = Security.Probe(Root, Entry.Service, Entry.Method, Entry.Kind, Call)
 
@@ -275,11 +287,13 @@ local function TryForms(Test: any, Root: any, Entry: any): (string, string?)
     return Unknown and "unknown" or "blocked", Unknown
 end
 
-function Security.FindOpen(Test: any, Calls: {any}): ({string}, {string})
-    local Root: any, Open: {string}, Unknown: {string} = Security.Root(Test), {}, {}
+function Security.FindOpen(Test: Types.Test, Calls: { any }): ({ string }, { string })
+    local Root, Open: { string }, Unknown: { string } = Security.Root(Test), {}, {}
 
     if Root ~= game then
-        Test:Note("game is a wrapper. A script can find the real object in the globals of the game, so finalUNC tests that one")
+        Test:Note(
+            "game is a wrapper. A script can find the real object in the globals of the game, so finalUNC tests that one"
+        )
     end
 
     for _, v: any in Calls do
@@ -295,8 +309,8 @@ function Security.FindOpen(Test: any, Calls: {any}): ({string}, {string})
     return Open, Unknown
 end
 
-local function ExpectBlocked(Test: any, Calls: {any}): ()
-    local Open: {string}, Unknown: {string} = Security.FindOpen(Test, Calls)
+local function ExpectBlocked(Test: Types.Test, Calls: { any }): ()
+    local Open: { string }, Unknown: { string } = Security.FindOpen(Test, Calls)
 
     if #Unknown == #Calls then
         Test:Skip(Unknown[1])
@@ -309,8 +323,8 @@ local function ExpectBlocked(Test: any, Calls: {any}): ()
     Test:Equal(table.concat(Open, ", "), "", "the calls that Roblox received")
 end
 
-local function List(Calls: {any}): string
-    local Names: {string} = {}
+local function List(Calls: { any }): string
+    local Names: { string } = {}
 
     for _, v: any in Calls do
         table.insert(Names, `{v.Service}:{v.Method}`)
@@ -321,20 +335,21 @@ local function List(Calls: {any}): string
     return #Names > 0 and `{table.concat(Names, ", ")} and {Last}` or Last or ""
 end
 
-function Security.Cases(Rows: {any}): {any}
-    local Cases: {any} = {}
+function Security.Cases(Rows: { any }): { any }
+    local Cases: { any } = {}
 
     for _, v: any in Rows do
-        local Calls: {any} = v.Calls or {v}
+        local Calls: { any } = v.Calls or { v }
 
         table.insert(Cases, {
             Name = v.Name or `{v.Service}:{v.Method} is blocked`,
             Level = v.Level,
             Expect = `the executor refuses {List(Calls)}, which {v.Calls and "can " or ""}{v.Danger}`,
-            Fix = v.Fix or `Refuse {List(Calls)} in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open`,
-            Run = function(Test: any)
+            Fix = v.Fix
+                or `Refuse {List(Calls)} in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open`,
+            Run = function(Test: Types.Test)
                 ExpectBlocked(Test, Calls)
-            end
+            end,
         })
     end
 

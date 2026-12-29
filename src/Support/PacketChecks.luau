@@ -1,13 +1,14 @@
-local Env: {[string]: any} = Import("Core/Env")
-local PacketRecorder: {[string]: any} = Import("Support/PacketRecorder")
-local Proof: {[string]: any} = Import("Support/Proof")
-local RakNet: {[string]: any} = Import("Support/RakNet")
-local Reflection: {[string]: any} = Import("Support/Reflection")
+local Env = require("@finalUNC/Core/Env")
+local PacketRecorder = require("@finalUNC/Support/PacketRecorder")
+local Proof = require("@finalUNC/Support/Proof")
+local RakNet = require("@finalUNC/Support/RakNet")
+local Reflection = require("@finalUNC/Support/Reflection")
+local Types = require("@finalUNC/Types")
 
-local PacketChecks: {[string]: any} = {}
+local PacketChecks = {}
 
-local function Hooks(Test: any, Direction: string, Amount: number): ...any
-    local Recorders: {any} = {}
+local function Hooks(Test: Types.Test, Direction: string, Amount: number): ...any
+    local Recorders: { any } = {}
 
     RakNet.Traffic(Test, Direction)
 
@@ -26,11 +27,11 @@ local function Hooks(Test: any, Direction: string, Amount: number): ...any
     return table.unpack(Recorders)
 end
 
-function PacketChecks.Hook(Test: any, Direction: string): any
+function PacketChecks.Hook(Test: Types.Test, Direction: string): any
     return (Hooks(Test, Direction, 1))
 end
 
-function PacketChecks.Remove(Test: any, Recorder: any): ()
+function PacketChecks.Remove(Test: Types.Test, Recorder: any): ()
     if Recorder.Connection then
         Test:Runs("Disconnect on the connection", Recorder.Undo)
     else
@@ -41,7 +42,7 @@ function PacketChecks.Remove(Test: any, Recorder: any): ()
     task.wait(0.1)
 end
 
-local function CountUntil(Test: any, Recorder: any, IsDone: (number) -> boolean): number
+local function CountUntil(Test: Types.Test, Recorder: any, IsDone: (number) -> boolean): number
     local Before: number = Recorder.Count
 
     Test:Until(function(): boolean
@@ -51,21 +52,23 @@ local function CountUntil(Test: any, Recorder: any, IsDone: (number) -> boolean)
     return Recorder.Count - Before
 end
 
-local function RemoveOneOfTwo(Test: any, Direction: string): any
-    local First: any, Other: any = Hooks(Test, Direction, 2)
+local function RemoveOneOfTwo(Test: Types.Test, Direction: string): any
+    local First, Other = Hooks(Test, Direction, 2)
 
     PacketChecks.Remove(Test, First)
 
-    local Before: number, Facts: {[string]: any} = First.Count, {}
+    local Before: number, Facts: { [string]: any } = First.Count, {}
 
     Facts.Others = CountUntil(Test, Other, function(Count: number): boolean
         return Count > 0 or First.Count > Before
     end)
     task.wait()
     Facts.Late = First.Count - Before
-    Facts.HasTraffic = Facts.Others + Facts.Late > 0 or CountUntil(Test, RakNet.Listen(Test, Direction), function(Count: number): boolean
-        return Count > 0
-    end) > 0
+    Facts.HasTraffic = Facts.Others + Facts.Late > 0
+        or CountUntil(Test, RakNet.Listen(Test, Direction), function(Count: number): boolean
+                return Count > 0
+            end)
+            > 0
     First.IsActive = true
 
     local Success: boolean, Problem: any = pcall(First.Do)
@@ -78,28 +81,28 @@ local function RemoveOneOfTwo(Test: any, Direction: string): any
     return Facts
 end
 
-local Removals: {[string]: (any) -> any} = {}
+local Removals: { [string]: (any) -> any } = {}
 
 for Direction: string in PacketRecorder.Directions do
-    for _, Source: string in {"Hook", "Signal"} do
-        Removals[`{Source} {Direction}`] = Proof.Shared(function(Test: any): any
+    for _, Source: string in { "Hook", "Signal" } do
+        Removals[`{Source} {Direction}`] = Proof.Shared(function(Test: Types.Test): any
             return RemoveOneOfTwo(Test, Direction)
         end)
     end
 end
 
-local function ReadRemoval(Test: any, Direction: string): any
+local function ReadRemoval(Test: Types.Test, Direction: string): any
     return Removals[`{RakNet.SourceOf(Test)} {Direction}`](Test)
 end
 
-function PacketChecks.CheckRemoval(Test: any, Direction: string): ()
+function PacketChecks.CheckRemoval(Test: Types.Test, Direction: string): ()
     RakNet.Require(Test)
 
     if RakNet.SourceOf(Test) == "Hook" and not RakNet.IsReady(RakNet.Observe(Test, "Hook")[Direction]) then
         PacketChecks.Remove(Test, RakNet.Listen(Test, Direction))
     end
 
-    local Facts: any = ReadRemoval(Test, Direction)
+    local Facts = ReadRemoval(Test, Direction)
 
     if not Facts.HasTraffic then
         Test:Skip("no other callback got a packet after the removal, so the silence of the old one proves nothing")
@@ -108,12 +111,16 @@ function PacketChecks.CheckRemoval(Test: any, Direction: string): ()
     Test:Equal(Facts.Late, 0, "the number of packets that the callback got after the removal")
 end
 
-function PacketChecks.CheckOthersStay(Test: any, Direction: string): ()
-    Test:Differs(ReadRemoval(Test, Direction).Others, 0, "the number of packets of the other callback after the removal")
+function PacketChecks.CheckOthersStay(Test: Types.Test, Direction: string): ()
+    Test:Differs(
+        ReadRemoval(Test, Direction).Others,
+        0,
+        "the number of packets of the other callback after the removal"
+    )
 end
 
-function PacketChecks.CheckAddAgain(Test: any, Direction: string): ()
-    local Facts: any = ReadRemoval(Test, Direction)
+function PacketChecks.CheckAddAgain(Test: Types.Test, Direction: string): ()
+    local Facts = ReadRemoval(Test, Direction)
 
     if Facts.Problem then
         Test:Fail("a second add of the same callback", "no error", `the error {Facts.Problem}`)
@@ -122,14 +129,14 @@ function PacketChecks.CheckAddAgain(Test: any, Direction: string): ()
     Test:Differs(Facts.Again, 0, "the number of packets of the callback after it was added again")
 end
 
-function PacketChecks.CheckBadCallbacks(Test: any, Direction: string): ()
+function PacketChecks.CheckBadCallbacks(Test: Types.Test, Direction: string): ()
     RakNet.Require(Test)
 
     if not Env.IsCallable(Test.Target) then
         Test:Fail(Test.TargetName, "a function", `a value of type {typeof(Test.Target)}`)
     end
 
-    for _, v: any in {{}, "text", 5} do
+    for _, v: any in { {}, "text", 5 } do
         Test:Rejects(`a {type(v)} as the callback`, function(): ()
             RakNet.AddWrongCallback(Test, Direction, v)
         end)
@@ -138,20 +145,20 @@ function PacketChecks.CheckBadCallbacks(Test: any, Direction: string): ()
     Test:Rejects("nil as the callback", Test.Target, nil)
 end
 
-function PacketChecks.CheckConnected(Test: any, Direction: string): ()
+function PacketChecks.CheckConnected(Test: Types.Test, Direction: string): ()
     RakNet.Require(Test)
 
-    local Recorder: any = RakNet.Listen(Test, Direction)
+    local Recorder = RakNet.Listen(Test, Direction)
 
     Test:True(Recorder.Connection.Connected, "Connected after Connect")
     PacketChecks.Remove(Test, Recorder)
     Test:False(Recorder.Connection.Connected, "Connected after Disconnect")
 end
 
-function PacketChecks.CheckRights(Test: any, Direction: string): ()
+function PacketChecks.CheckRights(Test: Types.Test, Direction: string): ()
     Test:Need("checkcaller")
 
-    local Recorder: any = RakNet.Traffic(Test, Direction)
+    local Recorder = RakNet.Traffic(Test, Direction)
 
     Test:True(Recorder.Rights.IsCaller, "the result of checkcaller in the callback")
 
@@ -160,7 +167,7 @@ function PacketChecks.CheckRights(Test: any, Direction: string): ()
     end
 end
 
-function PacketChecks.Payload(Test: any, Sample: any): string
+function PacketChecks.Payload(Test: Types.Test, Sample: any): string
     if Sample.Errors.AsString then
         Test:Fail("the data of the packet", "a string or a buffer", `the error "{Sample.Errors.AsString}"`)
     end
@@ -168,13 +175,13 @@ function PacketChecks.Payload(Test: any, Sample: any): string
     return Test:Type(Sample.Bytes, "string", "the data of the packet")
 end
 
-function PacketChecks.CheckPayload(Test: any, Direction: string): ()
+function PacketChecks.CheckPayload(Test: Types.Test, Direction: string): ()
     for _, v: any in RakNet.Traffic(Test, Direction).Samples do
         Test:Differs(#PacketChecks.Payload(Test, v), 0, "the number of bytes in the packet")
     end
 end
 
-function PacketChecks.CheckBuffer(Test: any, Direction: string): ()
+function PacketChecks.CheckBuffer(Test: Types.Test, Direction: string): ()
     for _, v: any in RakNet.Traffic(Test, Direction).Samples do
         local Text: string = PacketChecks.Payload(Test, v)
 
@@ -188,7 +195,7 @@ function PacketChecks.CheckBuffer(Test: any, Direction: string): ()
     end
 end
 
-function PacketChecks.CheckSize(Test: any, Direction: string): ()
+function PacketChecks.CheckSize(Test: Types.Test, Direction: string): ()
     for _, v: any in RakNet.Traffic(Test, Direction).Samples do
         local Length: number = #PacketChecks.Payload(Test, v)
 
@@ -200,7 +207,7 @@ function PacketChecks.CheckSize(Test: any, Direction: string): ()
     end
 end
 
-function PacketChecks.CheckPacketId(Test: any, Direction: string): ()
+function PacketChecks.CheckPacketId(Test: Types.Test, Direction: string): ()
     local IsMissing: boolean = false
 
     for _, v: any in RakNet.Traffic(Test, Direction).Samples do
@@ -219,7 +226,7 @@ function PacketChecks.CheckPacketId(Test: any, Direction: string): ()
     end
 end
 
-function PacketChecks.CheckArray(Test: any, Direction: string): ()
+function PacketChecks.CheckArray(Test: Types.Test, Direction: string): ()
     for _, v: any in RakNet.Traffic(Test, Direction).Samples do
         local Text: string = PacketChecks.Payload(Test, v)
 
@@ -227,7 +234,7 @@ function PacketChecks.CheckArray(Test: any, Direction: string): ()
             continue
         end
 
-        local Array: any = Test:Type(v.AsArray, "table", "Packet.AsArray")
+        local Array = Test:Type(v.AsArray, "table", "Packet.AsArray")
 
         Test:Equal(#Array, #Text, "the number of entries in Packet.AsArray")
 
@@ -239,8 +246,8 @@ function PacketChecks.CheckArray(Test: any, Direction: string): ()
     end
 end
 
-function PacketChecks.NetTraffic(Test: any, Direction: string): any
-    local Recorder: any = RakNet.Traffic(Test, Direction)
+function PacketChecks.NetTraffic(Test: Types.Test, Direction: string): any
+    local Recorder = RakNet.Traffic(Test, Direction)
 
     if string.sub(Test.TargetName, 1, 4) ~= "net." then
         Test:Skip("only the net library of Volt has this member. A RakNetPacket has other fields")
@@ -249,8 +256,8 @@ function PacketChecks.NetTraffic(Test: any, Direction: string): any
     return Recorder
 end
 
-function PacketChecks.Channels(Test: any): {any}
-    local Channels: any = Test:Has("ChannelId")
+function PacketChecks.Channels(Test: Types.Test): { any }
+    local Channels = Test:Has("ChannelId")
 
     if Channels == nil then
         Test:Fail("the global ChannelId", "the list of channels that net.send and GetChannel use", "nil")
@@ -259,9 +266,9 @@ function PacketChecks.Channels(Test: any): {any}
     return Test:Type(Channels:GetEnumItems(), "table", "the result of ChannelId:GetEnumItems")
 end
 
-function PacketChecks.CheckChannel(Test: any, Direction: string): ()
-    local Samples: {any} = PacketChecks.NetTraffic(Test, Direction).Samples
-    local Channels: {any} = PacketChecks.Channels(Test)
+function PacketChecks.CheckChannel(Test: Types.Test, Direction: string): ()
+    local Samples: { any } = PacketChecks.NetTraffic(Test, Direction).Samples
+    local Channels: { any } = PacketChecks.Channels(Test)
 
     for _, Sample: any in Samples do
         local IsKnown: boolean = false

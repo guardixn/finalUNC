@@ -1,9 +1,10 @@
-local GameModules: {[string]: any} = Import("Support/GameModules")
-local Lobby: {[string]: any} = Import("Support/Lobby")
+local GameModules = require("@finalUNC/Support/GameModules")
+local Lobby = require("@finalUNC/Support/Lobby")
+local Types = require("@finalUNC/Types")
 
-local LiveScripts: {[string]: any} = {}
+local LiveScripts = {}
 
-local Poses: {string} = {"idle", "walk", "run", "jump", "fall", "climb", "sit", "toolnone"}
+local Poses: { string } = { "idle", "walk", "run", "jump", "fall", "climb", "sit", "toolnone" }
 local Unusual: boolean = false
 
 local function LobbyScripts(): any
@@ -15,18 +16,18 @@ local function LobbyScripts(): any
         end,
         Disabled = function(): any
             return Lobby.Find("Scripts", "Disabled")
-        end
+        end,
     }
 end
 
-function LiveScripts.New(Test: any): any
+function LiveScripts.New(Test: Types.Test): any
     if Lobby.Find("Scripts", "Waiting") then
         return LobbyScripts()
     end
 
-    local Player: any = game:GetService("Players").LocalPlayer
+    local Player = game:GetService("Players").LocalPlayer
     local Source: any = Player and Player.Character and Player.Character:FindFirstChild("Animate")
-    local Parent: any = GameModules.PlayerScripts() or Player and Player:FindFirstChildOfClass("PlayerGui")
+    local Parent = GameModules.PlayerScripts() or Player and Player:FindFirstChildOfClass("PlayerGui")
 
     if not Source or not Parent or not Source:IsA("LocalScript") or not Source.Enabled then
         Test:Skip("the character has no Animate script, and this check runs a copy of it")
@@ -39,14 +40,14 @@ function LiveScripts.New(Test: any): any
     end
 
     local Name: string = Test:Random()
-    local Folder: any = Test:Make("Folder", {
+    local Folder = Test:Make("Folder", {
         Name = Test:Random(16),
-        Parent = Parent
+        Parent = Parent,
     })
 
     local Fixture: any = {
         Waits = false,
-        Stopped = false
+        Stopped = false,
     }
 
     local function Read(Text: any, Kind: any): ()
@@ -69,7 +70,7 @@ function LiveScripts.New(Test: any): any
     end
 
     local function Add(Enabled: boolean): any
-        local Copy: any = Source:Clone()
+        local Copy = Source:Clone()
 
         if not Copy then
             Test:Skip("the Animate script of this game cannot be copied")
@@ -99,8 +100,8 @@ function LiveScripts.New(Test: any): any
     return Fixture
 end
 
-local function HasThread(Test: any, Script: any): boolean
-    local GetThread: any, GetScript: any = Test:Find("getscriptthread"), Test:Find("getscriptfromthread")
+local function HasThread(Test: Types.Test, Script: any): boolean
+    local GetThread, GetScript = Test:Find("getscriptthread"), Test:Find("getscriptfromthread")
 
     if GetThread == Test.Target then
         return false
@@ -117,7 +118,13 @@ local function HasThread(Test: any, Script: any): boolean
     return Found and Owner == Script
 end
 
-function LiveScripts.Expect(Test: any, Fixture: any, Condition: () -> (boolean, string), What: string, Expected: string): ()
+function LiveScripts.Expect(
+    Test: Types.Test,
+    Fixture: any,
+    Condition: () -> (boolean, string),
+    What: string,
+    Expected: string
+): ()
     local Got: string = "nothing"
 
     local function Check(): boolean
@@ -146,7 +153,11 @@ function LiveScripts.Expect(Test: any, Fixture: any, Condition: () -> (boolean, 
     end
 
     if not Fixture.Stopped and HasThread(Test, Fixture.Script) then
-        Test:Fail(What, Expected, `{Got}, although getscriptthread and getscriptfromthread show that the script has a thread that waits`)
+        Test:Fail(
+            What,
+            Expected,
+            `{Got}, although getscriptthread and getscriptfromthread show that the script has a thread that waits`
+        )
     end
 
     Unusual = true
@@ -155,11 +166,13 @@ function LiveScripts.Expect(Test: any, Fixture: any, Condition: () -> (boolean, 
         Test:Skip("the Animate script of this game is not the default one, so its copy stopped with an error")
     end
 
-    Test:Skip(`the function did not find the copy of the Animate script (it gave {Got}), and nothing shows if the copy still runs. If this game has the default Animate script, the function is wrong`)
+    Test:Skip(
+        `the function did not find the copy of the Animate script (it gave {Got}), and nothing shows if the copy still runs. If this game has the default Animate script, the function is wrong`
+    )
 end
 
-local function NeedEnvironment(Test: any, Fixture: any): any
-    local GetEnvironment: any = Test:Need("getsenv")
+local function NeedEnvironment(Test: Types.Test, Fixture: any): any
+    local GetEnvironment = Test:Need("getsenv")
     local Space: any = nil
 
     Test:Until(function(): boolean
@@ -177,8 +190,8 @@ local function NeedEnvironment(Test: any, Fixture: any): any
     return Space
 end
 
-function LiveScripts.WithScript(Test: any, Fixture: any, Script: any, Action: () -> any): any
-    local Space: any = NeedEnvironment(Test, Fixture)
+function LiveScripts.WithScript(Test: Types.Test, Fixture: any, Script: any, Action: () -> any): any
+    local Space = NeedEnvironment(Test, Fixture)
 
     Space.script = Script
 
@@ -193,8 +206,8 @@ function LiveScripts.WithScript(Test: any, Fixture: any, Script: any, Action: ()
     return Result
 end
 
-function LiveScripts.NeedThread(Test: any, Fixture: any, Script: any): any
-    local GetThread: any = Test:Need("getscriptthread")
+function LiveScripts.NeedThread(Test: Types.Test, Fixture: any, Script: any): any
+    local GetThread = Test:Need("getscriptthread")
     local Found: any = nil
 
     Test:Until(function(): boolean
@@ -212,11 +225,11 @@ function LiveScripts.NeedThread(Test: any, Fixture: any, Script: any): any
     return Found
 end
 
-function LiveScripts.RunAs(Test: any, Action: () -> any): any
+function LiveScripts.RunAs(Test: Types.Test, Action: () -> any): any
     local Space: any = setmetatable({
-        script = Test:Make("LocalScript")
+        script = Test:Make("LocalScript"),
     }, {
-        __index = getfenv()
+        __index = getfenv(),
     })
 
     local Results: any = nil

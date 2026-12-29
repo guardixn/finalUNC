@@ -1,10 +1,12 @@
-local Memory: {[string]: any} = {}
+local Types = require("@finalUNC/Types")
+
+local Memory = {}
 
 local LastFill: number = 0
 
-local function NewSentinel(): {[any]: boolean}
-    local Sentinel: {[any]: boolean} = setmetatable({}, {
-        __mode = "k"
+local function NewSentinel(): { [any]: boolean }
+    local Sentinel: { [any]: boolean } = setmetatable({}, {
+        __mode = "k",
     })
 
     Sentinel[{}] = true
@@ -31,11 +33,11 @@ local function AllocateOnce(Seconds: number): ()
     LastFill = os.clock()
 end
 
-function Memory.Collect(Test: any): ()
+function Memory.Collect(Test: Types.Test): ()
     local Deadline: number, Delta: number = os.clock() + 5, 0
 
     for _ = 1, 2 do
-        local Sentinel: {[any]: boolean} = NewSentinel()
+        local Sentinel: { [any]: boolean } = NewSentinel()
 
         while next(Sentinel) do
             if os.clock() > Deadline then
@@ -48,11 +50,11 @@ function Memory.Collect(Test: any): ()
     end
 end
 
-function Memory.RepeatWhileCollecting(Test: any, Step: (number) -> ()): number
+function Memory.RepeatWhileCollecting(Test: Types.Test, Step: (number) -> ()): number
     local Turn: number, Cycles: number = 0, 0
 
     while Cycles < 3 or Turn < 20 do
-        local Sentinel: {[any]: boolean} = NewSentinel()
+        local Sentinel: { [any]: boolean } = NewSentinel()
 
         local IsCollected: boolean = Test:Until(function(): boolean
             for _ = 1, 8 do

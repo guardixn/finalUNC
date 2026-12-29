@@ -1,11 +1,12 @@
-local Compile: {[string]: any} = Import("Support/Compile")
-local Values: {[string]: any} = Import("Core/Values")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Compile = require("@finalUNC/Support/Compile")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
 
-local Metatable: {[string]: any} = {}
+local Metatable = {}
 
-function Metatable.GameMeta(Test: any): any
-    local Get: any = Test:Need("getrawmetatable")
+function Metatable.GameMeta(Test: Types.Test): any
+    local Get = Test:Need("getrawmetatable")
     local Success: boolean, Meta: any = pcall(Get, game)
 
     if not Success or type(Meta) ~= "table" or type(rawget(Meta, "__index")) ~= "function" then
@@ -25,7 +26,7 @@ end
 
 function Metatable.NewCall(): ((any, ...any) -> ...any, string)
     local Name: string = Values.RandomName()
-    local Chunk: any = Compile.Try(`local Object = ... return Object:{Name}(select(2, ...))`)
+    local Chunk = Compile.Try(`local Object = ... return Object:{Name}(select(2, ...))`)
 
     if Chunk then
         return Chunk, Name
@@ -36,8 +37,8 @@ function Metatable.NewCall(): ((any, ...any) -> ...any, string)
     end, "Kestrel"
 end
 
-function Metatable.EngineNamecall(Test: any): any
-    local Game: any, Folder: any = Witness.Game(Test), Test:Make("Folder")
+function Metatable.EngineNamecall(Test: Types.Test): any
+    local Game, Folder = Witness.Game(Test), Test:Make("Folder")
     local Before: any = nil
 
     local function Call(): ()
@@ -45,7 +46,7 @@ function Metatable.EngineNamecall(Test: any): any
     end
 
     Game.xpcall(Call, function(): ()
-        local Level: number, Current: any = 2, Game.debug.info(2, "f")
+        local Level: number, Current = 2, Game.debug.info(2, "f")
 
         while Current and Current ~= Call do
             Level += 1

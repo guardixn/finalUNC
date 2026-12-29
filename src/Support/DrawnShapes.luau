@@ -1,12 +1,13 @@
-local Drawing: {[string]: any} = Import("Support/Drawing")
-local Question: {[string]: any} = Import("Support/Question")
-local Values: {[string]: any} = Import("Core/Values")
+local Drawing = require("@finalUNC/Support/Drawing")
+local Question = require("@finalUNC/Support/Question")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local DrawnShapes: {[string]: any} = {}
+local DrawnShapes = {}
 
 local DotSize: number, TextSize: number = 10, 60
 
-local Shapes: {[string]: (any, Vector2) -> ()} = {
+local Shapes: { [string]: (any, Vector2) -> () } = {
     Line = function(Object: any, Corner: Vector2): ()
         Object.From = Corner + Vector2.new(0, DotSize / 2)
         Object.To = Corner + Vector2.new(DotSize, DotSize / 2)
@@ -40,14 +41,14 @@ local Shapes: {[string]: (any, Vector2) -> ()} = {
         Object.Data = Drawing.Picture()
         Object.Position = Corner
         Object.Size = Vector2.one * DotSize
-    end
+    end,
 }
 
-local function DrawLayer(Test: any, Kinds: {string}, Number: string, GetCorner: any, Layer: any): {any}
-    local Objects: {any} = {}
+local function DrawLayer(Test: Types.Test, Kinds: { string }, Number: string, GetCorner: any, Layer: any): { any }
+    local Objects: { any } = {}
 
     local function Add(Kind: string): any
-        local Object: any = Drawing.New(Test, Kind)
+        local Object = Drawing.New(Test, Kind)
 
         Object.ZIndex = Layer.ZIndex
         Object.Visible = Layer.Visible
@@ -65,7 +66,7 @@ local function DrawLayer(Test: any, Kinds: {string}, Number: string, GetCorner: 
         local Digit: string, Corner: Vector2 = string.sub(Number, Position, Position), GetCorner(Position)
 
         if Kind == "Text" then
-            local Object: any = Add(Kind)
+            local Object = Add(Kind)
 
             Object.Text = Digit
             Object.Size = TextSize
@@ -81,21 +82,21 @@ local function DrawLayer(Test: any, Kinds: {string}, Number: string, GetCorner: 
     return Objects
 end
 
-function DrawnShapes.Ask(Test: any, Erase: ({any}) -> ()): (string?, string)
-    local Kinds: {string} = Values.Shuffle(Drawing.Types)
+function DrawnShapes.Ask(Test: Types.Test, Erase: ({ any }) -> ()): (string?, string)
+    local Kinds: { string } = Values.Shuffle(Drawing.Types)
     local White: Color3, Black: Color3 = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
-    local Eights: string, Squares: {string} = string.rep("8", #Kinds), table.create(#Kinds, "Square")
+    local Eights: string, Squares: { string } = string.rep("8", #Kinds), table.create(#Kinds, "Square")
 
     return Question.AskNumber(Test, Kinds, function(Number: string, GetCorner: any)
-        local function Add(Text: string, Types: {string}, ZIndex: number, Visible: boolean, Color: Color3): {any}
+        local function Add(Text: string, Types: { string }, ZIndex: number, Visible: boolean, Color: Color3): { any }
             return DrawLayer(Test, Types, Text, GetCorner, {
                 ZIndex = ZIndex,
                 Visible = Visible,
-                Color = Color
+                Color = Color,
             })
         end
 
-        local Old: {any} = Add(Eights, Kinds, 9, true, White)
+        local Old: { any } = Add(Eights, Kinds, 9, true, White)
 
         task.wait()
         task.wait()
@@ -107,8 +108,8 @@ function DrawnShapes.Ask(Test: any, Erase: ({any}) -> ()): (string?, string)
     end)
 end
 
-function DrawnShapes.NeedProof(Test: any): ()
-    local New: any = Test:Need("Drawing.new")
+function DrawnShapes.NeedProof(Test: Types.Test): ()
+    local New = Test:Need("Drawing.new")
     local WasSeen: boolean? = Question.WasSeen(New)
 
     if WasSeen == false then
@@ -118,14 +119,14 @@ function DrawnShapes.NeedProof(Test: any): ()
     end
 end
 
-local function DestroyAll(Objects: {any}): ()
+local function DestroyAll(Objects: { any }): ()
     for _, v: any in Objects do
         Drawing.Destroy(v)
     end
 end
 
-function DrawnShapes.Check(Test: any): ()
-    local New: any, IsOwn: boolean = Test:Need("Drawing.new"), Test.Definition.Name == "Drawing.new"
+function DrawnShapes.Check(Test: Types.Test): ()
+    local New, IsOwn: boolean = Test:Need("Drawing.new"), Test.Definition.Name == "Drawing.new"
     local WasSeen: boolean? = Question.WasSeen(New)
 
     if WasSeen == nil or IsOwn and not WasSeen then
@@ -150,7 +151,7 @@ function DrawnShapes.NewCase(): any
         Timeout = 80,
         Expect = "you read a number that the seven types of Drawing.new form. No destroyed shape, no hidden shape and no shape with a lower ZIndex covers it",
         Fix = "Draw each object of the list in each frame, in the order of ZIndex, and skip it when Visible is false. Destroy must take the object out of this list",
-        Run = DrawnShapes.Check
+        Run = DrawnShapes.Check,
     }
 end
 

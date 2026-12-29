@@ -1,15 +1,16 @@
-local Env: {[string]: any} = Import("Core/Env")
+local Env = require("@finalUNC/Core/Env")
+local Types = require("@finalUNC/Types")
 
-local EchoServers: {[string]: any} = {}
+local EchoServers = {}
 
-EchoServers.Hosts = {"https://httpbin.io", "https://httpbingo.org", "https://httpbin.org"}
+EchoServers.Hosts = { "https://httpbin.io", "https://httpbingo.org", "https://httpbin.org" }
 
-local ClientErrors: {number} = {400, 405, 411, 415}
-local Sessions: {[string]: any} = {}
+local ClientErrors: { number } = { 400, 405, 411, 415 }
+local Sessions: { [string]: any } = {}
 
-local Offline: {[string]: any} = {
+local Offline: { [string]: any } = {
     Until = 0,
-    Reason = ""
+    Reason = "",
 }
 
 function EchoServers.First(Value: any): any
@@ -89,7 +90,7 @@ local function IsLimited(State: string, Value: any): boolean
     return string.find(Text, "rate limit", 1, true) ~= nil or string.find(Text, "too many requests", 1, true) ~= nil
 end
 
-local function ReadTable(Test: any, Raw: any, Query: any): (any, string?)
+local function ReadTable(Test: Types.Test, Raw: any, Query: any): (any, string?)
     if type(Raw) == "string" then
         return nil, "a text and not a reply table"
     end
@@ -121,11 +122,11 @@ local function ReadTable(Test: any, Raw: any, Query: any): (any, string?)
         Success = Raw.Success,
         Message = Raw.StatusMessage,
         Headers = Raw.Headers,
-        Body = Raw.Body
+        Body = Raw.Body,
     }
 end
 
-local function ReadText(Test: any, Raw: any): (any, string?)
+local function ReadText(Test: Types.Test, Raw: any): (any, string?)
     if Raw == nil or Raw == "" then
         return nil, "an empty result"
     end
@@ -142,13 +143,13 @@ local function ReadText(Test: any, Raw: any): (any, string?)
 
     return {
         Status = 200,
-        Body = Raw
+        Body = Raw,
     }
 end
 
-local function ReadReply(Test: any, Raw: any, Query: any): (any, string?)
+local function ReadReply(Test: Types.Test, Raw: any, Query: any): (any, string?)
     local Reader: any = Test.Definition.Name == "request" and ReadTable or ReadText
-    local Reply: any, Problem: string? = Reader(Test, Raw, Query)
+    local Reply, Problem: string? = Reader(Test, Raw, Query)
 
     if not Reply then
         return nil, Problem
@@ -175,15 +176,15 @@ local function ReadReply(Test: any, Raw: any, Query: any): (any, string?)
     return Reply
 end
 
-local function SendGet(Test: any, Url: string): any
+local function SendGet(Test: Types.Test, Url: string): any
     return Test.Target(game, Url)
 end
 
-local function SendPost(Test: any, Url: string, Query: any): any
+local function SendPost(Test: Types.Test, Url: string, Query: any): any
     return Test.Target(game, Url, Query.Body, Query.Type)
 end
 
-local function SendGlobal(Test: any, Url: string, Query: any): any
+local function SendGlobal(Test: Types.Test, Url: string, Query: any): any
     local Success: boolean, Body: any = pcall(Test.Target, Url, Query.Body, Query.Type)
 
     if Success and type(Body) == "string" and Body ~= "" then
@@ -193,23 +194,23 @@ local function SendGlobal(Test: any, Url: string, Query: any): any
     return SendPost(Test, Url, Query)
 end
 
-local Senders: {[string]: (any, string, any) -> any} = {
+local Senders: { [string]: (any, string, any) -> any } = {
     ["game.HttpGet"] = SendGet,
     ["game.HttpPost"] = SendPost,
     httpget = SendGlobal,
     httppost = SendGlobal,
-    request = function(Test: any, Url: string, Query: any): any
+    request = function(Test: Types.Test, Url: string, Query: any): any
         return Test.Target({
             Url = Url,
             Method = Query.Method,
             Headers = Query.Headers,
             Body = Query.Body,
-            Cookies = Query.Cookies
+            Cookies = Query.Cookies,
         })
-    end
+    end,
 }
 
-function EchoServers.Send(Test: any, Host: string, Query: any): any
+function EchoServers.Send(Test: Types.Test, Host: string, Query: any): any
     local Url: string = `{Host}{Query.Path}`
 
     if Query.Send then
@@ -219,21 +220,21 @@ function EchoServers.Send(Test: any, Host: string, Query: any): any
     return Senders[Test.Definition.Name](Test, Url, Query)
 end
 
-function EchoServers.OtherReaders(Test: any): {any}
-    local Readers: {any} = {}
+function EchoServers.OtherReaders(Test: Types.Test): { any }
+    local Readers: { any } = {}
     local Request: any, Get: any = Env.Find("request"), Env.Find("game.HttpGet")
 
     if Request and Test.Definition.Name ~= "request" then
         table.insert(Readers, {
             Name = "request",
             Ask = function(Url: string): (any, boolean)
-                local Reply: any = Request({
+                local Reply = Request({
                     Url = Url,
-                    Method = "GET"
+                    Method = "GET",
                 })
 
                 return Reply.Body, Reply.StatusCode == 200
-            end
+            end,
         })
     end
 
@@ -241,26 +242,26 @@ function EchoServers.OtherReaders(Test: any): {any}
         table.insert(Readers, {
             Name = "game:HttpGet",
             Ask = function(Url: string): (any, boolean)
-                local Body: any = Get(game, Url)
+                local Body = Get(game, Url)
 
                 return Body, type(Body) == "string" and Body ~= ""
-            end
+            end,
         })
     end
 
     return Readers
 end
 
-local function IsAlive(Test: any, Ask: any, Page: string): boolean
+local function IsAlive(Test: Types.Test, Ask: any, Page: string): boolean
     local Marker: string = Test:Random()
-    local State: string, Alive: any = EchoServers.Attempt(5, function()
+    local State: string, Alive = EchoServers.Attempt(5, function()
         if not string.find(Page, "/get", 1, true) then
             local _, Good: boolean = Ask(Page)
 
             return Good
         end
 
-        local Json: any = EchoServers.Decode((Ask(`{Page}?probe={Marker}`)))
+        local Json = EchoServers.Decode((Ask(`{Page}?probe={Marker}`)))
 
         return Json ~= nil and type(Json.args) == "table" and EchoServers.First(Json.args.probe) == Marker
     end)
@@ -268,8 +269,8 @@ local function IsAlive(Test: any, Ask: any, Page: string): boolean
     return State == "returned" and Alive == true
 end
 
-function EchoServers.Blame(Test: any, What: string, Problems: {any}, Needed: number): never
-    local Control: any = EchoServers.OtherReaders(Test)[1]
+function EchoServers.Blame(Test: Types.Test, What: string, Problems: { any }, Needed: number): never
+    local Control = EchoServers.OtherReaders(Test)[1]
 
     for Position: number = #Problems, 1, -1 do
         if Problems[Position].Limited then
@@ -278,13 +279,17 @@ function EchoServers.Blame(Test: any, What: string, Problems: {any}, Needed: num
     end
 
     if #Problems < Needed then
-        Test:Skip("the echo services do not accept more requests at this moment. Wait a minute and run this check again")
+        Test:Skip(
+            "the echo services do not accept more requests at this moment. Wait a minute and run this check again"
+        )
     end
 
     if not Control then
         for _, v: any in Problems do
             if not v.Silent then
-                Test:Skip("the echo services gave no usable reply, and there is no second network function to compare with")
+                Test:Skip(
+                    "the echo services gave no usable reply, and there is no second network function to compare with"
+                )
             end
         end
 
@@ -292,7 +297,7 @@ function EchoServers.Blame(Test: any, What: string, Problems: {any}, Needed: num
         Test:Fail(What, Test.Case.Expect, `{Problems[1].Text}, with {Problems[1].Url}`)
     end
 
-    local Alive: {any} = {}
+    local Alive: { any } = {}
 
     for _, v: any in Problems do
         if IsAlive(Test, Control.Ask, v.Page) then
@@ -301,7 +306,8 @@ function EchoServers.Blame(Test: any, What: string, Problems: {any}, Needed: num
 
         if #Alive >= Needed then
             Test:Fail(
-                What, Test.Case.Expect,
+                What,
+                Test.Case.Expect,
                 `{Alive[1].Text}, with {Alive[1].Url}. The server works, because {Control.Name} got a reply from it`
             )
         end
@@ -313,7 +319,7 @@ function EchoServers.Blame(Test: any, What: string, Problems: {any}, Needed: num
     return Test:Skip(Offline.Reason)
 end
 
-function EchoServers.CheckTime(Test: any): ()
+function EchoServers.CheckTime(Test: Types.Test): ()
     Test.Began = Test.Began or os.clock()
 
     if os.clock() - Test.Began > 60 then
@@ -321,13 +327,13 @@ function EchoServers.CheckTime(Test: any): ()
     end
 end
 
-local function Exchange(Test: any, Host: string, Queries: {any}): ({any}?, string?, boolean?, boolean?)
-    local Results: {any}, Count: number = {}, 0
+local function Exchange(Test: Types.Test, Host: string, Queries: { any }): ({ any }?, string?, boolean?, boolean?)
+    local Results: { any }, Count: number = {}, 0
 
     for Position: number, Query: any in Queries do
         task.spawn(function()
             local Started: number = os.clock()
-            local State: string, Raw: any, Frames: number = EchoServers.Attempt(10, function()
+            local State: string, Raw, Frames: number = EchoServers.Attempt(10, function()
                 return EchoServers.Send(Test, Host, Query)
             end)
 
@@ -335,7 +341,7 @@ local function Exchange(Test: any, Host: string, Queries: {any}): ({any}?, strin
                 State = State,
                 Raw = Raw,
                 Frames = Frames,
-                Seconds = os.clock() - Started
+                Seconds = os.clock() - Started,
             }
             Count += 1
         end)
@@ -345,7 +351,7 @@ local function Exchange(Test: any, Host: string, Queries: {any}): ({any}?, strin
         task.wait()
     end
 
-    local Replies: {any} = {}
+    local Replies: { any } = {}
 
     for Position: number, v: any in Results do
         if v.State ~= "silent" and IsLimited(v.State, v.Raw) then
@@ -360,7 +366,7 @@ local function Exchange(Test: any, Host: string, Queries: {any}): ({any}?, strin
             return nil, "no answer in 10 seconds", true
         end
 
-        local Reply: any, Problem: string? = ReadReply(Test, v.Raw, Queries[Position])
+        local Reply, Problem: string? = ReadReply(Test, v.Raw, Queries[Position])
 
         if not Reply then
             return nil, Problem, false
@@ -373,8 +379,8 @@ local function Exchange(Test: any, Host: string, Queries: {any}): ({any}?, strin
     return Replies
 end
 
-function EchoServers.Fetch(Test: any, First: string?, What: string, Queries: {any}): ({any}, string)
-    local Order: {string}, Problems: {any} = {First}, {}
+function EchoServers.Fetch(Test: Types.Test, First: string?, What: string, Queries: { any }): ({ any }, string)
+    local Order: { string }, Problems: { any } = { First }, {}
 
     for _, v: string in EchoServers.Hosts do
         if v ~= First then
@@ -385,7 +391,7 @@ function EchoServers.Fetch(Test: any, First: string?, What: string, Queries: {an
     for _, Host: string in Order do
         EchoServers.CheckTime(Test)
 
-        local Replies: {any}?, Problem: string?, Silent: boolean?, Limited: boolean? = Exchange(Test, Host, Queries)
+        local Replies: { any }?, Problem: string?, Silent: boolean?, Limited: boolean? = Exchange(Test, Host, Queries)
 
         if Replies then
             return Replies, Host
@@ -396,14 +402,14 @@ function EchoServers.Fetch(Test: any, First: string?, What: string, Queries: {an
             Url = `{Host}{string.match(Queries[1].Path, "^[^?]*")}`,
             Text = Problem,
             Silent = Silent,
-            Limited = Limited
+            Limited = Limited,
         })
     end
 
     return EchoServers.Blame(Test, What, Problems, 1), ""
 end
 
-function EchoServers.Remember(Test: any, Fresh: boolean?, Prove: (any) -> ()): any
+function EchoServers.Remember(Test: Types.Test, Fresh: boolean?, Prove: (any) -> ()): any
     local Name: string = Test.Definition.Name
     local Session: any = Sessions[Name]
 
@@ -422,7 +428,7 @@ function EchoServers.Remember(Test: any, Fresh: boolean?, Prove: (any) -> ()): a
     end
 
     Session = {
-        Target = Test.Target
+        Target = Test.Target,
     }
 
     local Success: boolean, Problem: any = pcall(Prove, Session)

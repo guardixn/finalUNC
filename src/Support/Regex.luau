@@ -1,8 +1,9 @@
-local Env: {[string]: any} = Import("Core/Env")
+local Env = require("@finalUNC/Core/Env")
+local Types = require("@finalUNC/Types")
 
-local Regex: {[string]: any} = {}
+local Regex = {}
 
-local function ReadItem(Item: any, Values: {any}): any
+local function ReadItem(Item: any, Values: { any }): any
     local Base: number = 1
 
     if type(Item) ~= "string" then
@@ -19,19 +20,19 @@ local function ReadItem(Item: any, Values: {any}): any
         Text = Env.Read(Values, Base),
         Group = function(Number: number): any
             return Env.Read(Values, Base + Number) or ""
-        end
+        end,
     }
 end
 
-function Regex.Replace(Test: any, Object: any, Text: string, Replacement: string): string
-    local Result: any = Test:Runs(`Regex:Replace on {Test.Describe(Text)}`, function()
+function Regex.Replace(Test: Types.Test, Object: any, Text: string, Replacement: string): string
+    local Result = Test:Runs(`Regex:Replace on {Test.Describe(Text)}`, function()
         return Object:Replace(Text, Replacement)
     end)
 
     return Test:Type(Result, "string", "the result of Regex:Replace")
 end
 
-local function ReadByReplace(Test: any, Object: any, Text: string, Item: any): any
+local function ReadByReplace(Test: Types.Test, Object: any, Text: string, Item: any): any
     local Marked: string = Regex.Replace(Test, Object, Text, "\1")
     local Start: number? = string.find(Marked, "\1", 1, true)
     local Full: string = tostring(Item)
@@ -46,12 +47,12 @@ local function ReadByReplace(Test: any, Object: any, Text: string, Item: any): a
         Text = Full,
         Group = function(Number: number): any
             return string.match(Regex.Replace(Test, Object, Text, `\1${Number}\2`), "\1(.-)\2") or ""
-        end
+        end,
     }
 end
 
-function Regex.Compile(Test: any, New: any, Pattern: string): any
-    local Object: any = Test:Runs(`Regex.new with the pattern {Pattern}`, New, Pattern)
+function Regex.Compile(Test: Types.Test, New: any, Pattern: string): any
+    local Object = Test:Runs(`Regex.new with the pattern {Pattern}`, New, Pattern)
 
     if type(Object) ~= "table" and type(Object) ~= "userdata" then
         Test:Fail("the result of Regex.new", "a Regex object", Test.Describe(Object))
@@ -60,8 +61,8 @@ function Regex.Compile(Test: any, New: any, Pattern: string): any
     return Object
 end
 
-function Regex.Match(Test: any, Object: any, Text: string): any
-    local Results: any = table.pack(Test:Runs(`Regex:Match on {Test.Describe(Text)}`, function()
+function Regex.Match(Test: Types.Test, Object: any, Text: string): any
+    local Results = table.pack(Test:Runs(`Regex:Match on {Test.Describe(Text)}`, function()
         return Object:Match(Text)
     end))
 
@@ -78,9 +79,9 @@ function Regex.Match(Test: any, Object: any, Text: string): any
     return ReadItem(Item, Results) or ReadByReplace(Test, Object, Text, Item)
 end
 
-function Regex.Finds(Test: any, New: any, Pattern: string, Text: string, Want: string): any
+function Regex.Finds(Test: Types.Test, New: any, Pattern: string, Text: string, Want: string): any
     local What: string = `the match of {Pattern} in {Test.Describe(Text)}`
-    local Found: any = Regex.Match(Test, Regex.Compile(Test, New, Pattern), Text)
+    local Found = Regex.Match(Test, Regex.Compile(Test, New, Pattern), Text)
 
     if not Found then
         Test:Fail(What, Test.Describe(Want), "nil, so there was no match")
@@ -91,8 +92,8 @@ function Regex.Finds(Test: any, New: any, Pattern: string, Text: string, Want: s
     return Found
 end
 
-function Regex.Misses(Test: any, New: any, Pattern: string, Text: string): ()
-    local Found: any = Regex.Match(Test, Regex.Compile(Test, New, Pattern), Text)
+function Regex.Misses(Test: Types.Test, New: any, Pattern: string, Text: string): ()
+    local Found = Regex.Match(Test, Regex.Compile(Test, New, Pattern), Text)
 
     if Found then
         local What: string = `the match of {Pattern} in {Test.Describe(Text)}`
@@ -101,9 +102,9 @@ function Regex.Misses(Test: any, New: any, Pattern: string, Text: string): ()
     end
 end
 
-function Regex.FindsAll(Test: any, New: any, Pattern: string, Text: string, Want: {string}): ()
-    local Object: any = Regex.Compile(Test, New, Pattern)
-    local List: any = Test:Runs(`Regex:MatchMany on {Test.Describe(Text)}`, function()
+function Regex.FindsAll(Test: Types.Test, New: any, Pattern: string, Text: string, Want: { string }): ()
+    local Object = Regex.Compile(Test, New, Pattern)
+    local List = Test:Runs(`Regex:MatchMany on {Test.Describe(Text)}`, function()
         return Object:MatchMany(Text)
     end)
 
@@ -111,7 +112,7 @@ function Regex.FindsAll(Test: any, New: any, Pattern: string, Text: string, Want
     Test:Equal(#List, #Want, `the number of matches of {Pattern} in {Test.Describe(Text)}`)
 
     for Position: number, v: any in List do
-        local Found: any = ReadItem(v, {v})
+        local Found = ReadItem(v, { v })
 
         if not Found then
             Test:Note("the items of Regex:MatchMany have no Captures field, so this check counted them only")

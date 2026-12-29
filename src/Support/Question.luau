@@ -1,10 +1,11 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Values: {[string]: any} = Import("Core/Values")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Env = require("@finalUNC/Core/Env")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
 
-local Question: {[string]: any} = {
+local Question = {
     None = "None of these",
-    HowTo = "Set Prompt = true in shared.finalUNC, then you answer a question about what you see"
+    HowTo = "Set Prompt = true in shared.finalUNC, then you answer a question about what you see",
 }
 
 local AnswerLimit: number, ShortLimit: number = 60, 15
@@ -16,7 +17,7 @@ local Top: number, Width: number, Margin: number = 90, 480, 16
 local CaptionHeight: number, TextHeight: number = 22, 54
 local Columns: number, ButtonHeight: number, Gap: number = 3, 38, 8
 local DotStep: number, DigitWidth: number, DigitHeight: number = 12, 60, 72
-local Patterns: {string} = {
+local Patterns: { string } = {
     "111101101101111",
     "010110010010111",
     "111001111100111",
@@ -26,12 +27,12 @@ local Patterns: {string} = {
     "111100111101111",
     "111001001001001",
     "111101111101111",
-    "111101111001111"
+    "111101111001111",
 }
 
-local Answers: {[any]: boolean} = {}
+local Answers: { [any]: boolean } = {}
 
-local Parents: {() -> any} = {
+local Parents: { () -> any } = {
     function(): any
         return (Env.Find("gethui"))()
     end,
@@ -40,7 +41,7 @@ local Parents: {() -> any} = {
     end,
     function(): any
         return game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui")
-    end
+    end,
 }
 
 function Question.Show(Gui: any, IsPrivate: boolean?): boolean
@@ -65,8 +66,8 @@ function Question.NewCode(): string
     return Values.RandomText(5, Symbols)
 end
 
-local function AddLabel(Test: any, Panel: any, Text: string, Color: Color3, Y: number, Height: number): ()
-    local Theme: any = Import("Core/Window/Theme")
+local function AddLabel(Test: Types.Test, Panel: any, Text: string, Color: Color3, Y: number, Height: number): ()
+    local Theme: any = require("@finalUNC/Core/Window/Theme")
 
     Test:Make("TextLabel", {
         Position = UDim2.fromOffset(Margin, Y),
@@ -79,15 +80,15 @@ local function AddLabel(Test: any, Panel: any, Text: string, Color: Color3, Y: n
         TextWrapped = true,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextYAlignment = Enum.TextYAlignment.Top,
-        Parent = Panel
+        Parent = Panel,
     })
 end
 
-local function AddButton(Test: any, Panel: any, Text: string, Position: number, Y: number): any
-    local Theme: any, ButtonWidth: number = Import("Core/Window/Theme"), (Width - Margin * 2 + Gap) / Columns
+local function AddButton(Test: Types.Test, Panel: any, Text: string, Position: number, Y: number): any
+    local Theme: any, ButtonWidth: number = require("@finalUNC/Core/Window/Theme"), (Width - Margin * 2 + Gap) / Columns
     local Column: number, Row: number = (Position - 1) % Columns, (Position - 1) // Columns
 
-    local Button: any = Test:Make("TextButton", {
+    local Button = Test:Make("TextButton", {
         Position = UDim2.fromOffset(Margin + Column * ButtonWidth, Y + Row * (ButtonHeight + Gap)),
         Size = UDim2.fromOffset(ButtonWidth - Gap, ButtonHeight),
         BackgroundColor3 = Theme.Colors.Accent,
@@ -95,43 +96,43 @@ local function AddButton(Test: any, Panel: any, Text: string, Position: number, 
         FontFace = Theme.Fonts.Strong,
         Text = Text,
         TextColor3 = Theme.Colors.Text,
-        TextSize = Theme.Body
+        TextSize = Theme.Body,
     })
 
     Test:Make("UICorner", {
         CornerRadius = UDim.new(0, 6),
-        Parent = Button
+        Parent = Button,
     })
     Button.Parent = Panel
 
     return Button
 end
 
-function Question.Open(Test: any, Text: string, Choices: {string}, StageHeight: number?): any
-    local Theme: any, Stage: number = Import("Core/Window/Theme"), StageHeight or 0
+function Question.Open(Test: Types.Test, Text: string, Choices: { string }, StageHeight: number?): any
+    local Theme: any, Stage: number = require("@finalUNC/Core/Window/Theme"), StageHeight or 0
     local Left: number = math.floor((workspace.CurrentCamera.ViewportSize.X - Width) / 2)
     local ButtonsAt: number = Margin * 2 + Stage + CaptionHeight + TextHeight
     local Rows: number = math.ceil(#Choices / Columns)
 
-    local Gui: any = Test:Make("ScreenGui", {
+    local Gui = Test:Make("ScreenGui", {
         Name = Test:Random(),
         IgnoreGuiInset = true,
         ResetOnSpawn = false,
-        DisplayOrder = 2147483647
+        DisplayOrder = 2147483647,
     })
 
-    local Panel: any = Test:Make("Frame", {
+    local Panel = Test:Make("Frame", {
         Position = UDim2.fromOffset(Left, Top),
         Size = UDim2.fromOffset(Width, ButtonsAt + Rows * (ButtonHeight + Gap) + Margin - Gap),
         BackgroundColor3 = Theme.Colors.Base,
         BorderSizePixel = 0,
         Active = true,
-        Parent = Gui
+        Parent = Gui,
     })
 
-    local Asked: {[string]: any} = {
+    local Asked: { [string]: any } = {
         Gui = Gui,
-        Stage = Vector2.new(Left + Margin, Top + Margin)
+        Stage = Vector2.new(Left + Margin, Top + Margin),
     }
 
     AddLabel(Test, Panel, "finalUNC has a question for you", Theme.Colors.Muted, Margin + Stage, CaptionHeight)
@@ -150,7 +151,7 @@ function Question.Open(Test: any, Text: string, Choices: {string}, StageHeight: 
     return Asked
 end
 
-function Question.Wait(Test: any, Asked: any, IsDone: (() -> any)?): string?
+function Question.Wait(Test: Types.Test, Asked: any, IsDone: (() -> any)?): string?
     local Limit: number = IsAway and ShortLimit or AnswerLimit
 
     IsAway = not Test:Until(function(): any
@@ -165,12 +166,12 @@ function Question.Wait(Test: any, Asked: any, IsDone: (() -> any)?): string?
     return Asked.Answer
 end
 
-function Question.Ask(Test: any, Text: string, Choices: {string}): string?
+function Question.Ask(Test: Types.Test, Text: string, Choices: { string }): string?
     return Question.Wait(Test, Question.Open(Test, Text, Choices))
 end
 
-function Question.Read(Test: any, Text: string, Code: string, What: string): ()
-    local Choices: {string} = {Code}
+function Question.Read(Test: Types.Test, Text: string, Code: string, What: string): ()
+    local Choices: { string } = { Code }
 
     for Position: number = 2, CodesShown do
         Choices[Position] = Question.NewCode()
@@ -199,8 +200,12 @@ local function ChangeDigit(Number: string, Position: number): string
     return `{string.sub(Number, 1, Position - 1)}{Other}{string.sub(Number, Position + 1)}`
 end
 
-function Question.AskNumber(Test: any, Kinds: {string}, Draw: (string, (number) -> Vector2) -> ()): (string?, string)
-    local Number: string, Choices: {string} = "", {}
+function Question.AskNumber(
+    Test: Types.Test,
+    Kinds: { string },
+    Draw: (string, (number) -> Vector2) -> ()
+): (string?, string)
+    local Number: string, Choices: { string } = "", {}
 
     for Position: number in Kinds do
         Number = `{Number}{Values.RandomNumber(Position == 1 and 1 or 0, 9)}`
@@ -210,11 +215,12 @@ function Question.AskNumber(Test: any, Kinds: {string}, Draw: (string, (number) 
         Choices[Position] = ChangeDigit(Number, Position)
     end
 
-    Choices = Values.Shuffle({Number, table.unpack(Choices)})
+    Choices = Values.Shuffle({ Number, table.unpack(Choices) })
     table.insert(Choices, Question.None)
 
-    local Text: string = "Which number do you see above this text? Look at each digit, because the other numbers are almost the same."
-    local Asked: any = Question.Open(Test, Text, Choices, DigitHeight)
+    local Text: string =
+        "Which number do you see above this text? Look at each digit, because the other numbers are almost the same."
+    local Asked = Question.Open(Test, Text, Choices, DigitHeight)
 
     Test:Note(`the digits from left to right are made with {table.concat(Kinds, ", ")}`)
     Draw(Number, function(Position: number): Vector2
@@ -232,12 +238,12 @@ function Question.WasSeen(Function: any): boolean?
     return Answers[Function]
 end
 
-function Question.IsNative(Test: any, Function: any): boolean
+function Question.IsNative(Test: Types.Test, Function: any): boolean
     return Witness.IsNative(Witness.Game(Test), Function)
 end
 
 function Question.NeedUser(Reason: string): (any) -> ()
-    return function(Test: any): ()
+    return function(Test: Types.Test): ()
         if not Answers[Test.Target] then
             Test:Skip(`{Reason}. {Question.HowTo}`)
         end
@@ -245,7 +251,7 @@ function Question.NeedUser(Reason: string): (any) -> ()
 end
 
 function Question.NeedUserOrNative(Reason: string): (any) -> ()
-    return function(Test: any): ()
+    return function(Test: Types.Test): ()
         if not Answers[Test.Target] and not Question.IsNative(Test, Test.Target) then
             Test:Skip(`{Test.TargetName} is a Luau function here, and {Reason}. {Question.HowTo}`)
         end

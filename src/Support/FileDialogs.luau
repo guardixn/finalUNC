@@ -1,6 +1,8 @@
-local FileDialogs: {[string]: any} = {}
+local Types = require("@finalUNC/Types")
 
-local function NeedSystem(Test: any, Names: {string}): ()
+local FileDialogs = {}
+
+local function NeedSystem(Test: Types.Test, Names: { string }): ()
     local Success: boolean, Platform: any = pcall(function()
         return game:GetService("UserInputService"):GetPlatform()
     end)
@@ -10,10 +12,10 @@ local function NeedSystem(Test: any, Names: {string}): ()
     end
 end
 
-local function Open(Test: any, Title: string): any
-    NeedSystem(Test, {"Windows", "Android"})
+local function Open(Test: Types.Test, Title: string): any
+    NeedSystem(Test, { "Windows", "Android" })
 
-    local State: {[string]: any} = {}
+    local State: { [string]: any } = {}
 
     Test:Connect(game:GetService("UserInputService").WindowFocusReleased, function(): ()
         State.HasWindow = true
@@ -21,8 +23,8 @@ local function Open(Test: any, Title: string): any
 
     local Thread: thread = task.spawn(function()
         local Started: number = os.clock()
-        local Results: any = table.pack(pcall(Test.Target, {
-            title = Title
+        local Results = table.pack(pcall(Test.Target, {
+            title = Title,
         }, Title))
 
         if not Results[1] and os.clock() - Started < 0.2 then
@@ -39,7 +41,7 @@ local function Open(Test: any, Title: string): any
     return State
 end
 
-local function ReadResult(Test: any, State: any): any
+local function ReadResult(Test: Types.Test, State: any): any
     if not Test:Until(function()
         return State.Results
     end, 60) then
@@ -53,11 +55,13 @@ local function ReadResult(Test: any, State: any): any
     return State.Results[2]
 end
 
-local function NeedWindow(Test: any, State: any): ()
+local function NeedWindow(Test: Types.Test, State: any): ()
     if not Test:Until(function(): any
         return State.HasWindow
     end, 0.5) then
-        Test:Skip("Roblox did not lose the focus, so nothing proves that there was a window. Click into the game before you start this check")
+        Test:Skip(
+            "Roblox did not lose the focus, so nothing proves that there was a window. Click into the game before you start this check"
+        )
     end
 end
 
@@ -65,18 +69,18 @@ local function IsNothing(Value: any): boolean
     return Value == nil or type(Value) == "table" and next(Value) == nil
 end
 
-function FileDialogs.CheckCancel(Test: any): ()
-    local State: any = Open(Test, "finalUNC: click Cancel")
-    local Result: any = ReadResult(Test, State)
+function FileDialogs.CheckCancel(Test: Types.Test): ()
+    local State = Open(Test, "finalUNC: click Cancel")
+    local Result = ReadResult(Test, State)
 
     Test:True(State.Seconds >= 0.2, "the call waited until the user closed the window")
     Test:True(IsNothing(Result), "the result after Cancel is nil or an empty table")
     NeedWindow(Test, State)
 end
 
-function FileDialogs.Choose(Test: any, Title: string): any
-    local State: any = Open(Test, Title)
-    local Result: any = ReadResult(Test, State)
+function FileDialogs.Choose(Test: Types.Test, Title: string): any
+    local State = Open(Test, Title)
+    local Result = ReadResult(Test, State)
 
     Test:False(IsNothing(Result), "the result after a choice is nil or an empty table")
     NeedWindow(Test, State)
@@ -84,10 +88,10 @@ function FileDialogs.Choose(Test: any, Title: string): any
     return Result
 end
 
-function FileDialogs.CheckFrames(Test: any): ()
-    NeedSystem(Test, {"Windows"})
+function FileDialogs.CheckFrames(Test: Types.Test): ()
+    NeedSystem(Test, { "Windows" })
 
-    local State: any = Open(Test, "finalUNC: wait two seconds, then click Cancel")
+    local State = Open(Test, "finalUNC: wait two seconds, then click Cancel")
     local Started: number, Frames: number = os.clock(), 0
 
     Test:Equal(State.Results, nil, "the result directly after the call, while the window is open")

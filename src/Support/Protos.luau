@@ -1,14 +1,15 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Judge: {[string]: any} = Import("Support/Judge")
-local Lobby: {[string]: any} = Import("Support/Lobby")
+local Env = require("@finalUNC/Core/Env")
+local Judge = require("@finalUNC/Support/Judge")
+local Lobby = require("@finalUNC/Support/Lobby")
+local Types = require("@finalUNC/Types")
 
-local Protos: {[string]: any} = {}
+local Protos = {}
 
 function Protos.Call(Action: (...any) -> ...any, ...: any): ...any
     return Action(...)
 end
 
-function Protos.GetProto(Test: any, Outer: (...any) -> ...any, Index: number): any
+function Protos.GetProto(Test: Types.Test, Outer: (...any) -> ...any, Index: number): any
     local Success: boolean, Proto: any = pcall(Test:Need("debug.getproto"), Outer, Index)
 
     if not Success or Proto == nil then
@@ -39,19 +40,19 @@ local function CanUndoHook(): boolean
     return Protos.Call(Outer, 5)() == 5
 end
 
-function Protos.GameSample(Test: any): any
+function Protos.GameSample(Test: Types.Test): any
     if Lobby.Exists() then
-        local Outer: any = Judge.Sealed(Test).Outer
+        local Outer = Judge.Sealed(Test).Outer
 
         return {
             Outer = Outer,
             Read = function(): any
                 return Outer()()
-            end
+            end,
         }
     end
 
-    local GetFlag: any = Judge.NeedDefault(Test, "FlagUtil", "CommonUtils", "getUserFlag")
+    local GetFlag = Judge.NeedDefault(Test, "FlagUtil", "CommonUtils", "getUserFlag")
 
     if not CanUndoHook() then
         Test:Unproven("restoreproto does not undo a hook here, so finalUNC changes no function of this game")
@@ -61,18 +62,18 @@ function Protos.GameSample(Test: any): any
         Outer = GetFlag,
         Read = function(): any
             return GetFlag("UserFinalFlag")
-        end
+        end,
     }
 end
 
-function Protos.Prove(Test: any): ()
+function Protos.Prove(Test: Types.Test): ()
     if Lobby.Exists() then
         Protos.GetProto(Test, Judge.Sealed(Test).Outer, 1)
     end
 end
 
-local function HookAndRead(Test: any, Outer: (...any) -> ...any, Index: number, Read: () -> any): any
-    local Proto: any = Protos.GetProto(Test, Outer, Index)
+local function HookAndRead(Test: Types.Test, Outer: (...any) -> ...any, Index: number, Read: () -> any): any
+    local Proto = Protos.GetProto(Test, Outer, Index)
     local Success: boolean = pcall(Test:Need("hookproto"), Proto, function(): any
         return "Hooked"
     end)
@@ -84,7 +85,7 @@ local function HookAndRead(Test: any, Outer: (...any) -> ...any, Index: number, 
     return Proto
 end
 
-function Protos.HookInner(Test: any, Outer: (...any) -> ...any, Index: number): any
+function Protos.HookInner(Test: Types.Test, Outer: (...any) -> ...any, Index: number): any
     return HookAndRead(Test, Outer, Index, function(): any
         local Inner: any = select(Index, Outer(5))
 
@@ -92,7 +93,7 @@ function Protos.HookInner(Test: any, Outer: (...any) -> ...any, Index: number): 
     end)
 end
 
-function Protos.HookSample(Test: any, Sample: any): any
+function Protos.HookSample(Test: Types.Test, Sample: any): any
     return HookAndRead(Test, Sample.Outer, 1, Sample.Read)
 end
 

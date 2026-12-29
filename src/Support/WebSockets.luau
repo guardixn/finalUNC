@@ -1,19 +1,20 @@
-local EchoServers: {[string]: any} = Import("Support/EchoServers")
+local EchoServers = require("@finalUNC/Support/EchoServers")
+local Types = require("@finalUNC/Types")
 
-local WebSockets: {[string]: any} = {}
+local WebSockets = {}
 
-local Sockets: {{[string]: string}} = {
-    {Url = "wss://httpbin.io/websocket/echo", Page = "https://httpbin.io/get"},
-    {Url = "wss://echo.websocket.org/", Page = "https://echo.websocket.org/"},
-    {Url = "wss://httpbingo.org/websocket/echo", Page = "https://httpbingo.org/get"}
+local Sockets: { { [string]: string } } = {
+    { Url = "wss://httpbin.io/websocket/echo", Page = "https://httpbin.io/get" },
+    { Url = "wss://echo.websocket.org/", Page = "https://echo.websocket.org/" },
+    { Url = "wss://httpbingo.org/websocket/echo", Page = "https://httpbingo.org/get" },
 }
 
-local PlainSockets: {{[string]: string}} = {
-    {Url = "ws://httpbin.io/websocket/echo", Page = "http://httpbin.io/get"},
-    {Url = "ws://httpbingo.org/websocket/echo", Page = "http://httpbingo.org/get"}
+local PlainSockets: { { [string]: string } } = {
+    { Url = "ws://httpbin.io/websocket/echo", Page = "http://httpbin.io/get" },
+    { Url = "ws://httpbingo.org/websocket/echo", Page = "http://httpbingo.org/get" },
 }
 
-local function Listen(Test: any, Socket: any, Url: string): any
+local function Listen(Test: Types.Test, Socket: any, Url: string): any
     if type(Socket) ~= "table" and type(Socket) ~= "userdata" then
         Test:Fail("the type of the socket", "table or userdata", typeof(Socket))
     end
@@ -27,17 +28,17 @@ local function Listen(Test: any, Socket: any, Url: string): any
         Url = Url,
         Messages = {},
         Kinds = {},
-        Closes = 0
+        Closes = 0,
     }
 
-    local Handlers: {[string]: (...any) -> ()} = {
+    local Handlers: { [string]: (...any) -> () } = {
         OnMessage = function(Message: any, Kind: any)
             table.insert(Link.Messages, Message)
             Link.Kinds[#Link.Messages] = tostring(Kind)
         end,
         OnClose = function()
             Link.Closes += 1
-        end
+        end,
     }
 
     for Name: string, Handler: (...any) -> () in Handlers do
@@ -51,8 +52,8 @@ local function Listen(Test: any, Socket: any, Url: string): any
     return Link
 end
 
-function WebSockets.Dial(Test: any, Url: string): (any, string?, boolean?)
-    local State: string, Socket: any = EchoServers.Attempt(10, function()
+function WebSockets.Dial(Test: Types.Test, Url: string): (any, string?, boolean?)
+    local State: string, Socket = EchoServers.Attempt(10, function()
         return Test.Target(Url)
     end, EchoServers.Close)
 
@@ -80,7 +81,7 @@ function WebSockets.Say(Link: any, Text: string, Binary: boolean?): string?
     return not Success and "an error from Send" or nil
 end
 
-function WebSockets.Hear(Test: any, Link: any, Text: string, Seconds: number?): string?
+function WebSockets.Hear(Test: Types.Test, Link: any, Text: string, Seconds: number?): string?
     local Heard: boolean = Test:Until(function()
         return table.find(Link.Messages, Text) ~= nil
     end, Seconds or 8)
@@ -100,17 +101,24 @@ function WebSockets.Hear(Test: any, Link: any, Text: string, Seconds: number?): 
     return `the message did not come back, and OnMessage fired {Count} {Count == 1 and "time" or "times"}`
 end
 
-function WebSockets.Echo(Test: any, Link: any, Text: string): string?
+function WebSockets.Echo(Test: Types.Test, Link: any, Text: string): string?
     return WebSockets.Say(Link, Text) or WebSockets.Hear(Test, Link, Text)
 end
 
-local function TalkTo(Test: any, List: {any}, What: string, Suffix: string, Needed: number, Talk: (any) -> string?): any
-    local Problems: {any} = {}
+local function TalkTo(
+    Test: Types.Test,
+    List: { any },
+    What: string,
+    Suffix: string,
+    Needed: number,
+    Talk: (any) -> string?
+): any
+    local Problems: { any } = {}
 
     for _, v: any in List do
         EchoServers.CheckTime(Test)
 
-        local Link: any, Problem: string?, Silent: boolean? = WebSockets.Dial(Test, `{v.Url}{Suffix}`)
+        local Link, Problem: string?, Silent: boolean? = WebSockets.Dial(Test, `{v.Url}{Suffix}`)
 
         if Link then
             Problem, Silent = Talk(Link), true
@@ -129,14 +137,14 @@ local function TalkTo(Test: any, List: {any}, What: string, Suffix: string, Need
             Page = v.Page,
             Url = v.Url,
             Text = Problem,
-            Silent = Silent
+            Silent = Silent,
         })
     end
 
     return EchoServers.Blame(Test, What, Problems, Needed)
 end
 
-function WebSockets.Live(Test: any, Fresh: boolean?): any
+function WebSockets.Live(Test: Types.Test, Fresh: boolean?): any
     return EchoServers.Remember(Test, Fresh, function(Session: any)
         Session.Server = TalkTo(Test, Sockets, "a text message", "", 2, function(Link: any)
             return WebSockets.Echo(Test, Link, Test:Random())
@@ -144,11 +152,11 @@ function WebSockets.Live(Test: any, Fresh: boolean?): any
     end)
 end
 
-function WebSockets.CheckPage(Test: any): ()
+function WebSockets.CheckPage(Test: Types.Test): ()
     WebSockets.Live(Test)
 
     local Url: string, Text: string = `wss://httpbin.io/anything/{Test:Random()}/websocket/echo`, Test:Random()
-    local State: string, Socket: any = EchoServers.Attempt(10, function()
+    local State: string, Socket = EchoServers.Attempt(10, function()
         return Test.Target(Url)
     end, EchoServers.Close)
 
@@ -158,7 +166,7 @@ function WebSockets.CheckPage(Test: any): ()
         return
     end
 
-    local Link: any = Listen(Test, Socket, Url)
+    local Link = Listen(Test, Socket, Url)
 
     WebSockets.Say(Link, Text)
     Test:Until(function()
@@ -167,9 +175,9 @@ function WebSockets.CheckPage(Test: any): ()
     Test:False(table.find(Link.Messages, Text) ~= nil, "a web page sent the message back")
 end
 
-function WebSockets.Talk(Test: any, What: string, Talk: (any) -> string?): ()
-    local Session: any = WebSockets.Live(Test)
-    local List: {any} = {Session.Server}
+function WebSockets.Talk(Test: Types.Test, What: string, Talk: (any) -> string?): ()
+    local Session = WebSockets.Live(Test)
+    local List: { any } = { Session.Server }
 
     for _, v: any in Sockets do
         if v ~= Session.Server and #List < 2 then
@@ -180,22 +188,23 @@ function WebSockets.Talk(Test: any, What: string, Talk: (any) -> string?): ()
     TalkTo(Test, List, What, "", 1, Talk)
 end
 
-function WebSockets.TalkLimited(Test: any, What: string, Talk: (any) -> string?): ()
+function WebSockets.TalkLimited(Test: Types.Test, What: string, Talk: (any) -> string?): ()
     WebSockets.Live(Test)
-    TalkTo(Test, {Sockets[1], Sockets[3]}, What, "?max_fragment_size=64&max_message_size=64", 1, Talk)
+    TalkTo(Test, { Sockets[1], Sockets[3] }, What, "?max_fragment_size=64&max_message_size=64", 1, Talk)
 end
 
-function WebSockets.TalkPlain(Test: any, What: string, Talk: (any) -> string?): ()
+function WebSockets.TalkPlain(Test: Types.Test, What: string, Talk: (any) -> string?): ()
     WebSockets.Live(Test)
     TalkTo(Test, PlainSockets, What, "", 1, Talk)
 end
 
-function WebSockets.NeedStrictServer(Test: any): any
+function WebSockets.NeedStrictServer(Test: Types.Test): any
     if WebSockets.Live(Test).Server ~= Sockets[1] then
         Test:Skip("the echo service that checks the frame type did not answer")
     end
 
-    return (WebSockets.Dial(Test, Sockets[1].Url)) or Test:Skip("the echo service that checks the frame type did not answer")
+    return (WebSockets.Dial(Test, Sockets[1].Url))
+        or Test:Skip("the echo service that checks the frame type did not answer")
 end
 
 return WebSockets

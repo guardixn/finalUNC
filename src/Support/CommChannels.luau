@@ -1,13 +1,14 @@
-local Actors: {[string]: any} = Import("Support/Actors")
-local Values: {[string]: any} = Import("Core/Values")
+local Actors = require("@finalUNC/Support/Actors")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local CommChannels: {[string]: any} = {}
+local CommChannels = {}
 
-function CommChannels.Open(Test: any, Listener: ((...any) -> ())?): (any, {any})
-    local Create: any = Test:Need("createcommchannel")
+function CommChannels.Open(Test: Types.Test, Listener: ((...any) -> ())?): (any, { any })
+    local Create = Test:Need("createcommchannel")
     local IsOther: boolean = Test.Definition.Name ~= "createcommchannel"
     local Created: boolean, Id: any, Channel: any = pcall(Create)
-    local Received: {any} = {}
+    local Received: { any } = {}
 
     local IsId: boolean = type(Id) == "number" or type(Id) == "string"
 
@@ -24,7 +25,7 @@ function CommChannels.Open(Test: any, Listener: ((...any) -> ())?): (any, {any})
             Channel:Destroy()
         end
     end)
-    Test:OneOf(Values.TypeOf(Id), {"number", "string"}, "the type of the first return value")
+    Test:OneOf(Values.TypeOf(Id), { "number", "string" }, "the type of the first return value")
     Test:Differs(Channel, nil, "the second return value")
 
     local Connected: boolean, Problem: any = pcall(function()
@@ -48,7 +49,7 @@ function CommChannels.Open(Test: any, Listener: ((...any) -> ())?): (any, {any})
     return Id, Received
 end
 
-function CommChannels.Receive(Test: any, Received: {any}, Count: number): any
+function CommChannels.Receive(Test: Types.Test, Received: { any }, Count: number): any
     Test:Until(function()
         return #Received >= Count
     end, 4)
@@ -60,14 +61,14 @@ function CommChannels.Receive(Test: any, Received: {any}, Count: number): any
     return Received[Count]
 end
 
-function CommChannels.SendFromActor(Test: any, Body: string): any
+function CommChannels.SendFromActor(Test: Types.Test, Body: string): any
     Test:Need("getcommchannel")
 
-    local Id: any, Received: {any} = CommChannels.Open(Test)
+    local Id, Received: { any } = CommChannels.Open(Test)
 
     Actors.Run(Test, {
         Channel = Id,
-        Body = Body
+        Body = Body,
     })
 
     return CommChannels.Receive(Test, Received, 1)

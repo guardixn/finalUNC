@@ -1,36 +1,40 @@
-local Proof: {[string]: any} = {}
+local Types = require("@finalUNC/Types")
 
-local function Wrap(Cases: {any}, GetRun: ((any) -> ()) -> ((any) -> ())): {any}
-    for _, v: any in Cases do
+type Prove = (Test: Types.Test) -> ()
+
+local Proof = {}
+
+local function Wrap(Cases: { Types.Case }, GetRun: (Run: Prove) -> Prove): { Types.Case }
+    for _, v: Types.Case in Cases do
         v.Run = GetRun(v.Run)
     end
 
     return Cases
 end
 
-function Proof.BeforeEach(Prove: (any) -> (), Cases: {any}): {any}
-    return Wrap(Cases, function(Run: (any) -> ()): (any) -> ()
-        return function(Test: any): ()
+function Proof.BeforeEach(Prove: Prove, Cases: { Types.Case }): { Types.Case }
+    return Wrap(Cases, function(Run: Prove): Prove
+        return function(Test: Types.Test): ()
             Prove(Test)
             Run(Test)
         end
     end)
 end
 
-function Proof.AfterEach(Prove: (any) -> (), Cases: {any}): {any}
-    return Wrap(Cases, function(Run: (any) -> ()): (any) -> ()
-        return function(Test: any): ()
+function Proof.AfterEach(Prove: Prove, Cases: { Types.Case }): { Types.Case }
+    return Wrap(Cases, function(Run: Prove): Prove
+        return function(Test: Types.Test): ()
             Run(Test)
             Prove(Test)
         end
     end)
 end
 
-function Proof.Shared(Perform: (any) -> any): (any) -> any
-    local IsBusy: boolean, Result: any = false, nil
-    local Users: {[any]: any} = {}
+function Proof.Shared<T>(Perform: (Test: Types.Test) -> T): (Test: Types.Test) -> T
+    local IsBusy: boolean, Result: T? = false, nil
+    local Users: { [Types.Case]: Types.Test } = {}
 
-    return function(Test: any): any
+    return function(Test: Types.Test): T
         Test:Until(function(): boolean
             return not IsBusy
         end, 20)
@@ -39,29 +43,36 @@ function Proof.Shared(Perform: (any) -> any): (any) -> any
             Result, Users = nil, {}
         end
 
-        if Result == nil then
+        local Known: T? = Result
+
+        if Known == nil then
             IsBusy = true
             Test:Defer(function(): ()
                 IsBusy = false
             end)
-            Result = Perform(Test)
-            IsBusy = false
+
+            local New: T = Perform(Test)
+
+            IsBusy, Result = false, New
+            Users[Test.Case] = Test
+
+            return New
         end
 
         Users[Test.Case] = Test
 
-        return Result
+        return Known
     end
 end
 
-function Proof.Once(FindDoubt: (any) -> string?): (any) -> ()
-    local Read: (any) -> any = Proof.Shared(function(Test: any): any
+function Proof.Once(FindDoubt: (Test: Types.Test) -> string?): Prove
+    local Read = Proof.Shared(function(Test: Types.Test): { Doubt: string? }
         return {
-            Doubt = FindDoubt(Test)
+            Doubt = FindDoubt(Test),
         }
     end)
 
-    return function(Test: any): ()
+    return function(Test: Types.Test): ()
         local Doubt: string? = Read(Test).Doubt
 
         if Doubt then

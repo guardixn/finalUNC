@@ -1,8 +1,9 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Question: {[string]: any} = Import("Support/Question")
-local Values: {[string]: any} = Import("Core/Values")
+local Env = require("@finalUNC/Core/Env")
+local Question = require("@finalUNC/Support/Question")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Console: {[string]: any} = {}
+local Console = {}
 
 Console.__index = Console
 
@@ -10,9 +11,9 @@ local IsReadable: boolean = false
 local CodeQuestion: string = "Which code is the last one in the console window of your executor?"
 local WindowQuestion: string = "Is the console window of your executor on the screen now?"
 
-function Console.New(Test: any): any
+function Console.New(Test: Types.Test): any
     local self: any = setmetatable({
-        Test = Test
+        Test = Test,
     }, Console)
 
     self.WasHidden = self:IsHidden()
@@ -27,7 +28,7 @@ function Console.New(Test: any): any
     return self
 end
 
-function Console.NeedClose(Test: any): any
+function Console.NeedClose(Test: Types.Test): any
     return Test:Find("rconsoledestroy") or Test:Need("rconsolehide")
 end
 
@@ -105,17 +106,19 @@ function Console:NeedReadable(): ()
 
     self:Print(`{Code}\n`)
 
-    local Answer: string? = Question.Ask(self.Test, CodeQuestion, {Code, Question.None})
+    local Answer: string? = Question.Ask(self.Test, CodeQuestion, { Code, Question.None })
 
     if Answer ~= Code then
-        self.Test:Skip("you cannot read the console, so this check proves nothing. See the results of rconsolecreate and rconsoleprint")
+        self.Test:Skip(
+            "you cannot read the console, so this check proves nothing. See the results of rconsolecreate and rconsoleprint"
+        )
     end
 
     IsReadable = true
 end
 
 function Console:SeesWindow(Want: boolean, After: string): ()
-    local Answer: string? = Question.Ask(self.Test, WindowQuestion, {"Yes", "No"})
+    local Answer: string? = Question.Ask(self.Test, WindowQuestion, { "Yes", "No" })
 
     self.Test:Equal(Answer, Want and "Yes" or "No", `your answer, is the console window on the screen after {After}`)
 end
@@ -123,12 +126,14 @@ end
 function Console:NeedGone(): ()
     self:Close()
 
-    if Question.Ask(self.Test, WindowQuestion, {"Yes", "No"}) ~= "No" then
-        self.Test:Skip("the console window is still open after rconsoledestroy, so nobody can see if the function opens it")
+    if Question.Ask(self.Test, WindowQuestion, { "Yes", "No" }) ~= "No" then
+        self.Test:Skip(
+            "the console window is still open after rconsoledestroy, so nobody can see if the function opens it"
+        )
     end
 end
 
-function Console.NeedWindow(Test: any): ()
+function Console.NeedWindow(Test: Types.Test): ()
     if Question.WasSeen(Test.Target) then
         return
     end
@@ -136,15 +141,19 @@ function Console.NeedWindow(Test: any): ()
     local Hidden: any = Env.Find("rconsolehidden")
 
     if not Hidden then
-        Test:Skip(`this executor has no rconsolehidden, so no script can see if the console window is open. {Question.HowTo}`)
+        Test:Skip(
+            `this executor has no rconsolehidden, so no script can see if the console window is open. {Question.HowTo}`
+        )
     elseif not Question.IsNative(Test, Test.Target) or not Question.IsNative(Test, Hidden) then
-        Test:Skip(`{Test.TargetName} or rconsolehidden is a Luau function here, and a script can imitate both. {Question.HowTo}`)
+        Test:Skip(
+            `{Test.TargetName} or rconsolehidden is a Luau function here, and a script can imitate both. {Question.HowTo}`
+        )
     end
 end
 
 Console.NeedText = Question.NeedUser("No script can read the console, so only you can prove that this function works")
 
-function Console.GameContinues(Test: any): ()
+function Console.GameContinues(Test: Types.Test): ()
     local Started: number, Frames: number = os.clock(), 0
 
     Test:Until(function()
@@ -157,16 +166,16 @@ function Console.GameContinues(Test: any): ()
     Test:True(os.clock() - Started < 3, "one second of waiting takes less than 3 seconds")
 end
 
-function Console.PrintClosed(Test: any): ()
+function Console.PrintClosed(Test: Types.Test): ()
     Console.New(Test):Close()
 
-    local Got: any = Test:Runs(`{Test.TargetName} with a closed console`, Test.Target, `{Values.RandomName()}\n`)
+    local Got = Test:Runs(`{Test.TargetName} with a closed console`, Test.Target, `{Values.RandomName()}\n`)
 
     Test:Equal(Got, nil, "the return value")
 end
 
-function Console.PrintOpen(Test: any): ()
-    local Window: any, Word: string = Console.New(Test), Values.RandomName()
+function Console.PrintOpen(Test: Types.Test): ()
+    local Window, Word: string = Console.New(Test), Values.RandomName()
     local IsPublic: boolean = false
 
     Window:Open()
@@ -175,7 +184,7 @@ function Console.PrintOpen(Test: any): ()
         IsPublic = IsPublic or string.find(Message, Word, 1, true) ~= nil
     end)
 
-    local Got: any = Test:Runs(`{Test.TargetName} with an open console`, Test.Target, `{Word}\n`)
+    local Got = Test:Runs(`{Test.TargetName} with an open console`, Test.Target, `{Word}\n`)
 
     Test:Equal(Got, nil, "the return value")
 
@@ -190,14 +199,14 @@ function Console.PrintOpen(Test: any): ()
     Window:StaysOpen("the text")
 end
 
-function Console.PrintEmpty(Test: any): ()
+function Console.PrintEmpty(Test: Types.Test): ()
     Console.New(Test)
 
     Test:Equal(Test:Runs(`{Test.TargetName} with an empty string`, Test.Target, ""), nil, "the return value")
 end
 
-function Console.PrintAsk(Test: any): ()
-    local Window: any, Code: string = Console.New(Test), Question.NewCode()
+function Console.PrintAsk(Test: Types.Test): ()
+    local Window, Code: string = Console.New(Test), Question.NewCode()
 
     Window:Prepare()
     Test:Runs(`{Test.TargetName} with a code`, Test.Target, `{Code}\n`)

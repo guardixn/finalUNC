@@ -1,9 +1,10 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Question: {[string]: any} = Import("Support/Question")
-local Values: {[string]: any} = Import("Core/Values")
+local Env = require("@finalUNC/Core/Env")
+local Question = require("@finalUNC/Support/Question")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local InputSession: {[string]: any} = {
-    Again = {"try this check again"}
+local InputSession = {
+    Again = { "try this check again" },
 }
 
 InputSession.__index = InputSession
@@ -11,12 +12,12 @@ InputSession.__index = InputSession
 local NoCursor: string = "mousemoverel and mousemoveabs move no cursor. Put it over the window and run this again"
 local StillFrames: number, CalmSeconds: number = 3, 0.1
 
-local Earlier: {[string]: any} = {
+local Earlier: { [string]: any } = {
     HadNoFocus = false,
     WasBusy = false,
     WasOutside = false,
     CalmUntil = -math.huge,
-    LastUserClick = -math.huge
+    LastUserClick = -math.huge,
 }
 
 local function ReadInput(Object: any): (string, boolean)
@@ -44,7 +45,7 @@ function InputSession:Location(): any
 end
 
 function InputSession:IsInside(Margin: number): boolean
-    local Place: any, Size: any = self:Location(), workspace.CurrentCamera.ViewportSize
+    local Place: any, Size = self:Location(), workspace.CurrentCamera.ViewportSize
 
     return Place.X >= Margin and Place.Y >= Margin and Place.X <= Size.X - Margin and Place.Y <= Size.Y - Margin
 end
@@ -74,7 +75,7 @@ function InputSession:Count(State: string, Name: string): number
 end
 
 function InputSession:Seen(): string
-    local Names: {string} = {}
+    local Names: { string } = {}
 
     for _, v: any in self.Events do
         local Text: string = `{v.State} {v.IsKey and not self.Own[v.Name] and "of another key" or v.Name}`
@@ -142,9 +143,11 @@ end
 
 function InputSession:ProveCursor(): boolean
     local Relative: any, Absolute: any = Env.Find("mousemoverel"), Env.Find("mousemoveabs")
-    local Center: any = workspace.CurrentCamera.ViewportSize / 2
+    local Center = workspace.CurrentCamera.ViewportSize / 2
 
-    for _, v: any in {{Relative, 4, 0}, {Absolute, math.round(Center.X), math.round(Center.Y)}, {Relative, -4, 0}} do
+    for _, v: any in
+        { { Relative, 4, 0 }, { Absolute, math.round(Center.X), math.round(Center.Y) }, { Relative, -4, 0 } }
+    do
         if not v[1] or not self:IsActive() then
             continue
         end
@@ -219,9 +222,7 @@ function InputSession:Check(Passed: boolean, What: string, Expected: string, Got
     end
 
     if self.Mode == "Keys" and #self.Events == 0 and not self:GetsInput() then
-        self.Test:Skip(
-            "Roblox gets no mouse input either, so it probably does not have the focus"
-        )
+        self.Test:Skip("Roblox gets no mouse input either, so it probably does not have the focus")
     end
 
     if self.Mode == "Move" and IsSilent and not self:ProveCursor() then
@@ -273,9 +274,12 @@ end
 
 function InputSession:LetGo(): ()
     for Name: string, Button: any in self.Used do
-        if not Button.IsHeld and self.Test:Until(function()
-            return not self:IsDown(Name)
-        end, 0.3) then
+        if
+            not Button.IsHeld
+            and self.Test:Until(function()
+                return not self:IsDown(Name)
+            end, 0.3)
+        then
             continue
         end
 
@@ -303,7 +307,7 @@ function InputSession:Save(Event: any): ()
 end
 
 function InputSession:Watch(): ()
-    local Connections: {any} = {}
+    local Connections: { any } = {}
 
     self.Test:Defer(function()
         for _, v: any in Connections do
@@ -313,58 +317,72 @@ function InputSession:Watch(): ()
         Earlier.CalmUntil = self.IsCalm and os.clock() or -math.huge
     end)
 
-    table.insert(Connections, self.Service.WindowFocusReleased:Connect(function()
-        self.Lost = true
-    end))
+    table.insert(
+        Connections,
+        self.Service.WindowFocusReleased:Connect(function()
+            self.Lost = true
+        end)
+    )
 
-    table.insert(Connections, game:GetService("RunService").Heartbeat:Connect(function()
-        local Place: any = self:Location()
+    table.insert(
+        Connections,
+        game:GetService("RunService").Heartbeat:Connect(function()
+            local Place: any = self:Location()
 
-        self.Still += 1
+            self.Still += 1
 
-        if (Place - self.Place).Magnitude <= 1.5 then
-            return
-        end
-
-        self.Place, self.Still = Place, 0
-        self.LastMove = os.clock()
-        self.Steps += 1
-    end))
-
-    for State: string, Signal: any in {
-        Began = self.Service.InputBegan,
-        Ended = self.Service.InputEnded
-    } do
-        table.insert(Connections, Signal:Connect(function(Object: any)
-            local Name: string, IsKey: boolean = ReadInput(Object)
-
-            if Name == "MouseButton1" and Object.UserInputType == Enum.UserInputType.Touch then
-                self.Touches += State == "Began" and 1 or -1
+            if (Place - self.Place).Magnitude <= 1.5 then
+                return
             end
 
-            self:Save({
-                State = State,
-                Name = Name,
-                IsKey = IsKey
-            })
-        end))
+            self.Place, self.Still = Place, 0
+            self.LastMove = os.clock()
+            self.Steps += 1
+        end)
+    )
+
+    for State: string, Signal: any in
+        {
+            Began = self.Service.InputBegan,
+            Ended = self.Service.InputEnded,
+        }
+    do
+        table.insert(
+            Connections,
+            Signal:Connect(function(Object: any)
+                local Name: string, IsKey: boolean = ReadInput(Object)
+
+                if Name == "MouseButton1" and Object.UserInputType == Enum.UserInputType.Touch then
+                    self.Touches += State == "Began" and 1 or -1
+                end
+
+                self:Save({
+                    State = State,
+                    Name = Name,
+                    IsKey = IsKey,
+                })
+            end)
+        )
     end
 
-    table.insert(Connections, self.Service.InputChanged:Connect(function(Object: any)
-        if Values.TypeOf(Object) ~= "Instance" then
-            return
-        end
+    table.insert(
+        Connections,
+        self.Service.InputChanged:Connect(function(Object: any)
+            if Values.TypeOf(Object) ~= "Instance" then
+                return
+            end
 
-        if Object.UserInputType == Enum.UserInputType.MouseMovement then
-            self.Moves += 1
-        elseif Object.UserInputType == Enum.UserInputType.MouseWheel then
-            self:Save({
-                State = "Turned",
-                Name = "MouseWheel",
-                Amount = Object.Position.Z
-            })
-        end
-    end))
+            if Object.UserInputType == Enum.UserInputType.MouseMovement then
+                self.Moves += 1
+            elseif Object.UserInputType == Enum.UserInputType.MouseWheel then
+                self:Save({
+                    State = "Turned",
+                    Name = "MouseWheel",
+                    Amount = Object.Position.Z,
+                })
+            end
+        end)
+    )
 end
 
 function InputSession:WaitForQuiet(): ()
@@ -418,7 +436,7 @@ function InputSession:AddShield(): ()
         Name = self.Test:Random(),
         IgnoreGuiInset = true,
         ResetOnSpawn = false,
-        DisplayOrder = 2147483647
+        DisplayOrder = 2147483647,
     })
 
     local Shield: any = self.Test:Make("TextButton", {
@@ -428,7 +446,7 @@ function InputSession:AddShield(): ()
         AutoButtonColor = false,
         Active = true,
         Modal = true,
-        Parent = Gui
+        Parent = Gui,
     })
 
     Shield.MouseMoved:Connect(function()
@@ -437,13 +455,13 @@ function InputSession:AddShield(): ()
     Shield.MouseButton1Down:Connect(function()
         table.insert(self.Events, {
             State = "Interface",
-            Name = "MouseButton1"
+            Name = "MouseButton1",
         })
     end)
     Shield.MouseButton2Down:Connect(function()
         table.insert(self.Events, {
             State = "Interface",
-            Name = "MouseButton2"
+            Name = "MouseButton2",
         })
     end)
 
@@ -460,8 +478,8 @@ function InputSession:AddShield(): ()
     end
 end
 
-function InputSession.New(Test: any, Mode: string, Arguments: {any}): any
-    local Service: any = Test:Type(game:GetService("UserInputService"), "Instance", "the UserInputService of game")
+function InputSession.New(Test: Types.Test, Mode: string, Arguments: { any }): any
+    local Service = Test:Type(game:GetService("UserInputService"), "Instance", "the UserInputService of game")
     local IsKeys: boolean = Mode == "Keys"
 
     if IsKeys and not Service.KeyboardEnabled or not IsKeys and not Service.MouseEnabled then
@@ -493,7 +511,7 @@ function InputSession.New(Test: any, Mode: string, Arguments: {any}): any
         Strikes = 0,
         LastInput = WasCalm and 0 or os.clock(),
         LastMove = 0,
-        Lost = false
+        Lost = false,
     }, InputSession)
 
     self:Watch()

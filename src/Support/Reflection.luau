@@ -1,15 +1,33 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Identity: {[string]: any} = Import("Support/Identity")
-local Values: {[string]: any} = Import("Core/Values")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Env = require("@finalUNC/Core/Env")
+local Identity = require("@finalUNC/Support/Identity")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
 
-local Reflection: {[string]: any} = {}
+local Reflection = {}
 
-local HiddenNumbers: {{string}} = {{"BlockMesh", "Bulge"}, {"BlockMesh", "Bevel"}, {"ViewportFrame", "CameraFieldOfView"}}
+local HiddenNumbers: { { string } } =
+    { { "BlockMesh", "Bulge" }, { "BlockMesh", "Bevel" }, { "ViewportFrame", "CameraFieldOfView" } }
 
-local KnownClasses: {string} = {
-    "Attachment", "Beam", "BlockMesh", "ClickDetector", "Decal", "Fire", "Folder", "Humanoid", "Model", "Part",
-    "ParticleEmitter", "PointLight", "ProximityPrompt", "Smoke", "Sound", "TextLabel", "Trail", "ViewportFrame"
+local KnownClasses: { string } = {
+    "Attachment",
+    "Beam",
+    "BlockMesh",
+    "ClickDetector",
+    "Decal",
+    "Fire",
+    "Folder",
+    "Humanoid",
+    "Model",
+    "Part",
+    "ParticleEmitter",
+    "PointLight",
+    "ProximityPrompt",
+    "Smoke",
+    "Sound",
+    "TextLabel",
+    "Trail",
+    "ViewportFrame",
 }
 
 function Reflection.CanWrite(Container: any, Key: any, Value: any): boolean
@@ -45,7 +63,7 @@ function Reflection.Repair(Object: any, Name: string, Before: boolean): ()
     end
 end
 
-function Reflection.Guard(Test: any, Object: any, Name: string): ()
+function Reflection.Guard(Test: Types.Test, Object: any, Name: string): ()
     local Before: boolean = Reflection.CanRead(Object, Name)
 
     Test:Defer(function()
@@ -53,7 +71,7 @@ function Reflection.Guard(Test: any, Object: any, Name: string): ()
     end)
 end
 
-function Reflection.Hide(Test: any, Object: any, Name: string): ()
+function Reflection.Hide(Test: Types.Test, Object: any, Name: string): ()
     if not Reflection.CanRead(Object, Name) then
         return
     end
@@ -72,29 +90,31 @@ function Reflection.Hide(Test: any, Object: any, Name: string): ()
     end
 end
 
-function Reflection.NewHiddenNumber(Test: any): (any, string, number)
+function Reflection.NewHiddenNumber(Test: Types.Test): (any, string, number)
     local ClassName: string, Name: string = table.unpack(Values.Shuffle(HiddenNumbers)[1])
 
     return Test:Make(ClassName), Name, Values.RandomNumber(64, 255) / 1024
 end
 
-function Reflection.NeedWriter(Test: any): any
-    local Set: any = Test:Need("sethiddenproperty")
-    local Fire: any, Size: number = Test:Make("Fire"), Values.RandomNumber(6, 20)
+function Reflection.NeedWriter(Test: Types.Test): any
+    local Set = Test:Need("sethiddenproperty")
+    local Fire, Size: number = Test:Make("Fire"), Values.RandomNumber(6, 20)
 
     pcall(Set, Fire, "size_xml", Size)
 
     if Fire.Size ~= Size then
-        Test:Skip("sethiddenproperty does not change a property, so this check has no value to look for. See its own result")
+        Test:Skip(
+            "sethiddenproperty does not change a property, so this check has no value to look for. See its own result"
+        )
     end
 
     return Set
 end
 
-function Reflection.NewImage(Test: any): any
+function Reflection.NewImage(Test: Types.Test): any
     local Success: boolean, Image: any = pcall(function(): any
         return game:GetService("AssetService"):CreateEditableImage({
-            Size = Vector2.new(4, 4)
+            Size = Vector2.new(4, 4),
         })
     end)
 
@@ -109,14 +129,14 @@ function Reflection.NewImage(Test: any): any
     return Image
 end
 
-function Reflection.RandomMembers(Test: any): {any}
-    local Found: {any}, Hidden: number = {}, 0
+function Reflection.RandomMembers(Test: Types.Test): { any }
+    local Found: { any }, Hidden: number = {}, 0
 
     for Position: number, Class: string in Values.Shuffle(KnownClasses) do
-        local Object: any = Test:Make(Class)
+        local Object = Test:Make(Class)
         local Success: boolean, Members: any = pcall(function(): any
             local Filter: any = {
-                Security = SecurityCapabilities.new(table.unpack(Enum.SecurityCapability:GetEnumItems()))
+                Security = SecurityCapabilities.new(table.unpack(Enum.SecurityCapability:GetEnumItems())),
             }
 
             return game:GetService("ReflectionService"):GetPropertiesOfClass(Class, Filter)
@@ -136,7 +156,7 @@ function Reflection.RandomMembers(Test: any): {any}
                     Name = v.Name,
                     Type = v.Type.EngineType,
                     IsScriptable = IsScriptable,
-                    Label = `{Class}.{v.Name}`
+                    Label = `{Class}.{v.Name}`,
                 }
             end
         end
@@ -149,7 +169,7 @@ function Reflection.RandomMembers(Test: any): {any}
     return Found
 end
 
-function Reflection.ReadAll(Test: any, Object: any): any
+function Reflection.ReadAll(Test: Types.Test, Object: any): any
     local What: string = `the call with a {Object.ClassName}`
 
     return Test:Type(Test:Runs(What, Test.Target, Object), "table", "the return value")
@@ -167,13 +187,13 @@ function Reflection.HasProperty(Properties: any, Name: string): boolean
     return Properties[Name] ~= nil
 end
 
-function Reflection.NoteNameList(Test: any, Properties: any): ()
+function Reflection.NoteNameList(Test: Types.Test, Properties: any): ()
     if IsNameList(Properties) then
         Test:Note("this executor returns a list of names. Most executors return a dictionary with the values")
     end
 end
 
-function Reflection.CheckProperty(Test: any, Properties: any, Name: string, Value: any): ()
+function Reflection.CheckProperty(Test: Types.Test, Properties: any, Name: string, Value: any): ()
     if IsNameList(Properties) then
         Test:True(Reflection.HasProperty(Properties, Name), `whether the list of names has {Name}`)
         return
@@ -182,15 +202,15 @@ function Reflection.CheckProperty(Test: any, Properties: any, Name: string, Valu
     Test:Equal(Properties[Name], Value, `the value of {Name}`)
 end
 
-function Reflection.NeedValues(Test: any, Properties: any): ()
+function Reflection.NeedValues(Test: Types.Test, Properties: any): ()
     if IsNameList(Properties) then
         Test:Skip("this executor returns only the names of the properties, so there are no values to compare")
     end
 end
 
-function Reflection.ComparePrinted(Test: any, Get: () -> any): ()
-    local Print: any = Witness.Game(Test).printidentity
-    local Printed: {[string]: number}, Returned: {[string]: any} = {}, {}
+function Reflection.ComparePrinted(Test: Types.Test, Get: () -> any): ()
+    local Print = Witness.Game(Test).printidentity
+    local Printed: { [string]: number }, Returned: { [string]: any } = {}, {}
     local Count: number = 0
 
     Test:Connect(game:GetService("LogService").MessageOut, function(Text: string)
@@ -203,7 +223,7 @@ function Reflection.ComparePrinted(Test: any, Get: () -> any): ()
     end)
 
     Identity.Apart(Test, function()
-        for _, v: number in Values.Shuffle({2, 3, 8}) do
+        for _, v: number in Values.Shuffle({ 2, 3, 8 }) do
             local Label: string = Values.RandomName()
 
             Identity.Write(v)
@@ -213,7 +233,9 @@ function Reflection.ComparePrinted(Test: any, Get: () -> any): ()
         end
     end)
 
-    if not Test:Until(function(): boolean return Count >= 3 end) then
+    if not Test:Until(function(): boolean
+        return Count >= 3
+    end) then
         Test:Skip("the text of printidentity did not reach LogService.MessageOut")
     end
 

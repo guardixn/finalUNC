@@ -1,22 +1,23 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Reflection: {[string]: any} = Import("Support/Reflection")
+local Env = require("@finalUNC/Core/Env")
+local Reflection = require("@finalUNC/Support/Reflection")
+local Types = require("@finalUNC/Types")
 
-local PacketRecorder: {[string]: any} = {}
+local PacketRecorder = {}
 
 PacketRecorder.Directions = {
     Send = {
         Add = "raknet.addsendhook",
         Remove = "raknet.removesendhook",
-        Signals = {"RakNet.OnPacketSend", "raknet.OnPacketSend", "net.on_send"}
+        Signals = { "RakNet.OnPacketSend", "raknet.OnPacketSend", "net.on_send" },
     },
     Receive = {
         Add = "raknet.addreceivehook",
         Remove = "raknet.removereceivehook",
-        Signals = {"RakNet.OnPacketReceive", "raknet.OnPacketReceive", "net.on_receive"}
-    }
+        Signals = { "RakNet.OnPacketReceive", "raknet.OnPacketReceive", "net.on_receive" },
+    },
 }
 
-local PacketFields: {string} = {
+local PacketFields: { string } = {
     "AsString",
     "AsBuffer",
     "Size",
@@ -27,16 +28,16 @@ local PacketFields: {string} = {
     "Transport",
     "Truncated",
     "SetData",
-    "Block"
+    "Block",
 }
 
 local MostSamples: number = 32
 local LargestArray: number = 2048
-local MarkParts: {number} = {1, 233, 465}
+local MarkParts: { number } = { 1, 233, 465 }
 
 function PacketRecorder.FindHook(Name: string): any
     for _, v: string in Env.NamesOf(Name) do
-        local Found: any = string.sub(v, 1, 4) ~= "net." and Env.Resolve(v) or nil
+        local Found = string.sub(v, 1, 4) ~= "net." and Env.Resolve(v) or nil
 
         if Found then
             return Found
@@ -59,20 +60,20 @@ local function ReadChannel(Packet: any): any
 end
 
 local function SampleNetPacket(Packet: any): any
-    local First: any, Second: any = Packet:GetData(), Packet:GetData()
+    local First, Second = Packet:GetData(), Packet:GetData()
     local HasChannel: boolean, Channel: any = pcall(ReadChannel, Packet)
 
     return {
         Bytes = typeof(First) == "buffer" and buffer.tostring(First) or First,
         IsNewBuffer = not rawequal(First, Second),
         Channel = HasChannel and Channel or nil,
-        Errors = {}
+        Errors = {},
     }
 end
 
 local function SampleRakNetPacket(Packet: any): any
-    local Sample: {[string]: any} = {
-        Errors = {}
+    local Sample: { [string]: any } = {
+        Errors = {},
     }
 
     for _, Key: string in PacketFields do
@@ -125,11 +126,11 @@ end
 local function NewRecorder(IsNet: boolean): any
     local TakeSample: (any) -> any = IsNet and SampleNetPacket or SampleRakNetPacket
     local CheckCaller: any = Env.Find("checkcaller")
-    local Protected: any = Instance.new("SurfaceAppearance")
-    local Recorder: {[string]: any} = {
+    local Protected = Instance.new("SurfaceAppearance")
+    local Recorder: { [string]: any } = {
         Count = 0,
         Samples = {},
-        Sizes = {}
+        Sizes = {},
     }
 
     local function LookForMark(Packet: any): ()
@@ -139,7 +140,7 @@ local function NewRecorder(IsNet: boolean): any
             Recorder.HasMark = HasMark(Data, Recorder.Mark)
             table.insert(Recorder.Sizes, {
                 Time = os.clock(),
-                Size = Size
+                Size = Size,
             })
         end
     end
@@ -149,7 +150,7 @@ local function NewRecorder(IsNet: boolean): any
 
         return {
             IsCaller = Success and IsCaller,
-            CanRead = Reflection.CanRead(Protected, "ColorMap")
+            CanRead = Reflection.CanRead(Protected, "ColorMap"),
         }
     end
 
@@ -176,8 +177,8 @@ local function NewRecorder(IsNet: boolean): any
         if not Success then
             Sample = {
                 Errors = {
-                    AsString = tostring(Sample)
-                }
+                    AsString = tostring(Sample),
+                },
             }
         end
 
@@ -210,7 +211,7 @@ local function UseSignal(Recorder: any, Signal: any): ()
 end
 
 local function UseHooks(Recorder: any, Names: any): ()
-    local Add: any, Remove: any = PacketRecorder.FindHook(Names.Add), PacketRecorder.FindHook(Names.Remove)
+    local Add, Remove = PacketRecorder.FindHook(Names.Add), PacketRecorder.FindHook(Names.Remove)
 
     if Add == nil or Remove == nil then
         Recorder.Missing = Add == nil and Names.Add or Names.Remove
@@ -225,14 +226,14 @@ local function UseHooks(Recorder: any, Names: any): ()
     end
 end
 
-function PacketRecorder.Open(Test: any, Direction: string, Source: string): any
+function PacketRecorder.Open(Test: Types.Test, Direction: string, Source: string): any
     local Signal: any, SignalName: string? = nil, nil
 
     if Source == "Signal" then
         Signal, SignalName = FindSignal(Direction)
     end
 
-    local Recorder: any = NewRecorder(SignalName ~= nil and string.sub(SignalName, 1, 4) == "net.")
+    local Recorder = NewRecorder(SignalName ~= nil and string.sub(SignalName, 1, 4) == "net.")
 
     if Signal ~= nil then
         UseSignal(Recorder, Signal)

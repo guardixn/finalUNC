@@ -1,11 +1,12 @@
-local GameModules: {[string]: any} = Import("Support/GameModules")
-local Judge: {[string]: any} = Import("Support/Judge")
-local Lobby: {[string]: any} = Import("Support/Lobby")
-local Witness: {[string]: any} = Import("Support/Witness")
+local GameModules = require("@finalUNC/Support/GameModules")
+local Judge = require("@finalUNC/Support/Judge")
+local Lobby = require("@finalUNC/Support/Lobby")
+local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
 
-local Scripts: {[string]: any} = {}
+local Scripts = {}
 
-local Config: {[string]: any} = {
+local Config: { [string]: any } = {
     FireplaceTemperature = 640,
     SnowflakeCount = 1200,
     LanternDistance = 12.5,
@@ -13,20 +14,20 @@ local Config: {[string]: any} = {
     IsDoorLocked = true,
     MarshmallowSettings = {
         ToastingSeconds = 45,
-        SecretFlavor = "cinnamon"
-    }
+        SecretFlavor = "cinnamon",
+    },
 }
 
-local Plain: {{string}} = {
-    {"VehicleCameraConfig", "VehicleCamera"},
-    {"ConnectionUtil", "CommonUtils"},
-    {"BaseOcclusion", "CameraModule"},
-    {"AtomicBinding", "RbxCharacterSounds"}
+local Plain: { { string } } = {
+    { "VehicleCameraConfig", "VehicleCamera" },
+    { "ConnectionUtil", "CommonUtils" },
+    { "BaseOcclusion", "CameraModule" },
+    { "AtomicBinding", "RbxCharacterSounds" },
 }
 
-local NeedParent: {{string}} = {
-    {"Keyboard", "ControlModule"},
-    {"Poppercam", "CameraModule"}
+local NeedParent: { { string } } = {
+    { "Keyboard", "ControlModule" },
+    { "Poppercam", "CameraModule" },
 }
 
 local PrivateText: string = "BaseOcclusion Get"
@@ -39,21 +40,21 @@ function Scripts.Module(Name: string): any
     return Lobby.Find("Shared", `Modules.{Name}`)
 end
 
-function Scripts.Modules(): {any}
+function Scripts.Modules(): { any }
     if Scripts.Module("Config") and Scripts.Module("TwinOne") then
-        return {Scripts.Module("Config"), Scripts.Module("TwinOne")}
+        return { Scripts.Module("Config"), Scripts.Module("TwinOne") }
     end
 
-    local Found: {any} = {}
+    local Found: { any } = {}
 
-    for _, Names: {string} in Plain do
+    for _, Names: { string } in Plain do
         table.insert(Found, GameModules.FindDefault(table.unpack(Names)))
     end
 
     return Found
 end
 
-local function CopyOf(Test: any, Source: any): any
+local function CopyOf(Test: Types.Test, Source: any): any
     local Copy: any = Source and Source:Clone()
 
     if not Copy then
@@ -70,20 +71,20 @@ local function CopyOf(Test: any, Source: any): any
     return Copy
 end
 
-function Scripts.Fresh(Test: any, Position: number?): any
+function Scripts.Fresh(Test: Types.Test, Position: number?): any
     return CopyOf(Test, Scripts.Modules()[Position or 1])
 end
 
-function Scripts.Client(Test: any): any
-    local Waiting: any = Lobby.Find("Scripts", "Waiting")
-    local Player: any = game:GetService("Players").LocalPlayer
+function Scripts.Client(Test: Types.Test): any
+    local Waiting = Lobby.Find("Scripts", "Waiting")
+    local Player = game:GetService("Players").LocalPlayer
 
     if Waiting then
         return Waiting
     end
 
-    for _, v: any in {Player and Player.Character or false, GameModules.PlayerScripts() or false} do
-        for _, Name: string in {"Animate", "RbxCharacterSounds", "PlayerScriptsLoader"} do
+    for _, v: any in { Player and Player.Character or false, GameModules.PlayerScripts() or false } do
+        for _, Name: string in { "Animate", "RbxCharacterSounds", "PlayerScriptsLoader" } do
             local Script: any = v and v:FindFirstChild(Name)
 
             if Script and Script:IsA("LocalScript") then
@@ -95,17 +96,17 @@ function Scripts.Client(Test: any): any
     return Test:Skip("this game does not have the default Roblox LocalScripts that this check reads")
 end
 
-function Scripts.LoadInGame(Test: any, Module: any): boolean
-    local Require: any = Witness.Game(Test).require
+function Scripts.LoadInGame(Test: Types.Test, Module: any): boolean
+    local Require = Witness.Game(Test).require
 
     return Witness.Run(Test, function(): boolean
         return (pcall(Require, Module))
     end)
 end
 
-function Scripts.FailInGame(Test: any): any
-    for _, Names: {string} in NeedParent do
-        local Source: any = GameModules.FindDefault(table.unpack(Names))
+function Scripts.FailInGame(Test: Types.Test): any
+    for _, Names: { string } in NeedParent do
+        local Source = GameModules.FindDefault(table.unpack(Names))
         local Copy: any = Source and CopyOf(Test, Source)
 
         if Copy and not Scripts.LoadInGame(Test, Copy) then
@@ -116,10 +117,10 @@ function Scripts.FailInGame(Test: any): any
     return Test:Skip("this game has no default Roblox module that raises an error when it has no parent")
 end
 
-function Scripts.Functions(Value: any): {any}
-    local Found: {any} = {}
+function Scripts.Functions(Value: any): { any }
+    local Found: { any } = {}
 
-    for _, v: any in next, (type(Value) == "table" and Value or {Value}) do
+    for _, v: any in next, (type(Value) == "table" and Value or { Value }) do
         if type(v) == "function" then
             table.insert(Found, v)
         end
@@ -128,8 +129,8 @@ function Scripts.Functions(Value: any): {any}
     return Found
 end
 
-local function CheckPrivateText(Test: any, Read: (any) -> string): ()
-    local Source: any = GameModules.FindDefault("BaseOcclusion", "CameraModule")
+local function CheckPrivateText(Test: Types.Test, Read: (any) -> string): ()
+    local Source = GameModules.FindDefault("BaseOcclusion", "CameraModule")
 
     if not Source then
         Test:Unproven("this game has no module with a text that only its code shows")
@@ -141,7 +142,7 @@ local function CheckPrivateText(Test: any, Read: (any) -> string): ()
     Test:True(HasText, `the result shows the text "{PrivateText}" from a function of the default module BaseOcclusion`)
 end
 
-function Scripts.CheckCode(Test: any, Read: (any) -> string): ()
+function Scripts.CheckCode(Test: Types.Test, Read: (any) -> string): ()
     if Lobby.Exists() then
         Judge.CheckPages(Test, Judge.Pages(Test), Read)
     else
@@ -149,9 +150,9 @@ function Scripts.CheckCode(Test: any, Read: (any) -> string): ()
     end
 end
 
-function Scripts.Data(Test: any): (any, any)
-    local Source: any = Scripts.Modules()[1]
-    local Module: any = Scripts.Fresh(Test)
+function Scripts.Data(Test: Types.Test): (any, any)
+    local Source = Scripts.Modules()[1]
+    local Module = Scripts.Fresh(Test)
 
     if Source == Scripts.Module("Config") then
         return Module, Config
@@ -164,10 +165,10 @@ function Scripts.Data(Test: any): (any, any)
     return Module, GameModules.Need(Test, Module)
 end
 
-function Scripts.Twins(Test: any): (any, any, any)
-    local One: any = Scripts.Module("TwinOne")
-    local Two: any = Scripts.Module("TwinTwo")
-    local Changed: any = Scripts.Module("TwinChanged")
+function Scripts.Twins(Test: Types.Test): (any, any, any)
+    local One = Scripts.Module("TwinOne")
+    local Two = Scripts.Module("TwinTwo")
+    local Changed = Scripts.Module("TwinChanged")
 
     if not One or not Two or not Changed then
         Test:Unproven("only the finalUNC lobby has two equal modules and one that differs in one number")
@@ -176,14 +177,14 @@ function Scripts.Twins(Test: any): (any, any, any)
     return One, Two, Changed
 end
 
-function Scripts.Words(Value: any): {string}
-    local Words: {string} = {}
+function Scripts.Words(Value: any): { string }
+    local Words: { string } = {}
 
     for Key: string, v: any in Value do
         table.insert(Words, Key)
 
         if type(v) == "table" then
-            local Inner: {string} = Scripts.Words(v)
+            local Inner: { string } = Scripts.Words(v)
 
             table.move(Inner, 1, #Inner, #Words + 1, Words)
         elseif type(v) == "string" then
@@ -195,13 +196,13 @@ function Scripts.Words(Value: any): {string}
 end
 
 function Scripts.Owns(Script: any): boolean
-    local Caller: any = Lobby.Find("Scripts", "Caller")
+    local Caller = Lobby.Find("Scripts", "Caller")
 
     if Caller then
         return Script == Caller
     end
 
-    local Module: any, Loader: any = GameModules.PlayerModule()
+    local Module, Loader = GameModules.PlayerModule()
 
     if typeof(Script) ~= "Instance" or not Module then
         return false
@@ -210,14 +211,14 @@ function Scripts.Owns(Script: any): boolean
     return Script == Module or Script == Loader or Script:IsDescendantOf(Module)
 end
 
-function Scripts.HideScript(Test: any): (() -> ())?
-    local Hidden: {any}, Level: number = {}, 0
-    local Environments: {any} = {getfenv(0)}
+function Scripts.HideScript(Test: Types.Test): (() -> ())?
+    local Hidden: { any }, Level: number = {}, 0
+    local Environments: { any } = { getfenv(0) }
 
     repeat
         Level += 1
 
-        local Function: any = debug.info(Level, "f")
+        local Function = debug.info(Level, "f")
 
         if Function and debug.info(Function, "s") ~= "[C]" then
             table.insert(Environments, getfenv(Function))
@@ -230,7 +231,7 @@ function Scripts.HideScript(Test: any): (() -> ())?
         if Scripts.Owns(Script) then
             table.insert(Hidden, {
                 Environment = v,
-                Script = Script
+                Script = Script,
             })
             rawset(v, "script", nil)
         end
@@ -249,7 +250,7 @@ function Scripts.HideScript(Test: any): (() -> ())?
     return #Hidden > 0 and Show or nil
 end
 
-function Scripts.NeedGameCall(Test: any): ()
+function Scripts.NeedGameCall(Test: Types.Test): ()
     Witness.Run(Test, function() end)
 end
 
@@ -257,7 +258,7 @@ local function IsHidden(Module: any): boolean
     return Module.Name == "TestbedCopy" and Module.Parent == nil
 end
 
-function Scripts.CheckHiddenModule(Test: any, List: any): ()
+function Scripts.CheckHiddenModule(Test: Types.Test, List: any): ()
     local Hidden: any = nil
 
     Judge.NeedSession(Test)
@@ -270,9 +271,14 @@ function Scripts.CheckHiddenModule(Test: any, List: any): ()
 
     Test:Differs(Hidden, nil, "the entry for the module TestbedCopy, which has no parent")
 
-    local Value: any = GameModules.Need(Test, Hidden)
+    local Value = GameModules.Need(Test, Hidden)
 
-    Judge.CheckAnswer(Test, "Module", type(Value) == "table" and rawget(Value, "Secret"), "the text that this module holds")
+    Judge.CheckAnswer(
+        Test,
+        "Module",
+        type(Value) == "table" and rawget(Value, "Secret"),
+        "the text that this module holds"
+    )
 end
 
 local function IsAnyLoaded(Root: any, IsLoaded: (any) -> boolean): boolean
@@ -285,13 +291,13 @@ local function IsAnyLoaded(Root: any, IsLoaded: (any) -> boolean): boolean
     return Root:IsA("ModuleScript") and IsLoaded(Root)
 end
 
-function Scripts.LoadedByGame(Test: any, IsLoaded: (any) -> boolean): boolean
+function Scripts.LoadedByGame(Test: Types.Test, IsLoaded: (any) -> boolean): boolean
     if Scripts.Module("Loaded") and Scripts.Module("Nested.Inner") then
         return IsLoaded(Scripts.Module("Loaded")) and IsLoaded(Scripts.Module("Nested.Inner"))
     end
 
-    local Module: any, Loader: any = GameModules.PlayerModule()
-    local Folder: any = GameModules.PlayerScripts()
+    local Module, Loader = GameModules.PlayerModule()
+    local Folder = GameModules.PlayerScripts()
     local Sounds: any = Folder and Folder:FindFirstChild("RbxCharacterSounds")
     local IsDefault: boolean = Sounds and Sounds:IsA("BaseScript") and Sounds:FindFirstChild("AtomicBinding") ~= nil
 
@@ -304,12 +310,12 @@ function Scripts.LoadedByGame(Test: any, IsLoaded: (any) -> boolean): boolean
     end)
 end
 
-function Scripts.Survey(Test: any, List: any, What: string): any
+function Scripts.Survey(Test: Types.Test, List: any, What: string): any
     Test:Type(List, "table", What)
 
     local Result: any = {
         Set = {},
-        Count = 0
+        Count = 0,
     }
 
     for _, v: any in next, List do
@@ -339,18 +345,18 @@ function Scripts.Survey(Test: any, List: any, What: string): any
     return Result
 end
 
-function Scripts.NeedModule(Test: any): ()
+function Scripts.NeedModule(Test: Types.Test): ()
     if not Scripts.Modules()[1] then
         Test:Skip("the result is correct, but this game has no default Roblox module to prove that the function works")
     end
 end
 
-function Scripts.GivesNone(Test: any, What: string, ...: any): ()
+function Scripts.GivesNone(Test: Types.Test, What: string, ...: any): ()
     Test:GivesNone(What, Test.Target, ...)
     Scripts.NeedModule(Test)
 end
 
-function Scripts.Compare(Test: any, Got: any, Want: any, What: string): ()
+function Scripts.Compare(Test: Types.Test, Got: any, Want: any, What: string): ()
     Test:Type(Got, "table", What)
 
     for Key: any, Value: any in next, Want do

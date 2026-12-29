@@ -1,10 +1,11 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Judge: {[string]: any} = Import("Support/Judge")
-local Lobby: {[string]: any} = Import("Support/Lobby")
-local Proof: {[string]: any} = Import("Support/Proof")
-local Values: {[string]: any} = Import("Core/Values")
+local Env = require("@finalUNC/Core/Env")
+local Judge = require("@finalUNC/Support/Judge")
+local Lobby = require("@finalUNC/Support/Lobby")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Actors: {[string]: any} = {}
+local Actors = {}
 
 local Template: string = [[
 local Report = game:GetService("Workspace"):FindFirstChild("$NAME")
@@ -90,23 +91,23 @@ local ProofPlan: any = {
         end
     end
     Report:SetAttribute("Secret", Secret)
-    Report:SetAttribute("CanSearch", getrenv ~= nil or getgc ~= nil)]]
+    Report:SetAttribute("CanSearch", getrenv ~= nil or getgc ~= nil)]],
 }
 
-local Seconds: {[string]: number} = {
+local Seconds: { [string]: number } = {
     Lobby = 2,
     New = 3,
     Script = 4,
-    Game = 2
+    Game = 2,
 }
 
-local InactiveWords: {string} = {"active", "no state", "not ready", "not running", "initialized"}
+local InactiveWords: { string } = { "active", "no state", "not ready", "not running", "initialized" }
 local WorkingSource: string? = nil
 local ScriptFailed: boolean = false
 local LastFailure: any = nil
 
 local function FindInActor(Name: string): string
-    return `local Target = Find("{table.concat(Env.NamesOf(Name), "\", \"")}")`
+    return `local Target = Find("{table.concat(Env.NamesOf(Name), '", "')}")`
 end
 
 local function SetupOf(Plan: any): string
@@ -125,12 +126,12 @@ local function SetupOf(Plan: any): string
     return Setup
 end
 
-function Actors.Prepare(Test: any, Plan: any): (any, string)
-    local Report: any = Test:Make("Folder", {
+function Actors.Prepare(Test: Types.Test, Plan: any): (any, string)
+    local Report = Test:Make("Folder", {
         Name = Values.RandomName(16),
-        Parent = workspace
+        Parent = workspace,
     })
-    local Pointer: any = Instance.new("ObjectValue")
+    local Pointer = Instance.new("ObjectValue")
 
     Pointer.Name = "Actor"
     Pointer.Parent = Report
@@ -150,7 +151,7 @@ function Actors.Prepare(Test: any, Plan: any): (any, string)
     local Source: string = string.gsub(Template, "%$(%u+)", {
         NAME = Report.Name,
         SETUP = SetupOf(Plan),
-        BODY = Plan.Body or ""
+        BODY = Plan.Body or "",
     })
 
     return Report, Source
@@ -160,25 +161,25 @@ function Actors.InLobby(Name: string): any
     return Lobby.Find("Scripts", `Actors.{Name}`)
 end
 
-local function NewActor(Test: any): any
+local function NewActor(Test: Types.Test): any
     return Test:Make("Actor", {
-        Name = Values.RandomName(16)
+        Name = Values.RandomName(16),
     })
 end
 
-local Sources: {[string]: (any) -> any} = {
+local Sources: { [string]: (any) -> any } = {
     Lobby = function(): any
         return Actors.InLobby("Messages")
     end,
-    New = function(Test: any): any
-        local Actor: any = NewActor(Test)
+    New = function(Test: Types.Test): any
+        local Actor = NewActor(Test)
 
         Actor.Parent = workspace
 
         return Actor
     end,
-    Script = function(Test: any): any
-        local Player: any = game:GetService("Players").LocalPlayer
+    Script = function(Test: Types.Test): any
+        local Player = game:GetService("Players").LocalPlayer
         local Scripts: any = Player and Player:FindFirstChildOfClass("PlayerScripts")
         local Container: any = Scripts or Player and Player:FindFirstChildOfClass("PlayerGui")
 
@@ -186,7 +187,7 @@ local Sources: {[string]: (any) -> any} = {
             return nil
         end
 
-        local Actor: any = NewActor(Test)
+        local Actor = NewActor(Test)
 
         Instance.new("LocalScript").Parent = Actor
         Actor.Parent = Container
@@ -207,18 +208,18 @@ local Sources: {[string]: (any) -> any} = {
         end
 
         return nil
-    end
+    end,
 }
 
-local function TrySource(Test: any, Name: string, Plan: any, ...: any): (any, string?)
+local function TrySource(Test: Types.Test, Name: string, Plan: any, ...: any): (any, string?)
     local Actor: any = Sources[Name](Test)
 
     if not Actor then
         return nil, nil
     end
 
-    local Run: any = Test:Need("runonactor")
-    local Report: any, Source: string = Actors.Prepare(Test, Plan)
+    local Run = Test:Need("runonactor")
+    local Report, Source: string = Actors.Prepare(Test, Plan)
     local Deadline: number = os.clock() + Seconds[Name] + (WorkingSource and 3 or 0)
     local Problem: string? = nil
 
@@ -230,13 +231,15 @@ local function TrySource(Test: any, Name: string, Plan: any, ...: any): (any, st
 
         Problem = not Success and tostring(Result) or nil
 
-        if Test:Until(function()
-            return Report:GetAttribute("Started")
-        end, Success and Patience or 0.25) then
+        if
+            Test:Until(function()
+                return Report:GetAttribute("Started")
+            end, Success and Patience or 0.25)
+        then
             return {
                 Actor = Actor,
                 Report = Report,
-                Source = Name
+                Source = Name,
             }
         end
     until os.clock() >= Deadline or not Success and Name ~= "Script"
@@ -248,15 +251,15 @@ local function TrySource(Test: any, Name: string, Plan: any, ...: any): (any, st
     return nil, Problem
 end
 
-local function Order(Plan: any): {string}
+local function Order(Plan: any): { string }
     if Plan.Script and not ScriptFailed and WorkingSource ~= "Game" then
-        return {"Script", "New", "Lobby", "Game"}
+        return { "Script", "New", "Lobby", "Game" }
     end
 
-    return WorkingSource and {WorkingSource} or {"Lobby", "New", "Script", "Game"}
+    return WorkingSource and { WorkingSource } or { "Lobby", "New", "Script", "Game" }
 end
 
-local function HasFailedBefore(Test: any): boolean
+local function HasFailedBefore(Test: Types.Test): boolean
     if not LastFailure or LastFailure.Users[Test.Case] and LastFailure.Users[Test.Case] ~= Test then
         return false
     end
@@ -264,7 +267,7 @@ local function HasFailedBefore(Test: any): boolean
     return LastFailure.Owner == "runonactor" or Test.Definition.Name ~= "runonactor"
 end
 
-local function Attempt(Test: any, Plan: any, ...: any): (any, string)
+local function Attempt(Test: Types.Test, Plan: any, ...: any): (any, string)
     Test:Need("runonactor")
 
     if HasFailedBefore(Test) then
@@ -280,7 +283,7 @@ local function Attempt(Test: any, Plan: any, ...: any): (any, string)
     end
 
     for _, Name: string in Order(Plan) do
-        local Session: any, Problem: string? = TrySource(Test, Name, Plan, ...)
+        local Session, Problem: string? = TrySource(Test, Name, Plan, ...)
 
         if Session then
             LastFailure = nil
@@ -301,8 +304,8 @@ local function Attempt(Test: any, Plan: any, ...: any): (any, string)
             Reason = Reason,
             Owner = Test.Definition.Name,
             Users = {
-                [Test.Case] = Test
-            }
+                [Test.Case] = Test,
+            },
         }
     end
 
@@ -323,8 +326,8 @@ local function IsInactive(Reason: string): boolean
     return false
 end
 
-function Actors.Launch(Test: any, Plan: any, ...: any): any
-    local Session: any, Reason: string = Attempt(Test, Plan, ...)
+function Actors.Launch(Test: Types.Test, Plan: any, ...: any): any
+    local Session, Reason: string = Attempt(Test, Plan, ...)
 
     if Session then
         return Session
@@ -341,8 +344,8 @@ function Actors.Launch(Test: any, Plan: any, ...: any): any
     return Test:Fail("the source in the Actor", "it starts in a few seconds", Reason)
 end
 
-function Actors.Again(Test: any, Actor: any, Plan: any, ...: any): any
-    local Report: any, Source: string = Actors.Prepare(Test, Plan)
+function Actors.Again(Test: Types.Test, Actor: any, Plan: any, ...: any): any
+    local Report, Source: string = Actors.Prepare(Test, Plan)
 
     Report.Actor.Value = Actor
     Test:Need("runonactor")(Actor, Source, ...)
@@ -350,7 +353,7 @@ function Actors.Again(Test: any, Actor: any, Plan: any, ...: any): any
     return Report
 end
 
-function Actors.Finish(Test: any, Report: any): any
+function Actors.Finish(Test: Types.Test, Report: any): any
     local Done: boolean = Test:Until(function()
         return Report:GetAttribute("Done")
     end, 6)
@@ -376,17 +379,19 @@ function Actors.Finish(Test: any, Report: any): any
     return Report
 end
 
-function Actors.Run(Test: any, Plan: any, ...: any): any
-    local Report: any = Actors.Launch(Test, Plan, ...).Report
+function Actors.Run(Test: Types.Test, Plan: any, ...: any): any
+    local Report = Actors.Launch(Test, Plan, ...).Report
 
     if select("#", ...) > 1 and Report:GetAttribute("Count") == 1 then
-        Test:Skip("this executor passes only one extra value to the source. The docs of Volcano say so, and no standard says more")
+        Test:Skip(
+            "this executor passes only one extra value to the source. The docs of Volcano say so, and no standard says more"
+        )
     end
 
     return Actors.Finish(Test, Report)
 end
 
-local function CheckParallel(Test: any, Report: any): ()
+local function CheckParallel(Test: Types.Test, Report: any): ()
     if not Report:GetAttribute("HasMoved") then
         Test:Fail("task.desynchronize in the source", "no error", `the error "{Report:GetAttribute("Reason")}"`)
     end
@@ -394,12 +399,12 @@ local function CheckParallel(Test: any, Report: any): ()
     Test:True(Report:GetAttribute("IsParallel"), "Roblox refuses to write a property after task.desynchronize")
 end
 
-function Actors.CheckPhase(Test: any): ()
+function Actors.CheckPhase(Test: Types.Test): ()
     CheckParallel(Test, Actors.Run(Test, ProofPlan))
 end
 
-function Actors.CheckHandles(Test: any, Handles: {any}): ()
-    local Report: any, Source: string = Actors.Prepare(Test, ProofPlan)
+function Actors.CheckHandles(Test: Types.Test, Handles: { any }): ()
+    local Report, Source: string = Actors.Prepare(Test, ProofPlan)
 
     for _, v: any in Handles do
         pcall(Test.Target, v, Source)
@@ -408,8 +413,8 @@ function Actors.CheckHandles(Test: any, Handles: {any}): ()
     CheckParallel(Test, Actors.Finish(Test, Report))
 end
 
-local function ActorWithSecret(Test: any): any
-    local Worker: any = Actors.InLobby("Parallel.Worker")
+local function ActorWithSecret(Test: Types.Test): any
+    local Worker = Actors.InLobby("Parallel.Worker")
 
     Test:Until(function(): any
         return not Worker or Worker:GetAttribute("Ran")
@@ -418,13 +423,13 @@ local function ActorWithSecret(Test: any): any
     return Worker and Worker.Parent
 end
 
-function Actors.CheckSecret(Test: any): ()
-    local Actor: any = ActorWithSecret(Test)
+function Actors.CheckSecret(Test: Types.Test): ()
+    local Actor = ActorWithSecret(Test)
 
     Lobby.Need(Test, "an Actor with a value that the server knows")
 
-    local Report: any = Actors.Finish(Test, Actors.Again(Test, Actor, ProofPlan))
-    local Secret: any = Report:GetAttribute("Secret")
+    local Report = Actors.Finish(Test, Actors.Again(Test, Actor, ProofPlan))
+    local Secret = Report:GetAttribute("Secret")
 
     if Secret == nil and not Report:GetAttribute("CanSearch") then
         Test:Skip("the source has its own shared table, and no getrenv or getgc to find the one of the game")
@@ -434,19 +439,19 @@ function Actors.CheckSecret(Test: any): ()
     Judge.CheckAnswer(Test, "Actor", Secret, "the value in the Actor")
 end
 
-Actors.NeedActor = Proof.Once(function(Test: any): string?
+Actors.NeedActor = Proof.Once(function(Test: Types.Test): string?
     if not Env.Find("runonactor") then
         return "only code in an Actor proves that this is about a real Actor, and this executor does not have runonactor"
     end
 
-    local Actor: any, Report: any = ActorWithSecret(Test), nil
+    local Actor, Report: any = ActorWithSecret(Test), nil
 
     if Actor then
         pcall(function(): ()
             Report = Actors.Again(Test, Actor, ProofPlan)
         end)
     else
-        local Session: any = Attempt(Test, ProofPlan)
+        local Session = Attempt(Test, ProofPlan)
 
         Report = Session and Session.Report
     end
@@ -458,7 +463,7 @@ Actors.NeedActor = Proof.Once(function(Test: any): string?
     local IsActor: any = Report and Report:GetAttribute("IsParallel")
 
     if IsActor and Actor then
-        local Secret: any = Report:GetAttribute("Secret")
+        local Secret = Report:GetAttribute("Secret")
 
         IsActor = Secret and Judge.Answer(Test, "Actor", Secret)
     end
@@ -470,26 +475,26 @@ Actors.NeedActor = Proof.Once(function(Test: any): string?
     return "runonactor did not reach the Luau state of an Actor, so nothing proves that this is about a real Actor. Look at the result of runonactor first"
 end)
 
-function Actors.Hold(Test: any): any
-    return Actors.Launch(Test, {
-        Hold = true
-    })
-end
-
-function Actors.HoldNew(Test: any): any
+function Actors.Hold(Test: Types.Test): any
     return Actors.Launch(Test, {
         Hold = true,
-        Script = true
     })
 end
 
-function Actors.WarmUp(Test: any): ()
+function Actors.HoldNew(Test: Types.Test): any
+    return Actors.Launch(Test, {
+        Hold = true,
+        Script = true,
+    })
+end
+
+function Actors.WarmUp(Test: Types.Test): ()
     if Env.Find("runonactor") then
         Attempt(Test, {})
     end
 end
 
-function Actors.MarkShared(Test: any): string
+function Actors.MarkShared(Test: Types.Test): string
     local Key: string = Values.RandomName(16)
 
     shared[Key], _G[Key] = true, true

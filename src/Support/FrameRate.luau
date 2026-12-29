@@ -1,11 +1,13 @@
-local FrameRate: {[string]: any} = {}
+local Types = require("@finalUNC/Types")
+
+local FrameRate = {}
 
 local WindowFrames: number = 6
 local MostScriptTime: number = 0.4
 
-local function WatchFrames(Test: any): {any}
-    local RunService: any = game:GetService("RunService")
-    local Frames: {any}, Began: number = {}, 0
+local function WatchFrames(Test: Types.Test): { any }
+    local RunService = game:GetService("RunService")
+    local Frames: { any }, Began: number = {}, 0
 
     local function Begin(): ()
         Began = os.clock()
@@ -17,29 +19,31 @@ local function WatchFrames(Test: any): {any}
         end
     end
 
-    for Name: string, Action: () -> () in {
-        RenderStepped = function(): ()
-            Begin()
-            table.insert(Frames, {
-                Start = Began,
-                Scripts = 0
-            })
-        end,
-        PreRender = function(): ()
-            task.defer(End)
-        end,
-        PreAnimation = Begin,
-        Heartbeat = function(): ()
-            task.defer(End)
-        end
-    } do
+    for Name: string, Action: () -> () in
+        {
+            RenderStepped = function(): ()
+                Begin()
+                table.insert(Frames, {
+                    Start = Began,
+                    Scripts = 0,
+                })
+            end,
+            PreRender = function(): ()
+                task.defer(End)
+            end,
+            PreAnimation = Begin,
+            Heartbeat = function(): ()
+                task.defer(End)
+            end,
+        }
+    do
         Test:Connect(RunService[Name], Action)
     end
 
     return Frames
 end
 
-local function Summarize(Frames: {any}): (number, number)
+local function Summarize(Frames: { any }): (number, number)
     if #Frames <= WindowFrames then
         return 0, 0
     end
@@ -57,8 +61,8 @@ local function Summarize(Frames: {any}): (number, number)
     return (WindowFrames - 1) / (Total - Longest), Scripts / Total
 end
 
-function FrameRate.Reach(Test: any, Low: number, High: number, Seconds: number): (number, number)
-    local Frames: {any}, Rate: number, ScriptTime: number = WatchFrames(Test), 0, 0
+function FrameRate.Reach(Test: Types.Test, Low: number, High: number, Seconds: number): (number, number)
+    local Frames: { any }, Rate: number, ScriptTime: number = WatchFrames(Test), 0, 0
 
     Test:Until(function()
         Rate, ScriptTime = Summarize(Frames)
@@ -69,9 +73,11 @@ function FrameRate.Reach(Test: any, Low: number, High: number, Seconds: number):
     return Rate, ScriptTime
 end
 
-function FrameRate.NeedIdleFrames(Test: any, ScriptTime: number): ()
+function FrameRate.NeedIdleFrames(Test: Types.Test, ScriptTime: number): ()
     if ScriptTime > MostScriptTime then
-        Test:Skip("scripts use most of the time of each frame here. A loop in a script can also slow the game down, so this does not prove a cap")
+        Test:Skip(
+            "scripts use most of the time of each frame here. A loop in a script can also slow the game down, so this does not prove a cap"
+        )
     end
 end
 
@@ -79,7 +85,7 @@ local function IsCap(Value: any): boolean
     return type(Value) == "number" and (Value == 0 or Value >= 20 and Value < math.huge)
 end
 
-function FrameRate.KeepCap(Test: any, SetCap: any): ()
+function FrameRate.KeepCap(Test: Types.Test, SetCap: any): ()
     local Success: boolean, Old: any = pcall(Test:Find("getfpscap"))
 
     if not Success or not IsCap(Old) then

@@ -1,16 +1,17 @@
-local Closures: {[string]: any} = Import("Support/Closures")
-local Env: {[string]: any} = Import("Core/Env")
-local Hooks: {[string]: any} = Import("Support/Hooks")
-local Values: {[string]: any} = Import("Core/Values")
+local Closures = require("@finalUNC/Support/Closures")
+local Env = require("@finalUNC/Core/Env")
+local Hooks = require("@finalUNC/Support/Hooks")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local Threads: {[string]: any} = {}
+local Threads = {}
 
-local StateFunctions: {string} = {"getgamestate", "getluastate", "getactorthreads"}
-local ProvenOthHooks: {[any]: boolean} = {}
+local StateFunctions: { string } = { "getgamestate", "getluastate", "getactorthreads" }
+local ProvenOthHooks: { [any]: boolean } = {}
 local FinallySeconds: number = 0.25
 local HasFinally: boolean? = nil
 
-function Threads.OthTarget(Test: any): any
+function Threads.OthTarget(Test: Types.Test): any
     return Closures.Wrap(Test, Closures.Echo("Original"))
 end
 
@@ -21,8 +22,8 @@ local function RemoveOthHook(Target: any, Original: any): ()
     pcall(Unhook, Target)
 end
 
-function Threads.SetOthTrap(Test: any): any
-    local Hook: any, Trap: any = Test:Need("oth.hook"), Hooks.NewTrap()
+function Threads.SetOthTrap(Test: Types.Test): any
+    local Hook, Trap = Test:Need("oth.hook"), Hooks.NewTrap()
     local Success: boolean, Original: any = pcall(Hook, Hooks.Method, Trap.Hook)
 
     Trap.Original = Success and Original
@@ -32,22 +33,24 @@ function Threads.SetOthTrap(Test: any): any
     return Trap
 end
 
-function Threads.ProveOthHook(Test: any): ()
-    local Hook: any = Test:Need("oth.hook")
+function Threads.ProveOthHook(Test: Types.Test): ()
+    local Hook = Test:Need("oth.hook")
 
     if not ProvenOthHooks[Hook] then
-        local Trap: any = Threads.SetOthTrap(Test)
+        local Trap = Threads.SetOthTrap(Test)
 
         if Trap.During ~= Trap.Answer then
-            Test:Skip("oth.hook does not change string.reverse for the VM, so this check proves nothing. See its own result")
+            Test:Skip(
+                "oth.hook does not change string.reverse for the VM, so this check proves nothing. See its own result"
+            )
         end
 
         ProvenOthHooks[Hook] = true
     end
 end
 
-function Threads.OthHook(Test: any, Target: any, Action: (...any) -> ...any): any
-    local Original: any = Test:Runs("oth.hook", Test:Need("oth.hook"), Target, Action)
+function Threads.OthHook(Test: Types.Test, Target: any, Action: (...any) -> ...any): any
+    local Original = Test:Runs("oth.hook", Test:Need("oth.hook"), Target, Action)
 
     Test:Defer(function()
         RemoveOthHook(Target, Original)
@@ -56,17 +59,17 @@ function Threads.OthHook(Test: any, Target: any, Action: (...any) -> ...any): an
     return Test:Type(Original, "function", "the return value of oth.hook")
 end
 
-function Threads.HookedTarget(Test: any): (any, any)
-    local Target: any = Threads.OthTarget(Test)
-    local Original: any = Threads.OthHook(Test, Target, function(): string
+function Threads.HookedTarget(Test: Types.Test): (any, any)
+    local Target = Threads.OthTarget(Test)
+    local Original = Threads.OthHook(Test, Target, function(): string
         return "Hooked"
     end)
 
     return Target, Original
 end
 
-function Threads.ReadInHook(Test: any, Read: (Target: any) -> any): any
-    local Target: any, Seen: any = Threads.OthTarget(Test), nil
+function Threads.ReadInHook(Test: Types.Test, Read: (Target: any) -> any): any
+    local Target, Seen: any = Threads.OthTarget(Test), nil
 
     Threads.OthHook(Test, Target, function(): ()
         Seen = Read(Target)
@@ -76,7 +79,7 @@ function Threads.ReadInHook(Test: any, Read: (Target: any) -> any): any
     return Seen
 end
 
-function Threads.NewThread(Test: any): thread
+function Threads.NewThread(Test: Types.Test): thread
     local Thread: thread = coroutine.create(function(): any
         return coroutine.yield("First")
     end)
@@ -89,8 +92,8 @@ function Threads.NewThread(Test: any): thread
     return Thread
 end
 
-local function WatchEnd(Test: any, Wait: () -> ()): ({any}?, string)
-    local Result: string, HasEnded: boolean, Report: {any}? = Values.RandomName(), false, nil
+local function WatchEnd(Test: Types.Test, Wait: () -> ()): ({ any }?, string)
+    local Result: string, HasEnded: boolean, Report: { any }? = Values.RandomName(), false, nil
     local Thread: thread = task.spawn(function(): string
         pcall(Wait)
         HasEnded = true
@@ -103,7 +106,7 @@ local function WatchEnd(Test: any, Wait: () -> ()): ({any}?, string)
     end
 
     Test:Has("coroutine.finally")(Thread, function(...: any): ()
-        Report = {...}
+        Report = { ... }
     end)
 
     if not Test:Until(function(): boolean
@@ -119,7 +122,7 @@ local function WatchEnd(Test: any, Wait: () -> ()): ({any}?, string)
     return Report, Result
 end
 
-function Threads.CheckFinally(Test: any, Wait: () -> ()): ()
+function Threads.CheckFinally(Test: Types.Test, Wait: () -> ()): ()
     if not Test:Has("coroutine.finally") then
         Test:Skip("this version of Roblox has no coroutine.finally")
     end
@@ -132,31 +135,31 @@ function Threads.CheckFinally(Test: any, Wait: () -> ()): ()
         Test:Skip("this version of Roblox does not call the function of coroutine.finally for its own threads")
     end
 
-    local Report: any, Result: string = WatchEnd(Test, Wait)
+    local Report, Result: string = WatchEnd(Test, Wait)
 
     Test:Type(Report, "table", "the arguments of the function from coroutine.finally")
     Test:Equal(Report[1], "finished", "the first argument")
     Test:Equal(Report[2], Result, "the second argument, which is the result of the thread")
 end
 
-function Threads.Mailbox(Test: any): (any, string)
+function Threads.Mailbox(Test: Types.Test): (any, string)
     local Name: string = Values.RandomName()
-    local Folder: any = Test:Make("Folder", {
+    local Folder = Test:Make("Folder", {
         Name = Name,
-        Parent = game:GetService("ReplicatedStorage")
+        Parent = game:GetService("ReplicatedStorage"),
     })
 
     return Folder, `local Folder = game:GetService("ReplicatedStorage"):FindFirstChild("{Name}")`
 end
 
-local function NewHandles(Test: any): ({any}, boolean)
+local function NewHandles(Test: Types.Test): ({ any }, boolean)
     local HasActor: boolean = false
-    local Handles: {any} = {
+    local Handles: { any } = {
         {
             Name = "a thread of the script",
             Value = Threads.NewThread(Test),
-            IsOwn = true
-        }
+            IsOwn = true,
+        },
     }
 
     for _, v: string in StateFunctions do
@@ -170,7 +173,7 @@ local function NewHandles(Test: any): ({any}, boolean)
         if Success and Value ~= nil then
             table.insert(Handles, {
                 Name = `a value from {v}`,
-                Value = Value
+                Value = Value,
             })
         end
     end
@@ -178,8 +181,8 @@ local function NewHandles(Test: any): ({any}, boolean)
     return Handles, HasActor
 end
 
-local function StartWith(Test: any, Handle: any): (boolean, string?)
-    local Folder: any, Source: string = Threads.Mailbox(Test)
+local function StartWith(Test: Types.Test, Handle: any): (boolean, string?)
+    local Folder, Source: string = Threads.Mailbox(Test)
     local Success: boolean, Problem: any = pcall(Test.Target, Handle.Value, `{Source} Folder:SetAttribute("Ran", true)`)
 
     if not Success then
@@ -191,9 +194,9 @@ local function StartWith(Test: any, Handle: any): (boolean, string?)
     end, 2), nil
 end
 
-function Threads.RunHandle(Test: any): any
-    local Handles: {any}, HasActor: boolean = NewHandles(Test)
-    local Refusals: {string} = {}
+function Threads.RunHandle(Test: Types.Test): any
+    local Handles: { any }, HasActor: boolean = NewHandles(Test)
+    local Refusals: { string } = {}
 
     for _, v: any in Handles do
         local IsRunning: boolean, Refusal: string? = StartWith(Test, v)

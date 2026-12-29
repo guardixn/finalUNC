@@ -1,9 +1,10 @@
-local Actors: {[string]: any} = Import("Support/Actors")
-local Env: {[string]: any} = Import("Core/Env")
+local Actors = require("@finalUNC/Support/Actors")
+local Env = require("@finalUNC/Core/Env")
+local Types = require("@finalUNC/Types")
 
-local ActorStates: {[string]: any} = {}
+local ActorStates = {}
 
-local function Handles(Test: any): {any}
+local function Handles(Test: Types.Test): { any }
     local List: any = nil
 
     Test:Until(function()
@@ -25,8 +26,8 @@ local function Handles(Test: any): {any}
     return List
 end
 
-function ActorStates.Threads(Test: any): {any}
-    local List: {any} = Handles(Test)
+function ActorStates.Threads(Test: Types.Test): { any }
+    local List: { any } = Handles(Test)
 
     if typeof(List[1]) == "LuaStateProxy" and Env.Find("getactorstates") then
         Test:Skip("this is another name for getactorstates here, so it counts one time, under getactorstates")
@@ -35,8 +36,8 @@ function ActorStates.Threads(Test: any): {any}
     return List
 end
 
-function ActorStates.States(Test: any): {any}
-    local List: {any} = Handles(Test)
+function ActorStates.States(Test: Types.Test): { any }
+    local List: { any } = Handles(Test)
 
     if type(List[1]) == "thread" and Env.Find("getactorthreads") then
         Test:Skip("this is another name for getactorthreads here, so it counts one time, under getactorthreads")
@@ -45,7 +46,7 @@ function ActorStates.States(Test: any): {any}
     return List
 end
 
-function ActorStates.CheckMainState(Test: any, State: any): ()
+function ActorStates.CheckMainState(Test: Types.Test, State: any): ()
     Test:Differs(State, nil, "the main state")
 
     if type(State) == "thread" then
@@ -57,7 +58,7 @@ function ActorStates.CheckMainState(Test: any, State: any): ()
     Test:False(State.IsActorState, "IsActorState of the main state")
 end
 
-function ActorStates.StateObject(Test: any, State: any): any
+function ActorStates.StateObject(Test: Types.Test, State: any): any
     Test:Differs(State, nil, "the state")
 
     if type(State) == "thread" then
@@ -67,7 +68,7 @@ function ActorStates.StateObject(Test: any, State: any): any
     return State
 end
 
-function ActorStates.HasActor(States: {any}, Actor: any): boolean
+function ActorStates.HasActor(States: { any }, Actor: any): boolean
     for _, v: any in States do
         if table.find(v:GetActors(), Actor) then
             return true
@@ -77,9 +78,9 @@ function ActorStates.HasActor(States: {any}, Actor: any): boolean
     return false
 end
 
-local function StateIds(): {[any]: boolean}
+local function StateIds(): { [any]: boolean }
     local Success: boolean, List: any = pcall((Env.Find("getactorstates")))
-    local Ids: {[any]: boolean} = {}
+    local Ids: { [any]: boolean } = {}
 
     for _, v: any in (Success and type(List) == "table" and List or {}) do
         local Readable: boolean, Id: any = pcall(Env.Index, v, "Id")
@@ -92,7 +93,7 @@ local function StateIds(): {[any]: boolean}
     return Ids
 end
 
-local function HasNewState(Actor: any, Before: {[any]: boolean}): boolean
+local function HasNewState(Actor: any, Before: { [any]: boolean }): boolean
     local Success: boolean, Id: any = pcall(function(): any
         return (Env.Find("getluastate"))(Actor).Id
     end)
@@ -100,10 +101,10 @@ local function HasNewState(Actor: any, Before: {[any]: boolean}): boolean
     return Success and Id ~= nil and StateIds()[Id] == true and not Before[Id]
 end
 
-function ActorStates.CheckActorEvent(Test: any, Listen: ((...any) -> ()) -> any): ()
-    local Received: {any}, Before: {[any]: boolean} = {}, StateIds()
+function ActorStates.CheckActorEvent(Test: Types.Test, Listen: ((...any) -> ()) -> any): ()
+    local Received: { any }, Before: { [any]: boolean } = {}, StateIds()
 
-    local Connection: any = Listen(function(Value: any)
+    local Connection = Listen(function(Value: any)
         table.insert(Received, table.pack(Value))
     end)
 
@@ -113,7 +114,7 @@ function ActorStates.CheckActorEvent(Test: any, Listen: ((...any) -> ()) -> any)
         end)
     end)
 
-    local Actor: any = Actors.HoldNew(Test).Actor
+    local Actor = Actors.HoldNew(Test).Actor
     local HasFired: boolean = Test:Until(function()
         return #Received > 0
     end, 1)
@@ -123,7 +124,9 @@ function ActorStates.CheckActorEvent(Test: any, Listen: ((...any) -> ()) -> any)
     end
 
     if not HasFired then
-        Test:Skip("the event was silent, which is correct if the Actor got a Luau state that already existed. getactorstates and getluastate do not show a new state")
+        Test:Skip(
+            "the event was silent, which is correct if the Actor got a Luau state that already existed. getactorstates and getluastate do not show a new state"
+        )
     end
 
     for _, v: any in Received do

@@ -1,11 +1,12 @@
-local InputSession: {[string]: any} = Import("Support/InputSession")
+local InputSession = require("@finalUNC/Support/InputSession")
+local Types = require("@finalUNC/Types")
 
-local Input: {[string]: any} = {}
+local Input = {}
 
-function Input.Run(Test: any, Mode: string, Arguments: {any}, Body: (any) -> ()): ()
-    local Session: any = InputSession.New(Test, Mode, Arguments)
+function Input.Run(Test: Types.Test, Mode: string, Arguments: { any }, Body: (any) -> ()): ()
+    local Session = InputSession.New(Test, Mode, Arguments)
     local Deadline: number, HasRetried: boolean = os.clock() + 10, false
-    local Start: any = Session:Location()
+    local Start = Session:Location()
     local HasStart: boolean = Mode ~= "Keys" and Session:IsInside(0)
 
     if HasStart then
@@ -42,11 +43,11 @@ function Input.Run(Test: any, Mode: string, Arguments: {any}, Body: (any) -> ())
     Test:Skip("the mouse or the keyboard moved during each try, so leave them alone and run this again")
 end
 
-function Input.Shared(Mode: string, Arguments: {any}, Perform: (any) -> any): (any) -> ((any) -> ())
-    local Facts: any, Users: {[any]: any} = nil, {}
+function Input.Shared(Mode: string, Arguments: { any }, Perform: (any) -> any): (any) -> (any) -> ()
+    local Facts: any, Users: { [any]: any } = nil, {}
 
     return function(Look: (any) -> (boolean, string, string?, string?, string?)): (any) -> ()
-        return function(Test: any): ()
+        return function(Test: Types.Test): ()
             local Passed: boolean, What: string = false, ""
 
             if Facts and (Users[Test.Case] or Test) == Test then
@@ -60,11 +61,11 @@ function Input.Shared(Mode: string, Arguments: {any}, Perform: (any) -> any): (a
             end
 
             Input.Run(Test, Mode, Arguments, function(Session: any): ()
-                local Found: any = Perform(Session)
+                local Found = Perform(Session)
 
                 Session:Check(Look(Found))
                 Facts, Users = Found, {
-                    [Test.Case] = Test
+                    [Test.Case] = Test,
                 }
             end)
         end

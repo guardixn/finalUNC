@@ -1,14 +1,15 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Filesystem: {[string]: any} = Import("Support/Filesystem")
+local Env = require("@finalUNC/Core/Env")
+local Filesystem = require("@finalUNC/Support/Filesystem")
+local Types = require("@finalUNC/Types")
 
-local FileWatcher: {[string]: any} = {}
+local FileWatcher = {}
 
-function FileWatcher.Watch(Test: any, Folder: string, OnEvent: (() -> ())?, IsRecursive: boolean?): any
-    local Watcher: any = Test:Runs("DirectoryWatcher.new on an existing folder", Test.Target, Folder, IsRecursive)
-    local Seen: {[string]: any} = {
+function FileWatcher.Watch(Test: Types.Test, Folder: string, OnEvent: (() -> ())?, IsRecursive: boolean?): any
+    local Watcher = Test:Runs("DirectoryWatcher.new on an existing folder", Test.Target, Folder, IsRecursive)
+    local Seen: { [string]: any } = {
         Count = 0,
         Names = {},
-        Connections = {}
+        Connections = {},
     }
 
     Test:Differs(Watcher, nil, "the return value of DirectoryWatcher.new")
@@ -46,7 +47,7 @@ function FileWatcher.Watch(Test: any, Folder: string, OnEvent: (() -> ())?, IsRe
 
     Test:Defer(Seen.Stop)
 
-    for _, Name: string in {"OnChanged", "OnCreated"} do
+    for _, Name: string in { "OnChanged", "OnCreated" } do
         local Signal: any = Env.Read(Watcher, Name)
 
         if Name == "OnChanged" then
@@ -55,15 +56,18 @@ function FileWatcher.Watch(Test: any, Folder: string, OnEvent: (() -> ())?, IsRe
             continue
         end
 
-        table.insert(Seen.Connections, Test:Runs(`{Name}:Connect`, function()
-            return Signal:Connect(Listen)
-        end))
+        table.insert(
+            Seen.Connections,
+            Test:Runs(`{Name}:Connect`, function()
+                return Signal:Connect(Listen)
+            end)
+        )
     end
 
     return Seen
 end
 
-function FileWatcher.WaitForQuiet(Test: any, Seen: any): number
+function FileWatcher.WaitForQuiet(Test: Types.Test, Seen: any): number
     local Last: number, Since: number = Seen.Count, os.clock()
 
     Test:Until(function()
@@ -77,7 +81,7 @@ function FileWatcher.WaitForQuiet(Test: any, Seen: any): number
     return Seen.Count
 end
 
-function FileWatcher.Poke(Test: any, Seen: any, Action: (number) -> ()): boolean
+function FileWatcher.Poke(Test: Types.Test, Seen: any, Action: (number) -> ()): boolean
     local Start: number, Turn: number, Next: number = Seen.Count, 0, 0
 
     return Test:Until(function()
@@ -91,7 +95,7 @@ function FileWatcher.Poke(Test: any, Seen: any, Action: (number) -> ()): boolean
     end, 4)
 end
 
-function FileWatcher.Grow(Test: any, Path: string): () -> ()
+function FileWatcher.Grow(Test: Types.Test, Path: string): () -> ()
     local Size: number = 1
 
     return function(): ()
