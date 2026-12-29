@@ -1,11 +1,18 @@
-local Witness: {[string]: any} = Import("Support/Witness")
+local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
 
-local Libraries: {string} = {"bit32", "buffer", "coroutine", "debug", "math", "os", "string", "table", "task", "utf8", "vector"}
-local DebugNames: {string} = {
-    "traceback", "info", "profilebegin", "profileend", "setmemorycategory", "resetmemorycategory"
+local Libraries: { string } =
+    { "bit32", "buffer", "coroutine", "debug", "math", "os", "string", "table", "task", "utf8", "vector" }
+local DebugNames: { string } = {
+    "traceback",
+    "info",
+    "profilebegin",
+    "profileend",
+    "setmemorycategory",
+    "resetmemorycategory",
 }
 
-return {
+local Definition: Types.Definition = {
     Name = "Roblox libraries stay complete",
     Category = "Compatibility",
     Tier = "Extended",
@@ -18,22 +25,22 @@ return {
             Level = "Core",
             Expect = "traceback, info, profilebegin, profileend, setmemorycategory and resetmemorycategory work in a script of the executor",
             Fix = "Copy each entry of the debug table of the game first, then add getupvalue and your other functions to the copy. A new empty table loses the functions of Roblox",
-            Run = function(Test: any)
+            Run = function(Test: Types.Test)
                 Test:Type(Test:Runs("debug.traceback", debug.traceback), "string", "the result of debug.traceback")
                 Test:Type(Test:Runs("debug.info", debug.info, 1, "l"), "number", "the line from debug.info")
                 Test:Runs("debug.profilebegin", debug.profilebegin, "finalUNC")
                 Test:Runs("debug.profileend", debug.profileend)
                 Test:Runs("debug.setmemorycategory", debug.setmemorycategory, "finalUNC")
                 Test:Runs("debug.resetmemorycategory", debug.resetmemorycategory)
-            end
+            end,
         },
         {
             Name = "no library lost a function",
             Level = "Strict",
             Expect = "each other function in a library of the game is also in the same library of the executor",
             Fix = "Make your copy of a library with table.clone when the executor starts, and do not keep a fixed list of names. Roblox adds functions with new versions of Luau",
-            Run = function(Test: any)
-                local Game: any, Lost: {string} = Witness.Game(Test), {}
+            Run = function(Test: Types.Test)
+                local Game, Lost: { string } = Witness.Game(Test), {}
 
                 for _, Name: string in Libraries do
                     local Own: any = getfenv()[Name]
@@ -51,7 +58,9 @@ return {
 
                 table.sort(Lost)
                 Test:Equal(table.concat(Lost, ", "), "", "the library functions that are gone")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
