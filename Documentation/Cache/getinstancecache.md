@@ -63,16 +63,17 @@ print(IsInCache()) --> false
 Common mistakes:
 
 - The array of `getinstances` comes back. Its keys are numbers, and it does not follow later changes.
+- A copy of the table comes back. It misses each Instance that is made after the call.
 - A wrong registry key gives a table with other types, such as signals or enums.
 
 ## What finalUNC checks
 
-The Instance that finalUNC looks for comes from `Instance:Clone()`. A script that only writes down what `Instance.new` returns does not know it.
+finalUNC gets the table first and then makes a part with `Instance:Clone()`. The part must be in this same table. A copy of the cache and a list of the results of `Instance.new` do not have it.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| has a new Instance as a value | Core | the table has a copy that Instance:Clone() just made, as the same reference | Push the table that the registry holds under the light userdata key of pushInstance |
+| gets each new Instance | Core | a copy that Instance:Clone() makes after the call is a value of the same table, as the same reference | Push the table that the registry holds under the light userdata key of pushInstance. The engine writes each new reference to it, so a copy of the table or a list of your own misses it |
 | each value is an engine object | Strict | each value is an Instance or another engine Object, such as an EditableImage, and there is at least one value | Make sure that you read the correct registry key. The registry also holds tables for signals, enums and modules |
 | keys are not list positions | Strict | the key of a part is a pointer value and not a number | Return the cache table itself, not the array that getinstances makes |
 | each call gives the same table | Strict | the results of two calls are equal (==) | Push the registry table and do not copy it. A copy uses memory for each call and does not follow later changes |
