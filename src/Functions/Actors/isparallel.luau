@@ -1,11 +1,14 @@
-local Actors: {[string]: any} = Import("Support/Actors")
-local Proof: {[string]: any} = Import("Support/Proof")
+local Actors = require("@finalUNC/Support/Actors")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"isparallel">
+
+local Definition: Types.Definition = {
     Name = "isparallel",
     Category = "Actors",
     Tier = "Extended",
-    Aliases = {"is_parallel", "checkparallel", "check_parallel"},
+    Aliases = { "is_parallel", "checkparallel", "check_parallel" },
     Purpose = "Tells if the current code runs in a parallel phase",
     Signature = "isparallel(): boolean",
     Lane = "Actors",
@@ -16,17 +19,17 @@ return {
             Level = "Core",
             Expect = "exactly false outside an Actor",
             Fix = "Return a boolean with lua_pushboolean and return 1 value. The main state never runs in a parallel phase",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:False(Test.Target(), "the result on the main state")
-            end
+            end,
         },
         {
             Name = "follows the phase",
             Level = "Core",
             Expect = "false in the serial phase, true after task.desynchronize, and false again after task.synchronize",
             Fix = "Read the execution phase of the DataModel, or the parallel flag that the scheduler sets while it runs the thread. The Actor pointer of the thread is not enough, because Actor code also runs in the serial phase",
-            Run = function(Test: any)
-                local Report: any = Actors.Run(Test, {
+            Run = function(Test: Test)
+                local Report = Actors.Run(Test, {
                     Uses = "isparallel",
                     Body = [[local Before = Target()
     EnterParallel()
@@ -35,21 +38,21 @@ return {
     local After = Target()
     Report:SetAttribute("Before", Before)
     Report:SetAttribute("During", During)
-    Report:SetAttribute("After", After)]]
+    Report:SetAttribute("After", After)]],
                 })
 
                 Test:False(Report:GetAttribute("Before"), "the result in the serial phase")
                 Test:True(Report:GetAttribute("During"), "the result after task.desynchronize")
                 Test:False(Report:GetAttribute("After"), "the result after task.synchronize")
-            end
+            end,
         },
         {
             Name = "is true in a ConnectParallel callback",
             Level = "Strict",
             Expect = "true in the callback, with no call to task.desynchronize",
             Fix = "Read the flag of the engine. A wrapper around task.desynchronize and task.synchronize does not see a callback that the engine starts in the parallel phase",
-            Run = function(Test: any)
-                local Report: any = Actors.Run(Test, {
+            Run = function(Test: Test)
+                local Report = Actors.Run(Test, {
                     Uses = "isparallel",
                     Body = [[local Ran, Result = false, nil
     local Signal = game:GetService("RunService").Heartbeat
@@ -69,7 +72,7 @@ return {
         Connection:Disconnect()
     end
     Report:SetAttribute("Ran", Ran)
-    Report:SetAttribute("Result", Result)]]
+    Report:SetAttribute("Result", Result)]],
                 })
 
                 if not Report:GetAttribute("Ran") then
@@ -77,26 +80,28 @@ return {
                 end
 
                 Test:True(Report:GetAttribute("Result"), "the result in the callback")
-            end
+            end,
         },
         {
             Name = "is true in a coroutine of parallel code",
             Level = "Strict",
             Expect = "true in a new coroutine that parallel code resumes",
             Fix = "Do not store the flag for each coroutine. A coroutine runs in the phase of the code that resumes it, so read the phase of the DataModel",
-            Run = function(Test: any)
-                local Report: any = Actors.Run(Test, {
+            Run = function(Test: Test)
+                local Report = Actors.Run(Test, {
                     Uses = "isparallel",
                     Body = [[EnterParallel()
     local Result = coroutine.wrap(function()
         return Target()
     end)()
     task.synchronize()
-    Report:SetAttribute("Result", Result)]]
+    Report:SetAttribute("Result", Result)]],
                 })
 
                 Test:True(Report:GetAttribute("Result"), "the result in the coroutine")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

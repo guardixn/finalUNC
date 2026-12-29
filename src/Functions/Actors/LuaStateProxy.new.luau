@@ -1,12 +1,15 @@
-local ActorStates: {[string]: any} = Import("Support/ActorStates")
-local Actors: {[string]: any} = Import("Support/Actors")
-local Proof: {[string]: any} = Import("Support/Proof")
+local ActorStates = require("@finalUNC/Support/ActorStates")
+local Actors = require("@finalUNC/Support/Actors")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
-local function Listen(Test: any, State: any, Action: (...any) -> ()): ()
+type Test = Types.TestOf<"LuaStateProxy.new">
+
+local function Listen(Test: Test, State: any, Action: (...any) -> ()): ()
     Test:Connect(State.Event, Action)
 end
 
-local function NeedFire(Test: any, State: any): ()
+local function NeedFire(Test: Test, State: any): ()
     local Success: boolean, Fire: any = pcall(function()
         return State.Event.Fire
     end)
@@ -16,7 +19,7 @@ local function NeedFire(Test: any, State: any): ()
     end
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "LuaStateProxy.new",
     Category = "Actors",
     Tier = "Extended",
@@ -30,32 +33,32 @@ return {
             Level = "Core",
             Expect = "outside an Actor, an object with a number in Id, and with IsActorState exactly false",
             Fix = "Make the proxy for the global_State of the calling thread. Put a stable number in Id and a boolean in IsActorState",
-            Run = function(Test: any)
-                local State: any = Test.Target()
+            Run = function(Test: Test)
+                local State = Test.Target()
 
                 Test:Differs(State, nil, "the state of the current code")
                 Test:Type(State.Id, "number", "the Id of the main state")
                 Test:False(State.IsActorState, "IsActorState of the main state")
-            end
+            end,
         },
         {
             Name = "is the same state as getluastate",
             Level = "Strict",
             Expect = "the Id is equal to the Id of getluastate()",
             Fix = "Call the same C++ function from both. The word new makes a new object, not a new state and not a new Id",
-            Run = function(Test: any)
-                local Current: any = ActorStates.StateObject(Test, Test:Need("getluastate")())
+            Run = function(Test: Test)
+                local Current = ActorStates.StateObject(Test, Test:Need("getluastate")())
 
                 Test:Equal(Test.Target().Id, Current.Id, "the Id, compared with getluastate")
-            end
+            end,
         },
         {
             Name = "Id is read-only",
             Level = "Strict",
             Expect = "after a script tries to write to Id, a new object still has the old number",
             Fix = "Answer Id from an __index function and give the metatable a __newindex that raises an error. A plain table lets one script change the Id for all others",
-            Run = function(Test: any)
-                local State: any = Test.Target()
+            Run = function(Test: Test)
+                local State = Test.Target()
                 local Before: number = Test:Type(State.Id, "number", "the Id of the main state")
 
                 Test:Defer(function()
@@ -68,34 +71,34 @@ return {
                 end)
                 Test:Equal(State.Id, Before, "the Id of the same object after the write")
                 Test:Equal(Test.Target().Id, Before, "the Id of a new object after the write")
-            end
+            end,
         },
         {
             Name = "gives the Actor state in an Actor",
             Level = "Strict",
             Expect = "in an Actor, IsActorState is true and the Id is not the Id of the main state",
             Fix = "Read the state from the lua_State that calls the function. Do not store the main state when you register the library",
-            Run = function(Test: any)
-                local MainId: any = Test.Target().Id
-                local Report: any = Actors.Run(Test, {
+            Run = function(Test: Test)
+                local MainId = Test.Target().Id
+                local Report = Actors.Run(Test, {
                     Uses = "LuaStateProxy.new",
                     Body = [[local State = Target()
     Report:SetAttribute("Id", State.Id)
-    Report:SetAttribute("IsActorState", State.IsActorState)]]
+    Report:SetAttribute("IsActorState", State.IsActorState)]],
                 })
 
                 Test:True(Report:GetAttribute("IsActorState"), "the IsActorState that the Actor reads")
                 Test:Type(Report:GetAttribute("Id"), "number", "the Id that the Actor reads")
                 Test:Differs(Report:GetAttribute("Id"), MainId, "the Id that the Actor reads")
-            end
+            end,
         },
         {
             Name = "Event passes a value to a listener",
             Level = "Strict",
             Expect = "a function that is connected to Event gets the value that the same state fires",
             Fix = "Send the event to all listeners, also to the listeners in the state that fires. A forwarder that skips the source state loses them",
-            Run = function(Test: any)
-                local State: any = Test.Target()
+            Run = function(Test: Test)
+                local State = Test.Target()
                 local Token: string, HasArrived: boolean = Test:Random(), false
 
                 NeedFire(Test, State)
@@ -106,25 +109,27 @@ return {
                 for _ = 1, 10 do
                     State.Event:Fire(Token)
 
-                    if Test:Until(function()
-                        return HasArrived
-                    end, 0.3) then
+                    if
+                        Test:Until(function()
+                            return HasArrived
+                        end, 0.3)
+                    then
                         break
                     end
                 end
 
                 Test:True(HasArrived, "the listener got the value")
-            end
+            end,
         },
         {
             Name = "Event crosses from an Actor to the main state",
             Level = "Strict",
             Expect = "a listener on the main state gets a value that an Actor fires, on the Event of the Actor or of the main state",
             Fix = "Keep the listeners of each Id in one C++ list that all states share, and queue one call on the state of each listener. A list in the registry of one VM never reaches another VM",
-            Run = function(Test: any)
-                local Main: any = Test.Target()
-                local Actor: any = Actors.Hold(Test).Actor
-                local State: any = ActorStates.StateObject(Test, Test:Need("getluastate")(Actor))
+            Run = function(Test: Test)
+                local Main = Test.Target()
+                local Actor = Actors.Hold(Test).Actor
+                local State = ActorStates.StateObject(Test, Test:Need("getluastate")(Actor))
                 local Token: string, Report: any = Test:Random(), nil
 
                 local function Hear(Value: any): ()
@@ -149,12 +154,14 @@ return {
         end
     end]],
                     Values = {
-                        Token = Token
-                    }
+                        Token = Token,
+                    },
                 })
                 Actors.Finish(Test, Report)
                 Test:True(Report:GetAttribute("Heard"), "the listener on the main state got the value")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

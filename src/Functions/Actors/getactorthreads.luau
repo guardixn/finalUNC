@@ -1,12 +1,15 @@
-local ActorStates: {[string]: any} = Import("Support/ActorStates")
-local Actors: {[string]: any} = Import("Support/Actors")
-local Proof: {[string]: any} = Import("Support/Proof")
+local ActorStates = require("@finalUNC/Support/ActorStates")
+local Actors = require("@finalUNC/Support/Actors")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"getactorthreads">
+
+local Definition: Types.Definition = {
     Name = "getactorthreads",
     Category = "Actors",
     Tier = "Extended",
-    Aliases = {"get_actor_threads", "actor.getactorthreads"},
+    Aliases = { "get_actor_threads", "actor.getactorthreads" },
     Purpose = "Returns one handle for each Actor state, for use with runonthread",
     Signature = "getactorthreads(): {thread}",
     Lane = "Actors",
@@ -17,34 +20,34 @@ return {
             Level = "Core",
             Expect = "at least one entry while an Actor runs code, and each entry is a thread or a state object",
             Fix = "Walk the Actor state list of ScriptContext on each call and push the main thread of each state. An Instance belongs in getactors, not here",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Actors.HoldNew(Test)
                 ActorStates.Threads(Test)
-            end
+            end,
         },
         {
             Name = "does not list threads of the main state",
             Level = "Strict",
             Expect = "the current thread and a new coroutine are not in the list",
             Fix = "Read only the Actor states of ScriptContext. Do not reuse the list of getallthreads, because it also has the coroutines of the main VM",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Other: thread = coroutine.create(function() end)
 
                 Actors.HoldNew(Test)
 
-                local List: {any} = ActorStates.Threads(Test)
+                local List: { any } = ActorStates.Threads(Test)
 
                 Test:Lacks(List, coroutine.running(), "the list, compared with the current thread")
                 Test:Lacks(List, Other, "the list, compared with a new coroutine of the main state")
-            end
+            end,
         },
         {
             Name = "a handle works with runonthread",
             Level = "Strict",
             Expect = "runonthread can start code with a handle, and that code runs in another state than the main state",
             Fix = "Let runonthread accept a thread of another global_State. Make the new thread from the given handle with lua_newthread, so it gets the Actor of the handle, and do not compare the handle with the current VM",
-            Run = function(Test: any)
-                local RunOnThread: any = Test:Need("runonthread")
+            Run = function(Test: Test)
+                local RunOnThread = Test:Need("runonthread")
 
                 Actors.HoldNew(Test)
 
@@ -56,11 +59,11 @@ return {
                         break
                     end
 
-                    local Report: any, Source: string = Actors.Prepare(Test, {
+                    local Report, Source: string = Actors.Prepare(Test, {
                         Body = [[Report:SetAttribute("InMain", shared[Report:GetAttribute("Key")] ~= nil)]],
                         Values = {
-                            Key = Key
-                        }
+                            Key = Key,
+                        },
                     })
 
                     local Success: boolean, Result: any = pcall(RunOnThread, v, Source)
@@ -69,9 +72,12 @@ return {
                         Problem = `the error "{tostring(Result)}"`
                     end
 
-                    if Success and Test:Until(function()
-                        return Report:GetAttribute("Started")
-                    end, 2) then
+                    if
+                        Success
+                        and Test:Until(function()
+                            return Report:GetAttribute("Started")
+                        end, 2)
+                    then
                         Actors.Finish(Test, Report)
                         Test:False(Report:GetAttribute("InMain"), "the source sees the shared table of the main state")
                         return
@@ -79,7 +85,9 @@ return {
                 end
 
                 Test:Fail("runonthread with the handles of the list", "at least one handle starts the source", Problem)
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

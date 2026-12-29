@@ -1,12 +1,15 @@
-local ActorStates: {[string]: any} = Import("Support/ActorStates")
-local Actors: {[string]: any} = Import("Support/Actors")
-local Proof: {[string]: any} = Import("Support/Proof")
+local ActorStates = require("@finalUNC/Support/ActorStates")
+local Actors = require("@finalUNC/Support/Actors")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"getactorstates">
+
+local Definition: Types.Definition = {
     Name = "getactorstates",
     Category = "Actors",
     Tier = "Extended",
-    Aliases = {"get_actor_states"},
+    Aliases = { "get_actor_states" },
     Purpose = "Returns one state object for each active Actor state",
     Signature = "getactorstates(): {LuaStateProxy}",
     Lane = "Actors",
@@ -17,17 +20,17 @@ return {
             Level = "Core",
             Expect = "at least one entry while an Actor runs code, and each entry is a state object",
             Fix = "Walk the Actor state list of ScriptContext on each call and make one LuaStateProxy for each global_State. Do not return the Actor Instances",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Actors.HoldNew(Test)
                 ActorStates.States(Test)
-            end
+            end,
         },
         {
             Name = "each state is an Actor state",
             Level = "Strict",
             Expect = "Id is a number and IsActorState is exactly true for each entry. Madium adds the main state one time, which passes too",
             Fix = "Set IsActorState when you make the proxy, from the list that you found the state in",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Actors.HoldNew(Test)
 
                 local HasMain: boolean = false
@@ -44,18 +47,20 @@ return {
                 end
 
                 if HasMain then
-                    Test:Note("The list also has the main state. Most executors leave it out, so skip it in your own scripts")
+                    Test:Note(
+                        "The list also has the main state. Most executors leave it out, so skip it in your own scripts"
+                    )
                 end
-            end
+            end,
         },
         {
             Name = "each state has its own Id",
             Level = "Strict",
             Expect = "no two entries have the same Id, and no Actor state has the Id of getgamestate()",
             Fix = "Give each global_State one number when you see it first. A constant, or a counter for each VM, gives two states the same Id",
-            Run = function(Test: any)
-                local Main: any = ActorStates.StateObject(Test, Test:Need("getgamestate")())
-                local Seen: {[any]: boolean} = {}
+            Run = function(Test: Test)
+                local Main = ActorStates.StateObject(Test, Test:Need("getgamestate")())
+                local Seen: { [any]: boolean } = {}
 
                 Actors.HoldNew(Test)
 
@@ -67,15 +72,15 @@ return {
                         Test:Differs(v.Id, Main.Id, `the Id of entry {Position}`)
                     end
                 end
-            end
+            end,
         },
         {
             Name = "one state has the test Actor",
             Level = "Strict",
             Expect = "GetActors of one entry contains the Actor that runs code now",
             Fix = "Read the list again on each call. A list from the start of the executor does not have the state of an Actor that started later",
-            Run = function(Test: any)
-                local Actor: any = Actors.HoldNew(Test).Actor
+            Run = function(Test: Test)
+                local Actor = Actors.HoldNew(Test).Actor
 
                 ActorStates.States(Test)
 
@@ -84,25 +89,27 @@ return {
                 end, 2)
 
                 Test:True(Found, "GetActors of one of the states contains the test Actor")
-            end
+            end,
         },
         {
             Name = "finds the states of the game",
             Level = "Strict",
             Expect = "in the finalUNC lobby, both Actors that run scripts of the game belong to a state in the list",
             Fix = "Read the states from ScriptContext. If you record a state only when your own runonactor uses it, the list has no state that the game made",
-            Run = function(Test: any)
-                local First: any, Second: any = Actors.InLobby("Parallel"), Actors.InLobby("Messages")
+            Run = function(Test: Test)
+                local First, Second = Actors.InLobby("Parallel"), Actors.InLobby("Messages")
 
                 if not First or not Second then
                     Test:Skip("only the finalUNC lobby has Actors that surely run scripts of the game")
                 end
 
-                local States: {any} = ActorStates.States(Test)
+                local States: { any } = ActorStates.States(Test)
 
                 Test:True(ActorStates.HasActor(States, First), "one of the states has the Actor Parallel")
                 Test:True(ActorStates.HasActor(States, Second), "one of the states has the Actor Messages")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

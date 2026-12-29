@@ -1,12 +1,15 @@
-local ActorStates: {[string]: any} = Import("Support/ActorStates")
-local Actors: {[string]: any} = Import("Support/Actors")
-local Proof: {[string]: any} = Import("Support/Proof")
+local ActorStates = require("@finalUNC/Support/ActorStates")
+local Actors = require("@finalUNC/Support/Actors")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"on_actor_state_created">
+
+local Definition: Types.Definition = {
     Name = "on_actor_state_created",
     Category = "Actors",
     Tier = "Extended",
-    Aliases = {"syn.on_actor_state_created"},
+    Aliases = { "syn.on_actor_state_created" },
     IsValue = true,
     Purpose = "A signal that passes the Actor when a new Actor state appears",
     Signature = "on_actor_state_created: Signal<Actor>",
@@ -19,8 +22,8 @@ return {
             Level = "Core",
             Expect = "on_actor_state_created:Connect accepts a function",
             Fix = "Put a signal object with Connect in the global. A BindableEvent has no Connect, so if you use one, give its Event",
-            Run = function(Test: any)
-                local Connection: any = Test:Runs("Connect with a function", function()
+            Run = function(Test: Test)
+                local Connection = Test:Runs("Connect with a function", function()
                     return Test.Target:Connect(function() end)
                 end)
 
@@ -29,18 +32,20 @@ return {
                         Connection:Disconnect()
                     end)
                 end)
-            end
+            end,
         },
         {
             Name = "passes the Actor",
             Level = "Core",
             Expect = "the signal fires for an Actor that gets a new Luau state, and the first value is an Instance of the class Actor",
             Fix = "Fire the signal for each new global_State. Push the Actor with pushInstance in the state of the listener. Do not pass the thread, the state object or a raw pointer",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 ActorStates.CheckActorEvent(Test, function(Listener: (...any) -> ()): any
                     return Test.Target:Connect(Listener)
                 end)
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

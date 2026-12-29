@@ -1,6 +1,9 @@
-local ActorStates: {[string]: any} = Import("Support/ActorStates")
-local Actors: {[string]: any} = Import("Support/Actors")
-local Proof: {[string]: any} = Import("Support/Proof")
+local ActorStates = require("@finalUNC/Support/ActorStates")
+local Actors = require("@finalUNC/Support/Actors")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
+
+type Test = Types.TestOf<"on_actor_added">
 
 local function ListenTo(Target: any): ((...any) -> ()) -> any
     return function(Listener: (...any) -> ()): any
@@ -12,7 +15,7 @@ local function ListenTo(Target: any): ((...any) -> ()) -> any
     end
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "on_actor_added",
     Category = "Actors",
     Tier = "Extended",
@@ -28,8 +31,8 @@ return {
             Level = "Core",
             Expect = "on_actor_added.Event:Connect accepts a function. A function that takes the listener passes too, as Volcano documents it",
             Fix = "Make one BindableEvent when the executor starts, keep a reference to it, and put the BindableEvent itself in the global, not its Event",
-            Run = function(Test: any)
-                local Connection: any = Test:Runs("a new listener", ListenTo(Test.Target), function() end)
+            Run = function(Test: Test)
+                local Connection = Test:Runs("a new listener", ListenTo(Test.Target), function() end)
 
                 if type(Test.Target) == "function" then
                     return
@@ -39,16 +42,18 @@ return {
                 Test:Runs("Disconnect on the connection", function()
                     Connection:Disconnect()
                 end)
-            end
+            end,
         },
         {
             Name = "passes the Actor",
             Level = "Core",
             Expect = "the event fires for an Actor that gets a new Luau state, and the first value is an Instance of the class Actor",
             Fix = "Fire the event for each new state, after your functions are in it. Push the Actor with pushInstance in the state of the listener. Do not pass the thread, the name or a raw pointer",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 ActorStates.CheckActorEvent(Test, ListenTo(Test.Target))
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition
