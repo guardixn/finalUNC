@@ -84,7 +84,7 @@ delfolder("example-Watched")
 
 ## What finalUNC checks
 
-These checks count only after Roblox has loaded a file that `writefile` made. See [how finalUNC proves that a file is real](getcustomasset.md#what-finalunc-checks).
+These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
@@ -96,7 +96,7 @@ These checks count only after Roblox has loaded a file that `writefile` made. Se
 | true as argument 2 watches the inner folders | Strict | with true, a change two levels down fires the signal, if the watcher has the member Recursive | Give the argument to ReadDirectoryChangesW as bWatchSubtree |
 | event names the changed file | Strict | if the event has a string as its first argument, it is the path of the changed file | FileNameLength is the size in bytes and the name has no zero at its end. Make the text from FileNameLength / 2 UTF-16 units, change it to UTF-8, and put the watched folder before it |
 | old files do not fire | Strict | a new watcher fires nothing for the files that were already in the folder | If you compare two lists of the folder, make the first list inside of DirectoryWatcher.new. Do not start with an empty list |
-| callback has the rights of the script | Strict | in the callback checkcaller gives true, and CoreGui is readable if the script can read it | Resume the callback on an executor thread with the identity of the script that connected it. A thread from the pool of the game has the rights of a game script |
+| callback has the rights of the script | Strict | in the callback checkcaller gives true, and Instance:GetDebugId() works if the script can call it | Resume the callback on an executor thread with the identity of the script that connected it. A thread from the pool of the game has the rights of a game script |
 | Destroy stops one watcher only | Strict | after Destroy the watcher is silent, and a second watcher on the same folder still fires | Cancel the read with CancelIoEx, close the handle, and drop the events in the queue that belong to this watcher. Do not share one handle between watchers without a count |
 <!-- checks:end -->
 

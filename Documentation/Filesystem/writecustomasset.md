@@ -67,7 +67,7 @@ Call your own `writefile` and `getcustomasset` code.
 
 ## What finalUNC checks
 
-The sound check works as on the page of [`getcustomasset`](getcustomasset.md#what-finalunc-checks): Roblox must read the random length of a sound that finalUNC made just now.
+The sound check works as on the page of [`getcustomasset`](getcustomasset.md#what-finalunc-checks): Roblox must read the random lengths of three sounds that finalUNC made just now.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |

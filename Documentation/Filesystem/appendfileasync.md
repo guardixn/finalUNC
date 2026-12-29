@@ -57,7 +57,7 @@ Open the file with `std::ios::app`. A read of the old content and a full write l
 
 ## What finalUNC checks
 
-These checks count only after Roblox has loaded a file that `writefile` made. See [how finalUNC proves that a file is real](getcustomasset.md#what-finalunc-checks).
+These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |

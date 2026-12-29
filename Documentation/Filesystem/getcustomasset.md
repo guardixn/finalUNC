@@ -67,11 +67,13 @@ delfile("example-icon.png")
 
 ## What finalUNC checks
 
-finalUNC writes a silent MP3 file with a random length, gives its ID to a `Sound` and compares `TimeLength` with that length. Only the right file gives the right number. If the MP3 file fails, a WAV file gets a second try.
+finalUNC writes three silent MP3 files with random lengths, gives each ID to a `Sound` and compares `TimeLength` with the length. Only the right file gives the right number. If the MP3 files fail, WAV files get a second try.
 
-This is also the proof for the other file functions. A script cannot see if a file is on the disk or only in a table of the executor, but Roblox loads it only from the disk. If Roblox does not load it, all checks of these functions are skipped, and the result of `getcustomasset` shows the reason.
+First, finalUNC loads `rbxasset://textures/face.png` and `rbxasset://sounds/action_jump.mp3`, two files of Roblox itself. If they do not load, this client cannot show if another file loads, and the checks for images and sounds are skipped.
 
-First, finalUNC loads `rbxasset://textures/face.png` and `rbxasset://sounds/action_jump.mp3`, two files of Roblox itself. If they do not load, nothing can be tested here, and the checks are skipped.
+The sounds are also the proof for the other file functions. A script cannot see if a file is on the disk or only in a table of the executor, but Roblox loads it only from the disk. If Roblox does not load it, all checks of these functions are skipped, and the result of `getcustomasset` shows the reason.
+
+Without `getcustomasset` or without sounds, there is a second proof: `readfile` is a C function, raises an error for a missing file two times, and then reads the random text that `writefile` stored.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
