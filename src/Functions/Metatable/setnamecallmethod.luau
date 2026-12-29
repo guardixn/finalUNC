@@ -128,7 +128,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Get = Test:Need("getnamecallmethod")
                 local Proxy = Metatable.NewProxy(function()
-                    pcall(Test.Target, {})
+                    Test:Try(Test.Target, {})
 
                     return Get()
                 end)

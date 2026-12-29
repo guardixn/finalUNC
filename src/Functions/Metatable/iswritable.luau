@@ -1,7 +1,9 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"iswritable">
+type Table = ExecutorTypes.Table
 
 local Definition: Types.Definition = {
     Name = "iswritable",
@@ -59,7 +61,7 @@ local Definition: Types.Definition = {
             Fix = "Read the state with lua_getreadonly. Do not try a write, because a write runs __newindex and changes data",
             Run = function(Test: Test)
                 local Calls: number = 0
-                local Table: any = setmetatable({}, {
+                local Table: Table = setmetatable({}, {
                     __metatable = "locked",
                     __newindex = function()
                         Calls += 1
@@ -78,7 +80,7 @@ local Definition: Types.Definition = {
             Fix = "Read the state in the LuaTable header at each call. Do not keep a separate list of locked tables",
             Run = function(Test: Test)
                 local Set = Test:Need("setreadonly")
-                local Table: { [any]: any } = {}
+                local Table: Table = {}
 
                 Set(Table, true)
                 Test:Equal(

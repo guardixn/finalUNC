@@ -1,8 +1,10 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Metatable = require("@finalUNC/Support/Metatable")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"isreadonly">
+type Table = ExecutorTypes.Table
 
 local Definition: Types.Definition = {
     Name = "isreadonly",
@@ -71,7 +73,7 @@ local Definition: Types.Definition = {
             Fix = "Read the state with lua_getreadonly. Do not try a write to see if it fails, because a write runs __newindex and changes data",
             Run = function(Test: Test)
                 local Calls: number = 0
-                local Table: any = setmetatable({}, {
+                local Table: Table = setmetatable({}, {
                     __newindex = function()
                         Calls += 1
                     end,
@@ -98,7 +100,7 @@ local Definition: Types.Definition = {
             Fix = "Both functions must use the same state in the LuaTable header. Do not keep a separate list of locked tables",
             Run = function(Test: Test)
                 local Set = Test:Need("setreadonly")
-                local Table: { [any]: any } = {}
+                local Table: Table = {}
 
                 Set(Table, true)
                 Test:Equal(Test.Target(Table), table.isfrozen(Table), "the return value after setreadonly(Table, true)")

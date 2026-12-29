@@ -1,4 +1,5 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Metatable = require("@finalUNC/Support/Metatable")
 local Reflection = require("@finalUNC/Support/Reflection")
 local Types = require("@finalUNC/Types")
@@ -6,6 +7,7 @@ local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"setreadonly">
+type Table = ExecutorTypes.Table
 
 local Definition: Types.Definition = {
     Name = "setreadonly",
@@ -21,7 +23,7 @@ local Definition: Types.Definition = {
             Expect = "writes to old and new keys fail, and table.isfrozen returns true",
             Fix = "Call lua_setreadonly(L, 1, lua_toboolean(L, 2)). A proxy with __newindex is not enough, because the readonly byte of the LuaTable must change",
             Run = function(Test: Test)
-                local Table: { [any]: any } = { Value = 1 }
+                local Table: Table = { Value = 1 }
 
                 Test:Runs("setreadonly(Table, true)", Test.Target, Table, true)
                 Test:False(Reflection.CanWrite(Table, "Value", 2), "whether an old key can be changed")
@@ -65,7 +67,7 @@ local Definition: Types.Definition = {
             Expect = "after true, table.isfrozen of a game script gives true, and rawset of a game script fails",
             Fix = "Set the read-only state of the LuaTable with lua_setreadonly. If your own table library only remembers that the table is locked, the game can still write to it",
             Run = function(Test: Test)
-                local Game, Table: { [any]: any } = Witness.Game(Test), {}
+                local Game, Table: Table = Witness.Game(Test), {}
 
                 Test:Runs("setreadonly(Table, true)", Test.Target, Table, true)
                 Test:True(Game.table.isfrozen(Table), "the result of table.isfrozen in the game")
@@ -90,9 +92,9 @@ local Definition: Types.Definition = {
                     end
                 end)
 
-                local Unlocked: boolean, First: any = pcall(Test.Target, Meta, false)
+                local Unlocked: boolean, First: unknown = pcall(Test.Target, Meta, false)
                 local Open: boolean = not table.isfrozen(Meta)
-                local Locked: boolean, Second: any = pcall(Test.Target, Meta, true)
+                local Locked: boolean, Second: unknown = pcall(Test.Target, Meta, true)
 
                 Test:Equal(Unlocked or First, true, "whether the call with false finished without an error")
                 Test:True(Open, "whether the metatable is writable after the call with false")
@@ -106,7 +108,7 @@ local Definition: Types.Definition = {
             Expect = "a second call with the same state raises no error and changes nothing",
             Fix = "Do not use table.freeze for true, because it raises an error for a frozen table. lua_setreadonly returns at once when the state is already correct",
             Run = function(Test: Test)
-                local Table: { [any]: any } = {}
+                local Table: Table = {}
 
                 Test:Runs("the first call with true", Test.Target, Table, true)
                 Test:Runs("the second call with true", Test.Target, Table, true)
@@ -122,7 +124,7 @@ local Definition: Types.Definition = {
             Expect = "a table whose metatable has a __metatable field can be locked and unlocked",
             Fix = "Do not use table.freeze, because it refuses a table with a __metatable field. lua_setreadonly does not look at the metatable",
             Run = function(Test: Test)
-                local Table: any = setmetatable({}, { __metatable = "locked" })
+                local Table: Table = setmetatable({}, { __metatable = "locked" })
 
                 Test:Runs("setreadonly(Table, true)", Test.Target, Table, true)
                 Test:False(Reflection.CanWrite(Table, "New", 1), "whether a key can be added after the call with true")
@@ -136,7 +138,7 @@ local Definition: Types.Definition = {
             Expect = "rawset, table.insert and table.clear fail on the locked table",
             Fix = "Set the read-only state of the LuaTable. A __newindex metamethod does not stop rawset or the table library",
             Run = function(Test: Test)
-                local Table: { [any]: any } = { 5 }
+                local Table: Table = { 5 }
 
                 Test:Runs("setreadonly(Table, true)", Test.Target, Table, true)
                 Test:Rejects("rawset on the locked table", rawset, Table, 1, 6)
@@ -159,7 +161,7 @@ local Definition: Types.Definition = {
                         return "old"
                     end,
                 })
-                local Object: any = setmetatable({}, Meta)
+                local Object: Table = setmetatable({}, Meta)
 
                 Test:Equal(Object.Missing, "old", "the metamethod result before the change")
                 Test:Runs("setreadonly(Meta, false)", Test.Target, Meta, false)
@@ -182,7 +184,7 @@ local Definition: Types.Definition = {
             Fix = "Luau keeps the C functions of a frozen metatable for direct access (lua_registeruserdatadirectaccess). If the engine uses that, turn it off for this metatable before you unlock it, because scripts replace __index after setreadonly(Meta, false)",
             Run = function(Test: Test)
                 local Meta, Word: string = Metatable.GameMeta(Test), Values.RandomName()
-                local Folder, Old: any = Test:Make("Folder"), rawget(Meta, "__index")
+                local Folder, Old = Test:Make("Folder"), rawget(Meta, "__index")
                 local WasFrozen: boolean = table.isfrozen(Meta)
 
                 local function Read(): string
@@ -242,8 +244,8 @@ local Definition: Types.Definition = {
             Expect = "a table inside the locked table can still be changed",
             Fix = "Change only the given table. Do not walk through its values",
             Run = function(Test: Test)
-                local Inner: { [any]: any } = {}
-                local Table: { [any]: any } = { Inner = Inner }
+                local Inner: Table = {}
+                local Table: Table = { Inner = Inner }
 
                 Test:Runs("setreadonly(Table, true)", Test.Target, Table, true)
                 Test:True(table.isfrozen(Table), "whether the outer table is frozen")

@@ -1,8 +1,11 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Metatable = require("@finalUNC/Support/Metatable")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"hasmetafield">
+type Table = ExecutorTypes.Table
 
 local Definition: Types.Definition = {
     Name = "hasmetafield",
@@ -17,7 +20,7 @@ local Definition: Types.Definition = {
             Expect = "a locked metatable with __index gives exactly true for __index and exactly false for __newindex",
             Fix = "Read the field with lua_getmetatable and lua_rawget, then push !lua_isnil(L, -1) with lua_pushboolean. Do not return the field itself",
             Run = function(Test: Test)
-                local Object: any = setmetatable({}, {
+                local Object: Table = setmetatable({}, {
                     __index = {},
                     __metatable = "locked",
                 })
@@ -55,6 +58,24 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "reads a metatable that is older than the executor",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, a table that the game locked at its start has __index and has no field with a random name",
+            Fix = "Read the metatable pointer of the object. A hook on setmetatable starts too late for this table",
+            Run = function(Test: Test)
+                local Old = Metatable.OldTable(Test)
+
+                Test:True(
+                    Test:Runs("the call for __index", Test.Target, Old, "__index"),
+                    "the return value for __index"
+                )
+                Test:False(
+                    Test:Runs("the call for a random name", Test.Target, Old, Values.RandomName()),
+                    "the return value for a random name"
+                )
+            end,
+        },
+        {
             Name = "false without a metatable",
             Level = "Core",
             Expect = "a plain table gives exactly false, without an error",
@@ -81,7 +102,7 @@ local Definition: Types.Definition = {
             Expect = "a field that only the __index of the metatable could give is missing",
             Fix = "Use lua_rawget. lua_getfield finds the field through the __index of the metatable, but Luau never uses such a field as a metamethod",
             Run = function(Test: Test)
-                local Meta: any = setmetatable({}, {
+                local Meta: Table = setmetatable({}, {
                     __index = {
                         __newindex = rawset,
                     },

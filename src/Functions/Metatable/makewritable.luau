@@ -1,10 +1,13 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Judge = require("@finalUNC/Support/Judge")
 local Reflection = require("@finalUNC/Support/Reflection")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"makewritable">
+type Table = ExecutorTypes.Table
 
 local Definition: Types.Definition = {
     Name = "makewritable",
@@ -44,6 +47,25 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "the game reads a value that was written after the unlock",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, a table that a game script froze before the executor started gets a random text, and the game script reads this text",
+            Fix = "Clear the read-only state of the LuaTable with lua_setreadonly. A clone, or a list of the tables that your own table.freeze got, leaves the table of the game locked",
+            Run = function(Test: Test)
+                local Frozen = Test:Type(Judge.Sealed(Test).Frozen, "table", "the frozen table of the script Vault")
+
+                Judge.CheckEffect(Test, "WriteFrozen", function(Mark: string): ()
+                    Test:Runs("the call with a frozen table of the game", Test.Target, Frozen)
+                    Test:Runs("a write to the table", Env.NewIndex, Frozen, "Value", Mark)
+                end, function(): ()
+                    if not table.isfrozen(Frozen) then
+                        Frozen.Value = "plain"
+                        table.freeze(Frozen)
+                    end
+                end)
+            end,
+        },
+        {
             Name = "array can grow after the unlock",
             Level = "Core",
             Expect = "table.insert adds a fourth value, and the first three values stay",
@@ -70,7 +92,7 @@ local Definition: Types.Definition = {
                         return "old"
                     end,
                 })
-                local Object: any = setmetatable({}, Meta)
+                local Object: Table = setmetatable({}, Meta)
 
                 Test:Equal(Object.Missing, "old", "the metamethod result before the change")
                 Test:Runs("the call with a frozen metatable", Test.Target, Meta)
@@ -90,7 +112,7 @@ local Definition: Types.Definition = {
             Expect = "a table that is already writable stays writable, and there is no error",
             Fix = "Do not raise an error when the table is not frozen. The function has the same result as setreadonly(Table, false)",
             Run = function(Test: Test)
-                local Table: { [any]: any } = {}
+                local Table: Table = {}
 
                 Test:Runs("the call with a writable table", Test.Target, Table)
                 Test:True(Reflection.CanWrite(Table, "New", 1), "whether a key can be added")
@@ -102,7 +124,7 @@ local Definition: Types.Definition = {
             Expect = "a frozen table whose metatable has a __metatable field is unlocked",
             Fix = "Do not check the __metatable field of the metatable. Only the read-only state of the table matters",
             Run = function(Test: Test)
-                local Meta: { [any]: any } = {}
+                local Meta: Table = {}
                 local Table = table.freeze(setmetatable({}, Meta))
 
                 Meta.__metatable = "locked"

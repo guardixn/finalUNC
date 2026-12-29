@@ -17,7 +17,7 @@ local Definition: Types.Definition = {
             Expect = "a table whose metatable has a __metatable field gives exactly true, for a string and for a table as the field",
             Fix = "Get the metatable with lua_getmetatable and read the field with lua_rawgetfield. The Luau global getmetatable gives the value of the field, so it cannot show whether the metatable is locked",
             Run = function(Test: Test)
-                for _, v: any in { "locked", {} } do
+                for _, v in { "locked", {} } do
                     Test:True(
                         Test:Runs("the call with a locked table", Test.Target, setmetatable({}, { __metatable = v })),
                         `the return value for a {type(v)} as the lock`

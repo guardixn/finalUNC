@@ -110,7 +110,7 @@ local Definition: Types.Definition = {
             Expect = "a helper function and pcall inside the metamethod get the same method name",
             Fix = "Read the field of the running lua_State. Do not search a fixed stack level for the __namecall function",
             Run = function(Test: Test)
-                local function Helper(): (boolean, any)
+                local function Helper(): (boolean, string?)
                     return pcall(Test.Target)
                 end
 

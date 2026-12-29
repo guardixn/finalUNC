@@ -1,8 +1,10 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"getrawmetatable">
+type Table = ExecutorTypes.Table
 
 local Definition: Types.Definition = {
     Name = "getrawmetatable",
@@ -19,7 +21,7 @@ local Definition: Types.Definition = {
             Expect = "the result is the real metatable, not the value of its __metatable field",
             Fix = "Call lua_getmetatable(L, 1). Do not forward to the Luau global getmetatable, because that global returns the __metatable field",
             Run = function(Test: Test)
-                local Meta: { [any]: any } = { __metatable = "locked" }
+                local Meta: Table = { __metatable = "locked" }
                 local Result = Test:Runs("the call with a locked table", Test.Target, setmetatable({}, Meta))
 
                 Test:Type(Result, "table", "the return value")
@@ -71,7 +73,7 @@ local Definition: Types.Definition = {
             Expect = "a field that is added to the result changes how the object behaves",
             Fix = "Push the LuaTable that the object points to. A clone, or a table that filters the fields, loses every change that the caller makes",
             Run = function(Test: Test)
-                local Object: any = setmetatable({}, { __metatable = "locked" })
+                local Object: Table = setmetatable({}, { __metatable = "locked" })
                 local Meta = Test:Type(Test.Target(Object), "table", "the return value")
 
                 Meta.__index = {
@@ -118,7 +120,7 @@ local Definition: Types.Definition = {
             Fix = "Return the functions of the engine as they are. Aim and ESP scripts save __index and __newindex once and use them for each read and write, so a wrapper must accept each Instance and each key",
             Run = function(Test: Test)
                 local Meta = Test:Type(Test:Runs("the call with game", Test.Target, game), "table", "the return value")
-                local Index: any, NewIndex: any = Meta.__index, Meta.__newindex
+                local Index, NewIndex = Meta.__index, Meta.__newindex
                 local Before: string, After: string = Test:Random(), Test:Random()
                 local Folder = Test:Make("Folder", { Name = Before })
 
@@ -149,7 +151,7 @@ local Definition: Types.Definition = {
             Expect = "__metatable = false is only a lock, so the real metatable is returned",
             Fix = "Do not read the __metatable field at all. Code that takes a false field as the result, or as a sign of no metatable, fails here",
             Run = function(Test: Test)
-                local Meta: { [any]: any } = { __metatable = false }
+                local Meta: Table = { __metatable = false }
                 local Result =
                     Test:Runs("the call with a table that is locked with false", Test.Target, setmetatable({}, Meta))
 
@@ -163,7 +165,7 @@ local Definition: Types.Definition = {
             Expect = "getmetatable still returns the __metatable value after the call",
             Fix = "Do not remove the __metatable field to read the metatable. The C API function lua_getmetatable does not look at that field",
             Run = function(Test: Test)
-                local Object: any = setmetatable({}, { __metatable = "locked" })
+                local Object: Table = setmetatable({}, { __metatable = "locked" })
 
                 Test:Type(Test.Target(Object), "table", "the return value")
                 Test:Equal(getmetatable(Object), "locked", "the result of getmetatable after the call")

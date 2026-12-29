@@ -1,8 +1,11 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Metatable = require("@finalUNC/Support/Metatable")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"getmetafield">
+type Table = ExecutorTypes.Table
 
 local function Fallback(_: any, Key: any): any
     return Key
@@ -21,7 +24,7 @@ local Definition: Types.Definition = {
             Expect = "the result for __index is the same function that the metatable holds",
             Fix = "Call lua_getmetatable(L, 1), push the name and call lua_rawget(L, -2). The Luau global getmetatable returns the lock and not the metatable",
             Run = function(Test: Test)
-                local Object: any = setmetatable({}, {
+                local Object: Table = setmetatable({}, {
                     __index = Fallback,
                     __metatable = "locked",
                 })
@@ -54,12 +57,32 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "reads a metatable that is older than the executor",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, __index of a table that the game locked at its start gives the real table: a new key in it is at once a key of the object",
+            Fix = "Read the metatable pointer of the object. A hook on setmetatable starts too late for this table",
+            Run = function(Test: Test)
+                local Old, Key: string, Value: string = Metatable.OldTable(Test), Values.RandomName(), Test:Random()
+                local Index = Test:Type(
+                    Test:Runs("the call for __index", Test.Target, Old, "__index"),
+                    "table",
+                    "the return value for __index"
+                )
+
+                Test:Defer(function(): ()
+                    Index[Key] = nil
+                end)
+                Index[Key] = Value
+                Test:Equal(Old[Key], Value, "the new key, read from the locked object")
+            end,
+        },
+        {
             Name = "gives nil for a field that is not there",
             Level = "Core",
             Expect = "a metatable without __newindex, and a table without a metatable, both give nil",
             Fix = "lua_getmetatable returns 0 and pushes nothing when there is no metatable. Push nil in that case, or the caller gets its own argument back",
             Run = function(Test: Test)
-                local Object: any = setmetatable({}, { __index = Fallback })
+                local Object: Table = setmetatable({}, { __index = Fallback })
 
                 Test:Equal(
                     Test:Runs("the call for a missing field", Test.Target, Object, "__newindex"),
@@ -79,7 +102,7 @@ local Definition: Types.Definition = {
             Expect = "a field with the value false gives false and not nil",
             Fix = "Push the value as it is. A test with lua_toboolean treats false like a missing field",
             Run = function(Test: Test)
-                local Object: any = setmetatable({}, { Flag = false })
+                local Object: Table = setmetatable({}, { Flag = false })
 
                 Test:Equal(Test:Runs("the call for Flag", Test.Target, Object, "Flag"), false, "the return value")
             end,
@@ -91,7 +114,7 @@ local Definition: Types.Definition = {
             Fix = "Read the field with lua_rawget. lua_getfield follows the __index of the metatable itself and runs code of the script",
             Run = function(Test: Test)
                 local Calls: number = 0
-                local Meta: any = setmetatable({}, {
+                local Meta: Table = setmetatable({}, {
                     __index = function(): string
                         Calls += 1
 
