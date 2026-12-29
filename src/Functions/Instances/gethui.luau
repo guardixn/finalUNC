@@ -3,7 +3,7 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"gethui">
 
-local function AddGui(Test: Test, Container: any): (any, string)
+local function AddGui(Test: Test, Container: Instance): (ScreenGui, string)
     local Name: string = Test:Random()
     local Gui = Test:Make("ScreenGui", {
         Name = Name,
@@ -18,17 +18,11 @@ local function AddGui(Test: Test, Container: any): (any, string)
     return Gui, Name
 end
 
-local function PlayerGui(Test: Test): any
-    local Found = Instances.LocalPlayer(Test):FindFirstChildOfClass("PlayerGui")
-
-    if not Found then
-        Test:Skip("this game has no PlayerGui yet")
-    end
-
-    return Found
+local function PlayerGui(Test: Test): PlayerGui
+    return Instances.LocalPlayer(Test):FindFirstChildOfClass("PlayerGui") or Test:Skip("this game has no PlayerGui yet")
 end
 
-local function IsDrawn(Test: Test, Container: any): boolean
+local function IsDrawn(Test: Test, Container: Instance): boolean
     local Label = Test:Make("ImageLabel", {
         Size = UDim2.fromOffset(1, 1),
         BackgroundTransparency = 1,

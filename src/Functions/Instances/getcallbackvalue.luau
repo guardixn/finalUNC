@@ -1,10 +1,23 @@
 local Actors = require("@finalUNC/Support/Actors")
+local Env = require("@finalUNC/Core/Env")
 local Identity = require("@finalUNC/Support/Identity")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"getcallbackvalue">
+type Callback = () -> number
+
+local ObjectCount: number = 8
+
+local function NewCallback(): Callback
+    local Number: number = Values.RandomNumber()
+
+    return function(): number
+        return Number
+    end
+end
 
 local Definition: Types.Definition = {
     Name = "getcallbackvalue",
@@ -20,11 +33,7 @@ local Definition: Types.Definition = {
             Expect = "the result is the same function (==) that was assigned to BindableFunction.OnInvoke",
             Fix = "Find the callback descriptor of the class, read the function ref that it stores in the object, and push it with lua_getref. Do not make a wrapper",
             Run = function(Test: Test)
-                local Bindable = Test:Make("BindableFunction")
-
-                local function Callback(): string
-                    return Bindable.Name
-                end
+                local Bindable, Callback = Test:Make("BindableFunction"), NewCallback()
 
                 Bindable.OnInvoke = Callback
 
@@ -39,9 +48,8 @@ local Definition: Types.Definition = {
             Expect = "nil and no error for a new BindableFunction, although another one has a callback",
             Fix = "If the stored ref is empty, call lua_pushnil and return 1. Do not raise an error, and do not search other objects",
             Run = function(Test: Test)
-                local Empty, Filled = Test:Make("BindableFunction"), Test:Make("BindableFunction")
-
-                local function Callback(): () end
+                local Empty, Filled, Callback =
+                    Test:Make("BindableFunction"), Test:Make("BindableFunction"), NewCallback()
 
                 Filled.OnInvoke = Callback
 
@@ -58,10 +66,7 @@ local Definition: Types.Definition = {
             Expect = "nil before the assignment, and the same function after it, for RemoteFunction.OnClientInvoke",
             Fix = "Get the member offset from the callback descriptor of the class. A fixed offset for OnInvoke does not work for RemoteFunction",
             Run = function(Test: Test)
-                local Remote = Test:Make("RemoteFunction")
-
-                local function Callback(): () end
-
+                local Remote, Callback = Test:Make("RemoteFunction"), NewCallback()
                 local Before = Test:Runs("getcallbackvalue before a write", Test.Target, Remote, "OnClientInvoke")
 
                 Remote.OnClientInvoke = Callback
@@ -82,13 +87,34 @@ local Definition: Types.Definition = {
                     Lobby.NeedFixture(Test, "Shared", "Objects.Sealed", "a game script with a secret callback")
                 local Unset =
                     Lobby.NeedFixture(Test, "Shared", "Objects.Unset", "a BindableFunction without a callback")
-                local Callback, Box: { [string]: any } =
+                local Callback, Box: { Secret: string? } =
                     Test:Runs("getcallbackvalue with Sealed", Test.Target, Sealed, "OnInvoke"), {}
 
-                Test:Type(Callback, "function", "the callback of Sealed")
-                Test:Runs("the callback of Sealed", Callback, Box)
+                Test:Runs("the callback of Sealed", Test:Type(Callback, "function", "the callback of Sealed"), Box)
                 Judge.CheckAnswer(Test, "Callback", Box.Secret, "the secret that the callback wrote")
                 Test:Equal(Test.Target(Unset, "OnInvoke"), nil, "the callback of Unset")
+            end,
+        },
+        {
+            Name = "each object has its own value",
+            Level = "Core",
+            Expect = "eight BindableFunctions that get their callbacks in a random order each give their own function",
+            Fix = "Read the ref from the object that you received. Do not search the garbage collector for a function that fits",
+            Run = function(Test: Test)
+                local Objects: { BindableFunction }, Callbacks: { [BindableFunction]: Callback } = {}, {}
+
+                for Position = 1, ObjectCount do
+                    Objects[Position] = Test:Make("BindableFunction")
+                end
+
+                for _, v: BindableFunction in Values.Shuffle(Objects) do
+                    Callbacks[v] = NewCallback()
+                    v.OnInvoke = Callbacks[v]
+                end
+
+                for Position: number, v: BindableFunction in Objects do
+                    Test:Equal(Test.Target(v, "OnInvoke"), Callbacks[v], `the callback of object {Position}`)
+                end
             end,
         },
         {
@@ -97,43 +123,14 @@ local Definition: Types.Definition = {
             Expect = "the second function after a second assignment, and nil after an assignment of nil",
             Fix = "Read the ref from the object on each call. Do not keep the first result in a table",
             Run = function(Test: Test)
-                local Bindable = Test:Make("BindableFunction")
-
-                local function First(): number
-                    return 1
-                end
-
-                local function Second(): number
-                    return 2
-                end
+                local Bindable, First, Second = Test:Make("BindableFunction"), NewCallback(), NewCallback()
 
                 Bindable.OnInvoke = First
                 Test:Equal(Test.Target(Bindable, "OnInvoke"), First, "the value after the first assignment")
                 Bindable.OnInvoke = Second
                 Test:Equal(Test.Target(Bindable, "OnInvoke"), Second, "the value after the second assignment")
-                Bindable.OnInvoke = nil
+                Env.NewIndex(Bindable, "OnInvoke", nil)
                 Test:Equal(Test.Target(Bindable, "OnInvoke"), nil, "the value after an assignment of nil")
-            end,
-        },
-        {
-            Name = "each object has its own value",
-            Level = "Strict",
-            Expect = "two BindableFunctions with two callbacks give two different functions",
-            Fix = "Read the ref from the object that you received. Do not search the garbage collector for a function that fits",
-            Run = function(Test: Test)
-                local A, B = Test:Make("BindableFunction"), Test:Make("BindableFunction")
-
-                local function First(): number
-                    return 1
-                end
-
-                local function Second(): number
-                    return 2
-                end
-
-                A.OnInvoke, B.OnInvoke = First, Second
-                Test:Equal(Test.Target(A, "OnInvoke"), First, "the callback of the first object")
-                Test:Equal(Test.Target(B, "OnInvoke"), Second, "the callback of the second object")
             end,
         },
         {
@@ -170,7 +167,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local SetIdentity = Test:Need("setthreadidentity")
                 local Bindable, Folder = Test:Make("BindableFunction"), Test:Make("Folder")
-                local HasRight: any
+                local HasRight: unknown = nil
 
                 Bindable.OnInvoke = Identity.CanReadId
                 Test:Equal(Test.Target(Bindable, "OnInvoke"), Identity.CanReadId, "the return value")

@@ -1,3 +1,4 @@
+local Env = require("@finalUNC/Core/Env")
 local Instances = require("@finalUNC/Support/Instances")
 local Types = require("@finalUNC/Types")
 
@@ -113,13 +114,9 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Part = Test:Make("Part")
                 local Fired: boolean = false
-                local Signal: RBXScriptSignal = Test.Target(Part):GetPropertyChangedSignal("Transparency")
-                local Connection: RBXScriptConnection = Signal:Connect(function()
-                    Fired = true
-                end)
 
-                Test:Defer(function()
-                    Connection:Disconnect()
+                Test:Connect(Test.Target(Part):GetPropertyChangedSignal("Transparency"), function(): ()
+                    Fired = true
                 end)
                 Part.Transparency = 0.5
                 Test:True(
@@ -151,18 +148,13 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Clone = Test:Runs("cloneref with game", Test.Target, game)
                 local Players = Clone:GetService("Players")
-                local HasHttpGet: boolean = pcall(function()
-                    return game.HttpGet
-                end)
 
                 Test:False(Clone == game, "clone == game")
                 Test:True(Players == game:GetService("Players"), "Players through the clone == Players through game")
                 Test:True(workspace.Parent == game, "workspace.Parent == game after the call")
                 Test:Equal(
-                    pcall(function()
-                        return Clone.HttpGet
-                    end),
-                    HasHttpGet,
+                    Env.Read(Clone, "HttpGet") ~= nil,
+                    Env.Read(game, "HttpGet") ~= nil,
                     "the clone has HttpGet, as game has"
                 )
             end,
@@ -174,11 +166,11 @@ local Definition: Types.Definition = {
             Fix = "Read only argument 1. Do not check lua_gettop for an exact count, and return 1 value",
             Run = function(Test: Test)
                 local Folder, Name: string = Test:Make("Folder"), Test:Random()
-                local Results = table.pack(Test.Target(Folder, nil, 5, "x", {}))
+                local Results =
+                    table.pack(Test:Runs("cloneref with five arguments", Test.Target, Folder, nil, 5, "x", {}))
 
                 Test:Equal(Results.n, 1, "the number of return values")
-                Test:Type(Results[1], "Instance", "the return value")
-                Results[1].Name = Name
+                Test:Type(Results[1], "Instance", "the return value").Name = Name
                 Test:Equal(Folder.Name, Name, "the name of the folder after a write through the clone")
             end,
         },

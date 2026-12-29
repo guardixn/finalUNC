@@ -71,17 +71,14 @@ local Definition: Types.Definition = {
             Fix = "Filter each entry by its Parent, also services and Instances of the engine",
             Run = function(Test: Test)
                 local Part = Test:Make("Part")
-                local List = Test.Target()
-                local Count: number = 0
+                local List, Count: number = Test.Target(), 0
 
                 Test:Contains(List, Part, "the list")
 
-                for _, v: any in List do
-                    local Success: boolean, Inside: any = pcall(Part.IsDescendantOf, v, game)
+                for _, v: Instance in List do
+                    local Success: boolean, IsInGame: boolean = pcall(Part.IsDescendantOf, v, game)
 
-                    if Success and Inside then
-                        Count += 1
-                    end
+                    Count += Success and IsInGame and 1 or 0
                 end
 
                 Test:Equal(Count, 0, "the number of entries that are in game")

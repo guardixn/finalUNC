@@ -1,3 +1,4 @@
+local Env = require("@finalUNC/Core/Env")
 local Instances = require("@finalUNC/Support/Instances")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
@@ -21,24 +22,17 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Test:Type(Test:Runs("getsimulationradius", Test.Target), "number", "the radius")
 
-                local Old: number?, New: number = Instances.Radius(Test), Values.RandomNumber(100, 900)
-
-                if not Old then
-                    Test:Skip(
+                local Player, New: number = Instances.LocalPlayer(Test), Values.RandomNumber(100, 900)
+                local Old: number = Instances.Radius(Test)
+                    or Test:Skip(
                         "the thread of this check cannot read Player.SimulationRadius, so nothing shows if the number is right"
                     )
-                end
 
-                Test:Defer(function()
-                    Instances.LocalPlayer(Test).SimulationRadius = Old
+                Test:Defer(function(): ()
+                    Env.NewIndex(Player, "SimulationRadius", Old)
                 end)
-                Instances.LocalPlayer(Test).SimulationRadius = New
-                Test:Near(
-                    Test.Target(),
-                    New,
-                    0.01,
-                    "the radius, compared with the new value of Player.SimulationRadius"
-                )
+                Env.NewIndex(Player, "SimulationRadius", New)
+                Test:Equal(Test.Target(), New, "the radius, compared with the new value of Player.SimulationRadius")
             end,
         },
         {

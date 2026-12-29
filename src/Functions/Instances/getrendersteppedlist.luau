@@ -3,26 +3,38 @@ local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getrendersteppedlist">
+type Action = (DeltaTime: number) -> ()
+type Entry = {
+    Name: string,
+    Priority: number,
+    Function: Action?,
+    Thread: thread?,
+}
 
-local function Bind(Test: Test, Priority: number): (any, string)
-    local RunService, Name: string = Instances.Service(Test, "RunService"), Test:Random()
+local function NewAction(): Action
+    local Total: number = 0
 
-    local function Action(): string
-        return Name
+    return function(DeltaTime: number): ()
+        Total += DeltaTime
     end
+end
+
+local function Bind(Test: Test, Priority: number): (Action, string)
+    local RunService = Instances.Real(Test, game:GetService("RunService"))
+    local Action, Name: string = NewAction(), Test:Random()
 
     RunService:BindToRenderStep(Name, Priority, Action)
-    Test:Defer(function()
+    Test:Defer(function(): ()
         RunService:UnbindFromRenderStep(Name)
     end)
 
     return Action, Name
 end
 
-local function Find(Test: Test, Action: any): any
+local function Find(Test: Test, Action: Action): Entry?
     local List = Test:Type(Test:Runs("getrendersteppedlist", Test.Target), "table", "the return value")
 
-    for _, v: any in List do
+    for _, v: Entry in List do
         if Test:Type(v, "table", "an entry of the list").Function == Action then
             return v
         end
@@ -31,16 +43,13 @@ local function Find(Test: Test, Action: any): any
     return nil
 end
 
-local function WaitFor(Test: Test, Action: any): any
-    local Entry: any
-
-    Test:Until(function()
-        Entry = Find(Test, Action)
-
-        return Entry
+local function WaitFor(Test: Test, Action: Action): Entry
+    Test:Until(function(): unknown
+        return Find(Test, Action)
     end)
 
-    return Test:Type(Entry, "table", "the entry whose Function is the bound function")
+    return Find(Test, Action)
+        or Test:Fail("the list", "an entry whose Function is the bound function", "a list without it")
 end
 
 local Definition: Types.Definition = {
@@ -54,10 +63,13 @@ local Definition: Types.Definition = {
         {
             Name = "finds a new binding",
             Level = "Core",
-            Expect = "the list has an entry whose Function is the function that was bound",
-            Fix = "Read the map of render step bindings in RunService and push the stored function with lua_getref. The connections of RenderStepped are a different list",
+            Expect = "the list has an entry whose Function is the function that was bound, and no entry for a function that nobody bound",
+            Fix = "Read the map of render step bindings in RunService and push the stored function with lua_getref. The connections of RenderStepped are a different list, and so are the functions of the garbage collector",
             Run = function(Test: Test)
+                local Unbound = NewAction()
+
                 WaitFor(Test, (Bind(Test, 321)))
+                Test:Equal(Find(Test, Unbound), nil, "the entry for a function that nobody bound")
             end,
         },
         {
@@ -84,16 +96,20 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Lobby.NeedFixture(Test, "Scripts", "Input", "a game script with a known binding")
 
-                local List, Found: any = Test:Type(Test.Target(), "table", "the return value"), nil
-
-                for _, v: any in List do
+                for _, v: Entry in Test:Type(Test.Target(), "table", "the return value") do
                     if v.Name == "TestbedRender" then
-                        Found = v
+                        Instances.CheckGameFunction(
+                            Test,
+                            v.Function,
+                            "Input",
+                            "Render",
+                            "the function of TestbedRender"
+                        )
+                        return
                     end
                 end
 
-                Test:Type(Found, "table", "the entry TestbedRender")
-                Instances.CheckGameFunction(Test, Found.Function, "Input", "Render", "the function of TestbedRender")
+                Test:Fail("the list", "an entry with the name TestbedRender", "a list without it")
             end,
         },
         {
@@ -105,7 +121,7 @@ local Definition: Types.Definition = {
                 local Action, Name: string = Bind(Test, 321)
 
                 WaitFor(Test, Action)
-                Instances.Service(Test, "RunService"):UnbindFromRenderStep(Name)
+                game:GetService("RunService"):UnbindFromRenderStep(Name)
                 Test:True(
                     Test:Until(function()
                         return Find(Test, Action) == nil
@@ -120,20 +136,11 @@ local Definition: Types.Definition = {
             Expect = "a function from RenderStepped:Connect is not in the list, although a bound function is",
             Fix = "Do not return getconnections(RunService.RenderStepped). List only the bindings of BindToRenderStep",
             Run = function(Test: Test)
-                local Calls: number = 0
+                local Action = NewAction()
 
-                local function Handler(): ()
-                    Calls += 1
-                end
-
-                local Connection: RBXScriptConnection = Instances.Service(Test, "RunService").RenderStepped
-                    :Connect(Handler)
-
-                Test:Defer(function()
-                    Connection:Disconnect()
-                end)
+                Test:Connect(game:GetService("RunService").RenderStepped, Action)
                 WaitFor(Test, (Bind(Test, 321)))
-                Test:Equal(Find(Test, Handler), nil, "the entry for the connected function")
+                Test:Equal(Find(Test, Action), nil, "the entry for the connected function")
             end,
         },
         {

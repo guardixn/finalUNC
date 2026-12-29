@@ -79,7 +79,10 @@ local Definition: Types.Definition = {
                 local Folder, Part, Name: string = Instances.Family(Test)
 
                 Invalidate(Part)
-                Test:True(Test.Target(Part, Folder:FindFirstChild(Name)), "the result for the old and new reference")
+
+                local New = Test:Type(Folder:FindFirstChild(Name), "Instance", "the lookup after cache.invalidate")
+
+                Test:True(Test.Target(Part, New), "the result for the old and new reference")
             end,
         },
         {
@@ -88,7 +91,7 @@ local Definition: Types.Definition = {
             Expect = "an error or false, also when both arguments are the same string or table",
             Fix = "Check that both arguments are Instances before you compare. Raise an argument error if one is not",
             Run = function(Test: Test)
-                local Part, Shared: { any } = Test:Make("Part"), {}
+                local Part, Shared: { unknown } = Test:Make("Part"), {}
 
                 NotTrue(Test, "the result for two equal strings", "Part", "Part")
                 NotTrue(Test, "the result for the same table two times", Shared, Shared)

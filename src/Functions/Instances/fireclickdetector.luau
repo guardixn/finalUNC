@@ -7,16 +7,16 @@ type Test = Types.TestOf<"fireclickdetector">
 
 local Events: { string } = { "MouseClick", "RightMouseClick", "MouseHoverEnter", "MouseHoverLeave" }
 
-local function NewDetector(Test: Test): (any, { any })
+local function NewDetector(Test: Test): (ClickDetector, Instances.Log)
     local Detector = Test:Make("ClickDetector", {
-        Parent = Instances.Stage(Test),
+        Parent = Instances.FarStage(Test),
     })
 
     return Detector, Instances.Listen(Test, Detector, Events)
 end
 
 local function CheckEvent(Test: Test, Name: string): ()
-    local Detector, Log: { any } = NewDetector(Test)
+    local Detector, Log = NewDetector(Test)
 
     Test:Runs(`fireclickdetector with the event {Name}`, Test.Target, Detector, 0, Name)
     Test:Equal(Instances.Settle(Test, Log, 1), Name, "the events that fired")
@@ -40,12 +40,12 @@ local Definition: Types.Definition = {
             Fix = "Call the native function RBX::ClickDetector::fireMouseClick with the distance and with the C++ object of Players.LocalPlayer",
             Run = function(Test: Test)
                 local Detector = Test:Make("ClickDetector", {
-                    Parent = Instances.Stage(Test, true),
+                    Parent = Instances.NearStage(Test),
                 })
-                local Log: { any } = Instances.Listen(Test, Detector, { "MouseClick" })
+                local Log = Instances.Listen(Test, Detector, { "MouseClick" })
 
                 Test:Runs("fireclickdetector with a ClickDetector", Test.Target, Detector)
-                Instances.CheckPlayer(Test, Instances.Waits(Test, Log, "MouseClick"), "the argument of MouseClick")
+                Instances.CheckPlayer(Test, Instances.WaitFor(Test, Log, "MouseClick"), "the argument of MouseClick")
             end,
         },
         {
@@ -54,11 +54,11 @@ local Definition: Types.Definition = {
             Expect = "MouseClick fires for a detector that is 10000 studs above the map, with MaxActivationDistance 10",
             Fix = "Do not measure the distance from the character. If the caller gives no distance, use a value that the engine accepts for each detector, such as 0",
             Run = function(Test: Test)
-                local Detector, Log: { any } = NewDetector(Test)
+                local Detector, Log = NewDetector(Test)
 
                 Detector.MaxActivationDistance = 10
                 Test:Runs("fireclickdetector with a detector that is far away", Test.Target, Detector)
-                Instances.Waits(Test, Log, "MouseClick")
+                Instances.WaitFor(Test, Log, "MouseClick")
             end,
         },
         {
@@ -111,7 +111,7 @@ local Definition: Types.Definition = {
             Expect = "a call with no event name fires MouseClick exactly one time, and no other event",
             Fix = "Use only one path to fire the event. A native call plus a loop over the connections runs each handler two times",
             Run = function(Test: Test)
-                local Detector, Log: { any } = NewDetector(Test)
+                local Detector, Log = NewDetector(Test)
 
                 Test:Runs("fireclickdetector with a ClickDetector", Test.Target, Detector)
                 Test:Equal(Instances.Settle(Test, Log, 1), "MouseClick", "the events that fired")
@@ -123,7 +123,7 @@ local Definition: Types.Definition = {
             Expect = "three calls give three MouseClick events",
             Fix = "Do not add a cooldown, and do not disconnect or disable the connections after the first call",
             Run = function(Test: Test)
-                local Detector, Log: { any } = NewDetector(Test)
+                local Detector, Log = NewDetector(Test)
 
                 for Count = 1, 3 do
                     Test:Runs(`call {Count} of fireclickdetector`, Test.Target, Detector)
@@ -148,7 +148,7 @@ local Definition: Types.Definition = {
             Expect = '(Detector, nil, "RightMouseClick") fires RightMouseClick and raises no error',
             Fix = "Use luaL_optnumber for argument 2. luaL_checknumber raises an error for nil",
             Run = function(Test: Test)
-                local Detector, Log: { any } = NewDetector(Test)
+                local Detector, Log = NewDetector(Test)
 
                 Test:Runs("fireclickdetector with nil as the distance", Test.Target, Detector, nil, "RightMouseClick")
                 Test:Equal(Instances.Settle(Test, Log, 1), "RightMouseClick", "the events that fired")
@@ -161,7 +161,7 @@ local Definition: Types.Definition = {
             Fix = "Do not read the position of the parent part. The native function needs only the detector, the distance and the player",
             Run = function(Test: Test)
                 local Detector = Test:Make("ClickDetector")
-                local Log: { any } = Instances.Listen(Test, Detector, Events)
+                local Log = Instances.Listen(Test, Detector, Events)
 
                 Test:Runs("fireclickdetector with a detector that has no parent", Test.Target, Detector)
                 Test:Equal(Instances.Settle(Test, Log, 1), "MouseClick", "the events that fired")
@@ -174,11 +174,11 @@ local Definition: Types.Definition = {
             Fix = "Fire the engine signal. A Luau loop that calls Connection.Function does not wake a waiting thread, and the server sees nothing",
             Run = function(Test: Test)
                 local Detector = NewDetector(Test)
-                local Read: () -> any = Instances.Waiter(Test, Detector.MouseClick)
+                local Result = Instances.CheckWake(Test, "MouseClick", Detector.MouseClick, function(): ()
+                    Test:Runs("fireclickdetector with a ClickDetector", Test.Target, Detector)
+                end)
 
-                Test:Runs("fireclickdetector with a ClickDetector", Test.Target, Detector)
-                Test:True(Test:Until(Read), "MouseClick:Wait() returned in 3 seconds")
-                Instances.CheckPlayer(Test, Read(), "the result of MouseClick:Wait()")
+                Instances.CheckPlayer(Test, Result, "the result of MouseClick:Wait()")
             end,
         },
         {
@@ -187,9 +187,12 @@ local Definition: Types.Definition = {
             Expect = "no property of the detector changes during the call, and its part does not move",
             Fix = "Give the distance to the native function as an argument. If you set MaxActivationDistance or Parent and then restore it, a Changed handler of the game sees it",
             Run = function(Test: Test)
-                local Detector, Log: { any } = NewDetector(Test)
-                local Writes: { string } = Instances.Writes(Test, Detector)
-                local Moves: { string } = Instances.Writes(Test, Detector.Parent, { "CFrame", "Position", "Parent" })
+                local Part, Detector = Instances.FarStage(Test), Test:Make("ClickDetector")
+                local Log, Writes: { string } =
+                    Instances.Listen(Test, Detector, Events), Instances.Writes(Test, Detector)
+                local Moves: { string } = Instances.Writes(Test, Part, { "CFrame", "Position", "Parent" })
+
+                Detector.Parent = Part
 
                 task.wait()
                 table.clear(Writes)

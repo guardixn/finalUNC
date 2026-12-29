@@ -1,80 +1,87 @@
+local Env = require("@finalUNC/Core/Env")
 local Instances = require("@finalUNC/Support/Instances")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"isnetworkowner">
 
-local function RootPart(Test: Test): any
-    local Player = Instances.LocalPlayer(Test)
-    local Found: any
+local MostParts: number = 50
+local StillFrames: number = 10
 
-    Test:Until(function()
-        Found = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+local function FindRoot(Player: Player): BasePart?
+    local Root: Instance? = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
 
-        return Found
+    return Root and Root:IsA("BasePart") and Root or nil
+end
+
+local function FindOtherOwner(Player: Player, Root: BasePart): string?
+    local Assembly: BasePart, Mode: any = Root.AssemblyRootPart or Root, Env.Read(workspace, "AuthorityMode")
+
+    if Player.Character and not Assembly:IsDescendantOf(Player.Character) then
+        return "the character is attached to another object, such as a seat, and another player can own that object"
+    elseif Root.Anchored or Assembly.Anchored then
+        return "this game anchors the character, and the server owns each anchored part"
+    elseif Mode and Mode.Name == "Server" then
+        return "this game uses server authority, so the server owns the character"
+    end
+
+    return nil
+end
+
+local function NeedOwnRoot(Test: Test): BasePart
+    local Player, Frames: number = Instances.LocalPlayer(Test), 0
+
+    Test:Until(function(): unknown
+        return FindRoot(Player)
     end)
 
-    if not Found then
-        Test:Skip("the local player has no character with a HumanoidRootPart")
+    local Root: BasePart = FindRoot(Player) or Test:Skip("the local player has no character with a HumanoidRootPart")
+    local Reason: string? = FindOtherOwner(Player, Root)
+
+    if Reason then
+        Test:Skip(Reason)
     end
 
-    local Assembly: any = Found.AssemblyRootPart
+    local IsLocal: boolean = Test:Until(function(): boolean
+        Frames = Root.ReceiveAge == 0 and Frames + 1 or 0
 
-    if Assembly and not Assembly:IsDescendantOf(Player.Character) then
-        Test:Skip("the character is attached to another object, such as a seat, and another player can own that object")
-    end
-
-    if Found.Anchored or Assembly and Assembly.Anchored then
-        Test:Skip("this game anchors the character, and the server owns each anchored part")
-    end
-
-    local Success: boolean, Mode: any = pcall(function()
-        return workspace.AuthorityMode
+        return Frames >= StillFrames
     end)
 
-    if Success and Mode.Name == "Server" then
-        Test:Skip("this game uses server authority, so the server owns the character")
-    end
-
-    local Frames: number = 0
-
-    if
-        not Test:Until(function()
-            Frames = Found.ReceiveAge == 0 and Frames + 1 or 0
-
-            return Frames >= 10
-        end)
-    then
+    if not IsLocal then
         Test:Skip("ReceiveAge of the character is not 0, so the game gave the character to the server")
     end
 
-    return Found
+    return Root
 end
 
-local function AnchoredParts(Test: Test): { any }
-    local Fixture = Lobby.Find("World", "Objects.Anchored")
+local function IsMovedByClient(Part: BasePart): boolean
+    local Model: Model? = Part:FindFirstAncestorOfClass("Model")
+
+    return Part:IsA("Terrain")
+        or Part:FindFirstAncestorOfClass("Camera") ~= nil
+        or Model ~= nil and game:GetService("Players"):GetPlayerFromCharacter(Model) ~= nil
+end
+
+local function AnchoredParts(Test: Test): { BasePart }
+    local Fixture: Part? = Lobby.Find("World", "Objects.Anchored")
 
     if Fixture then
         return { Fixture }
     end
 
-    local All: { any }, List: { any } = {}, {}
-    local Players = Instances.Service(Test, "Players")
+    local All: { BasePart }, List: { BasePart } = {}, {}
 
-    for _, v: any in workspace:GetDescendants() do
-        if v:IsA("BasePart") and v.Anchored and not v:IsA("Terrain") then
+    for _, v: Instance in workspace:GetDescendants() do
+        if v:IsA("BasePart") and v.Anchored then
             table.insert(All, v)
         end
     end
 
-    for Position = 1, #All, math.max(1, #All // 50) do
-        local Model: any = All[Position]:FindFirstAncestorOfClass("Model")
-
-        if Model and Players:GetPlayerFromCharacter(Model) or All[Position]:FindFirstAncestorOfClass("Camera") then
-            continue
+    for Position = 1, #All, math.max(1, #All // MostParts) do
+        if not IsMovedByClient(All[Position]) then
+            table.insert(List, All[Position])
         end
-
-        table.insert(List, All[Position])
     end
 
     if #List == 0 then
@@ -84,19 +91,19 @@ local function AnchoredParts(Test: Test): { any }
     return List
 end
 
-local function ForeignPart(Test: Test): any
-    local LocalPlayer = Instances.LocalPlayer(Test)
-    local Rotor = Lobby.Find("World", "Objects.Spinner.Rotor")
+local function FindForeignPart(Test: Test): BasePart?
+    local Player, Candidates: { BasePart? } =
+        Instances.LocalPlayer(Test), { Lobby.Find("World", "Objects.Spinner.Rotor") }
 
-    if Rotor and Rotor.ReceiveAge > 0 then
-        return Rotor
+    for _, v: Player in game:GetService("Players"):GetPlayers() do
+        if v ~= Player then
+            table.insert(Candidates, FindRoot(v))
+        end
     end
 
-    for _, v: any in Instances.Service(Test, "Players"):GetPlayers() do
-        local Part: any = v ~= LocalPlayer and v.Character and v.Character:FindFirstChild("HumanoidRootPart")
-
-        if Part and not Part.Anchored and Part.ReceiveAge > 0 then
-            return Part
+    for _, v: BasePart? in Candidates do
+        if v and not v.Anchored and v.ReceiveAge > 0 then
+            return v
         end
     end
 
@@ -118,11 +125,10 @@ local Definition: Types.Definition = {
             Expect = "exactly true for the HumanoidRootPart of the local player",
             Fix = "Compare the network owner address in the part primitive with the address of the local player. Do not call Part:GetNetworkOwner(), because it works only on the server",
             Run = function(Test: Test)
-                local Part = RootPart(Test)
-                local Result: any
+                local Root, Result: unknown = NeedOwnRoot(Test), nil
 
-                Test:Until(function()
-                    Result = Test:Runs("isnetworkowner with the root part", Test.Target, Part)
+                Test:Until(function(): boolean
+                    Result = Test:Runs("isnetworkowner with the root part", Test.Target, Root)
 
                     return Result == true
                 end)
@@ -135,10 +141,9 @@ local Definition: Types.Definition = {
             Expect = "exactly false for at least one anchored part of the map, because the server owns all anchored parts",
             Fix = "Do not use ReceiveAge == 0 alone, because it is also 0 for each anchored part. Read the owner, or test Anchored first",
             Run = function(Test: Test)
-                local Parts: { any } = AnchoredParts(Test)
-                local Last: any
+                local Parts: { BasePart }, Last: unknown = AnchoredParts(Test), nil
 
-                for _, v: any in Parts do
+                for _, v: BasePart in Parts do
                     Last = Test:Runs("isnetworkowner with an anchored part", Test.Target, v)
 
                     if Last == false then
@@ -155,18 +160,12 @@ local Definition: Types.Definition = {
             Expect = "exactly false for the Rotor of the lobby or for the character of another player, because both move and come from the network",
             Fix = "Compare the owner with the local player. A part that is not anchored can belong to another player, so Anchored alone is not enough",
             Run = function(Test: Test)
-                local Part: any
-
-                Test:Until(function()
-                    Part = ForeignPart(Test)
-
-                    return Part
+                Test:Until(function(): unknown
+                    return FindForeignPart(Test)
                 end, 0.5)
 
-                if not Part then
-                    Test:Skip("this game has no known loose part of the server, and no other player moves near you")
-                end
-
+                local Part: BasePart = FindForeignPart(Test)
+                    or Test:Skip("this game has no known loose part of the server, and no other player moves near you")
                 local Result = Test:Runs(`isnetworkowner with {Part.Name}`, Test.Target, Part)
 
                 Test:False(Result, `the result for {Part.Name}`)
