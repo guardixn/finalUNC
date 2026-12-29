@@ -1,31 +1,39 @@
 local Environment = require("@finalUNC/Support/Environment")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local GameModules = require("@finalUNC/Support/GameModules")
+local Lobby = require("@finalUNC/Support/Lobby")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"getscriptclosure">
+type Function = ExecutorTypes.Function
+type Table = ExecutorTypes.Table
 
-local function Read(Test: Test, Script: any, What: string): any
+local function Read(Test: Test, Script: Scripts.CodeScript, What: string): Function
     return Test:Type(Test:Runs(`getscriptclosure on {What}`, Test.Target, Script), "function", `the closure of {What}`)
 end
 
-local function ReadTexts(Test: Test, Closure: any): string
-    local GetConstants = Test:Need("debug.getconstants")
-    local Functions: { any } = Scripts.Functions(Test:Runs("the function from getscriptclosure", Closure))
-    local Texts: { string } = {}
+local function ReadConstants(Test: Test, Function: Function): { [number]: any }
+    local Success: boolean, Constants = pcall(Test:Need("debug.getconstants"), Function)
+
+    return Success and type(Constants) == "table" and Constants
+        or Test:Skip("debug.getconstants does not work in this executor, see its own result")
+end
+
+local function ReadTexts(Test: Test, Script: Scripts.CodeScript): string
+    local Texts: { string }, Closure: Function = {}, Read(Test, Script, "a script of the game")
+    local Functions: { Function } = {}
+
+    if Script:IsA("ModuleScript") then
+        Functions = Scripts.Functions(Test:Runs("the function from getscriptclosure", Closure))
+    end
 
     table.insert(Functions, Closure)
 
-    for _, Function: any in Functions do
-        local Success: boolean, Constants: any = pcall(GetConstants, Function)
-
-        if not Success or type(Constants) ~= "table" then
-            Test:Skip("debug.getconstants does not work in this executor, see its own result")
-        end
-
-        for _, v: any in next, Constants do
-            table.insert(Texts, type(v) == "string" and v or "")
+    for _, Function: Function in Functions do
+        for _, v: any in next, ReadConstants(Test, Function) do
+            table.insert(Texts, type(v) == "string" and v or nil)
         end
     end
 
@@ -82,12 +90,38 @@ local Definition: Types.Definition = {
         {
             Name = "the function has the constants of the script",
             Level = "Core",
-            Expect = "debug.getconstants shows a text that only the code of the module has, in the function or in a function that it returns. In the finalUNC lobby these are ten words in an order that only the server knows",
+            Expect = "for copies of the default LocalScripts, all without a parent and with random names, debug.getconstants shows the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows",
             Fix = "Return the main closure of the bytecode, not a wrapper around it. Tools read the constants of scripts through this function",
             Run = function(Test: Test)
-                Scripts.CheckCode(Test, function(Module: any): string
-                    return ReadTexts(Test, Read(Test, Module, "a game module"))
+                Scripts.CheckCode(Test, function(Script: Scripts.CodeScript): string
+                    return ReadTexts(Test, Script)
                 end)
+            end,
+        },
+        {
+            Name = "the code runs in the environment of the function",
+            Level = "Core",
+            Expect = "after setfenv with a new table, a call of the function makes all functions of the module in this table. In the finalUNC lobby the code also writes its global into it",
+            Fix = "Return the main closure itself. A Luau function around it, or around require, runs the code in another environment",
+            Run = function(Test: Test)
+                local Game, Module = Witness.Game(Test), Scripts.FreshWithFunctions(Test)
+                local Closure: Function = Read(Test, Module, "a module with functions")
+                local Space: Table = setmetatable({}, { __index = getfenv(Closure) })
+
+                Test:Runs("setfenv on the function from getscriptclosure", setfenv, Closure, Space)
+
+                local Functions: { Function } =
+                    Scripts.Functions(Test:Runs("the function from getscriptclosure", Closure))
+
+                Test:Differs(Functions[1], nil, "the first function in the value of the module")
+
+                for _, v: Function in Functions do
+                    Test:Equal(Game.getfenv(v), Space, "the environment of a function that the code made")
+                end
+
+                if Lobby.Exists() then
+                    Test:Equal(rawget(Space, "TestbedModule"), "loaded", "the global that the code of the module sets")
+                end
             end,
         },
         {
@@ -134,7 +168,7 @@ local Definition: Types.Definition = {
                 local A = Read(Test, Scripts.Fresh(Test), "the first module")
                 local B = Read(Test, Scripts.Fresh(Test), "the second module")
 
-                Test:Defer(function()
+                Test:Defer(function(): ()
                     getfenv(A)[Name] = nil
                 end)
                 getfenv(A)[Name] = 1

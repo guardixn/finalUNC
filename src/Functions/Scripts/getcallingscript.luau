@@ -1,3 +1,4 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local LiveScripts = require("@finalUNC/Support/LiveScripts")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
@@ -24,6 +25,21 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "knows a new coroutine of the game script",
+            Level = "Core",
+            Expect = "a game script makes a coroutine that runs getcallingscript itself. This thread has no Luau function on its stack, and the result is still the game script",
+            Fix = "Read the script reference in the data behind lua_State.userdata. A new thread copies it from its parent. A search for a game function on the stack finds nothing here",
+            Run = function(Test: Test)
+                local Wrap = Witness.Game(Test).coroutine.wrap
+                local Result = Witness.Run(Test, function(): unknown
+                    return Wrap(Test.Target)()
+                end)
+
+                Test:Type(Result, "Instance", "the calling script in a new coroutine")
+                Test:True(Scripts.Owns(Result), "the result is the game script that made the coroutine")
+            end,
+        },
+        {
             Name = "gives nil on an executor thread",
             Level = "Core",
             Expect = "a call from this check gives nil",
@@ -39,7 +55,7 @@ local Definition: Types.Definition = {
             Expect = "a coroutine and a task.defer thread of the executor give nil",
             Fix = "A new thread copies the script reference of its parent. Make sure that the parent thread of the executor has none",
             Run = function(Test: Test)
-                local Results: { any } = {}
+                local Results: { ExecutorTypes.Table } = {}
 
                 local function Call(): ()
                     table.insert(Results, table.pack(pcall(Test.Target)))
@@ -54,7 +70,7 @@ local Definition: Types.Definition = {
                     "both calls returned"
                 )
 
-                for _, v: any in Results do
+                for _, v: ExecutorTypes.Table in Results do
                     Test:True(v[1], "getcallingscript returned without an error")
                     Test:Equal(v[2], nil, "the calling script on a new thread")
                 end
@@ -68,12 +84,9 @@ local Definition: Types.Definition = {
             Expect = "executor code whose global script is a LocalScript still gets nil",
             Fix = "Do not read the global script from lua_State.gt or from the environment of the caller. Any code can write that global",
             Run = function(Test: Test)
-                local Results = LiveScripts.RunAs(Test, function(): any
-                    return Test.Target()
-                end)
+                local Result = LiveScripts.CallWithFalseScript(Test, Test.Target)
 
-                Test:True(Results ~= nil and Results[1], "getcallingscript returned without an error")
-                Test:Equal(Results[2], nil, "the calling script on the executor thread")
+                Test:Equal(Result, nil, "the calling script on the executor thread")
                 Scripts.NeedGameCall(Test)
             end,
         },
@@ -85,9 +98,9 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local HasHidden: boolean, Success: boolean, Result = Witness.Run(
                     Test,
-                    function(): (boolean, boolean, any)
+                    function(): (boolean, boolean, unknown)
                         local Show = Scripts.HideScript(Test)
-                        local Success: boolean, Result: any = pcall(Test.Target)
+                        local Success: boolean, Result: unknown = pcall(Test.Target)
 
                         if Show then
                             Show()

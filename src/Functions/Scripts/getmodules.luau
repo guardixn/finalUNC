@@ -1,4 +1,5 @@
 local GameModules = require("@finalUNC/Support/GameModules")
+local Lobby = require("@finalUNC/Support/Lobby")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 
@@ -31,19 +32,18 @@ local Definition: Types.Definition = {
             Expect = "a ModuleScript that came with the game is in the list",
             Fix = "Do not return only the modules that the executor made. Walk the instance cache in the registry, and add the descendants of the DataModel",
             Run = function(Test: Test)
-                local Modules: { any } = Scripts.Modules()
+                local Modules: { ModuleScript } = Scripts.Modules()
+                local Unused: ModuleScript? = Lobby.Find("Shared", "Modules.NotLoaded")
 
                 if #Modules == 0 then
                     Test:Skip("this game does not have the default Roblox modules that this check looks for")
-                end
-
-                if Scripts.Module("NotLoaded") then
-                    table.insert(Modules, Scripts.Module("NotLoaded"))
+                elseif Unused then
+                    table.insert(Modules, Unused)
                 end
 
                 local List = Test:Runs("getmodules", Test.Target)
 
-                for _, v: any in Modules do
+                for _, v: ModuleScript in Modules do
                     Test:Contains(List, v, "the list of modules")
                 end
             end,
@@ -72,15 +72,18 @@ local Definition: Types.Definition = {
         },
         {
             Name = "lists modules without a parent",
-            Level = "Strict",
-            Expect = "a ModuleScript whose Parent is nil is in the list",
-            Fix = "game:GetDescendants() cannot see this module. Walk the instance cache in the registry, or the instance list of the engine",
+            Level = "Core",
+            Expect = "a copy of a game module that has no parent is in the list. In the finalUNC lobby the list also has a module that only an upvalue of a game script holds",
+            Fix = "game:GetDescendants() cannot see these modules, and Instance.new did not make them. Walk the instance cache in the registry, or the instance list of the engine",
             Run = function(Test: Test)
-                local Blank = Test:Make("ModuleScript", {
-                    Name = Test:Random(),
-                })
+                local Copy = Scripts.Fresh(Test)
+                local List = Test:Type(Test:Runs("getmodules", Test.Target), "table", "the list of modules")
 
-                Test:Contains(Test:Runs("getmodules", Test.Target), Blank, "the list of modules")
+                Test:Contains(List, Copy, "the list of modules, for a copy without a parent")
+
+                if Lobby.Exists() then
+                    Scripts.CheckHiddenModule(Test, List)
+                end
             end,
         },
         {

@@ -1,3 +1,4 @@
+local Lobby = require("@finalUNC/Support/Lobby")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 
@@ -5,8 +6,8 @@ type Test = Types.TestOf<"decompile">
 
 local Texts: { [number]: string } = {}
 
-local function Decompile(Test: Test, Module: any): string
-    return Test:Type(Test:Runs("decompile on a module", Test.Target, Module), "string", "the source text")
+local function Decompile(Test: Test, Script: LuaSourceContainer): string
+    return Test:Type(Test:Runs(`decompile on {Script.Name}`, Test.Target, Script), "string", "the source text")
 end
 
 local function Read(Test: Test, Position: number): string
@@ -20,12 +21,9 @@ local function Read(Test: Test, Position: number): string
     return Texts[Position]
 end
 
-local function Run(Test: Test, Text: string): any
-    local Action, Problem = Test:Need("loadstring")(Text)
-
-    if type(Action) ~= "function" then
-        Test:Fail("the text from decompile", "text that compiles", tostring(Problem))
-    end
+local function Run(Test: Test, Text: string): unknown
+    local Chunk, Problem = Test:Need("loadstring")(Text)
+    local Action = Chunk or Test:Fail("the text from decompile", "text that compiles", tostring(Problem))
 
     setfenv(
         Action,
@@ -37,8 +35,8 @@ local function Run(Test: Test, Text: string): any
     return Test:Runs("the compiled text", Action)
 end
 
-local function CompareFunctions(Test: Test, Got: any): ()
-    Test:Type(Got, "table", "the value of the text")
+local function CompareFunctions(Test: Test, Value: unknown): ()
+    local Got = Test:Type(Value, "table", "the value of the text")
 
     for _, v: string in { "Read", "Write", "Constants", "Outer", "Count", "Call" } do
         Test:Type(Got[v], "function", `the function {v} of the text`)
@@ -89,7 +87,7 @@ local Definition: Types.Definition = {
             Expect = "each field name and each text of the table that the module returns is in the source",
             Fix = "Decode the string table and the table constants of the bytecode. If the text is an error message, look at the bytecode version and at the service that you use",
             Run = function(Test: Test)
-                local _, Want: any = Scripts.Data(Test)
+                local _, Want = Scripts.Data(Test)
                 local Text: string = Read(Test, 1)
 
                 for _, v: string in Scripts.Words(Want) do
@@ -101,11 +99,11 @@ local Definition: Types.Definition = {
             Name = "shows a text that only the code has",
             Level = "Core",
             Timeout = 120,
-            Expect = "a text from a function of the module is in the source, although the value of the module does not show it. In the finalUNC lobby these are ten words in an order that only the server knows",
-            Fix = "Decode the constants of each inner function, not only those of the main function. A text that you write from the result of require has the fields but not the code",
+            Expect = "copies of the default LocalScripts, all without a parent and with random names, give the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows",
+            Fix = "Decode the constants of the main function and of each inner function. A text that you write from the result of require, or from the name of the script, has nothing from the code",
             Run = function(Test: Test)
-                Scripts.CheckCode(Test, function(Module: any): string
-                    return Decompile(Test, Module)
+                Scripts.CheckCode(Test, function(Script: Scripts.CodeScript): string
+                    return Decompile(Test, Script)
                 end)
             end,
         },
@@ -124,7 +122,7 @@ local Definition: Types.Definition = {
             Expect = "the text compiles, and it returns the same table as the module, with each number, text and boolean",
             Fix = "Write number constants with full precision, and decode table constants that have values. The compile error or the field name shows what is wrong",
             Run = function(Test: Test)
-                local _, Want: any = Scripts.Data(Test)
+                local _, Want = Scripts.Data(Test)
 
                 Test:Same(Run(Test, Read(Test, 1)), Want, "the value of the text")
             end,
@@ -135,11 +133,8 @@ local Definition: Types.Definition = {
             Expect = "the functions of a module give the same results when they come from the text, with upvalues, extra arguments and inner functions",
             Fix = "Rebuild each Proto with its parameters, its upvalues and its varargs. The message names the function that differs. CAPTURE instructions after NEWCLOSURE say which local or upvalue an inner function uses",
             Run = function(Test: Test)
-                local Module = Scripts.Module("Loaded")
-
-                if not Module then
-                    Test:Skip("only the finalUNC lobby has a module whose functions have known results")
-                end
+                local Module =
+                    Lobby.NeedFixture(Test, "Shared", "Modules.Loaded", "a module whose functions have known results")
 
                 CompareFunctions(Test, Run(Test, Decompile(Test, Module)))
             end,
@@ -150,23 +145,16 @@ local Definition: Types.Definition = {
             Expect = "two modules that differ in one number give texts with 1200 and with 1201",
             Fix = "If you cache results, use a hash of the complete bytecode as the key. The name of the script or the size of the bytecode is the same for both modules",
             Run = function(Test: Test)
-                for Name: string, Number: string in
-                    {
-                        TwinOne = "1200",
-                        TwinChanged = "1201",
-                    }
-                do
-                    local Module = Scripts.Module(Name)
+                local One, _, Changed = Scripts.Twins(Test)
 
-                    if not Module then
-                        Test:Skip("only the finalUNC lobby has two modules that differ in one number")
-                    end
-
-                    local Result = Test:Runs(`decompile on {Name}`, Test.Target, Module)
-                    local Text = Test:Type(Result, "string", `the text of {Name}`)
-
-                    Test:True(string.find(Text, Number, 1, true) ~= nil, `the text of {Name} contains {Number}`)
-                end
+                Test:True(
+                    string.find(Decompile(Test, One), "1200", 1, true) ~= nil,
+                    "the text of TwinOne contains 1200"
+                )
+                Test:True(
+                    string.find(Decompile(Test, Changed), "1201", 1, true) ~= nil,
+                    "the text of TwinChanged contains 1201"
+                )
             end,
         },
         {
@@ -177,13 +165,13 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Module, Frames: number, Active: boolean = Scripts.Fresh(Test), 0, true
 
-                task.spawn(function()
+                task.spawn(function(): ()
                     while Active do
                         task.wait()
                         Frames += 1
                     end
                 end)
-                Test:Defer(function()
+                Test:Defer(function(): ()
                     Active = false
                 end)
 

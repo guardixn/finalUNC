@@ -1,3 +1,5 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Lobby = require("@finalUNC/Support/Lobby")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
@@ -28,13 +30,8 @@ local Definition: Types.Definition = {
             Expect = "a module that is a plain table gives this table with each number, text and boolean",
             Fix = "Return the value that the engine keeps for the module. If fields are missing, the module ran with a wrong environment or its error was hidden",
             Run = function(Test: Test)
-                local Module = Scripts.Module("Config")
-
-                if not Module then
-                    Test:Skip("only the finalUNC lobby has a module with a known value")
-                end
-
-                local _, Want: any = Scripts.Data(Test)
+                local Module = Lobby.NeedFixture(Test, "Shared", "Modules.Config", "a module with a known value")
+                local _, Want = Scripts.Data(Test)
                 local Result = Test:Runs("require on the module Config", Test.Target, Module)
 
                 Test:Same(Result, Want, "the value of the module Config")
@@ -76,19 +73,19 @@ local Definition: Types.Definition = {
                 local Module = Scripts.Fresh(Test)
                 local Result = Test:Runs("the first require", Test.Target, Module)
                 local First = Test:Type(Result, "table", "the first value")
-                local Results: any = nil
+                local Results: ExecutorTypes.Table? = nil
 
-                task.spawn(function()
+                task.spawn(function(): ()
                     Results = table.pack(pcall(Test.Target, Module))
                 end)
-                Test:True(
-                    Test:Until(function(): any
-                        return Results
-                    end),
-                    "require returned on the new thread"
-                )
-                Test:True(Results[1], "require worked on the new thread")
-                Test:Equal(Results[2], First, "the value on the new thread")
+                Test:Until(function(): boolean
+                    return Results ~= nil
+                end)
+
+                local Other = Test:Type(Results, "table", "the results of require on the new thread")
+
+                Test:True(Other[1], "require worked on the new thread")
+                Test:Equal(Other[2], First, "the value on the new thread")
             end,
         },
         {
@@ -97,7 +94,7 @@ local Definition: Types.Definition = {
             Expect = "the executor and a game script get the same table for one module, so each sees the changes of the other",
             Fix = "Use the module cache of the game state. A copy that only the executor sees makes every change to a game module useless",
             Run = function(Test: Test)
-                local Module, Other: any = Scripts.Fresh(Test), nil
+                local Module, Other: unknown = Scripts.Fresh(Test), nil
                 local Result = Test:Runs("require on a game module", Test.Target, Module)
                 local Require = Witness.Game(Test).require
 
@@ -122,7 +119,7 @@ local Definition: Types.Definition = {
 
                 Test:Runs("require on a game module", Test.Target, Scripts.Fresh(Test))
                 Test:Equal(GetIdentity(), Before, "the identity after the call")
-                pcall(Test.Target, Test:Make("Folder"))
+                Test:Try(Test.Target, Test:Make("Folder"))
                 Test:Equal(GetIdentity(), Before, "the identity after an error")
             end,
         },

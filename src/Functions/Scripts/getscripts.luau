@@ -4,6 +4,10 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getscripts">
 
+local function NeedLobbyScript(Test: Test, Name: "Stopped" | "Disabled" | "Empty"): LocalScript
+    return Lobby.NeedFixture(Test, "Scripts", Name, "a script that does not run")
+end
+
 local Definition: Types.Definition = {
     Name = "getscripts",
     Category = "Scripts",
@@ -45,19 +49,17 @@ local Definition: Types.Definition = {
             Expect = "a LocalScript that came with the game is in the list",
             Fix = "Do not return only the scripts that run now or that the executor made. Walk the instance cache in the registry, and add the descendants of the DataModel",
             Run = function(Test: Test)
-                local Known: { any } = { Scripts.Client(Test) }
+                local Known: { LocalScript } = { Scripts.Client(Test) }
 
-                for _, v: string in { "Stopped", "Disabled", "Empty" } do
-                    local Script = Lobby.Find("Scripts", v)
-
-                    if Script then
-                        table.insert(Known, Script)
-                    end
+                if Lobby.Exists() then
+                    table.insert(Known, NeedLobbyScript(Test, "Stopped"))
+                    table.insert(Known, NeedLobbyScript(Test, "Disabled"))
+                    table.insert(Known, NeedLobbyScript(Test, "Empty"))
                 end
 
                 local List = Test:Runs("getscripts", Test.Target)
 
-                for _, v: any in Known do
+                for _, v: LocalScript in Known do
                     Test:Contains(List, v, `the list of scripts, for the LocalScript {v.Name}`)
                 end
             end,
@@ -77,15 +79,18 @@ local Definition: Types.Definition = {
         },
         {
             Name = "lists scripts without a parent",
-            Level = "Strict",
-            Expect = "a LocalScript whose Parent is nil is in the list",
-            Fix = "game:GetDescendants() cannot see this script. Walk the instance cache in the registry, or the instance list of the engine",
+            Level = "Core",
+            Expect = "a copy of a LocalScript that has no parent is in the list. In the finalUNC lobby the list also has a module that only an upvalue of a game script holds",
+            Fix = "game:GetDescendants() cannot see these scripts, and Instance.new did not make them. Walk the instance cache in the registry, or the instance list of the engine",
             Run = function(Test: Test)
-                local Blank = Test:Make("LocalScript", {
-                    Name = Test:Random(),
-                })
+                local Copy = Scripts.FreshClient(Test)
+                local List = Test:Type(Test:Runs("getscripts", Test.Target), "table", "the list of scripts")
 
-                Test:Contains(Test:Runs("getscripts", Test.Target), Blank, "the list of scripts")
+                Test:Contains(List, Copy, "the list of scripts, for a copy without a parent")
+
+                if Lobby.Exists() then
+                    Scripts.CheckHiddenModule(Test, List)
+                end
             end,
         },
         {
@@ -139,11 +144,11 @@ local Definition: Types.Definition = {
                     Instance.new("LocalScript").Parent = Folder
                 end
 
-                local Added: { any } = Folder:GetChildren()
+                local Added: { Instance } = Folder:GetChildren()
                 local List = Test:Runs("the second call of getscripts", Test.Target)
                 local Survey = Scripts.Survey(Test, List, "the second list")
 
-                for _, v: any in Added do
+                for _, v: Instance in Added do
                     if not Survey.Set[v] then
                         Test:Contains(List, v, "the second list")
                     end

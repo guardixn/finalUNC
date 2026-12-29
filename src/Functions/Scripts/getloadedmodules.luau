@@ -80,7 +80,7 @@ local Definition: Types.Definition = {
             Fix = "Do not scan the garbage collector for functions whose environment has a ModuleScript in script. Read the load state that the engine keeps for each module",
             Run = function(Test: Test)
                 local First, Second = Scripts.Fresh(Test), Scripts.Fresh(Test)
-                local Decoy: any = setfenv(function() end, {
+                local Decoy: any = setfenv(function(): () end, {
                     script = Second,
                 })
 
@@ -118,18 +118,21 @@ local Definition: Types.Definition = {
             Expect = "a module that a script of the game required is in the list. In the finalUNC lobby it is one without a parent",
             Fix = "Do not track only the require calls of the executor, and do not search only the descendants of game. Read the load state of all modules in the game state",
             Run = function(Test: Test)
-                local function IsListed(Module: any): boolean
-                    local List = Test:Runs("getloadedmodules", Test.Target)
-
-                    return table.find(Test:Type(List, "table", "the list of loaded modules"), Module) ~= nil
+                local function ReadList(): { ModuleScript }
+                    return Test:Type(Test:Runs("getloadedmodules", Test.Target), "table", "the list of loaded modules")
                 end
 
                 if Lobby.Exists() then
-                    Scripts.CheckHiddenModule(Test, Test:Runs("getloadedmodules", Test.Target))
+                    Scripts.CheckHiddenModule(Test, ReadList())
                     return
                 end
 
-                Test:True(Scripts.LoadedByGame(Test, IsListed), "the list contains a module that the game loaded")
+                Test:True(
+                    Scripts.LoadedByGame(Test, function(Module: ModuleScript): boolean
+                        return table.find(ReadList(), Module) ~= nil
+                    end),
+                    "the list contains a module that the game loaded"
+                )
             end,
         },
         {
@@ -138,15 +141,17 @@ local Definition: Types.Definition = {
             Expect = "a game module whose code never ran is not in the list, next to a game module that ran",
             Fix = "Filter by the load state, not by the place in the game. Do not return the list of getmodules",
             Run = function(Test: Test)
-                local Unused = Scripts.Module("NotLoaded")
+                local Used = Lobby.NeedFixture(Test, "Shared", "Modules.Loaded", "a module that a game script loaded")
+                local Unused =
+                    Lobby.NeedFixture(Test, "Shared", "Modules.NotLoaded", "a module that shows if its code ran")
 
-                if not Unused or Unused:GetAttribute("Ran") then
-                    Test:Skip("only the finalUNC lobby has a module that shows if it ran")
+                if Unused:GetAttribute("Ran") then
+                    Test:Skip("another function already ran the module NotLoaded of the lobby")
                 end
 
                 local List = Test:Runs("getloadedmodules", Test.Target)
 
-                Test:Contains(List, Scripts.Module("Loaded"), "the list of loaded modules")
+                Test:Contains(List, Used, "the list of loaded modules")
                 Test:Lacks(List, Unused, "the list of loaded modules")
             end,
         },

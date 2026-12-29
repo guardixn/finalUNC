@@ -1,4 +1,5 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 
@@ -16,7 +17,7 @@ local Switches: { string } = {
     "KnownConstants",
 }
 
-local function CountSemicolons(Test: Test, Options: any, Value: boolean): number
+local function CountSemicolons(Test: Test, Options: ExecutorTypes.DecompilerOptions, Value: boolean): number
     local Decompile = Test:Need("decompile")
 
     Env.NewIndex(Options.Formatter, "AppendSemicolons", Value)
@@ -49,7 +50,7 @@ local Definition: Types.Definition = {
                 Test:Differs(Options, nil, "the options object")
 
                 for _, v: string in Switches do
-                    Test:Type(Options[v], "boolean", v)
+                    Test:Type(Env.Read(Options, v), "boolean", v)
                 end
 
                 Test:Differs(Options.Formatter, nil, "Formatter")
@@ -67,10 +68,10 @@ local Definition: Types.Definition = {
                 Test:Differs(Options, nil, "the options object")
 
                 for _, v: string in Switches do
-                    local Value: boolean = not Options[v]
+                    local Value: boolean = not Env.Read(Options, v)
 
                     Test:Runs(`a write to {v}`, Env.NewIndex, Options, v, Value)
-                    Test:Equal(Options[v], Value, v)
+                    Test:Equal(Env.Read(Options, v), Value, v)
                 end
             end,
         },
@@ -84,7 +85,7 @@ local Definition: Types.Definition = {
                 local Second = Test:Runs("the second DecompilerOptions.new", Test.Target)
                 local Old: boolean, Width: number = First.Inliner, First.Formatter.IndentWidth
 
-                Test:Defer(function()
+                Test:Defer(function(): ()
                     First.Inliner, First.Formatter.IndentWidth = Old, Width
                 end)
                 Test:Runs("a write to Inliner", Env.NewIndex, First, "Inliner", not Old)

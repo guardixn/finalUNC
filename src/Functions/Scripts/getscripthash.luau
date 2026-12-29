@@ -1,11 +1,10 @@
 local GameModules = require("@finalUNC/Support/GameModules")
-local Judge = require("@finalUNC/Support/Judge")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getscripthash">
 
-local function Read(Test: Test, Script: any, What: string): string
+local function Read(Test: Test, Script: Scripts.CodeScript, What: string): string
     return Test:Type(Test:Runs(`getscripthash on {What}`, Test.Target, Script), "string", `the hash of {What}`)
 end
 
@@ -52,19 +51,14 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "knows the code and not the value",
+            Name = "knows the code and nothing else",
             Level = "Core",
-            Expect = "in the finalUNC lobby, ten modules that differ only in a text of an inner function have ten hashes",
-            Fix = "Hash the bytecode that the engine stores. A hash of the value that require gives is the same for all ten modules",
+            Expect = "copies of the default LocalScripts, all without a parent and with the same name: two copies of one script have the same hash, and copies of different scripts have different ones. In the finalUNC lobby these are modules that differ only in a text of an inner function",
+            Fix = "Hash the bytecode that the engine stores for each script. A hash of the name, of the class or of the value that require gives cannot tell these copies apart",
             Run = function(Test: Test)
-                local Names: { [string]: string } = {}
-
-                for _, v: any in Judge.Pages(Test) do
-                    local Hash: string = Read(Test, v, `the page {v.Name}`)
-
-                    Test:Equal(Names[Hash], nil, `another page with the hash of the page {v.Name}`)
-                    Names[Hash] = v.Name
-                end
+                Scripts.CheckSameCode(Test, function(Script: Scripts.CodeScript): string
+                    return Read(Test, Script, `a copy named {Script.Name}`)
+                end)
             end,
         },
         {
@@ -119,12 +113,18 @@ local Definition: Types.Definition = {
             Expect = "a new LocalScript and a new ModuleScript give nil",
             Fix = "If the script has no bytecode, return nil. Do not hash an empty string. That hash starts with 38b060a7",
             Run = function(Test: Test)
-                for _, v: string in { "LocalScript", "ModuleScript" } do
-                    local Hash = Test:Runs(`getscripthash on a {v} without code`, Test.Target, Test:Make(v))
+                local Script, Module = Test:Make("LocalScript"), Test:Make("ModuleScript")
 
-                    Test:Equal(Hash, nil, `the hash of a {v} without code`)
-                end
-
+                Test:Equal(
+                    Test:Runs("getscripthash", Test.Target, Script),
+                    nil,
+                    "the hash of a LocalScript without code"
+                )
+                Test:Equal(
+                    Test:Runs("getscripthash", Test.Target, Module),
+                    nil,
+                    "the hash of a ModuleScript without code"
+                )
                 Scripts.NeedModule(Test)
             end,
         },

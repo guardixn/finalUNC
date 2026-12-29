@@ -6,7 +6,7 @@ type Test = Types.TestOf<"saveplace">
 local MostInstances: number = 20000
 local Largest: number = 100000000
 local Services: { string } = { "Workspace", "Lighting", "ReplicatedStorage", "StarterGui", "StarterPlayer" }
-local Saved: any = nil
+local Saved: ModelFiles.SavedFile?, Marker: string = nil, ""
 
 local function NeedSmallPlace(Test: Test): ()
     local Count: number = #game:GetDescendants()
@@ -18,12 +18,8 @@ local function NeedSmallPlace(Test: Test): ()
     end
 end
 
-local function NeedSaved(Test: Test): any
-    if not Saved then
-        Test:Skip("the first check did not get a file, so this check has no file to read")
-    end
-
-    return Saved
+local function NeedSaved(Test: Test): ModelFiles.SavedFile
+    return Saved or Test:Skip("the first check did not get a file, so this check has no file to read")
 end
 
 local Definition: Types.Definition = {
@@ -46,7 +42,7 @@ local Definition: Types.Definition = {
                 Saved = nil
                 NeedSmallPlace(Test)
 
-                local Marker = Test:Make("Folder", {
+                local Folder = Test:Make("Folder", {
                     Name = Test:Random(16),
                     Parent = game:GetService("ReplicatedStorage"),
                 })
@@ -58,8 +54,7 @@ local Definition: Types.Definition = {
                 }, Test.Target)
 
                 Test:True(ModelFiles.HasHeader(Result.Content), "the file has the header of a Roblox place")
-                Result.Marker = Marker.Name
-                Saved = Result
+                Saved, Marker = Result, Folder.Name
             end,
         },
         {
@@ -77,9 +72,7 @@ local Definition: Types.Definition = {
             Expect = "a Folder that a script made in ReplicatedStorage is in the file",
             Fix = "Read the tree of the running game at the time of the call. Do not download the place, because objects of the client are not in that file",
             Run = function(Test: Test)
-                local Result = NeedSaved(Test)
-
-                ModelFiles.Holds(Test, ModelFiles.NeedText(Test, Result.Content), { Result.Marker }, "the file")
+                ModelFiles.Holds(Test, ModelFiles.NeedText(Test, NeedSaved(Test).Content), { Marker }, "the file")
             end,
         },
         {

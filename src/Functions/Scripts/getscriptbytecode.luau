@@ -1,17 +1,53 @@
+local Compression = require("@finalUNC/Support/Compression")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getscriptbytecode">
 
-local function Read(Test: Test, Script: any, What: string): string
+local WrappedMagic: string, KeyStep: number, SizeOfHeader: number = "RSB1", 41, 8
+
+local function Read(Test: Test, Script: Scripts.CodeScript, What: string): string
     return Test:Type(Test:Runs(`getscriptbytecode on {What}`, Test.Target, Script), "string", `the bytecode of {What}`)
 end
 
-local function IsPlain(Code: string): boolean
-    local Version: number? = string.byte(Code)
+local function Unwrap(Code: string): string?
+    local Source: buffer, Key: { number } = buffer.fromstring(Code), {}
 
-    return Version ~= nil and Version >= 3 and Version <= 31
+    if #Code <= SizeOfHeader then
+        return nil
+    end
+
+    for Offset: number = 0, #WrappedMagic - 1 do
+        local Letter: number = string.byte(WrappedMagic, Offset + 1)
+
+        Key[Offset] = bit32.bxor(buffer.readu8(Source, Offset), Letter) - Offset * KeyStep
+    end
+
+    for Offset: number = 0, #Code - 1 do
+        local Mask: number = (Key[Offset % #WrappedMagic] + Offset * KeyStep) % 256
+
+        buffer.writeu8(Source, Offset, bit32.bxor(buffer.readu8(Source, Offset), Mask))
+    end
+
+    return Compression.FromZstandard(string.sub(buffer.tostring(Source), SizeOfHeader + 1))
+end
+
+local function NeedPlain(Test: Test, Code: string): string
+    local Plain: string = Unwrap(Code) or Code
+    local Version: number = string.byte(Plain) or 0
+
+    if Version >= 3 and Version <= 31 then
+        return Plain
+    elseif not Lobby.Exists() then
+        return Test:Unproven("the result has neither the form of Luau bytecode nor the wrapped form that Roblox sends")
+    end
+
+    return Test:Fail(
+        "the form of the bytecode",
+        "Luau bytecode, whose first byte is its version, or the wrapped form that Roblox sends",
+        `another form that starts with the byte {Version}`
+    )
 end
 
 local Definition: Types.Definition = {
@@ -39,9 +75,10 @@ local Definition: Types.Definition = {
             Expect = "a LocalScript with code gives a string of at least 32 bytes",
             Fix = "The bytecode field has another offset in LocalScript than in ModuleScript. Select the offset by the class of the script",
             Run = function(Test: Test)
-                local Result: any = #Read(Test, Scripts.Client(Test), "a LocalScript") >= 32
-
-                Test:True(Result, "the bytecode has at least 32 bytes")
+                Test:True(
+                    #Read(Test, Scripts.Client(Test), "a LocalScript") >= 32,
+                    "the bytecode has at least 32 bytes"
+                )
             end,
         },
         {
@@ -71,49 +108,34 @@ local Definition: Types.Definition = {
         {
             Name = "has the texts of the code",
             Level = "Core",
-            Expect = "a text from a function of the module is in the bytecode. In the finalUNC lobby these are ten words in an order that only the server knows. Wrapped bytecode is skipped, because its texts are not readable",
+            Expect = "copies of the default LocalScripts, all without a parent and with random names, give bytecode with the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows. The check also unpacks the wrapped form that Roblox sends",
             Fix = "Return the bytes that the engine stores for this script. Do not make new bytecode from the value of the module, because that has the fields but not the code",
             Run = function(Test: Test)
-                Scripts.CheckCode(Test, function(Module: any): string
-                    local Code: string = Read(Test, Module, "a game module")
-
-                    if not IsPlain(Code) then
-                        Test:Skip("the result is not plain Luau bytecode, so its texts are not readable")
-                    end
-
-                    return Code
+                Scripts.CheckCode(Test, function(Script: Scripts.CodeScript): string
+                    return NeedPlain(Test, Read(Test, Script, "a script of the game"))
                 end)
             end,
         },
         {
             Name = "keeps zero bytes",
             Level = "Core",
-            Expect = "plain bytecode has zero bytes after its string table, and the result contains them",
+            Expect = "Luau bytecode has zero bytes after its string table, and the result contains them",
             Fix = "Push the result with lua_pushlstring and the full size. lua_pushstring stops at the first zero byte",
             Run = function(Test: Test)
-                local Module, Want = Scripts.Data(Test)
-                local Code: string = Read(Test, Module, "a module")
-
-                if not string.find(Code, Scripts.Words(Want)[1], 1, true) then
-                    Test:Note(
-                        "the result does not show the strings of the module, so it is the wrapped form that Roblox sends"
-                    )
-                    Test:Skip("the result is not plain Luau bytecode, so its layout is not known")
-                end
+                local Code: string = NeedPlain(Test, Read(Test, Scripts.Fresh(Test), "a module"))
 
                 Test:True(string.find(Code, "\0", 1, true) ~= nil, "the bytecode contains a zero byte")
             end,
         },
         {
             Name = "depends only on the code",
-            Level = "Strict",
-            Expect = "two copies of a module with different names give equal strings",
-            Fix = "Return the bytes of the script and nothing else. Do not add the name, the path or the pointer of the instance",
+            Level = "Core",
+            Expect = "copies of the default LocalScripts, all without a parent and with the same name: two copies of one script give the same bytes, and copies of different scripts give different ones. In the finalUNC lobby these are modules that differ only in a text of an inner function",
+            Fix = "Return the bytes that the engine stores for each script and nothing else. Do not add the name, the path or the pointer of the instance",
             Run = function(Test: Test)
-                local First, Second = Scripts.Fresh(Test), Scripts.Fresh(Test)
-                local IsEqual: boolean = Read(Test, First, "the first copy") == Read(Test, Second, "the second copy")
-
-                Test:True(IsEqual, "the two strings are equal")
+                Scripts.CheckSameCode(Test, function(Script: Scripts.CodeScript): string
+                    return Read(Test, Script, `a copy named {Script.Name}`)
+                end)
             end,
         },
         {
@@ -154,11 +176,7 @@ local Definition: Types.Definition = {
             Expect = "a Script that only the server runs gives nil. An error is also accepted",
             Fix = "Roblox sends such a script without its code. Check the size of the bytecode and return nil when it is 0",
             Run = function(Test: Test)
-                local Script = Lobby.Find("World", "ServerOnly")
-
-                if not Script then
-                    Test:Skip("only the finalUNC lobby has a script that surely runs on the server")
-                end
+                local Script = Lobby.NeedFixture(Test, "World", "ServerOnly", "a script that surely runs on the server")
 
                 Scripts.GivesNone(Test, "a server script", Script)
             end,

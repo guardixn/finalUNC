@@ -1,21 +1,24 @@
 local GameModules = require("@finalUNC/Support/GameModules")
 local LiveScripts = require("@finalUNC/Support/LiveScripts")
+local Lobby = require("@finalUNC/Support/Lobby")
+local Memory = require("@finalUNC/Support/Memory")
+local Proof = require("@finalUNC/Support/Proof")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getrunningscripts">
 
-local function Has(List: any, Script: any): boolean
-    return type(List) == "table" and table.find(List, Script) ~= nil
+local function NeedLobby(Test: Test): ()
+    Lobby.Need(Test, "a script that ended, and only such a script shows that the list comes from the threads")
 end
 
-local function WaitFor(Test: Test, Fixture: any, Script: any): any
-    local List: any = nil
+local function WaitFor(Test: Test, Fixture: LiveScripts.Fixture, Script: Instance): { Instance }
+    local List: { Instance } = {}
 
     LiveScripts.Expect(Test, Fixture, function(): (boolean, string)
-        List = Test:Runs("getrunningscripts", Test.Target)
+        List = Test:Type(Test:Runs("getrunningscripts", Test.Target), "table", "the list of running scripts")
 
-        return Has(List, Script), Test.Describe(List)
+        return table.find(List, Script) ~= nil, Test.Describe(List)
     end, "the list of running scripts", "a list that contains the LocalScript that waits")
 
     return List
@@ -28,7 +31,7 @@ local Definition: Types.Definition = {
     Timeout = 20,
     Purpose = "Returns the scripts that run now in the global state of the caller",
     Signature = "getrunningscripts(): {BaseScript | ModuleScript}",
-    Cases = {
+    Cases = Proof.AfterEach(NeedLobby, {
         {
             Name = "lists a script that waits",
             Level = "Core",
@@ -38,6 +41,24 @@ local Definition: Types.Definition = {
                 local Fixture = LiveScripts.New(Test)
 
                 WaitFor(Test, Fixture, Fixture.Script)
+            end,
+        },
+        {
+            Name = "asks the threads and not the properties",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, the enabled LocalScript Stopped is not in the list, because its code ended. A Script with RunContext Client that waits is in the list",
+            Fix = "Walk the threads of the global state. The class, the parent and the property Enabled only say that a script could run",
+            Run = function(Test: Test)
+                local Stopped = Lobby.NeedFixture(Test, "Scripts", "Stopped", "a script that ended")
+                local Client =
+                    Lobby.NeedFixture(Test, "Shared", "Scripts.ClientContext", "a Script that runs on the client")
+
+                Memory.Collect(Test)
+
+                local List = Test:Runs("getrunningscripts", Test.Target)
+
+                Test:Contains(List, Client, "the list of running scripts, for the Script ClientContext")
+                Test:Lacks(List, Stopped, "the list of running scripts, for the LocalScript Stopped")
             end,
         },
         {
@@ -72,7 +93,7 @@ local Definition: Types.Definition = {
             Fix = "Do not use bytecode or the parent as proof. Return a script only if a thread belongs to it",
             Run = function(Test: Test)
                 local Fixture = LiveScripts.New(Test)
-                local Disabled = Fixture.Disabled()
+                local Disabled = Fixture.GetDisabled()
 
                 Test:Lacks(WaitFor(Test, Fixture, Fixture.Script), Disabled, "the list of running scripts")
             end,
@@ -115,7 +136,7 @@ local Definition: Types.Definition = {
             Fix = "One script can own many threads. Keep a set of script pointers while you walk the threads",
             Run = function(Test: Test)
                 local Fixture = LiveScripts.New(Test)
-                local Second = Fixture.Second()
+                local Second = Fixture.GetSecond()
 
                 WaitFor(Test, Fixture, Fixture.Script)
 
@@ -141,7 +162,7 @@ local Definition: Types.Definition = {
                 end
             end,
         },
-    },
+    }),
 }
 
 return Definition

@@ -4,7 +4,7 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"ismoduleloaded">
 
-local function IsLoaded(Test: Test, Module: any): any
+local function IsLoaded(Test: Test, Module: ModuleScript): unknown
     return Test:Runs("ismoduleloaded on a module", Test.Target, Module)
 end
 
@@ -74,7 +74,7 @@ local Definition: Types.Definition = {
             Fix = "Do not keep a list of the require calls of the executor. Read the load state in the Luau state of the game",
             Run = function(Test: Test)
                 Test:True(
-                    Scripts.LoadedByGame(Test, function(Module: any)
+                    Scripts.LoadedByGame(Test, function(Module: ModuleScript): boolean
                         return IsLoaded(Test, Module) == true
                     end),
                     "the result for a module that the game loaded"
@@ -91,7 +91,7 @@ local Definition: Types.Definition = {
 
                 local List = Test:Runs("getloadedmodules", Test:Need("getloadedmodules"))
 
-                for Index: number, v: any in Test:Type(List, "table", "the list of loaded modules") do
+                for Index: number, v: ModuleScript in Test:Type(List, "table", "the list of loaded modules") do
                     if Index > 50 then
                         break
                     end
@@ -106,7 +106,7 @@ local Definition: Types.Definition = {
             Expect = "a LocalScript gives false or an error",
             Fix = "Check the class before you read the load state. In a LocalScript the same offset holds other data",
             Run = function(Test: Test)
-                local Success: boolean, Result: any = pcall(Test.Target, Test:Make("LocalScript"))
+                local Success: boolean, Result: unknown = Test:Try(Test.Target, Test:Make("LocalScript"))
 
                 Test:False(Success and Result, "the result for a LocalScript")
             end,

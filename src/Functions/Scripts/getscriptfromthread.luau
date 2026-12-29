@@ -20,7 +20,7 @@ local Definition: Types.Definition = {
             Fix = "Take the thread from argument 1 with lua_tothread. Do not use the thread that calls the function",
             Run = function(Test: Test)
                 local Fixture = LiveScripts.New(Test)
-                local Thread = LiveScripts.NeedThread(Test, Fixture, Fixture.Script)
+                local Thread = LiveScripts.NeedThread(Test, Fixture.Script)
                 local Result = Test:Runs("getscriptfromthread", Test.Target, Thread)
 
                 Test:Equal(Result, Fixture.Script, "the script of the thread")
@@ -32,12 +32,27 @@ local Definition: Types.Definition = {
             Expect = "in a function that a game script calls, coroutine.running() gives this game script",
             Fix = "Lock the weak script reference in the data behind lua_State.userdata and push the instance. Threads for connections and render steps have this reference too",
             Run = function(Test: Test)
-                local Result = Witness.Run(Test, function(): any
+                local Result = Witness.Run(Test, function(): unknown
                     return Test.Target(coroutine.running())
                 end)
 
                 Test:Type(Result, "Instance", "the script of the game thread")
                 Test:True(Scripts.Owns(Result), "the result is the game script that called")
+            end,
+        },
+        {
+            Name = "knows a coroutine that a game script made",
+            Level = "Core",
+            Expect = "a game script makes a coroutine for the C function print. The thread never ran and has no Luau function on its stack, and it still gives the game script",
+            Fix = "Read the script reference in the data behind lua_State.userdata. A new thread copies it from its parent. A search for a game function on the stack finds nothing here",
+            Run = function(Test: Test)
+                local Game = Witness.Game(Test)
+                local Result = Witness.Run(Test, function(): unknown
+                    return Test.Target(Game.coroutine.create(Game.print))
+                end)
+
+                Test:Type(Result, "Instance", "the script of the new coroutine")
+                Test:True(Scripts.Owns(Result), "the result is the game script that made the coroutine")
             end,
         },
         {
@@ -63,7 +78,7 @@ local Definition: Types.Definition = {
                     coroutine.yield()
                 end)
 
-                Test:Defer(function()
+                Test:Defer(function(): ()
                     task.cancel(Waiting)
                 end)
                 Test:Equal(Test:Runs("getscriptfromthread", Test.Target, Fresh), nil, "the script of a new coroutine")
@@ -80,12 +95,11 @@ local Definition: Types.Definition = {
             Expect = "an executor thread whose global script is a LocalScript still gives nil",
             Fix = "Do not read script from lua_State.gt or from the environment of the running function. Any code can write that global",
             Run = function(Test: Test)
-                local Results = LiveScripts.RunAs(Test, function(): any
+                local Result = LiveScripts.CallWithFalseScript(Test, function(): unknown
                     return Test.Target(coroutine.running())
                 end)
 
-                Test:True(Results ~= nil and Results[1], "getscriptfromthread returned without an error")
-                Test:Equal(Results[2], nil, "the script of the executor thread")
+                Test:Equal(Result, nil, "the script of the executor thread")
                 Scripts.NeedGameCall(Test)
             end,
         },
@@ -96,9 +110,9 @@ local Definition: Types.Definition = {
             Fix = "Use the script reference that the engine stores for each thread, not the global with the name script",
             Run = function(Test: Test)
                 local Fixture = LiveScripts.New(Test)
-                local Thread = LiveScripts.NeedThread(Test, Fixture, Fixture.Script)
+                local Thread = LiveScripts.NeedThread(Test, Fixture.Script)
 
-                local function Call(): any
+                local function Call(): unknown
                     return Test.Target(Thread)
                 end
 
@@ -118,9 +132,9 @@ local Definition: Types.Definition = {
             Fix = "Read the reference of the given thread each time. Do not cache the first result for the global state",
             Run = function(Test: Test)
                 local Fixture = LiveScripts.New(Test)
-                local Second = Fixture.Second()
-                local A = LiveScripts.NeedThread(Test, Fixture, Fixture.Script)
-                local B = LiveScripts.NeedThread(Test, Fixture, Second)
+                local Second = Fixture.GetSecond()
+                local A = LiveScripts.NeedThread(Test, Fixture.Script)
+                local B = LiveScripts.NeedThread(Test, Second)
                 local Result = Test:Runs("getscriptfromthread", Test.Target, A)
 
                 Test:Equal(Result, Fixture.Script, "the script of the first thread")

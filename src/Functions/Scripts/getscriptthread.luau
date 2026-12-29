@@ -1,17 +1,22 @@
 local Judge = require("@finalUNC/Support/Judge")
 local LiveScripts = require("@finalUNC/Support/LiveScripts")
 local Lobby = require("@finalUNC/Support/Lobby")
+local Proof = require("@finalUNC/Support/Proof")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"getscriptthread">
 
-local function WaitFor(Test: Test, Fixture: any, Script: any): any
-    local Thread: any = nil
+local function NeedLobby(Test: Test): ()
+    Lobby.Need(Test, "a thread with a value that only the server knows")
+end
+
+local function WaitFor(Test: Test, Fixture: LiveScripts.Fixture, Script: LocalScript | Script): thread
+    local Found: unknown = nil
 
     LiveScripts.Expect(Test, Fixture, function(): (boolean, string)
-        Thread = Test:Runs("getscriptthread on a running script", Test.Target, Script)
+        local Thread: any = Test:Runs("getscriptthread on a running script", Test.Target, Script)
 
         if type(Thread) ~= "thread" then
             return false, Test.Describe(Thread)
@@ -19,13 +24,15 @@ local function WaitFor(Test: Test, Fixture: any, Script: any): any
 
         local Status: string = coroutine.status(Thread)
 
+        Found = Thread
+
         return Status == "suspended", `a thread with the status {Status}`
     end, "the thread of a script that waits", "a thread with the status suspended")
 
-    return Thread
+    return Test:Type(Found, "thread", "the thread of a script that waits")
 end
 
-local function FindGlobal(Test: Test, Thread: any, Name: string): any
+local function FindGlobal(Test: Test, Thread: thread, Name: string): unknown
     local Game, Level: number = Witness.Game(Test), 0
 
     while true do
@@ -35,7 +42,7 @@ local function FindGlobal(Test: Test, Thread: any, Name: string): any
             return nil
         end
 
-        local Value: any = not Witness.IsNative(Game, Function) and rawget(Game.getfenv(Function), Name) or nil
+        local Value: unknown = not Witness.IsNative(Game, Function) and rawget(Game.getfenv(Function), Name) or nil
 
         if Value ~= nil then
             return Value
@@ -52,7 +59,7 @@ local Definition: Types.Definition = {
     Timeout = 20,
     Purpose = "Returns the live thread that a running script uses",
     Signature = "getscriptthread(Script: BaseScript | ModuleScript): thread?",
-    Cases = {
+    Cases = Proof.AfterEach(NeedLobby, {
         {
             Name = "returns the thread of a script that waits",
             Level = "Core",
@@ -125,7 +132,7 @@ local Definition: Types.Definition = {
             Fix = "Compare the script pointer of each thread. Two scripts can have the same name and the same code",
             Run = function(Test: Test)
                 local Fixture = LiveScripts.New(Test)
-                local Result = WaitFor(Test, Fixture, Fixture.Second())
+                local Result = WaitFor(Test, Fixture, Fixture.GetSecond())
 
                 Test:Differs(Result, WaitFor(Test, Fixture, Fixture.Script), "the thread of the second script")
             end,
@@ -171,7 +178,7 @@ local Definition: Types.Definition = {
                 Scripts.GivesNone(Test, "a Folder", Test:Make("Folder"))
             end,
         },
-    },
+    }),
 }
 
 return Definition

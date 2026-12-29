@@ -2,9 +2,9 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"iscorescript">
 
-local function FindInCoreGui(ClassName: string): any
-    for _, v: any in game:GetService("CoreGui"):GetDescendants() do
-        if v.ClassName == ClassName then
+local function FindInCoreGui(ClassName: "CoreScript" | "ModuleScript"): LuaSourceContainer?
+    for _, v: Instance in game:GetService("CoreGui"):GetDescendants() do
+        if v.ClassName == ClassName and v:IsA("LuaSourceContainer") then
             return v
         end
     end
@@ -47,13 +47,11 @@ local Definition: Types.Definition = {
             Expect = "a CoreScript in CoreGui gives exactly true. If the call refuses that class, a ModuleScript in CoreGui gives exactly true",
             Fix = "Compare the class name of the instance with CoreScript, or look for CoreGui above the instance. Do not test for BaseScript, because LocalScript inherits from it too",
             Run = function(Test: Test)
-                local Success: boolean, Core: any = pcall(FindInCoreGui, "CoreScript")
+                local Success: boolean, Found: LuaSourceContainer? = pcall(FindInCoreGui, "CoreScript")
+                local Core: LuaSourceContainer = Success and Found
+                    or Test:Skip("this check found no CoreScript in CoreGui, so only the result false was checked")
 
-                if not Success or not Core then
-                    Test:Skip("this check found no CoreScript in CoreGui, so only the result false was checked")
-                end
-
-                local Accepted: boolean, Result: any = pcall(Test.Target, Core)
+                local Accepted: boolean, Result: unknown = pcall(Test.Target, Core)
                 local Module = FindInCoreGui("ModuleScript")
 
                 if not Accepted and Module then
