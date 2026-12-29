@@ -19,7 +19,19 @@ local Ticker: {string} = {
     "Library now lends blankets, too",
     "Two pine trees found standing very close together",
     "Old radio in the big cabin still knows all the words",
-    "Expert: a nap is a meeting with yourself"
+    "Expert: a nap is a meeting with yourself",
+    "Curling stone seen at Pine Crossing, still in a good mood",
+    "Knitting club looks for a model with a head size of three meters",
+    "Hat collection of the wind now open for visitors",
+    "Mouse at counter three finds a map, says it is of cheese",
+    "Snail overtakes a rumor",
+    "Night watchman hears a noise. It was the night",
+    "Chef Crumb thanks everybody for not eating him",
+    "Village has 412 candles, and one person who counts them",
+    "Fog leaves village, forgets its chair",
+    "Yeti asks visitors to use the front door",
+    "Scientists: the smell of fresh bread can lift a person by two centimeters",
+    "Inspector Shell is on his way. Expected: Thursday"
 }
 
 return Ticker

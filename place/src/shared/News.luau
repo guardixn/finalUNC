@@ -1,8 +1,19 @@
 --!strict
 local Adverts = require(script:WaitForChild("Adverts"))
 local Cast = require(script:WaitForChild("Cast"))
+local Events = require(script:WaitForChild("Events"))
+local Facts = require(script:WaitForChild("Facts"))
 local Forecasts = require(script:WaitForChild("Forecasts"))
+local Guests = require(script:WaitForChild("Guests"))
+local Kitchen = require(script:WaitForChild("Kitchen"))
+local Letters = require(script:WaitForChild("Letters"))
+local Lost = require(script:WaitForChild("Lost"))
+local Mystery = require(script:WaitForChild("Mystery"))
+local Pages = require(script:WaitForChild("Pages"))
+local Shots = require(script:WaitForChild("Shots"))
+local Sports = require(script:WaitForChild("Sports"))
 local Stories = require(script:WaitForChild("Stories"))
+local Tech = require(script:WaitForChild("Tech"))
 local Ticker = require(script:WaitForChild("Ticker"))
 local Types = require(script:WaitForChild("Types"))
 
@@ -13,168 +24,188 @@ export type Story = Types.Story
 export type Place = Types.Place
 export type Forecast = Types.Forecast
 export type Advert = Types.Advert
+export type Event = Types.Event
+export type Show = Types.Show
 export type Shot = Types.Shot
 
-local PageLetters: number = 112
-local LineGap: number = 0.7
-local StoriesPerBlock: number = 4
-local Lead: {[string]: number} = {
-    Intro = 0,
-    Story = 1.8,
-    Breaking = 4.6,
-    Weather = 1.6,
-    Advert = 0.8
+local Anchors: {string} = {"Juniper", "Magnus"}
+
+local Shows: {[string]: Show} = {
+    News = {
+        Name = "SNOWFALL NEWS",
+        Slogan = "24 hours of snow. Every hour.",
+        Host = "Juniper",
+        Opening = 9,
+        Block = 4,
+        InOrder = false,
+        Shots = {}
+    },
+    Weather = {
+        Name = "WEATHER WITH THE PENGUIN",
+        Slogan = "Live from the fridge",
+        Host = "Pip",
+        Opening = 4,
+        Block = 1,
+        InOrder = false,
+        Shots = {}
+    },
+    Facts = {
+        Name = "DID YOU KNOW?",
+        Slogan = "True things with Professor Hoot",
+        Host = "Hoot",
+        Opening = 5,
+        Block = 4,
+        InOrder = false,
+        Shots = {}
+    },
+    Tech = {
+        Name = "TECH CORNER",
+        Slogan = "How games and code work",
+        Host = "Byte",
+        Opening = 5,
+        Block = 2,
+        InOrder = false,
+        Shots = {}
+    },
+    Sports = {
+        Name = "VILLAGE SPORTS",
+        Slogan = "Slow motion is our normal speed",
+        Host = "Dash",
+        Opening = 5,
+        Block = 3,
+        InOrder = false,
+        Shots = {}
+    },
+    Lost = {
+        Name = "LOST AND FOUND",
+        Slogan = "Somebody misses it",
+        Host = "Nibble",
+        Opening = 5,
+        Block = 2,
+        InOrder = false,
+        Shots = {}
+    },
+    Letters = {
+        Name = "ASK THE ELF",
+        Slogan = "He has seen worse",
+        Host = "Thimble",
+        Opening = 5,
+        Block = 2,
+        InOrder = false,
+        Shots = {}
+    },
+    Kitchen = {
+        Name = "THE LITTLE KITCHEN",
+        Slogan = "One dish. One nervous cook.",
+        Host = "Crumb",
+        Opening = 5,
+        Block = 1,
+        InOrder = false,
+        Shots = {}
+    },
+    Mystery = {
+        Name = "INSPECTOR SHELL",
+        Slogan = "The case of the silent bell",
+        Host = "Shell",
+        Opening = 6,
+        Block = 1,
+        InOrder = true,
+        Shots = {}
+    },
+    Guests = {
+        Name = "SOFA TALK",
+        Slogan = "Magnus Floe asks. Somebody answers.",
+        Host = "Magnus",
+        Opening = 5,
+        Block = 1,
+        InOrder = false,
+        Shots = {}
+    }
 }
-local Tail: {[string]: number} = {
-    Story = 0.8,
-    Weather = 0.8,
-    Advert = 1.4
+local Talks: {[string]: {Story}} = {
+    Facts = Facts,
+    Tech = Tech,
+    Sports = Sports,
+    Lost = Lost,
+    Letters = Letters,
+    Kitchen = Kitchen,
+    Mystery = Mystery,
+    Guests = Guests
 }
-local IntroLength: number = 9
+local Openings: {[string]: Shot} = {}
+local Breaks: {Shot} = {}
+local Inserts: {[string]: {Shot}} = {}
 
-local function Paginate(Text: string, Length: number): {Page}
-    local Pages: {Page} = {}
-    local Current: string = ""
-
-    local function Close(): ()
-        if Current ~= "" then
-            table.insert(Pages, {Text = Current, Start = 0, Length = 0})
-        end
-
-        Current = ""
-    end
-
-    for Sentence: string in string.gmatch(Text, "[^%.%?!]+[%.%?!]*") do
-        local Clean: string = string.match(Sentence, "^%s*(.-)%s*$") or ""
-        if Current ~= "" and #Current + #Clean >= PageLetters then
-            Close()
-        end
-
-        for Word: string in string.gmatch(Clean, "%S+") do
-            if #Current + #Word >= PageLetters then
-                Close()
-            end
-
-            Current = Current == "" and Word or `{Current} {Word}`
-        end
-    end
-
-    Close()
-
-    local Letters: number = 0
-    for _, v: Page in Pages do
-        Letters += #v.Text
-    end
-
-    local Start: number = 0
-    for _, v: Page in Pages do
-        v.Start, v.Length = Start, Length * #v.Text / Letters
-        Start += v.Length
-    end
-
-    return Pages
+for Name: string, v: Show in Shows do
+    Openings[Name] = Shots.Opening(Name, v.Host, v.Opening)
 end
 
-local Shots: {Shot} = {}
-local Total: number = 0
-
-local function AddShot(Kind: string, Index: number, Anchor: string, Before: number, After: number, Texts: {{Speaker: string, Text: string}}): ()
-    local Lines: {Line} = {}
-    local Length: number = Before
-    for _, v: {Speaker: string, Text: string} in Texts do
-        local Spoken: number = #v.Text / Cast[v.Speaker].Rate
-        table.insert(Lines, {
-            Text = v.Text,
-            Speaker = v.Speaker,
-            Start = Length,
-            Length = Spoken,
-            Pages = Paginate(v.Text, Spoken)
-        })
-        Length += Spoken + LineGap
-    end
-
-    Length += After
-    table.insert(Shots, {
-        Kind = Kind,
-        Start = Total,
-        Length = Length,
-        Index = Index,
-        Anchor = Anchor,
-        Lines = Lines,
-        Next = ""
-    })
-    Total += Length
+for Index: number, v: Story in Stories do
+    Shows.News.Shots[Index] = Shots.Story("Story", "News", Index, Anchors[(Index - 1) % #Anchors + 1], v)
 end
 
-local function AddStory(Index: number): ()
-    local Story: Story = Stories[Index]
-    local Anchor: string = Index % 2 == 1 and "Juniper" or "Magnus"
-
-    AddShot("Story", Index, Anchor, Story.Breaking and Lead.Breaking or Lead.Story, Tail.Story, {
-        {Speaker = Anchor, Text = Story.Lines[1]},
-        {Speaker = Story.Field or Anchor, Text = Story.Lines[2]}
-    })
+for Index: number, v: Forecast in Forecasts do
+    Shows.Weather.Shots[Index] = Shots.Forecast("Weather", Index, "Pip", v)
 end
 
-local function AddForecast(Index: number): ()
-    AddShot("Weather", Index, "Pip", Lead.Weather, Tail.Weather, {
-        {Speaker = "Pip", Text = Forecasts[Index].Lines[1]},
-        {Speaker = "Pip", Text = Forecasts[Index].Lines[2]}
-    })
-end
-
-local function AddAdvert(Index: number): ()
-    AddShot("Advert", Index, "Seller", Lead.Advert, Tail.Advert, {
-        {Speaker = "Seller", Text = Adverts[Index].Text}
-    })
-end
-
-local function Build(): ()
-    local Block: number = 0
-    for First: number = 1, #Stories, StoriesPerBlock do
-        Block += 1
-        AddShot("Intro", Block, "Juniper", IntroLength, 0, {})
-
-        for Index: number = First, math.min(First + StoriesPerBlock - 1, #Stories) do
-            AddStory(Index)
-        end
-
-        AddForecast((Block - 1) % #Forecasts + 1)
-        AddAdvert((Block * 2 - 2) % #Adverts + 1)
-        AddAdvert((Block * 2 - 1) % #Adverts + 1)
-    end
-
-    for Index: number, v: Shot in Shots do
-        local Next: Shot = Shots[Index % #Shots + 1]
-        v.Next = Next.Kind == "Story" and Stories[Next.Index].Title or Next.Kind == "Weather" and "THE WEATHER" or ""
+for Name: string, List: {Story} in Talks do
+    for Index: number, v: Story in List do
+        Shows[Name].Shots[Index] = Shots.Story("Talk", Name, Index, Shows[Name].Host, v)
     end
 end
 
-Build()
+for Index: number, v: Advert in Adverts do
+    Breaks[Index] = Shots.Advert(Index, v)
+end
 
 local News = {
     Cast = Cast,
-    Stories = Stories,
+    Shows = Shows,
+    Openings = Openings,
+    Breaks = Breaks,
+    Events = Events,
     Forecasts = Forecasts,
     Adverts = Adverts,
     Ticker = Ticker,
-    Shots = Shots,
-    Length = Total
+    GetPages = Pages.Get
 }
 
-function News.Find(Time: number): (Shot, number)
-    local Position: number = Time % Total
-    local Low: number, High: number = 1, #Shots
-    while Low < High do
-        local Middle: number = math.ceil((Low + High) / 2)
-        if Shots[Middle].Start <= Position then
-            Low = Middle
-        else
-            High = Middle - 1
-        end
+local function NewLive(Name: string): {Shot}
+    local Event: Event = Events[Name]
+    local Alert: Story = {
+        Title = Event.Title,
+        Tag = Event.Tag,
+        Picture = "",
+        Tint = Event.Tint,
+        Lines = {Event.Announcement},
+        Breaking = true
+    }
+
+    return {Shots.Story("Story", "News", 1, Event.Anchor, Alert), Shots.Live(Name, Event)}
+end
+
+function News.GetInsert(Kind: string, Name: string, Seed: number): {Shot}
+    local Number: number = Seed % #Events[Name].After + 1
+    local Key: string = Kind == "Live" and `Live {Name}` or `After {Name} {Number}`
+    local Known: {Shot}? = Inserts[Key]
+    if Known then
+        return Known
     end
 
-    return Shots[Low], Position - Shots[Low].Start
+    local List: {Shot} = Kind == "Live" and NewLive(Name)
+        or {Shots.Story("Story", "News", Number, Anchors[Number], Events[Name].After[Number])}
+    Inserts[Key] = List
+
+    return List
+end
+
+function News.GetLength(List: {Shot}): number
+    local Length: number = 0
+    for _, v: Shot in List do
+        Length += v.Length
+    end
+
+    return Length
 end
 
 return News
