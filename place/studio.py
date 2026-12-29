@@ -7,6 +7,7 @@ python studio.py shot out.png 18,9,0 -30,9,0  take a picture from the first poin
 
 Studio needs Assistant > Settings > MCP Servers > "Enable Studio as MCP server".
 Set STUDIO_MCP to the path of StudioMCP if this script does not find it.
+Set STUDIO_PLACE to a part of the window name if two windows have the lobby open.
 """
 import base64
 import json
@@ -19,7 +20,7 @@ import time
 from pathlib import Path
 
 PLACE = Path(__file__).resolve().parent
-PLACE_NAMES = ("finalunc.rbxl", "snow cold simulator")
+PLACE_NAMES = os.environ.get("STUDIO_PLACE", "finalunc.rbxl,snow cold simulator").lower().split(",")
 
 # The first folder in src tells where a script goes. In src/testbed, the second folder has the full path.
 TARGETS = {
