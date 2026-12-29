@@ -1,6 +1,6 @@
 """Build the lobby in the Roblox Studio that has finalUNC.rbxl open.
 
-python build.py                         build all areas, push the scripts, check, save
+python build.py                         push the scripts, build all areas, check, save
 python build.py Cabin                   build one area
 python build.py Cabin.Roof Furniture    build one part of an area and one whole area
 python build.py list                    show the areas and their parts
@@ -24,7 +24,7 @@ AREAS = {
     "Furniture": ["Living", "Media", "Shelves", "Pictures", "Entry", "Bar", "Desk", "Loft"],
     "Christmas": ["Tree", "Presents", "Train", "Garlands", "Wreaths", "Stockings", "Candles", "Village"],
     "Effects": [],
-    "Screens": [],
+    "Screens": ["Props", "Television", "Board"],
     "Testbed": [],
 }
 
@@ -63,10 +63,10 @@ def main(names):
 
     work = {} if names == ["check"] else plan(names)
     with Studio() as studio:
-        for area, parts in work.items():
-            print(f"{area}: {studio.run(bundle(area, parts))}", flush=True)
         if not names:
             print(f"Scripts: {studio.push()}", flush=True)
+        for area, parts in work.items():
+            print(f"{area}: {studio.run(bundle(area, parts))}", flush=True)
         print(f"Check: {studio.run((BUILD / 'Check.luau').read_text(encoding='utf-8'))}")
         if not names:
             print(studio.save())

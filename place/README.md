@@ -2,6 +2,8 @@
 
 `finalUNC.rbxl` is the Roblox place where people run the test. Players stand in a warm wooden cabin in a snowy forest at dusk, with a fire, a Christmas tree, a television with silly news, a radio, a cocoa bar and a loft. They cannot go outside. It is made for up to 20 players; the limit itself is a setting of the place (12 now).
 
+Every 4 to 7 minutes something happens outside of the window or in the cabin, and the television reports it live.
+
 The place also holds the testbed: objects with known values that the test checks. It has its own page, [TESTBED.md](TESTBED.md).
 
 ## Build it
@@ -12,7 +14,7 @@ Open `finalUNC.rbxl` in Roblox Studio, turn on the Studio MCP server, stop any p
 python place/build.py
 ```
 
-This builds every area, pushes the scripts, checks the scene and saves the place. It takes about one and a half minutes, and most of that time is the search for scenery that nobody can see.
+This pushes the scripts, builds every area, checks the scene and saves the place. It takes about two minutes. Most of that time is the search for scenery that nobody can see, and the first load of the models for the news.
 
 | Command | What it does |
 | --- | --- |
@@ -35,8 +37,10 @@ A builder clears only its own folder, and the same code always gives the same re
 | `build/Check.luau` | The check after each build |
 | `src/client` | Animation, sound and screens. `Main.client.luau` starts each module, `Core/Loop.luau` is the only frame loop |
 | `src/client/Core` | Loop, camera check (`View`), quality levels (`Levels`), automatic quality (`Governor`, `Quality`) |
+| `src/client/Events` | One file for each live event. `Events.luau` is the small runner, `Kit` has the tools |
+| `src/client/Television` | `Director` picks the camera, `Sets` has the studio of each show, `Live` has the pictures of the events, `Graphics` has the bars and openings |
 | `src/loading` | The loading screen. It loads what the first view needs, then the rest in the background |
-| `src/shared` | `Schedule` says what runs on the television and the radio at a time. `News` and `Stations` have the texts |
+| `src/shared` | `Schedule` says what runs on the television and the radio at a time. `Program` mixes the shows. `News` and `Stations` have the texts |
 | `src/server`, `src/testbed` | Server code, test fixtures |
 
 Coordinates are in studs with Y up. The cabin floor is at Y 4, the loft floor at Y 16, and the inside goes from X -40 to 40 and Z -26 to 26. The front window faces -Z.
@@ -50,13 +54,54 @@ Coordinates are in studs with Y up. The cabin floor is at Y 4, the loft floor at
 
 For an animation, add a module to `src/client` that returns `{Start = function(Context)}` and use `Context.Every(Name, Rate, Function, IsSeen)`. `Rate` is in calls per second, and 0 means each frame. `IsSeen` stops the work when nobody can see it, for example with `View.Near`. The name shows in the MicroProfiler. Do not add a second frame loop.
 
-The server sets only the start time (`StartedAt`). Each client gets the program from `Schedule`, so all players see and hear the same thing. Put new events there, not in a drawing module.
+The server sets only the start time (`StartedAt`), the seed of the program and the next live event. Each client gets the program from `Schedule`, so all players see and hear the same thing.
 
 The radio is quiet background music. Each player can change the station for themselves, and there is no volume control. The level is `Loudness` in `src/client/Radio/Speaker.luau`.
 
 All code in `src/client`, `src/server`, `src/shared` and `src/loading` is `--!strict` and has no errors in luau-lsp. The fixtures in `src/testbed` and `src/server/Pages` stay as they are, because the test knows their lines, constants and globals.
 
 Some names are used by the scripts, so keep them: `Screen` of the monitor and the television, all parts of the radio, `Mug`, `CocoaMug`, `Kettle`, `Cat`, `Pendulum`, `Bulb`, `Flame`, and `Hook` of the lanterns. `Kit.Finish` fuses the solids of a whole area, so give a solid the tag `Kit.Single` when a script needs it by name.
+
+## The television program
+
+`News.Shows` lists the ten shows. Each one has a host, an opening and a file with its texts, for example `News/Facts.luau`. `Program` puts all stories in one round of about 58 minutes: it mixes them with the seed of the server, spreads each show over the whole round, never shows the same one two times in a row, and keeps the six parts of the mystery in order. After a round comes a new mix. With the live events, a player sees more than one hour without a repeat. Only the first advert comes twice.
+
+- A new story needs only an entry in the file of its show. `Picture` is the name of a model in `build/Screens/Props.luau`.
+- A new show needs an entry in `News.Shows`, a studio in `Television/Sets`, a host in `News/Cast.luau` with a face in `Television/Faces.luau`, and a jingle in `Television/Voice.luau`.
+- The voice service refuses some harmless sentences, with `FilteredText` in the output. Then the subtitles still show. Test new texts with `AudioTextToSpeech:LoadAsync`, and change the words when it fails. All texts here passed.
+- One player gets only 7 voice lines in a minute, so give a line at least 100 letters.
+- True facts are only in `Facts.luau` and `Tech.luau`. [FACTS.md](FACTS.md) lists each one with its source.
+
+## Live events
+
+`src/server/Broadcast.luau` chooses an event every 4 to 7 minutes. It starts between two stories, all twelve run before one comes again, and about a minute later the news has a story about it. The server publishes only three attributes of Workspace:
+
+| Attribute | What it holds |
+| --- | --- |
+| `ProgramSeed` | The seed of the program |
+| `Program` | `Live` or `After`, the name of the event, its seed, its start in seconds after `StartedAt`, and the seconds that all events before it took from the program |
+| `EventLog` | The last four events with their end, for the news ticker |
+
+The announcement on the television takes about 15 seconds. The clients use this time to build the event in small steps and to load its models, then they draw it as a function of the time and the seed. So a player who joins late sees the right moment. After the event, `Events.luau` calls `Stop`, which undoes each change, and removes the folder of the event.
+
+| Event | Seconds | What happens |
+| --- | --- | --- |
+| `Meteors` | 46 | Shooting stars over the lake, and one very large one |
+| `Aurora` | 58 | The northern lights fill the valley, and snow and floor get a green glow |
+| `Sleigh` | 48 | A sleigh flies past the moon, comes over the lake and drops a present with a parachute |
+| `Storm` | 46 | A snow storm: the chandeliers swing, the lamps get dark for a moment, snow piles up at the glass |
+| `Fireworks` | 48 | Fireworks over the lake with soft light in the room |
+| `Parade` | 58 | Seven snowmen with lanterns walk through the yard. The smallest one stops and waves |
+| `Balloon` | 58 | The weather penguin flies over the lake in a glowing balloon |
+| `Deer` | 46 | A deer walks along the porch and looks through the window |
+| `Whale` | 58 | A whale of light swims over the forest |
+| `Train` | 42 | The toy train gets six wagons with passengers and drives five extra laps |
+| `Dance` | 54 | Lamps, stockings, clock and snowmen dance to Jingle Bells from the radio |
+| `Snowballs` | 50 | The two snowmen of the yard have a snowball fight. One ball hits the window |
+
+For a new event, add the texts to `News/Events.luau`, a file with the same name to `src/client/Events` that returns `{New = function(Stage)}`, and a picture to `Television/Live`. `New` returns `Draw(Elapsed, DeltaTime)` and, if it changes something outside of its folder, `Stop()`. Nothing may flash more than two times in a second.
+
+To see an event now, start a playtest in Studio and set the attribute `Event` of `ServerScriptService.Server.Broadcast` on the server to its name. It works only in Studio.
 
 ## Speed
 
@@ -80,6 +125,19 @@ Measured in a Studio playtest on an i7-13700F with an RTX 4060, old and new vers
 | Frames above 25 ms in 3 minutes with all views and news | 30 | 2 |
 | Longest work of one frame at a news cut | 13 to 22 ms | 7 to 9 ms, one was 14 ms |
 | Server with 20 players | | 0.02 ms in a step |
+
+The live events and the new shows came after these tables. Measured the same way, before and after them:
+
+| Level 10, mean of the eight views | Before | With events and shows |
+| --- | --- | --- |
+| Scripts, no event | 0.164 ms | 0.167 ms |
+| Scripts during an event | | 0.21 ms (`Fireworks`) to 0.43 ms (`Storm`), about 15% of the time |
+| CPU per view | 2.8 to 4.0 ms | 2.8 to 4.2 ms |
+| Longest work of one frame, start or end of an event | | 6.4 ms |
+| Longest work of one frame, first time of a show | | 8.0 ms |
+| Loading screen ready, mean | 2.31 s | 2.23 s |
+
+About once in a minute there is one frame of 25 to 35 ms, also in the version before. We did not find the cause.
 
 The client watches its own frame rate. Below 52 FPS it goes down one of five levels (`Core/Levels.luau`) in about 4 seconds, and it goes up again after 20 calm seconds. If a level does not hold, the next try comes later and later. `Core/Quality` has the attribute `Level` to try a level by hand.
 
