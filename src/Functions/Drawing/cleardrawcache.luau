@@ -1,14 +1,16 @@
 local Drawing = require("@finalUNC/Support/Drawing")
 local DrawnShapes = require("@finalUNC/Support/DrawnShapes")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"cleardrawcache">
+type Objects = { [string]: ExecutorTypes.Drawing }
 
 local Visible: { string } = { "Line", "Square", "Circle", "Quad" }
 
-local function MakeAll(Test: Test, Kinds: { string }): { [string]: any }
-    local Objects: { [string]: any } = {}
+local function MakeAll(Test: Test, Kinds: { string }): Objects
+    local Objects: Objects = {}
 
     for _, Kind: string in Kinds do
         Objects[Kind] = Drawing.New(Test, Kind)
@@ -17,16 +19,16 @@ local function MakeAll(Test: Test, Kinds: { string }): { [string]: any }
     return Objects
 end
 
-local function AreGone(Objects: { [string]: any }): () -> boolean
-    return function(): boolean
-        for _, v: any in Objects do
+local function AreGone(Test: Test, Objects: Objects): boolean
+    return Test:Until(function(): boolean
+        for _, v: ExecutorTypes.Drawing in Objects do
             if v.__OBJECT_EXISTS ~= false then
                 return false
             end
         end
 
         return true
-    end
+    end, 1)
 end
 
 local Definition: Types.Definition = {
@@ -44,29 +46,28 @@ local Definition: Types.Definition = {
             Expect = "__OBJECT_EXISTS is false within one second for a hidden object of each type and for a visible Line, Square, Circle and Quad",
             Fix = "Take the lock of the render thread, mark each state in the list as destroyed, then empty the list. The handles must read this mark, not a flag of their own",
             Run = function(Test: Test)
-                local Hidden: { [string]: any } = MakeAll(Test, Drawing.Types)
-                local Shown: { [string]: any } = MakeAll(Test, Visible)
+                local Hidden: Objects, Shown: Objects = MakeAll(Test, Drawing.Types), MakeAll(Test, Visible)
 
                 Shown.Line.To = Vector2.new(1, 1)
                 Shown.Square.Size = Vector2.new(1, 1)
                 Shown.Circle.Radius = 1
                 Shown.Quad.PointC = Vector2.new(1, 1)
 
-                for _, v: any in Shown do
+                for _, v: ExecutorTypes.Drawing in Shown do
                     v.Visible = true
                 end
 
                 task.wait()
                 Test:Runs("cleardrawcache", Test.Target)
                 Test:Note("the drawings of your other scripts are gone too. Run those scripts again to get them back")
-                Test:Until(AreGone(Hidden), 1)
-                Test:Until(AreGone(Shown), 1)
+                AreGone(Test, Hidden)
+                AreGone(Test, Shown)
 
-                for Kind: string, Object: any in Hidden do
+                for Kind: string, Object: ExecutorTypes.Drawing in Hidden do
                     Drawing.Exists(Test, Object, false, `a hidden {Kind} after cleardrawcache`)
                 end
 
-                for Kind: string, Object: any in Shown do
+                for Kind: string, Object: ExecutorTypes.Drawing in Shown do
                     Drawing.Exists(Test, Object, false, `a visible {Kind} after cleardrawcache`)
                 end
             end,
@@ -94,11 +95,11 @@ local Definition: Types.Definition = {
             Expect = "a Line that is made after the call exists in the next frame and keeps its Thickness",
             Fix = "Empty the list but keep the renderer. If you release the renderer or run the clear later, new objects are lost too",
             Run = function(Test: Test)
-                local Old = Drawing.New(Test, "Line")
+                local Old: Objects = MakeAll(Test, { "Line" })
 
                 Test.Target()
-                Test:Until(AreGone({ Old }), 1)
-                Drawing.Exists(Test, Old, false, "the old Line")
+                AreGone(Test, Old)
+                Drawing.Exists(Test, Old.Line, false, "the old Line")
 
                 local Object = Drawing.New(Test, "Line")
 
@@ -115,16 +116,16 @@ local Definition: Types.Definition = {
             Expect = "a cleared Line still has __OBJECT_EXISTS false after 20 new Lines are made",
             Fix = "Do not start the object numbers at 0 again after the clear. An old handle with number 0 then controls the first new object",
             Run = function(Test: Test)
-                local Old = Drawing.New(Test, "Line")
+                local Old: Objects = MakeAll(Test, { "Line" })
 
                 Test.Target()
-                Test:Until(AreGone({ Old }), 1)
+                AreGone(Test, Old)
 
                 for _ = 1, 20 do
                     Drawing.New(Test, "Line")
                 end
 
-                Drawing.Exists(Test, Old, false, "the cleared Line")
+                Drawing.Exists(Test, Old.Line, false, "the cleared Line")
             end,
         },
         {

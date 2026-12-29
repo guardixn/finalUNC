@@ -1,30 +1,33 @@
 local Drawing = require("@finalUNC/Support/Drawing")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Question = require("@finalUNC/Support/Question")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"DrawingImmediate.GetPaint">
+type Draw = ExecutorTypes.Function
+type Font = (number | ExecutorTypes.DrawFont)?
 
 local Dot: number = 10
-local Shapes: { [string]: (any, Vector2, Color3) -> () } = {
-    Line = function(Draw: any, Corner: Vector2, Color: Color3): ()
+local Shapes: { [string]: (Draw: Draw, Corner: Vector2, Color: Color3) -> () } = {
+    Line = function(Draw: Draw, Corner: Vector2, Color: Color3): ()
         local Left: Vector2 = Corner + Vector2.yAxis * (Dot / 2)
 
         Draw(Left, Left + Vector2.xAxis * Dot, Color, 1, Dot)
     end,
-    FilledRectangle = function(Draw: any, Corner: Vector2, Color: Color3): ()
+    FilledRectangle = function(Draw: Draw, Corner: Vector2, Color: Color3): ()
         Draw(Corner, Vector2.one * Dot, Color, 1, 0)
     end,
-    FilledTriangle = function(Draw: any, Corner: Vector2, Color: Color3): ()
+    FilledTriangle = function(Draw: Draw, Corner: Vector2, Color: Color3): ()
         Draw(Corner + Vector2.xAxis * (Dot / 2), Corner + Vector2.one * Dot, Corner + Vector2.yAxis * Dot, Color, 1)
     end,
-    FilledQuad = function(Draw: any, Corner: Vector2, Color: Color3): ()
+    FilledQuad = function(Draw: Draw, Corner: Vector2, Color: Color3): ()
         Draw(Corner, Corner + Vector2.xAxis * Dot, Corner + Vector2.one * Dot, Corner + Vector2.yAxis * Dot, Color, 1)
     end,
 }
 
-local function Paint(Test: Test, Layer: number, Action: () -> ()): any
+local function Paint(Test: Test, Layer: number, Action: () -> ()): RBXScriptConnection
     local Painted = Test:Runs(`DrawingImmediate.GetPaint({Layer})`, Test.Target, Layer):Connect(Action)
 
     Test:Defer(function()
@@ -41,7 +44,7 @@ local function AwaitPaint(Test: Test, Rendered: () -> number, HasPainted: () -> 
 end
 
 local function TryDraw(Test: Test, What: string, Draw: () -> ()): ()
-    local HasRun: boolean, Success: boolean, Problem: any = false, false, "the paint function did not run"
+    local HasRun: boolean, Success: boolean, Problem: unknown = false, false, "the paint function did not run"
 
     Paint(Test, 0, function()
         if not HasRun then
@@ -61,10 +64,10 @@ local function TryDraw(Test: Test, What: string, Draw: () -> ()): ()
 end
 
 local function FirstOf(Forms: { () -> () }): ()
-    local Problem: any = nil
+    local Problem: unknown = nil
 
     for _, v: () -> () in Forms do
-        local Success: boolean, Reason: any = pcall(v)
+        local Success: boolean, Reason: unknown = pcall(v)
 
         if Success then
             return
@@ -76,47 +79,75 @@ local function FirstOf(Forms: { () -> () }): ()
     error(Problem, 0)
 end
 
-local function NewCase(Name: string, Order: string, Fix: string, Run: (any, any, string) -> ()): any
-    return {
+local function NewCase(
+    Name: string,
+    Order: string,
+    Fix: string,
+    Run: (Test: Types.Test, Draw: Draw, Path: string) -> ()
+): Types.Case
+    local Case: Types.Case = {
         Name = `{Name} draws inside the function`,
-        Level = Name == "Line" and "Core" or "Strict",
+        Level = "Strict",
         Expect = `DrawingImmediate.{Name}({Order}) raises no error in a paint function`,
         Fix = Fix,
-        Run = function(Test: Test)
+        Run = function(Test: Types.Test): ()
             local Path: string = `DrawingImmediate.{Name}`
 
             Run(Test, Test:Type(Test:Has(Path), "function", Path), Path)
         end,
     }
+
+    if Name == "Line" then
+        Case.Level = "Core"
+    end
+
+    return Case
 end
 
-local function ShapeCase(Name: string, Order: string, Fix: string, Draw: (any, { Vector2 }, Color3) -> ()): any
-    return NewCase(Name, Order, Fix, function(Test: Test, Action: any, Path: string)
-        TryDraw(Test, Path, function()
-            Draw(Action, { Vector2.zero, Vector2.xAxis, Vector2.one, Vector2.yAxis }, Color3.new(1, 1, 1))
+local function ShapeCase(
+    Name: string,
+    Order: string,
+    Fix: string,
+    Use: (Draw: Draw, Points: { Vector2 }, White: Color3) -> ()
+): Types.Case
+    return NewCase(Name, Order, Fix, function(Test: Types.Test, Draw: Draw, Path: string): ()
+        TryDraw(Test, Path, function(): ()
+            Use(Draw, { Vector2.zero, Vector2.xAxis, Vector2.one, Vector2.yAxis }, Color3.new(1, 1, 1))
         end)
     end)
 end
 
-local function LoadFont(Test: Test): any
-    local Success: boolean, Font: any = pcall(Test:Find("DrawFont.Register"), Drawing.Font(), {
-        PixelSize = 18,
-    })
+local function LoadFont(Test: Types.Test): Font
+    local Register, Options: ExecutorTypes.DrawFontOptions =
+        Test:Find("DrawFont.Register"), {
+            PixelSize = 18,
+        }
+
+    if not Register then
+        return nil
+    end
+
+    local Success: boolean, Font: Font = pcall(Register, Drawing.Font(), Options)
 
     return Success and Font or nil
 end
 
-local function TextCase(Name: string, Order: string, Fix: string, Draw: (any, any, Color3) -> ()): any
-    return NewCase(Name, Order, Fix, function(Test: Test, Action: any, Path: string)
-        local Font = LoadFont(Test)
+local function TextCase(
+    Name: string,
+    Order: string,
+    Fix: string,
+    Use: (Draw: Draw, Font: Font, White: Color3) -> ()
+): Types.Case
+    return NewCase(Name, Order, Fix, function(Test: Types.Test, Draw: Draw, Path: string): ()
+        local Font: Font = LoadFont(Test)
 
-        TryDraw(Test, Path, function()
+        TryDraw(Test, Path, function(): ()
             FirstOf({
-                function()
-                    Draw(Action, 0, Color3.new(1, 1, 1))
+                function(): ()
+                    Use(Draw, 0, Color3.new(1, 1, 1))
                 end,
-                function()
-                    Draw(Action, Font, Color3.new(1, 1, 1))
+                function(): ()
+                    Use(Draw, Font, Color3.new(1, 1, 1))
                 end,
             })
         end)
@@ -127,20 +158,22 @@ local function PaintNumber(
     Test: Test,
     Kinds: { string },
     Number: string,
-    GetCorner: any,
+    GetCorner: (Position: number) -> Vector2,
     Layer: number,
     Color: Color3
-): any
-    return Paint(Test, Layer, function()
+): RBXScriptConnection
+    return Paint(Test, Layer, function(): ()
         for Position: number, Kind: string in Kinds do
             local Digit: string, Draw = string.sub(Number, Position, Position), Test:Has(`DrawingImmediate.{Kind}`)
 
-            Question.DrawDigit(Digit, GetCorner(Position), function(Corner: Vector2)
+            Question.DrawDigit(Digit, GetCorner(Position), function(Corner: Vector2): ()
                 Shapes[Kind](Draw, Corner, Color)
             end)
         end
     end)
 end
+
+local NeedUser = Question.NeedUser("No script can see a shape, so only you can prove that this function works")
 
 local Definition: Types.Definition = {
     Name = "DrawingImmediate.GetPaint",
@@ -148,8 +181,9 @@ local Definition: Types.Definition = {
     Tier = "Extended",
     Purpose = "Gives a signal that fires in each drawn frame, where the DrawingImmediate functions can draw",
     Signature = "DrawingImmediate.GetPaint(ZIndex: number?): RBXScriptSignal",
+    Blind = "A script cannot see the screen, so this function has a result only with the Prompt setting. Then you read a number that the shapes form",
     Lane = "Drawing",
-    Cases = Proof.AfterEach(Question.NeedUserOrNative("no script can see if a shape appears"), {
+    Cases = Proof.AfterEach(NeedUser, {
         {
             Name = "runs the function in each frame",
             Level = "Core",
@@ -223,13 +257,15 @@ local Definition: Types.Definition = {
                 local Eights: string, White: Color3 = string.rep("8", #Kinds), Color3.new(1, 1, 1)
 
                 for _, v: string in Kinds do
-                    Test:Need(`DrawingImmediate.{v}`)
+                    if not Test:Has(`DrawingImmediate.{v}`) then
+                        Test:Skip(`this check also needs DrawingImmediate.{v}, which this executor does not have`)
+                    end
                 end
 
                 local Answer: string?, Number: string = Question.AskNumber(
                     Test,
                     Kinds,
-                    function(Number: string, GetCorner: any)
+                    function(Number: string, GetCorner: (Position: number) -> Vector2): ()
                         local Old = PaintNumber(Test, Kinds, Eights, GetCorner, 9, White)
 
                         task.wait()
@@ -276,7 +312,7 @@ local Definition: Types.Definition = {
             "Line",
             "From, To, Color, Opacity, Thickness",
             "Set the current draw list before you fire the signal, so that Line finds it. Take Color before Opacity",
-            function(Line: any, Points: { Vector2 }, White: Color3)
+            function(Line: Draw, Points: { Vector2 }, White: Color3): ()
                 Line(Points[1], Points[3], White, 1, 1)
             end
         ),
@@ -284,7 +320,7 @@ local Definition: Types.Definition = {
             "Circle",
             "Center, Radius, Color, Opacity, NumSides, Thickness",
             "Take NumSides after Opacity and pass it to AddCircle as num_segments",
-            function(Circle: any, Points: { Vector2 }, White: Color3)
+            function(Circle: Draw, Points: { Vector2 }, White: Color3): ()
                 Circle(Points[3], 1, White, 1, 8, 1)
             end
         ),
@@ -292,7 +328,7 @@ local Definition: Types.Definition = {
             "FilledCircle",
             "Center, Radius, Color, then Opacity and NumSides in one of the two orders",
             "Take five arguments. This function has no Thickness, so do not share the argument reader of Circle",
-            function(FilledCircle: any, Points: { Vector2 }, White: Color3)
+            function(FilledCircle: Draw, Points: { Vector2 }, White: Color3): ()
                 FirstOf({
                     function()
                         FilledCircle(Points[3], 1, White, 1, 8)
@@ -307,7 +343,7 @@ local Definition: Types.Definition = {
             "Triangle",
             "A, B, C, Color, Opacity, Thickness",
             "Read three points, then Color, Opacity and Thickness, and call AddTriangle",
-            function(Triangle: any, Points: { Vector2 }, White: Color3)
+            function(Triangle: Draw, Points: { Vector2 }, White: Color3): ()
                 Triangle(Points[1], Points[2], Points[3], White, 1, 1)
             end
         ),
@@ -315,7 +351,7 @@ local Definition: Types.Definition = {
             "FilledTriangle",
             "A, B, C, Color, Opacity",
             "Do not ask for a sixth argument. A filled triangle has no Thickness",
-            function(FilledTriangle: any, Points: { Vector2 }, White: Color3)
+            function(FilledTriangle: Draw, Points: { Vector2 }, White: Color3): ()
                 FilledTriangle(Points[1], Points[2], Points[3], White, 1)
             end
         ),
@@ -323,7 +359,7 @@ local Definition: Types.Definition = {
             "Rectangle",
             "Position, Size, Color, Opacity, Rounding, Thickness",
             "Add Size to Position before AddRect, because ImGui takes two corners. Rounding comes before Thickness",
-            function(Rectangle: any, Points: { Vector2 }, White: Color3)
+            function(Rectangle: Draw, Points: { Vector2 }, White: Color3): ()
                 Rectangle(Points[1], Points[3], White, 1, 0, 1)
             end
         ),
@@ -331,7 +367,7 @@ local Definition: Types.Definition = {
             "FilledRectangle",
             "Position, Size, Color, Opacity, Rounding",
             "Accept a Rounding of 0 and call AddRectFilled with Position and Position + Size",
-            function(FilledRectangle: any, Points: { Vector2 }, White: Color3)
+            function(FilledRectangle: Draw, Points: { Vector2 }, White: Color3): ()
                 FilledRectangle(Points[1], Points[3], White, 1, 0)
             end
         ),
@@ -339,7 +375,7 @@ local Definition: Types.Definition = {
             "Quad",
             "A, B, C, D, Color, Opacity, Thickness",
             "Read four points before Color, and join them in this order with AddQuad",
-            function(Quad: any, Points: { Vector2 }, White: Color3)
+            function(Quad: Draw, Points: { Vector2 }, White: Color3): ()
                 Quad(Points[1], Points[2], Points[3], Points[4], White, 1, 1)
             end
         ),
@@ -347,7 +383,7 @@ local Definition: Types.Definition = {
             "FilledQuad",
             "A, B, C, D, Color, Opacity",
             "Call AddQuadFilled. If you use two triangles, they are A, B, C and A, C, D",
-            function(FilledQuad: any, Points: { Vector2 }, White: Color3)
+            function(FilledQuad: Draw, Points: { Vector2 }, White: Color3): ()
                 FilledQuad(Points[1], Points[2], Points[3], Points[4], White, 1)
             end
         ),
@@ -355,7 +391,7 @@ local Definition: Types.Definition = {
             "Text",
             "Position, Font, FontSize, Color, Opacity, Text, Center",
             "Take a number or a font object as argument 2, and the text as argument 6",
-            function(Text: any, Font: any, White: Color3)
+            function(Text: Draw, Font: Font, White: Color3): ()
                 Text(Vector2.zero, Font, 16, White, 1, Values.RandomName(), false)
             end
         ),
@@ -363,7 +399,7 @@ local Definition: Types.Definition = {
             "OutlinedText",
             "Position, Font, FontSize, Color, Opacity, OutlineColor, OutlineOpacity, Text, Center",
             "Read OutlineColor and OutlineOpacity before the text. Draw the outline first and the text on top",
-            function(OutlinedText: any, Font: any, White: Color3)
+            function(OutlinedText: Draw, Font: Font, White: Color3): ()
                 OutlinedText(Vector2.zero, Font, 16, White, 1, Color3.new(), 1, Values.RandomName(), false)
             end
         ),

@@ -6,8 +6,8 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"setrenderproperty">
 
-local function RoundTrip(Kind: string): (any) -> ()
-    return function(Test: Test): ()
+local function RoundTrip(Kind: string): (Test: Types.Test) -> ()
+    return function(Test: Types.Test): ()
         Drawing.RoundTrip(Test, Kind, Test.Target, Env.Index)
     end
 end

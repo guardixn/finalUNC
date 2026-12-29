@@ -1,25 +1,29 @@
 local Drawing = require("@finalUNC/Support/Drawing")
 local DrawnShapes = require("@finalUNC/Support/DrawnShapes")
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"Drawing.new">
+type Object = ExecutorTypes.Drawing
 
 local Amount: number, Sample: number = 1000, 100
+local SecondNames: { [string]: string } = {
+    Center = "Centered",
+    Outline = "Outlined",
+}
 
 local function KindOf(Index: number): string
     return Drawing.Types[Index % #Drawing.Types + 1]
 end
 
-local function HasName(Object: any, Name: string): boolean
-    local Success: boolean, Value: any = pcall(Env.Index, Object, Name)
-
-    return Success and Value ~= nil
+local function HasName(Object: Object, Name: string): boolean
+    return Env.Read(Object, Name) ~= nil
 end
 
-local function CountNew(Stats: any, Action: () -> ()): number
+local function CountNew(Stats: Stats, Action: () -> ()): number
     local Before: number = Stats.InstanceCount
 
     Action()
@@ -27,8 +31,8 @@ local function CountNew(Stats: any, Action: () -> ()): number
     return Stats.InstanceCount - Before
 end
 
-local function RoundTrip(Kind: string): (any) -> ()
-    return function(Test: Test): ()
+local function RoundTrip(Kind: string): (Test: Types.Test) -> ()
+    return function(Test: Types.Test): ()
         Drawing.RoundTrip(Test, Kind, Env.NewIndex, Env.Index)
     end
 end
@@ -40,7 +44,7 @@ local Definition: Types.Definition = {
     Aliases = { "createrenderobj", "createrenderobject" },
     Purpose = "Creates a 2D shape, text or image that the executor draws over the game",
     Signature = "Drawing.new(Type: string): Drawing",
-    Blind = "A script cannot see the screen, so without the Prompt setting the checks prove only that a C function makes the objects, that they are no Roblox objects, and that they keep their state and measure their text",
+    Blind = "A script cannot see the screen, so this function has a result only with the Prompt setting. Then you read a number that the shapes form",
     Lane = "Drawing",
     Cases = Proof.AfterEach(DrawnShapes.NeedProof, {
         {
@@ -73,11 +77,13 @@ local Definition: Types.Definition = {
             Expect = "Stats.InstanceCount stays the same while the script makes 100 visible squares",
             Fix = "Draw over the finished frame, for example in a hook of the Present function of the swap chain. A library that makes a Frame in a ScreenGui for each shape is not a Drawing library, and the game can find its objects",
             Run = function(Test: Test)
-                local Stats = Test:Type(game:GetService("Stats"), "Instance", "the service Stats")
+                local Stats = game:GetService("Stats")
                 local Folder = Test:Make("Folder", {
                     Name = Values.RandomName(),
                     Parent = game:GetService("SoundService"),
                 })
+
+                Test:Type(Stats, "Instance", "the service Stats")
 
                 local Counted: number = CountNew(Stats, function()
                     for _ = 1, Sample do
@@ -90,7 +96,7 @@ local Definition: Types.Definition = {
                 end
 
                 local Made: number = CountNew(Stats, function()
-                    for _, v: any in Drawing.Many(Test, Sample, KindOf) do
+                    for _, v: Object in Drawing.Many(Test, Sample, KindOf) do
                         v.Visible = true
                     end
                 end)
@@ -160,8 +166,8 @@ local Definition: Types.Definition = {
                 for _, Kind: string in Drawing.Types do
                     local Object = Drawing.New(Test, Kind)
 
-                    for _, v: any in Drawing.Properties(Kind) do
-                        Test:Type(Object[v.Name], typeof(v.Values[1]), `{Kind}.{v.Name} of a new object`)
+                    for _, v: Drawing.Property in Drawing.Properties(Kind) do
+                        Drawing.CheckType(Test, Object[v.Name], v.Values[1], `{Kind}.{v.Name} of a new object`)
                     end
                 end
             end,
@@ -172,7 +178,7 @@ local Definition: Types.Definition = {
             Expect = "each point is 0, 0 and Rounding is 0. Center and Outline are false, and OutlineColor is black",
             Fix = "Set these fields in the constructor. Memory that is not set gives a shape with random points as soon as it is visible",
             Run = function(Test: Test)
-                local Starts: { [string]: { [string]: any } } = {
+                local Starts: { [string]: { [string]: unknown } } = {
                     Line = { From = Vector2.zero, To = Vector2.zero },
                     Text = { Position = Vector2.zero, Center = false, Outline = false, OutlineColor = Color3.new() },
                     Image = { Position = Vector2.zero, Rounding = 0 },
@@ -187,10 +193,10 @@ local Definition: Types.Definition = {
                     Triangle = { PointA = Vector2.zero, PointB = Vector2.zero, PointC = Vector2.zero },
                 }
 
-                for Kind: string, Properties: { [string]: any } in Starts do
+                for Kind: string, Properties: { [string]: unknown } in Starts do
                     local Object = Drawing.New(Test, Kind)
 
-                    for Name: string, Value: any in Properties do
+                    for Name: string, Value: unknown in Properties do
                         Test:Equal(Object[Name], Value, `{Kind}.{Name} of a new object`)
                     end
                 end
@@ -270,9 +276,8 @@ local Definition: Types.Definition = {
             Fix = "Point Remove and Destroy to the same C function. A Remove that only hides the shape leaks its state for the whole session",
             Run = function(Test: Test)
                 local Object = Drawing.New(Test, "Square")
-                local Success: boolean, Remove: any = pcall(Env.Index, Object, "Remove")
 
-                if not Success or Remove == nil then
+                if not HasName(Object, "Remove") then
                     Test:Skip(
                         "drawing objects of this executor have no Remove method, and the standard asks only for Destroy"
                     )
@@ -312,14 +317,14 @@ local Definition: Types.Definition = {
 
                 Drawing.Destroy(Old)
 
-                local Lines: { any } = Drawing.Many(Test, 20, function()
+                local Lines: { Object } = Drawing.Many(Test, 20, function()
                     return "Line"
                 end)
 
                 Drawing.Destroy(Old)
                 Drawing.Exists(Test, Old, false, "the destroyed Line")
 
-                for Index: number, v: any in Lines do
+                for Index: number, v: Object in Lines do
                     Drawing.Exists(Test, v, true, `new Line number {Index}`)
                 end
             end,
@@ -330,19 +335,21 @@ local Definition: Types.Definition = {
             Expect = "a Line from a finished coroutine still exists in the next frame and keeps its values",
             Fix = "Do not store the lua_State of the caller in the object. Keep the state in the module of the executor and use the lua_State of each call",
             Run = function(Test: Test)
-                local Object: any = nil
+                local Made: { Object } = {}
 
                 coroutine.wrap(function()
-                    Object = Drawing.New(Test, "Line")
+                    local Object = Drawing.New(Test, "Line")
+
                     Object.Thickness = 3
+                    Made[1] = Object
                 end)()
                 Test:Until(function()
-                    return Object ~= nil
+                    return Made[1] ~= nil
                 end, 2)
                 task.wait()
 
-                Drawing.Exists(Test, Object, true, "the Line in the next frame")
-                Test:Equal(Object.Thickness, 3, "Thickness of the Line in the next frame")
+                Drawing.Exists(Test, Made[1], true, "the Line in the next frame")
+                Test:Equal(Made[1].Thickness, 3, "Thickness of the Line in the next frame")
             end,
         },
         {
@@ -387,7 +394,7 @@ local Definition: Types.Definition = {
                 for _, Kind: string in Drawing.Types do
                     local Object = Drawing.New(Test, Kind)
 
-                    for _, v: any in Drawing.Properties(Kind) do
+                    for _, v: Drawing.Property in Drawing.Properties(Kind) do
                         if typeof(v.Values[1]) == "Vector2" and v.Name ~= "Size" then
                             Object[v.Name] = Far
                             Test:Equal(Object[v.Name], Far, `{Kind}.{v.Name}`)
@@ -537,7 +544,7 @@ local Definition: Types.Definition = {
                 Test:Runs("writing Image.Data", Env.NewIndex, Object, "Data", Picture)
                 Drawing.Exists(Test, Object, true, "the Image after a write to Data")
 
-                local Success: boolean, Got: any = pcall(Env.Index, Object, "Data")
+                local Success: boolean, Got: unknown = pcall(Env.Index, Object, "Data")
 
                 if not Success or Got == nil then
                     Test:Note("Image.Data is write-only in this executor")
@@ -581,7 +588,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Object, Found: number = Drawing.New(Test, "Text"), 0
 
-                for Name: string, Second: string in { Center = "Centered", Outline = "Outlined" } do
+                for Name: string, Second: string in SecondNames do
                     if not HasName(Object, Second) then
                         continue
                     end
@@ -606,28 +613,22 @@ local Definition: Types.Definition = {
             Fix = "Hold the lock of the shape list only for the copy of one frame. If the renderer holds it during RenderStepped, the write waits forever",
             Run = function(Test: Test)
                 local Object = Drawing.New(Test, "Line")
-                local Frames: number, Success: boolean, Problem: any = 0, true, nil
+                local Frames: number, Success: boolean, Problem: unknown = 0, true, nil
 
                 Object.Visible = true
+                Test:Connect(game:GetService("RunService").RenderStepped, function(): ()
+                    Frames += 1
 
-                local RenderStepped: RBXScriptConnection = game:GetService("RunService").RenderStepped
-                    :Connect(function()
-                        Frames += 1
+                    if not Success or Frames > 10 then
+                        return
+                    end
 
-                        if not Success or Frames > 10 then
-                            return
-                        end
+                    Success, Problem = pcall(function()
+                        local Point: Vector2 = Vector2.new(1, Frames / 4)
 
-                        Success, Problem = pcall(function()
-                            local Point: Vector2 = Vector2.new(1, Frames / 4)
-
-                            Object.To = Point
-                            assert(Object.To == Point, "To gives back another point")
-                        end)
+                        Object.To = Point
+                        assert(Object.To == Point, "To gives back another point")
                     end)
-
-                Test:Defer(function()
-                    RenderStepped:Disconnect()
                 end)
 
                 if
@@ -651,13 +652,13 @@ local Definition: Types.Definition = {
             Expect = "1000 objects of mixed types each keep their own ZIndex. After Destroy on every second one, the other 500 still have theirs",
             Fix = "Use a list that grows and never move a state that a handle points to. A std::vector of states moves all of them when it grows",
             Run = function(Test: Test)
-                local Objects: { any } = Drawing.Many(Test, Amount, KindOf)
+                local Objects: { Object } = Drawing.Many(Test, Amount, KindOf)
 
-                for Index: number, v: any in Objects do
+                for Index: number, v: Object in Objects do
                     v.ZIndex = Index
                 end
 
-                for Index: number, v: any in Objects do
+                for Index: number, v: Object in Objects do
                     Test:Equal(v.ZIndex, Index, `ZIndex of object number {Index} of {Amount}`)
                 end
 
@@ -665,7 +666,7 @@ local Definition: Types.Definition = {
                     Drawing.Destroy(Objects[Index])
                 end
 
-                for Index: number, v: any in Objects do
+                for Index: number, v: Object in Objects do
                     local IsAlive: boolean = Index % 2 == 1
 
                     Drawing.Exists(Test, v, IsAlive, `object number {Index} after Destroy on every second object`)
@@ -682,7 +683,7 @@ local Definition: Types.Definition = {
             Expect = "1000 calls of Drawing.new take less than 1 second. 10000 writes and 10000 reads also take less than 1 second, all in one frame",
             Fix = "Write to the state directly. Do not wait for the render thread in a write, do not search the list for the object, and do not upload in __newindex",
             Run = function(Test: Test)
-                local Frames: () -> number, Objects: { any } = Drawing.CountFrames(Test), {}
+                local Frames: () -> number, Objects: { Object } = Drawing.CountFrames(Test), {}
 
                 local Making: number = Drawing.Time(Test, `{Amount} calls of Drawing.new`, 1, function()
                     Objects = Drawing.Many(Test, Amount, KindOf)
@@ -690,7 +691,7 @@ local Definition: Types.Definition = {
 
                 local Using: number = Drawing.Time(Test, `{Amount * 10} writes and {Amount * 10} reads`, 1, function()
                     for Turn: number = 1, 10 do
-                        for _, v: any in Objects do
+                        for _, v: Object in Objects do
                             v.Transparency = Turn / 16
                             Test:Equal(v.Transparency, Turn / 16, "Transparency")
                         end
@@ -707,12 +708,14 @@ local Definition: Types.Definition = {
             Expect = "Drawing.new raises an error for a name that is not a type and for no name",
             Fix = "Read the name with luaL_checkstring, compare it with your class names, and call luaL_argerror when none matches. Do not return nil or a default shape",
             Run = function(Test: Test)
-                local function Create(...: any): any
-                    return Drawing.Keep(Test, Test.Target(...))
-                end
+                local Create: ExecutorTypes.Function = Test.Target
 
-                Test:Rejects("Drawing.new with an unknown name", Create, Values.RandomName())
-                Test:Rejects("Drawing.new without a name", Create)
+                Test:Rejects("Drawing.new with an unknown name", function()
+                    Drawing.Keep(Test, Create(Values.RandomName()))
+                end)
+                Test:Rejects("Drawing.new without a name", function()
+                    Drawing.Keep(Test, Create())
+                end)
             end,
         },
         DrawnShapes.NewCase(),

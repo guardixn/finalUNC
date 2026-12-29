@@ -6,8 +6,8 @@ local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"getrenderproperty">
 
-local function ReadAll(Kind: string): (any) -> ()
-    return function(Test: Test): ()
+local function ReadAll(Kind: string): (Test: Types.Test) -> ()
+    return function(Test: Types.Test): ()
         Drawing.ReadAll(Test, Kind)
     end
 end

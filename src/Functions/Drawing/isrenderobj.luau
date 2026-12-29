@@ -31,14 +31,14 @@ local Definition: Types.Definition = {
             Expect = "a table, an Instance, text, a number and nil give false and raise no error",
             Fix = "Use lua_touserdata and compare the metatable. luaL_checkudata raises an error, and a test for type userdata alone accepts each Instance",
             Run = function(Test: Test)
-                local Values: { [string]: any } = {
+                local Values: { [string]: unknown } = {
                     ["an empty table"] = {},
                     ["workspace"] = workspace,
                     ["a string"] = "Line",
                     ["a number"] = 5,
                 }
 
-                for Name: string, Value: any in Values do
+                for Name: string, Value: unknown in Values do
                     Test:False(Test:Runs(`isrenderobj with {Name}`, Test.Target, Value), `isrenderobj with {Name}`)
                 end
 
@@ -51,7 +51,7 @@ local Definition: Types.Definition = {
             Expect = "a boolean, function, thread, buffer, Vector2, Color3, EnumItem and an empty proxy give false",
             Fix = "Return false for each value that is not your own object. The parameter accepts any type, so no type may raise an error",
             Run = function(Test: Test)
-                local Values: { [string]: any } = {
+                local Values: { [string]: unknown } = {
                     ["true"] = true,
                     ["a function"] = print,
                     ["a thread"] = coroutine.running(),
@@ -62,7 +62,7 @@ local Definition: Types.Definition = {
                     ["a proxy from newproxy"] = newproxy(true),
                 }
 
-                for Name: string, Value: any in Values do
+                for Name: string, Value: unknown in Values do
                     Test:False(Test:Runs(`isrenderobj with {Name}`, Test.Target, Value), `isrenderobj with {Name}`)
                 end
             end,
@@ -73,7 +73,7 @@ local Definition: Types.Definition = {
             Expect = "a table with __OBJECT_EXISTS, Visible, Destroy and the __type Drawing gives false",
             Fix = "Do not look at field names. Compare the identity of the metatable, or keep a weak table of the objects that Drawing.new made",
             Run = function(Test: Test)
-                local Fake: any = setmetatable({
+                local Fake = setmetatable({
                     __OBJECT_EXISTS = true,
                     Visible = false,
                     ZIndex = 0,
@@ -94,8 +94,8 @@ local Definition: Types.Definition = {
             Expect = "a proxy from newproxy with the __type Drawing and matching fields gives false",
             Fix = "Do not compare the text of __type, because any script can write it. Compare the metatable pointer or a userdata tag of your own",
             Run = function(Test: Test)
-                local Fake: any = newproxy(true)
-                local Meta: any = getmetatable(Fake)
+                local Fake = newproxy(true)
+                local Meta = getmetatable(Fake)
 
                 Meta.__type = "Drawing"
                 Meta.__index = {

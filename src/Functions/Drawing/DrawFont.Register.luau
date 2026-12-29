@@ -1,5 +1,6 @@
 local Drawing = require("@finalUNC/Support/Drawing")
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Question = require("@finalUNC/Support/Question")
 local Types = require("@finalUNC/Types")
@@ -7,15 +8,19 @@ local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"DrawFont.Register">
 
-local function Register(Test: Test): any
-    local Font = Test:Runs("DrawFont.Register with a valid TrueType font", Test.Target, Drawing.Font(), {
-        PixelSize = 18,
-    })
+local function Register(Test: Test, Glyphs: { { number } }?): ExecutorTypes.DrawFont
+    local Font: ExecutorTypes.DrawFont? =
+        Test:Runs("DrawFont.Register with a valid font", Test.Target, Drawing.Font(), {
+            PixelSize = 18,
+            Glyphs = Glyphs,
+        })
 
     Test:OneOf(type(Font), { "table", "userdata" }, "the type of the font object")
 
-    return Font
+    return Font or Test:Skip("there is no font object")
 end
+
+local NeedUser = Question.NeedUser("No script can see the letters, so only you can prove that this function works")
 
 local Definition: Types.Definition = {
     Name = "DrawFont.Register",
@@ -23,8 +28,9 @@ local Definition: Types.Definition = {
     Tier = "Extended",
     Purpose = "Loads a font from the bytes of a font file, for use in drawings",
     Signature = "DrawFont.Register(Data: string, Options: {PixelSize: number, Glyphs: {{number}}?}): DrawFont?",
+    Blind = "A script cannot see the letters, so this function has a result only with the Prompt setting. Then you count the boxes that the font draws",
     Lane = "Drawing",
-    Cases = Proof.AfterEach(Question.NeedUserOrNative("no script can see its letters"), {
+    Cases = Proof.AfterEach(NeedUser, {
         {
             Name = "makes a font from valid data",
             Level = "Core",
@@ -82,12 +88,8 @@ local Definition: Types.Definition = {
             Expect = "Options.Glyphs with the code point of A gives a font that measures the letter A",
             Fix = "Read Glyphs as a list of lists of code points. Turn them into the glyph ranges of your font loader, which end with a 0",
             Run = function(Test: Test)
-                local Font = Test:Runs("DrawFont.Register with Glyphs", Test.Target, Drawing.Font(), {
-                    PixelSize = 18,
-                    Glyphs = { { 65 } },
-                })
+                local Font = Register(Test, { { 65 } })
 
-                Test:OneOf(type(Font), { "table", "userdata" }, "the type of the font object")
                 Test:True(Font:GetTextBounds(18, "A").X > 0, "the width of the letter A > 0")
             end,
         },
