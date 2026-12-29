@@ -1,4 +1,5 @@
 local Mark = require("@finalUNC/Core/Window/Mark")
+local Report = require("@finalUNC/Core/Report")
 local Theme = require("@finalUNC/Core/Window/Theme")
 local Types = require("@finalUNC/Types")
 local Widgets = require("@finalUNC/Core/Window/Widgets")
@@ -64,7 +65,7 @@ local function BuildBar(View: View): ()
     local Controls: Frame = Widgets.Box(Bar, {
         AnchorPoint = Vector2.new(1, 0),
         Position = UDim2.new(1, -8, 0, 0),
-        Size = UDim2.new(0, 136, 0, Frame.BarHeight),
+        Size = UDim2.new(0, 208, 0, Frame.BarHeight),
     })
 
     local function NewControl(Name: string, Order: number, Action: () -> ()): TextButton
@@ -100,6 +101,11 @@ local function BuildBar(View: View): ()
         TextColor3 = Colors.Muted,
         LayoutOrder = 3,
     })
+    local Discord: TextButton = NewControl("Discord", 0, function(): ()
+        View:Copy(function(): string
+            return `https://{Report.Links[1].Address}`
+        end, `the Discord link {Report.Links[1].Address}`)
+    end)
     local Grid: TextButton = NewControl("Grid", 1, function(): ()
         View:ShowOverview()
     end)
@@ -113,6 +119,8 @@ local function BuildBar(View: View): ()
         View:Destroy()
     end)
 
+    Discord.Text = Report.Links[1].Name
+    Discord.Size = UDim2.fromOffset(68, 28)
     DrawGrid(Grid)
     DrawCross(Close)
     View.Parts.Bar = {
@@ -120,6 +128,7 @@ local function BuildBar(View: View): ()
         Brand = Brand,
         Brief = Brief,
         About = AboutLabel,
+        Discord = Discord,
         Grid = Grid,
         Help = Help,
         MinimizeStroke = DrawMinimize(Minimize),
@@ -299,6 +308,8 @@ function Frame.Arrange(View: View): ()
     local Bar, Grip: TextButton? = View.Parts.Bar, View.Parts.Grip
     local Width: number = View.IsMinimized and math.min(View.Width, Frame.MiniWidth) or View.Width
     local HasActions: boolean = View.IsCompact and not View.IsNarrow and not View.IsMinimized
+    local HasDiscord: boolean = not View.IsCompact and not View.IsMinimized
+    local Reserved: number = HasActions and 454 or HasDiscord and 234 or 164
 
     Frame.Anchor(View)
 
@@ -311,8 +322,9 @@ function Frame.Arrange(View: View): ()
     end
 
     Widgets.Place(Bar.Object, 0, 0, Width, Frame.BarHeight)
-    Widgets.Place(Bar.Brand, View.IsCompact and 14 or 20, 0, Width - (HasActions and 454 or 164), Frame.BarHeight)
-    Bar.About.Visible = not View.IsCompact and not View.IsMinimized
+    Widgets.Place(Bar.Brand, View.IsCompact and 14 or 20, 0, Width - Reserved, Frame.BarHeight)
+    Bar.About.Visible = HasDiscord
+    Bar.Discord.Visible = HasDiscord
     Bar.Brief.Visible = View.IsCompact or View.IsMinimized
     Bar.Grid.Visible = View.IsCompact and not View.IsMinimized
     Bar.Help.Visible = not View.IsMinimized

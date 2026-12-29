@@ -144,6 +144,7 @@ export type Parts = {
         Brand: Frame,
         Brief: TextLabel,
         About: TextLabel,
+        Discord: TextButton,
         Grid: TextButton,
         Help: TextButton,
         MinimizeStroke: Frame,
