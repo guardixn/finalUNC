@@ -4,7 +4,7 @@ local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"queueonteleport">
 
-local function CheckTime(Test: Test, When: any, What: string): ()
+local function CheckTime(Test: Test, When: string?, What: string): ()
     if When == "early" then
         Test:Fail(What, "after the teleport", "before the teleport, in the old game session")
     end
@@ -55,12 +55,12 @@ local Definition: Types.Definition = {
                 local Name: string = Values.RandomName()
 
                 Teleport.Keep(Test)
-                Test:Defer(function()
+                Test:Defer(function(): ()
                     shared[Name] = nil
                 end)
                 Test.Target(`shared.{Name} = true`)
                 Test:False(
-                    Test:Until(function()
+                    Test:Until(function(): unknown
                         return shared[Name]
                     end, 0.25),
                     "the code ran before the teleport"
@@ -81,10 +81,9 @@ local Definition: Types.Definition = {
                 Test.Target(One)
                 Test.Target(Two)
 
-                local First, Second = Teleport.Find(Test, One), Teleport.Find(Test, Two)
+                local First: number = Test:Type(Teleport.Find(Test, One), "number", "the position of the first code")
+                local Second: number = Test:Type(Teleport.Find(Test, Two), "number", "the position of the second code")
 
-                Test:Type(First, "number", "the position of the first code")
-                Test:Type(Second, "number", "the position of the second code")
                 Test:True(First < Second, "the first code is before the second code")
             end,
         },

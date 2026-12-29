@@ -17,15 +17,20 @@ local Definition: Types.Definition = {
             Expect = "a whole number above 0. A second call and a call from another thread return the same number",
             Fix = "Return the result of GetCurrentProcessId with lua_pushnumber. GetCurrentProcess gives a handle that is always -1, and GetCurrentThreadId gives another number on another system thread",
             Run = function(Test: Test)
-                local Id, Other: any = Test:Runs("the call", Test.Target), nil
+                local Id: number, Other: unknown =
+                    Test:Type(Test:Runs("the call", Test.Target), "number", "the process id"), nil
 
-                Test:Type(Id, "number", "the process id")
                 Test:True(Id > 0 and Id < 2 ^ 32, "the process id is above 0 and fits in 32 bits")
                 Test:Equal(Id % 1, 0, "the fraction of the process id")
-                task.defer(function()
-                    Other = Test.Target()
+
+                local Thread: thread = task.defer(function(): ()
+                    Other = select(2, pcall(Test.Target))
                 end)
-                Test:Until(function()
+
+                Test:Defer(function(): ()
+                    pcall(task.cancel, Thread)
+                end)
+                Test:Until(function(): boolean
                     return Other ~= nil
                 end)
                 Test:Equal(Other, Id, "the process id from another thread")
@@ -41,7 +46,11 @@ local Definition: Types.Definition = {
             Expect = "a call with the number 1 returns the same id",
             Fix = "Do not read the stack. The function has no parameters, so an argument has no meaning",
             Run = function(Test: Test)
-                Test:Equal(Test.Target(1), Test.Target(), "the process id from a call with an argument")
+                Test:Equal(
+                    Test:Runs("the call with the number 1", Test.Target, 1),
+                    Test.Target(),
+                    "the process id from a call with an argument"
+                )
             end,
         },
     },

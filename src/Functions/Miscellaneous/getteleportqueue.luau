@@ -23,7 +23,7 @@ local Definition: Types.Definition = {
 
                 Test:Type(Before, "table", "the result")
 
-                for Key: any, Value: any in next, Before do
+                for Key: unknown, Value: unknown in next, Before do
                     Test:True(
                         type(Key) == "number" and type(Value) == "string",
                         "each entry is a string with a number as its key"

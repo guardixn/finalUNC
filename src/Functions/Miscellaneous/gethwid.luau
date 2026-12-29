@@ -2,15 +2,15 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"gethwid">
 
-local function Read(Test: Test, ...: any): string
-    local Success: boolean, Value: any = pcall(Test.Target, ...)
+local function Read(Test: Test, ...: string): string
+    local Success: boolean, Value: unknown = Test:Try(Test.Target, ...)
 
     if not Success then
         Test:Fail("the call", "a string", "an error")
     end
 
     if type(Value) ~= "string" then
-        Test:Fail("the type of the result", "string", typeof(Value))
+        return Test:Fail("the type of the result", "string", typeof(Value))
     end
 
     return Value
@@ -31,17 +31,20 @@ local Definition: Types.Definition = {
             Expect = "a string that is not empty. A second call and a call from another thread return the same text",
             Fix = "Make the id one time, keep it, and return it with lua_pushlstring. If the read of the hardware data fails, use another source or raise an error. An empty text is the same for all users, and a new random value cannot identify a user",
             Run = function(Test: Test)
-                local First: string, Other: any = Read(Test), nil
+                local First: string, Other: unknown = Read(Test), nil
 
                 Test:True(First ~= "", "the id is not empty")
-                task.spawn(function()
-                    local _, Value: any = pcall(Test.Target)
 
-                    Other = Value
+                local Thread: thread = task.spawn(function(): ()
+                    Other = select(2, pcall(Test.Target))
+                end)
+
+                Test:Defer(function(): ()
+                    pcall(task.cancel, Thread)
                 end)
 
                 Test:True(Read(Test) == First, "the second call gives the same id")
-                Test:Until(function()
+                Test:Until(function(): boolean
                     return Other ~= nil
                 end)
                 Test:True(Other == First, "a call from another thread gives the same id")

@@ -57,7 +57,11 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Name = Test.Target()
 
-                Test:Equal((Test.Target(Test:Random())), Name, "the name from a call with an argument")
+                Test:Equal(
+                    (Test:Runs("the call with an argument", Test.Target, Test:Random())),
+                    Name,
+                    "the name from a call with an argument"
+                )
             end,
         },
         {
@@ -66,11 +70,9 @@ local Definition: Types.Definition = {
             Expect = "identifyexecutor and getexecutorname return the same name",
             Fix = "Register one C function under both names, so a new version cannot change only one of them",
             Run = function(Test: Test)
-                local One, Two = Test:Find("identifyexecutor"), Test:Has("getexecutorname")
-
-                if not One or not Two then
-                    Test:Skip("this executor has only one of the two names")
-                end
+                local Missing: string = "this executor has only one of the two names"
+                local One = Test:Find("identifyexecutor") or Test:Skip(Missing)
+                local Two: () -> ...unknown = Test:Has("getexecutorname") or Test:Skip(Missing)
 
                 Test:Equal((Two()), (One()), "the name from getexecutorname")
             end,

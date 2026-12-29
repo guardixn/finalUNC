@@ -16,7 +16,7 @@ local Definition: Types.Definition = {
         {
             Name = "returns the text on the clipboard",
             Level = "Core",
-            Expect = "two texts from setclipboard come back, and Control and V in a TextBox of Roblox gives the same text",
+            Expect = "two texts from setclipboard come back, and Roblox reads the second one too, through UserInputService:GetPasteText or a paste into a TextBox",
             Fix = "Call OpenClipboard and GetClipboardData(CF_UNICODETEXT) for each call, then CloseClipboard. Do not return a stored copy of an old text. Return nil when the clipboard has no text",
             Run = Clipboard.CheckRoundTrip,
         },

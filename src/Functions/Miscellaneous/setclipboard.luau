@@ -17,7 +17,7 @@ local Definition: Types.Definition = {
         {
             Name = "puts the text on the clipboard",
             Level = "Core",
-            Expect = "getclipboard gives two texts back, and Control and V in a TextBox of Roblox gives the same text",
+            Expect = "getclipboard gives two texts back, and Roblox reads the second one too, through UserInputService:GetPasteText or a paste into a TextBox",
             Fix = "Call OpenClipboard, EmptyClipboard, SetClipboardData and CloseClipboard for each call. Without CloseClipboard, the next copy in every program fails. Try OpenClipboard again when another program holds the clipboard",
             Run = Clipboard.CheckRoundTrip,
         },
@@ -62,18 +62,18 @@ local Definition: Types.Definition = {
                 local Before: string, Value: number = Test:Random(20), Values.RandomNumber()
 
                 Test:True(
-                    Clipboard.Copies(Test, Get, Set, Before, function(Text: any)
+                    Clipboard.Copies(Test, Get, Set, Before, function(Text: string): boolean
                         return Text == Before
                     end),
                     "the clipboard has the text that was written first"
                 )
 
-                if not pcall(Set, Value) then
+                if not Test:Try(Set, Value) then
                     return
                 end
 
                 Test:True(
-                    Test:Until(function()
+                    Test:Until(function(): boolean
                         return Get() == tostring(Value)
                     end, 2),
                     "the clipboard has the digits of the number"

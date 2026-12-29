@@ -2,63 +2,67 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"bit">
 
+type Row = {
+    Name: string,
+    Arguments: { number },
+    Want: number,
+}
+
 local Size: number = 2 ^ 32
 
-local Rows: { [string]: { any } } = {
+local Rows: { [string]: { Row } } = {
     Logic = {
-        { "band", { 0xF0, 0xCC }, 192 },
-        { "bor", { 0xF0, 0x0F }, 255 },
-        { "bxor", { 0xAA, 0xFF }, 85 },
-        { "bnot", { 0 }, 0xFFFFFFFF },
-        { "bnot", { 0xF0F0F0F0 }, 0x0F0F0F0F },
+        { Name = "band", Arguments = { 0xF0, 0xCC }, Want = 192 },
+        { Name = "bor", Arguments = { 0xF0, 0x0F }, Want = 255 },
+        { Name = "bxor", Arguments = { 0xAA, 0xFF }, Want = 85 },
+        { Name = "bnot", Arguments = { 0 }, Want = 0xFFFFFFFF },
+        { Name = "bnot", Arguments = { 0xF0F0F0F0 }, Want = 0x0F0F0F0F },
     },
     Shift = {
-        { "lshift", { 1, 8 }, 256 },
-        { "lshift", { 1, 31 }, 0x80000000 },
-        { "rshift", { 0x80000000, 31 }, 1 },
-        { "arshift", { 0x80000000, 31 }, 0xFFFFFFFF },
-        { "arshift", { 64, 2 }, 16 },
+        { Name = "lshift", Arguments = { 1, 8 }, Want = 256 },
+        { Name = "lshift", Arguments = { 1, 31 }, Want = 0x80000000 },
+        { Name = "rshift", Arguments = { 0x80000000, 31 }, Want = 1 },
+        { Name = "arshift", Arguments = { 0x80000000, 31 }, Want = 0xFFFFFFFF },
+        { Name = "arshift", Arguments = { 64, 2 }, Want = 16 },
     },
     Rotate = {
-        { "rol", { 0x80000001, 1 }, 3 },
-        { "ror", { 1, 1 }, 0x80000000 },
-        { "bswap", { 0x12345678 }, 0x78563412 },
+        { Name = "rol", Arguments = { 0x80000001, 1 }, Want = 3 },
+        { Name = "ror", Arguments = { 1, 1 }, Want = 0x80000000 },
+        { Name = "bswap", Arguments = { 0x12345678 }, Want = 0x78563412 },
     },
     Arithmetic = {
-        { "badd", { 0xFFFFFFFF, 1 }, 0 },
-        { "bsub", { 0, 1 }, 0xFFFFFFFF },
-        { "bmul", { 65536, 65536 }, 0 },
-        { "bmul", { 0xFFFF, 0xFFFF }, 0xFFFE0001 },
-        { "bmul", { 0xFFFFFFFF, 0xFFFFFFFF }, 1 },
-        { "bdiv", { 7, 2 }, 3 },
+        { Name = "badd", Arguments = { 0xFFFFFFFF, 1 }, Want = 0 },
+        { Name = "bsub", Arguments = { 0, 1 }, Want = 0xFFFFFFFF },
+        { Name = "bmul", Arguments = { 65536, 65536 }, Want = 0 },
+        { Name = "bmul", Arguments = { 0xFFFF, 0xFFFF }, Want = 0xFFFE0001 },
+        { Name = "bmul", Arguments = { 0xFFFFFFFF, 0xFFFFFFFF }, Want = 1 },
+        { Name = "bdiv", Arguments = { 7, 2 }, Want = 3 },
     },
     Many = {
-        { "band", { 0xFF, 0x3C, 0x0F }, 12 },
-        { "bor", { 1, 2, 4 }, 7 },
-        { "bxor", { 1, 3, 7 }, 5 },
-        { "badd", { 1, 2, 3 }, 6 },
+        { Name = "band", Arguments = { 0xFF, 0x3C, 0x0F }, Want = 12 },
+        { Name = "bor", Arguments = { 1, 2, 4 }, Want = 7 },
+        { Name = "bxor", Arguments = { 1, 3, 7 }, Want = 5 },
+        { Name = "badd", Arguments = { 1, 2, 3 }, Want = 6 },
     },
 }
 
-local function Call(Test: Test, Name: string, Arguments: { number }): any
+local function Call(Test: Test, Name: string, Arguments: { number }): unknown
     return Test:Runs(`bit.{Name}`, Test.Target[Name], table.unpack(Arguments))
 end
 
 local function Check(Test: Test, Group: string): ()
     local Missing: { string }, Checked: number = {}, 0
 
-    for _, v: any in Rows[Group] do
-        local Name: string, Arguments: { number }, Want: number = v[1], v[2], v[3]
-
-        if Test.Target[Name] == nil then
-            table.insert(Missing, Name)
+    for _, v: Row in Rows[Group] do
+        if Test.Target[v.Name] == nil then
+            table.insert(Missing, v.Name)
             continue
         end
 
-        local Result = Test:Type(Call(Test, Name, Arguments), "number", `the result of bit.{Name}`)
+        local Result: number = Test:Type(Call(Test, v.Name, v.Arguments), "number", `the result of bit.{v.Name}`)
 
         Checked += 1
-        Test:Equal(Result % Size, Want, `bit.{Name}({table.concat(Arguments, ", ")}) as an unsigned number`)
+        Test:Equal(Result % Size, v.Want, `bit.{v.Name}({table.concat(v.Arguments, ", ")}) as an unsigned number`)
     end
 
     if #Missing > 0 then
@@ -75,9 +79,9 @@ local function CheckLibrary(Test: Test): ()
 
     Test:Type(Test.Target, "table", "bit")
 
-    for _, Group: { any } in Rows do
-        for _, v: any in Group do
-            Known[v[1]] = true
+    for _, Group: { Row } in Rows do
+        for _, v: Row in Group do
+            Known[v.Name] = true
         end
     end
 
@@ -197,7 +201,7 @@ local Definition: Types.Definition = {
                     Test:Skip("this bit library has no bdiv")
                 end
 
-                local Success: boolean, Result: any = pcall(Test.Target.bdiv, 1, 0)
+                local Success: boolean, Result: unknown = pcall(Test.Target.bdiv, 1, 0)
 
                 Test:OneOf(Success and type(Result) or "error", { "error", "number" }, "the outcome of bit.bdiv(1, 0)")
             end,

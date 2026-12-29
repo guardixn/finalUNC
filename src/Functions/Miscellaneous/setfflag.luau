@@ -4,45 +4,18 @@ local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"setfflag">
 
-local function NeedReader(Test: Test): any
-    return Test:Need("getfflag")
+local function TryValue(Test: Test, Kind: FastFlags.Kind, Flag: FastFlags.Flag, Value: string): string?
+    Test:Defer(function(): ()
+        FastFlags.Write(Test.Target, Kind, Flag.Name, Flag.Value)
+    end)
+
+    return FastFlags.Write(Test.Target, Kind, Flag.Name, Value)
 end
 
-local function Change(Test: Test, Kind: string, Want: (string) -> string): any
-    local GetFlag, Refusals: { string } = NeedReader(Test), {}
-
-    for _, Full: string in FastFlags.Names[Kind] do
-        local Flag = FastFlags.Find(GetFlag, Kind, Full)
-
-        if not Flag then
-            continue
-        end
-
-        Test:Defer(function()
-            FastFlags.Write(Test.Target, Kind, Flag.Name, Flag.Value)
-        end)
-
-        local Refusal: string? = FastFlags.Write(Test.Target, Kind, Flag.Name, Want(Flag.Value))
-
-        if Refusal then
-            table.insert(Refusals, `{Refusal} for {Flag.Name}`)
-            continue
-        end
-
-        Test:Equal(
-            FastFlags.Read(GetFlag, Kind, Flag.Name),
-            Want(Flag.Value),
-            `the value of {Flag.Name} after setfflag`
-        )
-
-        return Flag
-    end
-
+local function ExplainRefusals(Test: Test, Kind: FastFlags.Kind, Refusals: { string }): never
     if #Refusals == 0 then
         Test:Skip("getfflag could not read one of the flags that this check knows, so nothing was changed")
-    end
-
-    if Kind == "string" then
+    elseif Kind == "string" then
         Test:Skip("setfflag refused the only text flag that this check knows, and an executor may refuse a flag")
     end
 
@@ -51,6 +24,31 @@ local function Change(Test: Test, Kind: string, Want: (string) -> string): any
         "at least one flag that changes",
         table.concat(Refusals, ", ")
     )
+end
+
+local function Change(Test: Test, Kind: FastFlags.Kind, Want: (Old: string) -> string): FastFlags.Flag
+    local GetFlag, Refusals: { string } = Test:Need("getfflag"), {}
+
+    for _, Full: string in FastFlags.Changeable[Kind] do
+        local Flag: FastFlags.Flag? = FastFlags.Find(GetFlag, Kind, { Full })
+
+        if not Flag then
+            continue
+        end
+
+        local Value: string = Want(Flag.Value)
+        local Refusal: string? = TryValue(Test, Kind, Flag, Value)
+
+        if not Refusal then
+            Test:Equal(FastFlags.Read(GetFlag, Kind, Flag.Name), Value, `the value of {Flag.Name} after setfflag`)
+
+            return Flag
+        end
+
+        table.insert(Refusals, `{Refusal} for {Flag.Name}`)
+    end
+
+    return ExplainRefusals(Test, Kind, Refusals)
 end
 
 local function Opposite(Old: string): string
@@ -72,12 +70,12 @@ local Definition: Types.Definition = {
             Expect = "getfflag and settings():GetFVariable both give the opposite value after setfflag, and getfflag gives the old value after a second setfflag",
             Fix = "Find the flag in the FastVar registry of the client and write the new value into its memory. A private table in the executor agrees with getfflag, but the engine never sees the change. Accept the value as text and convert it to the type of the flag. The checks try the text first, and then a boolean or a number, which Real needs",
             Run = function(Test: Test)
-                local Flag = Change(Test, "boolean", Opposite)
+                local Flag: FastFlags.Flag = Change(Test, "boolean", Opposite)
                 local Refusal: string? = FastFlags.Write(Test.Target, "boolean", Flag.Name, Flag.Value)
 
                 Test:Equal(Refusal, nil, "the refusal of the second setfflag")
                 Test:Equal(
-                    FastFlags.Read(NeedReader(Test), "boolean", Flag.Name),
+                    FastFlags.Read(Test:Need("getfflag"), "boolean", Flag.Name),
                     Flag.Value,
                     `the value of {Flag.Name} after the second setfflag`
                 )
@@ -95,7 +93,7 @@ local Definition: Types.Definition = {
             Expect = "getfflag gives the old number plus 1 after setfflag",
             Fix = "Convert the text to a 32-bit integer for an integer flag, and write 4 bytes. A pointer to the text in this place gives a random number",
             Run = function(Test: Test)
-                Change(Test, "number", function(Old: string)
+                Change(Test, "number", function(Old: string): string
                     return tostring((tonumber(Old) or 0) + 1)
                 end)
             end,
@@ -108,7 +106,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Text: string = `{Values.RandomName(20)} {Values.RandomName(20)}`
 
-                Change(Test, "string", function()
+                Change(Test, "string", function(): string
                     return Text
                 end)
             end,

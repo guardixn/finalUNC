@@ -4,9 +4,15 @@ local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"setfpscap">
 
-local Slow: { [string]: number } = { Fps = 30, Low = 15, High = 36 }
-local Middle: { [string]: number } = { Fps = 45, Low = 37, High = 53 }
-local Free: { [string]: number } = { Fps = 0, Low = 54, High = math.huge }
+type Step = {
+    Fps: number,
+    Low: number,
+    High: number,
+}
+
+local Slow: Step = { Fps = 30, Low = 15, High = 36 }
+local Middle: Step = { Fps = 45, Low = 37, High = 53 }
+local Free: Step = { Fps = 0, Low = 54, High = math.huge }
 
 local Rates: { [number]: number } = {}
 local ScriptTimes: { [number]: number } = {}
@@ -25,18 +31,15 @@ local function Measure(Test: Test): ()
         end
     end
 
-    for _, v: { [string]: number } in { Slow, Middle, Free } do
+    for _, v: Step in { Slow, Middle, Free } do
         Test:Runs(`setfpscap({v.Fps})`, Test.Target, v.Fps)
         Rates[v.Fps], ScriptTimes[v.Fps] = FrameRate.Reach(Test, v.Low, v.High, 3)
     end
 end
 
-local function Check(Test: Test, Step: { [string]: number }): ()
-    local Rate: number? = Rates[Step.Fps]
-
-    if not Rate then
-        Test:Skip("the first check of this function did not get this far, so there is no measured frame rate")
-    end
+local function Check(Test: Test, Step: Step): ()
+    local Rate: number = Rates[Step.Fps]
+        or Test:Skip("the first check of this function did not get this far, so there is no measured frame rate")
 
     if Rate < Step.Low or Rate > Step.High then
         Test:Fail(

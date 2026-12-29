@@ -31,9 +31,9 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Clipboard.Need(Test)
 
-                local Result = Test:Runs("setrbxclipboard with a model", Test.Target, NewModel())
+                local Results = table.pack(Test:Runs("setrbxclipboard with a model", Test.Target, NewModel()))
 
-                Test:True(Result == nil or Result == true, "the return value is nothing or true")
+                Test:True(Results[1] == nil or Results[1] == true, "the return value is nothing or true")
                 Test:Skip(
                     "the call raised no error, but only a paste in Roblox Studio shows that the model is on the clipboard"
                 )

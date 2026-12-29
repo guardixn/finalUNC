@@ -1,21 +1,19 @@
 local FastFlags = require("@finalUNC/Support/FastFlags")
+local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"getfflag">
 
-local function NeedFlag(Test: Test, Kind: string, Want: string): any
-    local Flag = FastFlags.Find(Test.Target, Kind)
+local function NeedFlag(Test: Test, Kind: FastFlags.Kind, Want: string): FastFlags.Flag
+    local Names: { string } = FastFlags.Changeable[Kind]
 
-    if not Flag then
-        Test:Fail(
-            `the value of {table.concat(FastFlags.Names[Kind], " or ")}, also without the prefix`,
+    return FastFlags.Find(Test.Target, Kind, Names)
+        or Test:Fail(
+            `the value of {table.concat(Names, " or ")}, also without the prefix`,
             Want,
             "another value, nil or an error for each name"
         )
-    end
-
-    return Flag
 end
 
 local Definition: Types.Definition = {
@@ -26,19 +24,19 @@ local Definition: Types.Definition = {
     Lane = "FastFlags",
     Purpose = "Reads the value of a Roblox fast flag",
     Signature = "getfflag(Name: string): string",
-    Cases = {
+    Cases = Proof.AfterEach(FastFlags.NeedEngine, {
         {
             Name = "gives the value that Roblox uses",
             Level = "Core",
             Expect = "true or false for a flag of this type and a number for an integer flag, and both values are the same as in settings():GetFVariable",
             Fix = "Find the flag by its name in the FastVar registry of the client, read its memory at each call, and convert it by the type of the entry. Accept the short name or the name with its prefix, such as FFlag, and say in your docs which one is correct",
             Run = function(Test: Test)
-                local Flags: { any } = {
+                local Flags: { FastFlags.Flag } = {
                     NeedFlag(Test, "boolean", "true or false, as a text or as a boolean"),
                     NeedFlag(Test, "number", "a number or a number as text"),
                 }
 
-                for _, v: any in Flags do
+                for _, v: FastFlags.Flag in Flags do
                     Test:Equal(v.Value, FastFlags.ReadFromEngine(Test, v.Full), `the value of {v.Name}`)
                 end
             end,
@@ -52,7 +50,7 @@ local Definition: Types.Definition = {
                 local Short: string = Values.RandomName()
 
                 for _, Name: string in { Short, `FFlag{Short}` } do
-                    local Success: boolean, Value: any = pcall(Test.Target, Name)
+                    local Success: boolean, Value: unknown = pcall(Test.Target, Name)
 
                     if not Success or Value == nil or Value == false then
                         Value = ""
@@ -71,7 +69,7 @@ local Definition: Types.Definition = {
                 Test:Rejects("getfflag(nil)", Test.Target, nil)
             end,
         },
-    },
+    }),
 }
 
 return Definition
