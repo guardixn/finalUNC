@@ -1,21 +1,26 @@
+local Input = require("@finalUNC/Support/Input")
 local InputCases = require("@finalUNC/Support/InputCases")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"iskeydown">
 
-local Key: any = InputCases.Buttons.key
+local Key: InputCases.Button = InputCases.Buttons.key
 local F13: number, F24: number = 0x7C, 0x87
 
-local FollowKey: (any) -> () = InputCases.OnButton(Key, function(Session: any)
-    InputCases.PressFirst(Session, Key)
-    Session:Check(
-        Session.Test:Until(function()
-            return Session.Test.Target(F13) == true
+local function ExpectState(Session: Input.Session, IsDown: boolean, When: string): ()
+    Session:Check({
+        Passed = Session.Test:Until(function(): boolean
+            return Session.Test.Target(F13) == IsDown
         end, 1),
-        "iskeydown while keypress holds the F13 key",
-        "true",
-        "another result for 1 second"
-    )
+        What = `iskeydown {When}`,
+        Expected = tostring(IsDown),
+        Got = "another result for 1 second",
+    })
+end
+
+local FollowKey = InputCases.OnButton(Key, function(Session: Input.Session): ()
+    InputCases.PressFirst(Session, Key)
+    ExpectState(Session, true, "while keypress holds the F13 key")
 end)
 
 local Definition: Types.Definition = {
@@ -42,29 +47,20 @@ local Definition: Types.Definition = {
             Level = "Strict",
             Expect = "iskeydown(0x7C) gives false after keyrelease(0x7C), in the first call and in each later call",
             Fix = "Use only the high bit of GetAsyncKeyState. The low bit says that the key was pressed since the last call, so the first call after a release can still give a number that is not 0",
-            Run = InputCases.OnButton(Key, function(Session: any)
+            Run = InputCases.OnButton(Key, function(Session: Input.Session): ()
                 InputCases.PressFirst(Session, Key)
                 InputCases.Use(Session, "keyrelease", Key)
-                Session.Test:Until(function()
-                    return not Session:IsDown(Key.Name)
-                end, 1)
+                Session:GoesUp(Key.Name, 1)
 
                 local First, Second = Session.Test.Target(F13), Session.Test.Target(F13)
 
-                Session:Check(
-                    First == Second,
-                    "two calls of iskeydown in a row after keyrelease",
-                    "the same result two times",
-                    `{tostring(First)}, then {tostring(Second)}`
-                )
-                Session:Check(
-                    Session.Test:Until(function()
-                        return Session.Test.Target(F13) == false
-                    end, 1),
-                    "iskeydown after keyrelease",
-                    "false",
-                    "another result for 1 second"
-                )
+                Session:Check({
+                    Passed = First == Second,
+                    What = "two calls of iskeydown in a row after keyrelease",
+                    Expected = "the same result two times",
+                    Got = `{tostring(First)}, then {tostring(Second)}`,
+                })
+                ExpectState(Session, false, "after keyrelease")
             end),
         },
         {
@@ -72,9 +68,14 @@ local Definition: Types.Definition = {
             Level = "Strict",
             Expect = "iskeydown(0x87) stays false while the F13 key is down",
             Fix = "Pass the argument on to GetAsyncKeyState. A flag that says that any key is down gives true for each code",
-            Run = InputCases.OnButton(Key, function(Session: any)
+            Run = InputCases.OnButton(Key, function(Session: Input.Session): ()
                 InputCases.PressFirst(Session, Key)
-                Session:Check(Session.Test.Target(F24) == false, "iskeydown for F24 while F13 is down", "false", "true")
+                Session:Check({
+                    Passed = Session.Test.Target(F24) == false,
+                    What = "iskeydown for F24 while F13 is down",
+                    Expected = "false",
+                    Got = "another result",
+                })
             end),
         },
         {

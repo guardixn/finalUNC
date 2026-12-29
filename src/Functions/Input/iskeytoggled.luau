@@ -1,13 +1,14 @@
+local Input = require("@finalUNC/Support/Input")
 local InputCases = require("@finalUNC/Support/InputCases")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"iskeytoggled">
 
-local Key: any = InputCases.Buttons.toggle
+local Key: InputCases.Button = InputCases.Buttons.toggle
 local CapsLock: number, NumLock: number, ScrollLock: number = 0x14, 0x90, 0x91
 
-local function RestoreLock(Session: any): ()
-    local Used: any = Session.Used[Key.Name]
+local function RestoreLock(Session: Input.Session): ()
+    local Used = Session.Used[Key.Name]
 
     if not Used or Used.Presses % 2 == 0 then
         return
@@ -20,41 +21,40 @@ local function RestoreLock(Session: any): ()
         return
     end
 
-    Session.Test:Need(Key.Press)(ScrollLock)
+    Session.Test:Need("keypress")(ScrollLock)
     task.wait(0.05)
-    Session.Test:Need(Key.Release)(ScrollLock)
+    Session.Test:Need("keyrelease")(ScrollLock)
 end
 
-local FollowLock: (any) -> () = InputCases.OnButton(Key, function(Session: any)
-    local Test: Test = Session.Test
-    local Before = Test.Target(ScrollLock)
+local function StaysAt(Test: Test, Want: boolean): boolean
+    local First, Second = Test.Target(ScrollLock), Test.Target(ScrollLock)
 
-    if not Session.Restores then
-        Session.Restores = true
-        Test:Defer(function()
+    return First == Want and Second == Want
+end
+
+local FollowLock = InputCases.OnButton(Key, function(Session: Input.Session): ()
+    local Test: Test = Session.Test
+    local Want: boolean = Test.Target(ScrollLock)
+
+    if not Session.Used[Key.Name] then
+        Test:Defer(function(): ()
             RestoreLock(Session)
         end)
     end
 
     for Turn: number = 1, 2 do
+        Want = not Want
         InputCases.PressFirst(Session, Key)
         InputCases.Use(Session, Key.Release, Key)
-        Test:Until(function()
-            return not Session:IsDown(Key.Name)
-        end, 1)
-
-        local Want: boolean = Turn == 1 and not Before or Turn == 2 and Before
-
-        local HasChanged: boolean = Test:Until(function()
-            return Test.Target(ScrollLock) == Want and Test.Target(ScrollLock) == Want
-        end, 1)
-
-        Session:Check(
-            HasChanged,
-            `iskeytoggled(0x91) in two calls after press {Turn}`,
-            tostring(Want),
-            tostring(not Want)
-        )
+        Session:GoesUp(Key.Name, 1)
+        Session:Check({
+            Passed = Test:Until(function(): boolean
+                return StaysAt(Test, Want)
+            end, 1),
+            What = `iskeytoggled(0x91) in two calls after press {Turn}`,
+            Expected = tostring(Want),
+            Got = tostring(not Want),
+        })
     end
 end)
 

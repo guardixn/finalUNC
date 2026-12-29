@@ -5,44 +5,44 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"isrbxactive">
 
+type Focus = {
+    Losses: number,
+    Returns: number,
+    Moves: number,
+    WasTrue: boolean,
+}
+
 local CannotLeave: string = "I cannot do that"
 
-local function WatchFocus(Test: Test): any
-    local Service = Test:Type(game:GetService("UserInputService"), "Instance", "the UserInputService of game")
-    local Focus: { [string]: any } = {
+local function WatchFocus(Test: Test): Focus
+    local Input = game:GetService("UserInputService")
+    local Focus: Focus = {
         Losses = 0,
         Returns = 0,
         Moves = 0,
         WasTrue = false,
     }
 
-    local Connections: { RBXScriptConnection } = {
-        Service.WindowFocusReleased:Connect(function()
-            Focus.Losses += 1
-        end),
-        Service.WindowFocused:Connect(function()
-            Focus.Returns += 1
-        end),
-        Service.InputChanged:Connect(function(Object: any)
-            if Object.UserInputType == Enum.UserInputType.MouseMovement then
-                local Success: boolean, Result: any = pcall(Test.Target)
+    Test:Type(Input, "Instance", "the UserInputService of game")
+    Test:Connect(Input.WindowFocusReleased, function(): ()
+        Focus.Losses += 1
+    end)
+    Test:Connect(Input.WindowFocused, function(): ()
+        Focus.Returns += 1
+    end)
+    Test:Connect(Input.InputChanged, function(Object: InputObject): ()
+        if Object.UserInputType == Enum.UserInputType.MouseMovement then
+            local Success: boolean, Result: unknown = pcall(Test.Target)
 
-                Focus.Moves += 1
-                Focus.WasTrue = Focus.WasTrue or Success and Result == true
-            end
-        end),
-    }
-
-    Test:Defer(function()
-        for _, v: RBXScriptConnection in Connections do
-            v:Disconnect()
+            Focus.Moves += 1
+            Focus.WasTrue = Focus.WasTrue or Success and Result == true
         end
     end)
 
     return Focus
 end
 
-local function ExpectFalse(Test: Test, Focus: any): ()
+local function ExpectFalse(Test: Test, Focus: Focus): ()
     local BecameFalse: boolean = Test:Until(function()
         return Test.Target() == false or Focus.Returns > 0
     end, 2)
@@ -81,9 +81,7 @@ local Definition: Types.Definition = {
                     local Close = Console.NeedClose(Test)
                     local Focus = WatchFocus(Test)
 
-                    Test:Defer(function()
-                        Close()
-                    end)
+                    Test:Defer(Close)
                     Test:Runs("rconsolecreate", Open)
 
                     if
@@ -113,7 +111,7 @@ local Definition: Types.Definition = {
                         "Click the desktop or another window now. Wait two seconds, then come back to Roblox."
                     local Asked = Question.Open(Test, Text, { CannotLeave })
 
-                    local Answer: string? = Question.Wait(Test, Asked, function(): any
+                    local Answer: string? = Question.Wait(Test, Asked, function(): boolean
                         return Focus.Losses > 0
                     end)
 
@@ -164,17 +162,11 @@ local Definition: Types.Definition = {
                 Expect = "100 calls finish in one frame, and each one returns a boolean",
                 Fix = "Read the foreground window directly in the call. Do not yield the thread and do not list all windows on each call. Find the window handle one time and keep it",
                 Run = function(Test: Test)
-                    local Frames: number, Wrong: number = 0, 0
+                    local Started: number, Frames: number, Wrong: number = os.clock(), 0, 0
 
-                    local Heartbeat: RBXScriptConnection = game:GetService("RunService").Heartbeat:Connect(function()
+                    Test:Connect(game:GetService("RunService").Heartbeat, function(): ()
                         Frames += 1
                     end)
-
-                    Test:Defer(function()
-                        Heartbeat:Disconnect()
-                    end)
-
-                    local Started: number = os.clock()
 
                     for _ = 1, 100 do
                         if type(Test.Target()) ~= "boolean" then
