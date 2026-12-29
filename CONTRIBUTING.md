@@ -1,10 +1,25 @@
 # How to add or change a check
 
-[Your first check](#your-first-check) | [The definition](#the-definition) | [The Test object](#the-test-object) | [Proof from the game side](#proof-from-the-game-side) | [Find a helper](#find-a-helper) | [Rules](#rules) | [Style](#style) | [The documentation page](#the-documentation-page) | [The code](#the-code)
+[Your first check](#your-first-check) | [The definition](#the-definition) | [The Test object](#the-test-object) | [Proof from the game side](#proof-from-the-game-side) | [Find a helper](#find-a-helper) | [Rules](#rules) | [Style](#style) | [Types](#types) | [The documentation page](#the-documentation-page) | [The code](#the-code)
+
+Questions? Ask on [Discord](https://discord.gg/nvvkcE4dfQ).
 
 ## Your first check
 
-You need Python 3.10 or newer and the [Luau tools](https://github.com/luau-lang/luau/releases). If `luau` and `luau-compile` are not in your `PATH`, set `LUAU_BIN` to their folder.
+You need Python 3.10 or newer and four tools of the Luau community. [Rokit](https://github.com/rojo-rbx/rokit) gets all of them in the right version:
+
+```
+rokit install
+```
+
+| Tool | What the build uses it for |
+| --- | --- |
+| [darklua](https://github.com/seaofvoices/darklua) | Puts all files of `src` into `finalUNC.luau` and removes the types |
+| [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp) | Checks the types |
+| [StyLua](https://github.com/JohnnyMorganz/StyLua) | Formats the code |
+| [luau](https://github.com/luau-lang/luau) | Loads each definition |
+
+The versions are in [`rokit.toml`](rokit.toml). Without Rokit, put the programs in one folder and set `TOOLS_BIN` to it. The build also finds them in your `PATH` and in the store of Aftman. If one is missing, it tells you which one.
 
 Each function has two files:
 
@@ -14,8 +29,9 @@ Each function has two files:
 To add a check to a function:
 
 1. Open its file in `src/Functions` and add an entry to `Cases`. Copy the entry above it and change each field.
-2. Run `python tools/build.py`. It checks all files, writes `finalUNC.luau` and updates the check table in the page.
-3. Put the new `finalUNC.luau` in the workspace folder of your executor and run only this function:
+2. Run `stylua src` and `python tools/build.py check Closures` with your category. The second command shows each problem and each type error with its file and line.
+3. Run `python tools/build.py`. It writes `finalUNC.luau` and updates the check table in the page.
+4. Put the new `finalUNC.luau` in the workspace folder of your executor and run only this function:
 
 ```lua
 shared.finalUNC = {
@@ -25,24 +41,32 @@ shared.finalUNC = {
 loadstring(readfile("finalUNC.luau"))()
 ```
 
-To add a function, copy the two files of a similar function. The build tells you what is missing. Do not edit `finalUNC.luau` or `Documentation/README.md` by hand, because the build writes them.
+To add a function, copy the two files of a similar function. The build tells you what is missing. Do not edit `finalUNC.luau`, `src/Definitions.luau` or `Documentation/README.md` by hand, because the build writes them.
 
 | Command | What it does |
 | --- | --- |
-| `python tools/build.py` | Checks everything and builds |
-| `python tools/build.py check Closures` | Checks only one category and writes nothing |
-| `python tools/build.py line 1234` | Shows which source file has line 1234 of `finalUNC.luau`, for an error from an executor |
+| `stylua src` | Formats the code |
+| `python tools/build.py` | Checks the definitions, the pages and the format, and builds |
+| `python tools/build.py check` | Checks the same and all types. It does not write `finalUNC.luau` |
+| `python tools/build.py check Closures` | Shows only the problems of this category |
+| `python tools/build.py line 1234` | Shows which source file has line 1234 of the `finalUNC.luau` that you built last, for an error from an executor |
+
+An editor with luau-lsp shows the same type errors while you write. It reads `src/.luaurc`.
 
 ## The definition
 
 A short version of `src/Functions/Closures/islclosure.luau`:
 
 ```lua
+local Types = require("@finalUNC/Types")
+
+type Test = Types.TestOf<"islclosure">
+
 local function Add(First: number, Second: number): number
     return First + Second
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "islclosure",
     Category = "Closures",
     Tier = "Standard",
@@ -54,18 +78,22 @@ return {
             Level = "Core",
             Expect = "true for a function of this script",
             Fix = "Read isC of the Closure and push the opposite with lua_pushboolean",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:True(Test.Target(Add), "the result for a Luau function")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
 ```
+
+`TestOf` gives `Test.Target` the type of the function in `src/ExecutorTypes.luau`. A security check has no such function, so it uses `Types.Test`.
 
 | Field | Meaning |
 | --- | --- |
 | `Name` | The global path, such as `debug.getinfo`. The runner finds it and gives it to each check as `Test.Target`. |
-| `Category` | The folder of the file. A new category also needs a place in `src/Core/Categories.luau`. |
+| `Category` | The folder of the file. A new category also needs a place in `src/Core/Categories.luau` and in `src/Types.luau`. |
 | `Tier` | `Standard`: sUNC or UNC documents it. `Extended`: only some executors have it, or no standard describes it. `Security`: a protection, with its own score. |
 | `Purpose` | One sentence that says what the function does. The user sees it when the function is missing. |
 | `Signature` | The call with its types. |
@@ -86,7 +114,7 @@ These fields are optional:
 
 ### Lanes
 
-finalUNC tests many functions at the same time. Two checks must not touch the same thing at the same time: the same hook target, the same effect of [the judge](place/TESTBED.md#the-judge), the same object of the lobby, the same setting of the game. Put them in one lane.
+finalUNC tests many functions at the same time. Two checks must not touch the same thing at the same time: the same hook target, the same effect of [the judge](place/TESTBED.md#the-judge), the same object of the lobby, the same setting of the game. Put them in one lane. A new lane also needs its name in `src/Types.luau`.
 
 | Lane | What its functions share |
 | --- | --- |
@@ -121,7 +149,7 @@ Each case has these fields, and can have its own `Timeout` and `OptIn`:
 | `Test:Equal(Got, Want, What)` | Equal values. NaN equals NaN. |
 | `Test:Differs(Got, Other, What)` | Different values |
 | `Test:True(Got, What)`, `Test:False(Got, What)` | Exactly `true` or exactly `false` |
-| `Test:Type(Got, "string", What)` | Checks the type and returns the value. It asks the Luau VM, so an object from `newproxy` cannot pass as an Instance. |
+| `Test:Type(Got, "string", What)` | Checks the type and returns the value, and the type checker then knows its type. It asks the Luau VM, so an object from `newproxy` cannot pass as an Instance. |
 | `Test:OneOf(Got, {A, B}, What)` | One of several values |
 | `Test:Near(Got, Want, Tolerance, What)` | A number in a range |
 | `Test:Same(Got, Want, What)` | Deep table comparison. It names the first path that differs. |
@@ -135,7 +163,7 @@ Each case has these fields, and can have its own `Timeout` and `OptIn`:
 | Find | Use |
 | --- | --- |
 | `Test.Target`, `Test.TargetName` | The function under test and the name that it was found under |
-| `Test:Need(Name)` | Gets another executor function, under each of its names. Skips the check if it is missing. |
+| `Test:Need(Name)` | Gets another executor function, under each of its names. Skips the check if it is missing. The result has the type from `src/ExecutorTypes.luau`. |
 | `Test:Find(Name)` | The same, but it gives nil if the function is missing |
 | `Test:Has(Path)` | Gets the global with exactly this name, or nil |
 | `Test:Skip(Reason)` | The game or the device cannot run this check. Never use it to hide a wrong result. |
@@ -147,7 +175,7 @@ Each case has these fields, and can have its own `Timeout` and `OptIn`:
 | --- | --- |
 | `Test:Defer(Function)` | Cleanup. It always runs, in reverse order. |
 | `Test:Connect(Signal, Function)` | Connects the function until the check ends. Returns the connection. |
-| `Test:Make(ClassName, Properties?)` | An Instance that is destroyed after the check. The check fails if `Instance.new` gives an imitation. |
+| `Test:Make(ClassName, Properties?)` | An Instance that is destroyed after the check. The result has the type of its class, see `Classes` in `src/Types.luau`. The check fails if `Instance.new` gives an imitation. |
 | `Test:Path(Extension?)` | A unique workspace path. The file or folder there is deleted after the check. |
 | `Test.Clear(Path)` | Deletes a path from `Test:Path`, or a file in such a folder, right now |
 | `Test:Random(Length?)` | A random string of lowercase letters and digits. The default length is 12. |
@@ -164,7 +192,7 @@ The rule: **a Core check must fail for a wrapper in plain Luau.** So do not ask 
 3. The engine, for example a file that loads or a size on the screen.
 4. A server.
 
-`Import("Support/Witness")` has the tools for this. Each one proves first that its answer is real.
+`require("@finalUNC/Support/Witness")` has the tools for this. Each one proves first that its answer is real.
 
 | Function | Use |
 | --- | --- |
@@ -176,7 +204,7 @@ The rule: **a Core check must fail for a wrapper in plain Luau.** So do not ask 
 | `Witness.Index(Test, Object, Key)` | A game script reads a member. Only the lobby has it. |
 | `Witness.Listen(Test)` | Returns `Mark` and `WasHeard`. Call `Mark()` in a hook. `WasHeard(Seconds?)` is true if the hook ran for a game script. Use it where the lobby is missing. |
 
-`Import("Support/Judge")` asks the server of the lobby. It knows secrets that the game hides where only a real function can find them, and it sees the effect of a change.
+`require("@finalUNC/Support/Judge")` asks the server of the lobby. It knows secrets that the game hides where only a real function can find them, and it sees the effect of a change.
 
 | Function | Use |
 | --- | --- |
@@ -191,7 +219,7 @@ If a proof is not possible in this game, these functions skip the check with `Te
 
 ### One proof for many checks
 
-Some proofs are the same for each check of a function. For example, a file is real only if Roblox can load it. Write the proof one time and put it around the cases with `Import("Support/Proof")`:
+Some proofs are the same for each check of a function. For example, a file is real only if Roblox can load it. Write the proof one time and put it around the cases with `require("@finalUNC/Support/Proof")`:
 
 ```lua
 Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -211,12 +239,12 @@ Cases = Proof.AfterEach(Assets.NeedDisk, {
 
 These proofs exist: `Actors.NeedActor` (the code runs in a real Actor), `Assets.NeedDisk` (the files are on the disk), `RakNet.NeedPackets` (a packet had the data of a remote), `Hooks.Need` (hookfunction changes a function for the VM), `Threads.ProveOthHook`, `Protos.Prove`, `DrawnShapes.NeedProof`, `Console.NeedText` and `Console.NeedWindow`.
 
-If no script can see the effect, only the user can. Then a check with `OptIn = "Prompt"` asks a question with `Import("Support/Question")` and saves the answer with `Question.Remember(Test.Target, true)`. The other checks use `Proof.AfterEach(Question.NeedUser(Reason), Cases)`, or `Question.NeedUserOrNative(Reason)` if a C function is proof enough.
+If no script can see the effect, only the user can. Then a check with `OptIn = "Prompt"` asks a question with `require("@finalUNC/Support/Question")` and saves the answer with `Question.Remember(Test.Target, true)`. The other checks use `Proof.AfterEach(Question.NeedUser(Reason), Cases)`, or `Question.NeedUserOrNative(Reason)` if a C function is proof enough.
 
 A bad check. The executor made both functions, so a Luau table between them is enough to pass:
 
 ```lua
-Run = function(Test: any)
+Run = function(Test: Test)
     local List: any = {}
 
     Test.Target(List, true)
@@ -227,7 +255,7 @@ end
 A good check. The game reads the flag, and the VM refuses the write:
 
 ```lua
-Run = function(Test: any)
+Run = function(Test: Test)
     local Game: any, List: any = Witness.Game(Test), {}
 
     Test.Target(List, true)
@@ -240,7 +268,7 @@ end
 
 Two more habits stop a script that knows this test:
 
-- Take names, numbers and orders from `Import("Core/Values")`: `Values.RandomName(Length?)`, `Values.RandomNumber(First?, Last?)` and `Values.Shuffle(List)`. Do not use a fixed text such as `finalUNC` as a value, because a fixed value is easy to recognize. Paths from `Test:Path` keep their prefix, because the cleanup deletes only names with that prefix.
+- Take names, numbers and orders from `require("@finalUNC/Core/Values")`: `Values.RandomName(Length?)`, `Values.RandomNumber(First?, Last?)` and `Values.Shuffle(List)`. Do not use a fixed text such as `finalUNC` as a value, because a fixed value is easy to recognize. Paths from `Test:Path` keep their prefix, because the cleanup deletes only names with that prefix.
 - Never give `Test` to a global function, such as `pcall(Action, Test)`. Write `pcall(function() Action(Test) end)`.
 
 The end of this road: the executor compiles the test, so it can always change it, and it can change the text that `print` shows. A result that matters needs a second look from outside.
@@ -312,7 +340,7 @@ A helper that more than one function needs is in `src/Support`. The files of one
 | Signals | `Signals` | Makes connections, and proves that getconnections and hooksignal work |
 | Threads | `Threads` | Hooks of `oth`, threads for runonthread, and the end of a thread |
 
-`Import("Core/Values")` compares values and makes random ones. `Import("Core/Env")` finds executor functions: `Env.Find(Name)` knows all aliases, `Env.Read(Object, Key)` gives nil if the read raises an error.
+`require("@finalUNC/Core/Values")` compares values and makes random ones. `require("@finalUNC/Core/Env")` finds executor functions: `Env.Find(Name)` knows all aliases, `Env.Read(Object, Key)` gives nil if the read raises an error.
 
 ## Rules
 
@@ -322,7 +350,7 @@ What a check may say:
 2. A correct executor must pass every check. A stub must fail at least one Core check. A stub returns nothing, returns its first argument, returns a constant, or always raises an error. A wrapper in plain Luau must fail a Core check too, see [Proof from the game side](#proof-from-the-game-side).
 3. One case checks one idea. Do not put unrelated asserts in one case.
 4. Do not check the exact text of an error. Check that there is an error.
-5. Do not depend on a specific game. The finalUNC lobby has exact fixtures for scripts, modules, actors, signals and remotes (see [`place/TESTBED.md`](place/TESTBED.md)). Try a fixture first with `Import("Support/Lobby")`, then search in the current game, and skip only when both fail.
+5. Do not depend on a specific game. The finalUNC lobby has exact fixtures for scripts, modules, actors, signals and remotes (see [`place/TESTBED.md`](place/TESTBED.md)). Try a fixture first with `require("@finalUNC/Support/Lobby")`, then search in the current game, and skip only when both fail.
 
 What a check may do:
 
@@ -341,14 +369,44 @@ How a check runs:
 
 ## Style
 
-- PascalCase names. Type annotations on locals, parameters and returns.
-- Double quotes. Backtick strings to join text. Four spaces.
+StyLua makes the layout: four spaces, double quotes, 120 columns, and the `require` lines sorted by name. Run `stylua src`. The build fails if a file has another format.
+
+- PascalCase names. Backtick strings to join text.
+- A file is a table with functions, and `return` gives this table. A function that only this file needs is a `local function`.
+- Load a file with its full name: `local Env = require("@finalUNC/Core/Env")`. All `require` lines are at the top. Only a file that touches Roblox when it loads, such as `Core/Window/Theme`, is loaded inside a function.
 - Guard clauses before nested blocks.
-- No comments. Use a name that says it.
-- No `if ... then ... else` expressions, no `::` casts, and no `const`, because older executors cannot compile it.
-- No blank line at the end of a file.
+- No comments. Use a name that says it. Only the type files have some, where a name is not enough.
+- No `if ... then ... else` expressions.
+- The build must compile with Luau 0.610, because older executors use it. darklua removes the types and turns `const` into `local`. Do not use other new syntax.
 - Only characters that are on a US keyboard, in code and in pages.
-- A helper that more than one function needs goes in the file of `src/Support` that has this job, see [Find a helper](#find-a-helper). Load it with `Import("Support/<File>")`, and give the variable the name of the file. A file in `Support` never imports a definition, and two files never import each other.
+- A helper that more than one function needs goes in the file of `src/Support` that has this job, see [Find a helper](#find-a-helper). Load it with `require("@finalUNC/Support/<File>")`, and give the variable the name of the file. A file in `Support` never loads a definition, and two files never load each other. darklua stops at such a circle.
+
+## Types
+
+All files are in strict mode, see [`src/.luaurc`](src/.luaurc). `python tools/build.py check` uses the types of the newest Roblox version.
+
+| File | Types |
+| --- | --- |
+| `src/Types.luau` | `Definition`, `Case`, `Test`, `Record` and the others that all files share |
+| `src/ExecutorTypes.luau` | The type of each executor function and of the objects that they return |
+| `src/Core/Window/Types.luau` | The parts of the window |
+
+1. No `any` where a type is known. A type that the checker finds alone needs no annotation: write `local Part = Test:Make("Part")`, not `local Part: any = Test:Make("Part")`.
+2. Never hide an error with `any` or with a `::` cast. An error often shows a real mistake, such as a value that can be nil.
+3. Parameters and results always have a type. A local has one when it starts empty, such as `local Names: { string } = {}`.
+4. `any` is right for a value that only the executor knows, such as the result of `Test:Has`. Use `unknown` for a value that you only compare or show.
+5. A new function needs its type in `Functions` in `src/ExecutorTypes.luau`. Take it from the `Signature`. The names there are the only ones that `Test:Need` and `Test:Find` accept, so a typing mistake in a name is an error.
+6. For one of these types alone, write `ExecutorTypes.Of<"hookfunction">`.
+
+Some errors have a known reason:
+
+| Error | What to do |
+| --- | --- |
+| `Argument count mismatch` for `pcall(Test.Target, Value)` | The checker does not leave out optional arguments here. Write `pcall(function() Test.Target(Value) end)` or use `Test:Try` |
+| `None of the overloads for function` for `debug.info(Value, "s")` | `Value` is `any`. Give it the type `ExecutorTypes.Function` first |
+| `Property 'string' does not exist on type 'Functions'` | The name is a variable. Give it the type of the names that it can have, such as `"getgc" \| "filtergc"` |
+| `Expected this to be '"a" \| "b"', but got 'string'` | `X and "a" or "b"` gives a string. Use `if`, or two locals with the right type |
+| `Type function instance ... depends on generic function parameters` | A parameter has no type. Write `function Input.Send(self: Session, ...)`, not `function Input:Send(...)` |
 
 ## The documentation page
 
@@ -373,7 +431,7 @@ A security page has `## What this protects`, `## Behavior`, `## Notes for execut
 
 ## The code
 
-`src/Main.luau` starts the run. It uses the files in `src/Core`:
+`src/init.luau` calls `Main.Start()` in `src/Main.luau`, and this starts the run. `src/Definitions.luau` is the list of all definitions, and the build writes it. The other files are in `src/Core`:
 
 | File | What it does |
 | --- | --- |
@@ -388,6 +446,6 @@ A security page has `## What this protects`, `## Behavior`, `## Notes for execut
 | `Flight.luau` | The flight recorder. It writes down which function runs, so the next run can name the one that crashed the game |
 | `Report.luau` | The score and the text of the report |
 | `Categories.luau` | The categories and their groups, for the window and the documentation |
-| `Window.luau`, `Window/` | The window |
+| `Window/` | The window. `Window.luau` holds its state, and the other files draw its parts |
 
 `Runner`, `Check`, `Env`, `Session` and `Settings` never give a definition, a job, a result or a `Test` object to a global function, because an executor can replace each of them. They use syntax (`List[#List + 1] = Value`, not `table.insert`), and `pcall` and `xpcall` only get a function without arguments. A check counts only when its code ran to the end, whatever `xpcall` says. `python tools/preview.py core` tests all of this.

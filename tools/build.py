@@ -1,9 +1,10 @@
-"""Build finalUNC.
+"""Build finalUNC with darklua and StyLua, and check it with luau-lsp.
 
-python tools/build.py                       check everything, write finalUNC.luau and update Documentation
-python tools/build.py check [Category...]   only check the definitions and their pages
-python tools/build.py part File Category... bundle some categories to another file, for local tests
+python tools/build.py                       check the definitions, write finalUNC.luau and update Documentation
+python tools/build.py check [Category...]   check the definitions, their pages, the format and all types
 python tools/build.py line 1234             show which source file owns a line of finalUNC.luau
+
+The tools and their versions are in rokit.toml. Both commands write src/Definitions.luau and files in tools/.build.
 """
 import json
 import os
@@ -11,13 +12,21 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+import urllib.request
 from pathlib import Path
 
-VERSION = "1.0.0"
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 DOCS = ROOT / "Documentation"
 OUT = ROOT / "finalUNC.luau"
+WORK = ROOT / "tools/.build"
+LINES = WORK / "lines.txt"
+TYPES = WORK / "globalTypes.d.luau"
+TYPES_URL = "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau"
+STORES = (Path.home() / ".rokit/tool-storage", Path.home() / ".aftman/tool-storage")
+PINS = {tool: (owner, name, version) for tool, owner, name, version in
+        re.findall(r'^([\w-]+) = "([^/]+)/([^@]+)@([^"]+)"', (ROOT / "rokit.toml").read_text(encoding="utf-8"), re.M)}
 GROUPS = [(name, re.findall(r'"([^"]+)"', categories)) for name, categories in
           re.findall(r'Name = "([^"]+)",\s+Categories = \{([^}]+)\}', (SRC / "Core/Categories.luau").read_text(encoding="utf-8"))]
 CATEGORIES = [category for _, categories in GROUPS for category in categories]
@@ -47,12 +56,9 @@ def write(path, text):
         path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def modules():
-    core = sorted((SRC / "Core").rglob("*.luau"))
-    support = sorted((SRC / "Support").glob("*.luau"))
-    found = [path for category in CATEGORIES
-             for path in sorted((SRC / "Functions" / category).glob("*.luau"), key=lambda path: path.name.lower())]
-    return core, support, found
+def definitions():
+    return [path for category in CATEGORIES
+            for path in sorted((SRC / "Functions" / category).glob("*.luau"), key=lambda path: path.name.lower())]
 
 
 def name_of(path):
@@ -64,78 +70,124 @@ def page_of(meta):
     return DOCS / meta["Category"] / f"{name}.md"
 
 
-# Luau
+# Tools
 
 def tool(name):
-    """Finds a Luau program in the folder LUAU_BIN, in PATH, or in the store of Aftman."""
-    store = sorted((Path.home() / ".aftman/tool-storage/luau-lang/luau").glob("*"), reverse=True)
-    for folder in (os.environ.get("LUAU_BIN"), os.environ.get("PATH"), *map(str, store)):
+    """Finds a program in the folders of TOOLS_BIN, in PATH, or in the store of Rokit or Aftman. The version in rokit.toml comes first."""
+    owner, project, version = PINS[name]
+    stored = [folder for store in STORES for folder in store.glob("*/*/*")
+              if f"{folder.parts[-3]}/{folder.parts[-2]}".lower() == f"{owner}/{project}".lower()]
+    stored.sort(key=lambda folder: (folder.name == version, folder.name), reverse=True)
+    for folder in (os.environ.get("TOOLS_BIN"), os.environ.get("LUAU_BIN"), os.environ.get("PATH"), *map(str, stored)):
         program = folder and shutil.which(name, path=folder)
         if program:
             return program
-    sys.exit(f"{name} is missing. Get it from https://github.com/luau-lang/luau/releases and set LUAU_BIN to its folder")
+    sys.exit(f"{name} is missing. Run 'rokit install' in {ROOT}, or get version {version} from "
+             f"https://github.com/{owner}/{project}/releases and set TOOLS_BIN to its folder")
 
 
-def wrap(name, text):
-    return f'Modules["{name}"] = function(): any\n{text.rstrip()}\nend\n\n'
+def run(name, *arguments, **options):
+    return subprocess.run([tool(name), *map(str, arguments)], capture_output=True, text=True, encoding="utf-8", cwd=ROOT, **options)
 
 
-HEAD = """local Version: string = "%s"
-local Modules: {[string]: () -> any} = {}
-local Loaded: {[string]: any} = {}
+# Bundle
 
-local function Import(Name: string): any
-    if Loaded[Name] == nil then
-        Loaded[Name] = Modules[Name]()
+DEFINITIONS = """-- tools/build.py writes this file. Do not edit it.
+local Types = require("@finalUNC/Types")
+
+local Definitions: { Types.Definition } = {}
+local Broken: { string }, Reason: unknown = {}, nil
+
+local function Add(Name: string, Load: () -> Types.Definition): ()
+    local Success: boolean, Result: Types.Definition = pcall(Load)
+
+    if Success then
+        Definitions[#Definitions + 1] = Result
+        return
     end
 
-    return Loaded[Name]
+    Broken[#Broken + 1] = Name
+    Reason = Reason or Result
 end
 
+%s
+if #Broken > 0 then
+    warn(`finalUNC could not load {#Broken} of its functions, starting with {Broken[1]}: {tostring(Reason)}`)
+end
+
+return Definitions
 """
 
-DEFINITIONS = """local List: {any}, Names: {string}, Problem: any = {}, {}, nil
+LOAD = """Add("%s", function(): Types.Definition
+    return require("@finalUNC/%s")
+end)
+"""
 
-for _, Name: string in {
-%s
-} do
-    local Success: boolean, Result: any = pcall(function(): ()
-        List[#List + 1] = Import(Name)
-    end)
-
-    if not Success then
-        Problem = Problem or Result
-        Names[#Names + 1] = Name
-    end
-end
-
-if #Names > 0 then
-    warn(`finalUNC could not load {#Names} of its functions, starting with {Names[1]}: {tostring(Problem)}`)
-end
-
-return List"""
+MODULE = "do local function __modImpl()"
+WORD = re.compile(r"\w+")
 
 
-def loader(core, support, found):
-    names = ",\n".join(f'    "{name_of(path)}"' for path in found)
-    parts = [wrap(name_of(path), read(path)) for path in core + support + found]
-    return HEAD % VERSION + "".join(parts) + wrap("Definitions", DEFINITIONS % names)
+def write_definitions():
+    names = [name_of(path) for path in definitions()]
+    write(SRC / "Definitions.luau", DEFINITIONS % "".join(LOAD % (name, name) for name in names))
 
 
-def bundle(core, support, found):
-    return loader(core, support, found) + wrap("Main", read(SRC / "Main.luau")) + 'Import("Main")()\n'
+def bundle():
+    """Runs darklua. Returns the lines of the bundle, the source of each line, and the name that darklua gave to each file.
+
+    darklua keeps the lines of each file, and its log names the files in the order of the bundle.
+    """
+    target = WORK / f"bundle-{os.getpid() % 8}.luau"
+    done = run("darklua", "process", "-vv", "src/init.luau", target)
+    files = [Path(name).as_posix() for name in re.findall(r"processed `(.+?)` into bundle", done.stdout + done.stderr)]
+    if done.returncode:
+        sys.exit("\n".join(line for line in (done.stdout + done.stderr).split("\n") if "ERROR" in line or line.startswith("->")))
+    text = read(target)
+    if text.count(MODULE) != len(files):
+        sys.exit("The bundle of darklua has another form than before. Is it the version in rokit.toml?")
+    lines, sources, left, owner, number = [], [], iter([*files, "src/init.luau"]), "", 0
+    for line in text.rstrip().split("\n"):
+        number += 1
+        if MODULE in line:
+            owner, number = next(left), 0
+            before, after = line.split(MODULE)
+            lines += [f"{before}do -- {owner}", f"local function __modImpl(){after}"]
+            sources += [owner, owner]
+            continue
+        lines.append(line)
+        sources.append(f"{owner}:{number}")
+        if line.startswith("end function ") and line.endswith("end end end"):
+            owner, number = next(left), 0
+    return lines, sources, dict(zip(files, re.findall(r"end function __DARKLUA_BUNDLE_MODULES\.(\w+)\(\)", text)))
 
 
-def owner(lines, number):
-    for index in range(number - 1, -1, -1):
-        found = re.match(r'Modules\["(.+)"\] = function', lines[index])
-        if found:
-            return f"src/{found.group(1)}.luau:{number - index - 1}"
-    return "the loader"
+def pretty(lines, sources):
+    """Formats the bundle. StyLua keeps the order of all words, so the source of a line is the source of its first word."""
+    done = run("stylua", "--config-path", "stylua.toml", "--indent-type", "Tabs", "-", input="\n".join(lines) + "\n")
+    if done.returncode:
+        sys.exit(done.stderr)
+    owners = [source for line, source in zip(lines, sources) for _ in WORD.findall(line)]
+    result, at = [], 0
+    for line in done.stdout.split("\n"):
+        result.append(owners[min(at, len(owners) - 1)])
+        at += len(WORD.findall(line))
+    if at != len(owners):
+        sys.exit("StyLua changed the words of the bundle")
+    return done.stdout, result
 
 
-PRINT_JSON = r'''
-warn = function(Text: string): () error(Text, 0) end
+def luau(lines, sources):
+    """Runs a program in plain Luau. An error names the line of the source file."""
+    path = WORK / f"program-{os.getpid() % 8}.luau"
+    write(path, "\n".join(lines))
+    done = run("luau", path)
+    if done.returncode == 0:
+        return done.stdout
+    name = re.escape(path.stem)
+    sys.exit(re.sub(rf"\S*{name}\.luau:(\d+)", lambda found: sources[min(int(found[1]), len(sources)) - 1], done.stdout + done.stderr).strip())
+
+
+PRINT_JSON = r"""
 local function Quote(Text: string): string
     return '"' .. string.gsub(Text, '[%c"\\\128-\255]', function(Byte: string)
         return string.format("\\u%04x", string.byte(Byte))
@@ -154,22 +206,16 @@ local function Encode(Value: any): string
     elseif type(Value) == "function" then return '"<function>"' end
     return tostring(Value)
 end
-print("META " .. Encode(Import("Definitions")))
-'''
+print("META " .. Encode(__DARKLUA_BUNDLE_MODULES.NAME()))
+"""
 
 
-def metadata(core, support, found):
+def metadata(lines, sources, names):
     """Loads the definitions in plain Luau. A definition that touches Roblox at load time fails here."""
-    source = loader(core, support, found) + PRINT_JSON
-    path = ROOT / "tools/.build" / f"meta-{os.getpid() % 8}.luau"
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(source, encoding="utf-8", newline="\n")
-    done = subprocess.run([tool("luau"), str(path)], capture_output=True, text=True, encoding="utf-8")
-    if done.returncode == 0 and "META " in done.stdout:
-        return json.loads(done.stdout.split("META ", 1)[1])
-    lines = source.split("\n")
-    text = re.sub(r"\S*meta-\d+\.luau:(\d+)", lambda found: owner(lines, int(found.group(1))), done.stdout + done.stderr)
-    sys.exit(f"{text.strip()}\n\nA definition does not load. It must not touch Roblox outside of a function")
+    end = sources.index("src/init.luau:1")
+    first = f"warn = function(Text) error(`{{Text}}. A definition must not touch Roblox outside of a function`, 0) end {lines[0]}"
+    load = PRINT_JSON.replace("NAME", names["src/Definitions.luau"])
+    return json.loads(luau([first, *lines[1:end], load], sources[:end]).split("META ", 1)[1])
 
 
 # Checks of the source
@@ -261,12 +307,35 @@ def check_text():
                 yield f"{where}:{number}: do not delete files here, use Test:Path and Test.Clear"
 
 
+def check_format():
+    done = run("stylua", "--check", "--output-format=summary", "src")
+    if done.returncode:
+        yield f"{(done.stdout + done.stderr).strip()}\nRun: stylua src"
+
+
+def check_types(categories):
+    """Checks src in strict mode with the types of the newest Roblox version."""
+    if not TYPES.exists() or time.time() - TYPES.stat().st_mtime > 86400:
+        try:
+            with urllib.request.urlopen(TYPES_URL, timeout=30) as answer:
+                TYPES.write_bytes(answer.read())
+        except OSError as problem:
+            if not TYPES.exists():
+                sys.exit(f"The types of Roblox are missing, and {TYPES_URL} did not answer: {problem}")
+    folders = tuple(f"src/Functions/{category}" for category in categories) or ("src",)
+    done = run("luau-lsp", "analyze", f"--definitions=@roblox={TYPES}", *folders)
+    found = re.findall(r"^src/.+(?:\n(?!src/|\[INFO\]).*)*", done.stdout + done.stderr, re.M)
+    if done.returncode and not found:
+        sys.exit(done.stdout + done.stderr)
+    return sorted({problem.rstrip() for problem in found if problem.startswith(folders)})
+
+
 def check(metas, found):
     names = [meta.get("Name") for meta in metas]
     problems = [f"{name_of(path)}: {text}" for path, meta in zip(found, metas) for text in check_definition(meta, path)]
     problems += [f"the name {name} is defined twice" for name in sorted({n for n in names if n and names.count(n) > 1})]
     problems += [text for page in [*ROOT.glob("*.md"), *DOCS.rglob("*.md")] for text in check_links(page)]
-    return problems + list(check_text())
+    return problems + list(check_text()) + list(check_format())
 
 
 # Documentation
@@ -291,6 +360,8 @@ def write_page(meta):
 INTRO = """# finalUNC documentation
 
 One page for each of the {entries} functions and protections. A page has the syntax, the behavior, an example, notes for people who build an executor, and the checks that finalUNC runs ({checks} in total).
+
+A page is wrong or not clear? Open an [issue](https://github.com/sevenv1/finalUNC/issues) or ask on [Discord](https://discord.gg/nvvkcE4dfQ).
 
 | Tier | Meaning |
 | --- | --- |
@@ -334,33 +405,23 @@ def write_counts(metas):
 
 # Commands
 
-def part(target, categories):
-    """The bundle has only the Support files that these categories import."""
-    core, support, found = modules()
-    found = [path for path in found if path.parent.name in categories]
-    used, new = set(), found
-    while new:
-        names = set(re.findall(r'Import\("Support/([^"]+)"\)', "".join(map(read, new)))) - used
-        used |= names
-        new = [SRC / "Support" / f"{name}.luau" for name in names]
-    write(target, bundle(core, [path for path in support if path.stem in used], found))
-    print(f"ok: {len(found)} definitions in {target}")
-
-
 def build(only_check, categories):
-    core, support, found = modules()
-    if categories:
-        found = [path for path in found if path.parent.name in categories]
-    metas = metadata(core, support, found)
+    WORK.mkdir(exist_ok=True)
+    write_definitions()
+    lines, sources, names = bundle()
+    pairs = [pair for pair in zip(metadata(lines, sources, names), definitions()) if not categories or pair[1].parent.name in categories]
+    metas, found = [meta for meta, _ in pairs], [path for _, path in pairs]
     problems = check(metas, found)
+    if only_check:
+        problems += check_types(categories)
     if problems:
         sys.exit("\n".join([*problems, f"{len(problems)} problem(s)"]))
     size = ""
     if not only_check:
-        write(OUT, bundle(core, support, found))
-        done = subprocess.run([tool("luau-compile"), "--null", str(OUT)], capture_output=True, text=True)
-        if done.returncode or "Error" in done.stdout + done.stderr:
-            sys.exit(done.stdout + done.stderr)
+        text, sources = pretty(lines, sources)
+        luau(["do return end " + text], sources)
+        write(OUT, text)
+        write(LINES, "\n".join(sources))
         for meta in metas:
             write_page(meta)
         write_index(metas)
@@ -369,15 +430,21 @@ def build(only_check, categories):
     print(f"ok: {len(metas)} definitions, {sum(len(meta['Cases']) for meta in metas)} checks{size}")
 
 
+def owner(number):
+    """The source of a line of finalUNC.luau, from the last build."""
+    if not LINES.exists():
+        sys.exit("Run python tools/build.py first")
+    sources = read(LINES).split("\n")
+    return sources[number - 1] if 0 < number <= len(sources) else f"finalUNC.luau has only {len(sources)} lines"
+
+
 def main():
     command, *rest = sys.argv[1:] or ["build"]
-    unknown = [name for name in (rest if command == "check" else rest[1:]) if name not in CATEGORIES]
-    if command in ("check", "part") and unknown:
+    unknown = [name for name in rest if name not in CATEGORIES]
+    if command == "check" and unknown:
         sys.exit(f"there is no category {', '.join(unknown)}. The categories are {', '.join(CATEGORIES)}")
     if command == "line" and len(rest) == 1:
-        print(owner(read(OUT).split("\n"), int(rest[0])))
-    elif command == "part" and len(rest) > 1:
-        part(Path(rest[0]), rest[1:])
+        print(owner(int(rest[0])))
     elif command == "check" or command == "build" and not rest:
         build(command == "check", rest)
     else:

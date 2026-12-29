@@ -4,7 +4,7 @@ A test for Roblox script executors. It runs each function that an executor adds,
 
 **320 functions and protections, 2359 checks**, open source and readable.
 
-[Run it](#run-it) | [Read the result](#read-the-result) | [Settings](#settings) | [Documentation](Documentation/README.md) | [Add a check](CONTRIBUTING.md)
+[Run it](#run-it) | [Read the result](#read-the-result) | [Settings](#settings) | [Documentation](Documentation/README.md) | [Add a check](CONTRIBUTING.md) | [Discord](https://discord.gg/nvvkcE4dfQ)
 
 ![The finalUNC window with a failed check of base64encode](assets/window.png)
 
@@ -143,11 +143,15 @@ A cabin in a snowy forest, and a full set of fixtures for the test. The source a
 
 ## Build and contribute
 
-[CONTRIBUTING.md](CONTRIBUTING.md) shows how to add a check in a few minutes. You need Python 3.10 or newer and the [Luau tools](https://github.com/luau-lang/luau/releases), then:
+[CONTRIBUTING.md](CONTRIBUTING.md) shows how to add a check in a few minutes. You need Python 3.10 or newer. [Rokit](https://github.com/rojo-rbx/rokit) installs the other tools, which are darklua, luau-lsp, StyLua and luau:
 
 ```
+rokit install
+python tools/build.py check
 python tools/build.py
 ```
+
+The first command gets the tools. The second one checks the definitions, the format and the types. The third one writes `finalUNC.luau`.
 
 | Folder | Content |
 | --- | --- |
@@ -157,7 +161,7 @@ python tools/build.py
 | [`Documentation`](Documentation/README.md) | One page for each function |
 | [`place`](place/README.md) | The lobby |
 
-Did finalUNC give a wrong result? Open an [issue](https://github.com/sevenv1/finalUNC/issues) with your executor, its version and the saved report.
+Did finalUNC give a wrong result? Open an [issue](https://github.com/sevenv1/finalUNC/issues) with your executor, its version and the saved report, or tell us on [Discord](https://discord.gg/nvvkcE4dfQ).
 
 ## Credits
 
