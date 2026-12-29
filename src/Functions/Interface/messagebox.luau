@@ -6,10 +6,15 @@ local Values = require("@finalUNC/Core/Values")
 type Test = Types.TestOf<"messagebox">
 
 local YesNo: number, TryAgain: number, Information: number, Refused: number = 4 + 32, 6 + 48, 64, 15
+local Numbers: { [string]: number } = {
+    Yes = 6,
+    No = 7,
+    ["Try Again"] = 10,
+    Continue = 11,
+}
 
-local function Show(Test: Test, Text: string, Caption: string, Flags: number): any
-    local State: { [string]: any } = {}
-    local Success: boolean, Platform: any = pcall(function()
+local function Show(Test: Test, Text: string, Caption: string, Flags: number): Console.Call
+    local Success: boolean, Platform: Enum.Platform? = pcall(function(): Enum.Platform
         return game:GetService("UserInputService"):GetPlatform()
     end)
 
@@ -17,35 +22,30 @@ local function Show(Test: Test, Text: string, Caption: string, Flags: number): a
         Test:Skip("only Windows has the message box that this check needs")
     end
 
-    local Thread: thread = task.spawn(function()
-        State.Results = table.pack(pcall(Test.Target, Text, Caption, Flags))
-    end)
-
-    Test:Defer(function()
-        pcall(task.cancel, Thread)
-    end)
-
-    return State
+    return Console.StartCall(Test, Text, Caption, Flags)
 end
 
-local function Click(Test: Test, State: any): any
-    if not Test:Until(function()
-        return State.Results
-    end, 60) then
+local function Click(Test: Test, Call: Console.Call): unknown
+    local HasClicked: boolean = Test:Until(function(): boolean
+        return Call.IsDone
+    end, 60)
+
+    if not HasClicked then
         Test:Skip("nobody clicked a button of the message box within 60 seconds")
     end
 
-    if not State.Results[1] then
-        Test:Fail("messagebox", "the number of the button", `the error {tostring(State.Results[2])}`)
+    if not Call.Success then
+        Test:Fail("messagebox", "the number of the button", `the error {tostring(Call.Result)}`)
     end
 
-    return State.Results[2]
+    return Call.Result
 end
 
-local function ExpectButton(Test: Test, Flags: number, Button: string, Number: number): ()
+local function ExpectButton(Test: Test, Flags: number, Button: string): ()
     local Text: string = `Click the button "{Button}". If there is no such button, click another one.`
+    local Call: Console.Call = Show(Test, Text, Question.NewCode(), Flags)
 
-    Test:Equal(Click(Test, Show(Test, Text, Question.NewCode(), Flags)), Number, `the result after a click on {Button}`)
+    Test:Equal(Click(Test, Call), Numbers[Button], `the result after a click on {Button}`)
 end
 
 local Definition: Types.Definition = {
@@ -66,8 +66,8 @@ local Definition: Types.Definition = {
             Expect = "in a box with Yes and No, a click on Yes gives 6 and a click on No gives 7. finalUNC asks in random order",
             Fix = "Return the ID that MessageBoxW gives. IDYES is 6 and IDNO is 7. Do not number the buttons from left to right",
             Run = function(Test: Test)
-                for _, v: any in Values.Shuffle({ { "Yes", 6 }, { "No", 7 } }) do
-                    ExpectButton(Test, YesNo, v[1], v[2])
+                for _, Button: string in Values.Shuffle({ "Yes", "No" }) do
+                    ExpectButton(Test, YesNo, Button)
                 end
             end,
         },
@@ -77,9 +77,7 @@ local Definition: Types.Definition = {
             Expect = "a box with Cancel, Try Again and Continue gives the number of Windows for one of the last two",
             Fix = "Do not use a result table of your own. IDTRYAGAIN is 10 and IDCONTINUE is 11, while 4 is the older IDRETRY",
             Run = function(Test: Test)
-                local Pair = Values.Shuffle({ { "Try Again", 10 }, { "Continue", 11 } })[1]
-
-                ExpectButton(Test, TryAgain, Pair[1], Pair[2])
+                ExpectButton(Test, TryAgain, Values.Shuffle({ "Try Again", "Continue" })[1])
             end,
         },
         {
@@ -106,11 +104,12 @@ local Definition: Types.Definition = {
             Expect = "only the calling thread waits, and at least 5 frames run in one second",
             Fix = "Call MessageBoxW on a worker thread, yield the Luau thread with lua_yield, and resume it on the scheduler with the result",
             Run = function(Test: Test)
-                local State = Show(Test, "Wait two seconds, then click OK.", Question.NewCode(), Information)
+                local Call: Console.Call =
+                    Show(Test, "Wait two seconds, then click OK.", Question.NewCode(), Information)
 
-                Test:Equal(State.Results, nil, "the result directly after the call")
+                Test:False(Call.IsDone, "the end of the call before a click")
                 Console.GameContinues(Test)
-                Test:Equal(Click(Test, State), 1, "the result after a click on OK")
+                Test:Equal(Click(Test, Call), 1, "the result after a click on OK")
             end,
         },
         {
@@ -120,23 +119,23 @@ local Definition: Types.Definition = {
             Fix = "Pass Flags to MessageBoxW without a change and push its int result with lua_pushinteger. Do not replace a result of 0 with nil or 1",
             Run = function(Test: Test)
                 local Text: string = "You must not see this box. Click any button to close it."
-                local State = Show(Test, Text, Question.NewCode(), Refused)
+                local Call: Console.Call = Show(Test, Text, Question.NewCode(), Refused)
 
                 if
                     not Test:Until(function()
-                        return State.Results
-                    end, 0.5) and Click(Test, State) ~= 0
+                        return Call.IsDone
+                    end, 0.5) and Click(Test, Call) ~= 0
                 then
                     Test:Skip("this executor shows a message box of its own, so the rule of Windows does not apply")
                 end
 
-                if not State.Results[1] then
+                if not Call.Success then
                     Test:Skip(
                         "this executor checks the flags itself and raises an error for a style that does not exist"
                     )
                 end
 
-                Test:Equal(State.Results[2], 0, "the result for flags that Windows refuses")
+                Test:Equal(Call.Result, 0, "the result for flags that Windows refuses")
             end,
         },
     },
