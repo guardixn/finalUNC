@@ -75,7 +75,7 @@ The game must have an Actor with a script in it.
 ## Notes for executor developers
 
 1. Get the `lua_State` of the Actor from `ScriptContext`. The engine makes it when it first needs it, for example when you ask for the state of a script in the Actor.
-2. Make a thread there with `lua_newthread`. Copy the script and Actor references into its extra space, or make it from a thread that has them.
+2. Make a thread there with `lua_newthread`. Copy the script and Actor references into its extra space, or make it from a thread that has them. `task.desynchronize` needs the Actor, and `Actor:BindToMessage` looks at the script.
 3. Give the thread your identity, your caller flag and an environment with your functions. A C closure belongs to one VM, so register the library again in each `global_State`.
 4. Load the bytecode and call `lua_checkstack`, because a new thread has room for 20 values. Then push the arguments.
 5. Resume the thread through the scheduler of that VM, and hold it with `lua_ref` until it ends.
@@ -97,7 +97,12 @@ Push each argument again on the target state:
 
 In the finalUNC lobby, the checks use an active Actor of the lobby. In other games they try a new Actor, then a new Actor with an empty LocalScript, then an active Actor of the game. The report says which one worked. If the executor accepts only an active Actor and the game has none, the checks are skipped.
 
-Two checks prove that the source runs in the Actor. After `task.desynchronize` it tries to write a property, and Roblox must refuse that. In the finalUNC lobby it also reads a random value that a script of the game stored in `shared` in this Actor, and the server says if the value is right. The checks of the other Actor functions count only if this works.
+The checks of this page and of all other Actor functions count only with a proof that the source runs in the Actor. finalUNC accepts one of two:
+
+- The source binds a new topic with `Actor:BindToMessage`, and finalUNC sends a random text there with `Actor:SendMessage`. Roblox lets only a script of this Actor bind a topic, and gives the text to nobody else. The source must return it.
+- In the finalUNC lobby, the source reads a random value that a script of the game stored in `shared` in this Actor. The server says if it is right.
+
+Without a proof, the checks are skipped.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
