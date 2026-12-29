@@ -61,7 +61,7 @@ end)
 local Definition: Types.Definition = {
     Name = "iskeytoggled",
     Category = "Input",
-    Tier = "Extended",
+    Tier = "Optional",
     Lane = "Input",
     Timeout = 25,
     Purpose = "Tells whether a lock key such as Caps Lock is on",

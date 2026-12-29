@@ -15,7 +15,7 @@ end
 local Definition: Types.Definition = {
     Name = "iscorescript",
     Category = "Scripts",
-    Tier = "Extended",
+    Tier = "Optional",
     Purpose = "Says if a script belongs to Roblox and not to the game",
     Signature = "iscorescript(Script: LuaSourceContainer): boolean",
     Cases = {

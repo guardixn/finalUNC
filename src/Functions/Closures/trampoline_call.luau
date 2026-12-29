@@ -27,7 +27,7 @@ end
 local Definition: Types.Definition = {
     Name = "trampoline_call",
     Category = "Closures",
-    Tier = "Extended",
+    Tier = "Optional",
     Aliases = { "trampolinecall" },
     Purpose = "Calls a function with a fake call stack and a chosen thread context",
     Signature = "trampoline_call(Target: (...any) -> ...any, CallStack: {{func: (...any) -> ...any, currentline: number}}, ThreadOptions: {script: Instance?, identity: number?, env: {[any]: any}?, thread: thread?}, ...: any): (boolean, ...any)",

@@ -92,7 +92,7 @@ end
 local Definition: Types.Definition = {
     Name = "debug.setproto",
     Category = "Debug",
-    Tier = "Extended",
+    Tier = "Optional",
     Lane = "Hooks",
     Purpose = "Replaces a function that is defined inside another function",
     Signature = "debug.setproto(Target: (...any) -> ...any | number, Index: number, New: (...any) -> ...any): ()",

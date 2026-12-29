@@ -42,7 +42,7 @@ end
 local Definition: Types.Definition = {
     Name = "getluastate",
     Category = "Actors",
-    Tier = "Extended",
+    Tier = "Optional",
     Aliases = { "get_lua_state", "get_lua_State" },
     Purpose = "Returns the state object of an Actor, of a script, or of the current code",
     Signature = "getluastate(Target: (Actor | LuaSourceContainer)?): LuaStateProxy?",

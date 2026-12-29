@@ -252,7 +252,7 @@ table.insert(Cases, Icons)
 local Definition: Types.Definition = {
     Name = "MessageBox.new",
     Category = "Interface",
-    Tier = "Extended",
+    Tier = "Optional",
     Purpose = "Makes a message box with your own buttons, and tells the script which one was clicked",
     Signature = "MessageBox.new(Options: {[string]: any}): MessageBox",
     Lane = "Solo",

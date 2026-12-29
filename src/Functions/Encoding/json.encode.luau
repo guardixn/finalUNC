@@ -25,7 +25,7 @@ end
 local Definition: Types.Definition = {
     Name = "json.encode",
     Category = "Encoding",
-    Tier = "Extended",
+    Tier = "Optional",
     Aliases = { "json.stringify" },
     Purpose = "Converts a Luau value to JSON text",
     Signature = "json.encode(Value: any, Options: any?): string",

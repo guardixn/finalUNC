@@ -50,7 +50,7 @@ end
 local Definition: Types.Definition = {
     Name = "disassemble",
     Category = "Scripts",
-    Tier = "Extended",
+    Tier = "Optional",
     Purpose = "Lists the bytecode instructions of a Luau function as text",
     Signature = "disassemble(Function: (...any) -> ...any, Options: any?): string",
     Cases = {

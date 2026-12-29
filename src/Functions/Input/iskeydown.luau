@@ -26,7 +26,7 @@ end)
 local Definition: Types.Definition = {
     Name = "iskeydown",
     Category = "Input",
-    Tier = "Extended",
+    Tier = "Optional",
     Lane = "Input",
     Timeout = 25,
     Purpose = "Tells whether a key is down now",

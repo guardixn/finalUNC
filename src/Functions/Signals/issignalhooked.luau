@@ -18,7 +18,7 @@ end
 local Definition: Types.Definition = {
     Name = "issignalhooked",
     Category = "Signals",
-    Tier = "Extended",
+    Tier = "Optional",
     Aliases = { "is_signal_hooked" },
     Lane = "Hooks",
     Purpose = "Tells you if hooksignal has a hook on a signal",

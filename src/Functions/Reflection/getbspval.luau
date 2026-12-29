@@ -37,7 +37,7 @@ end
 local Definition: Types.Definition = {
     Name = "getbspval",
     Category = "Reflection",
-    Tier = "Extended",
+    Tier = "Optional",
     Lane = "Properties",
     Purpose = "Returns the bytes of a BinaryString property",
     Signature = "getbspval(Object: Instance, Property: string, AsBase64: boolean?): string",

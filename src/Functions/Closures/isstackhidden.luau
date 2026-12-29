@@ -60,7 +60,7 @@ end
 local Definition: Types.Definition = {
     Name = "isstackhidden",
     Category = "Closures",
-    Tier = "Extended",
+    Tier = "Optional",
     Aliases = { "ishiddenstack" },
     Purpose = "Tells whether setstackhidden hides a function",
     Signature = "isstackhidden(Target: ((...any) -> ...any) | number): boolean",

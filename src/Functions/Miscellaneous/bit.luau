@@ -110,7 +110,7 @@ end
 local Definition: Types.Definition = {
     Name = "bit",
     Category = "Miscellaneous",
-    Tier = "Extended",
+    Tier = "Optional",
     IsValue = true,
     Purpose = "A table of functions for 32-bit integers, for scripts from LuaJIT and Synapse X",
     Signature = "bit: {band: (...number) -> number, bor: (...number) -> number, bxor: (...number) -> number, bnot: (number) -> number, ...}",

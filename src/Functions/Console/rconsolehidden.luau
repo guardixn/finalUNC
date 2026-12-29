@@ -20,7 +20,7 @@ end)
 local Definition: Types.Definition = {
     Name = "rconsolehidden",
     Category = "Console",
-    Tier = "Extended",
+    Tier = "Optional",
     Aliases = { "consolehidden" },
     Purpose = "Tells whether the console window is hidden or closed",
     Signature = "rconsolehidden(): boolean",

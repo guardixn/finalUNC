@@ -60,7 +60,7 @@ end
 local Definition: Types.Definition = {
     Name = "The syn table is complete",
     Category = "Compatibility",
-    Tier = "Extended",
+    Tier = "Optional",
     Virtual = true,
     Lane = "Solo",
     Timeout = 90,

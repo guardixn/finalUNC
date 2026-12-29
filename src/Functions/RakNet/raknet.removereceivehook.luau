@@ -8,7 +8,7 @@ type Test = Types.TestOf<"raknet.removereceivehook">
 local Definition: Types.Definition = {
     Name = "raknet.removereceivehook",
     Category = "RakNet",
-    Tier = "Extended",
+    Tier = "Optional",
     Aliases = {
         "raknet.remove_receive_hook",
         "raknet.remove_recv_hook",

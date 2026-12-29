@@ -16,7 +16,7 @@ end
 local Definition: Types.Definition = {
     Name = "makeunhookable",
     Category = "Closures",
-    Tier = "Extended",
+    Tier = "Optional",
     Lane = "Hooks",
     Purpose = "Protects a function, so that hookfunction cannot replace it",
     Signature = "makeunhookable(Target: (...any) -> ...any): ()",

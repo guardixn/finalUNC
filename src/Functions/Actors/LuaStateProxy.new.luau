@@ -28,7 +28,7 @@ end
 local Definition: Types.Definition = {
     Name = "LuaStateProxy.new",
     Category = "Actors",
-    Tier = "Extended",
+    Tier = "Optional",
     Purpose = "Returns a state object for the Luau state that runs the code",
     Signature = "LuaStateProxy.new(): LuaStateProxy?",
     Lane = "Actors",

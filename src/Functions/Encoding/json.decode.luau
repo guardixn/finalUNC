@@ -32,7 +32,7 @@ end
 local Definition: Types.Definition = {
     Name = "json.decode",
     Category = "Encoding",
-    Tier = "Extended",
+    Tier = "Optional",
     Aliases = { "json.parse" },
     Purpose = "Converts JSON text to a Luau value",
     Signature = "json.decode(Text: string, Options: any?): any",

@@ -31,7 +31,7 @@ end
 local Definition: Types.Definition = {
     Name = "getallthreads",
     Category = "Threads",
-    Tier = "Extended",
+    Tier = "Optional",
     Aliases = { "get_all_threads" },
     Purpose = "Returns every Luau thread that is alive in the current Lua state",
     Signature = "getallthreads(): {thread}",
