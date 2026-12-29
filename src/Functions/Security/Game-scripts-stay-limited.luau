@@ -1,3 +1,4 @@
+local Compile = require("@finalUNC/Support/Compile")
 local Env = require("@finalUNC/Core/Env")
 local Identity = require("@finalUNC/Support/Identity")
 local Security = require("@finalUNC/Support/Security")
@@ -7,13 +8,15 @@ local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
 local Witness = require("@finalUNC/Support/Witness")
 
 local function RunLimited(Test: Types.Test, Action: () -> ()): string
-    local GetIdentity = Test:Need("getthreadidentity"), Test:Need("setthreadidentity")
+    local GetIdentity = Test:Need("getthreadidentity")
+
+    Test:Need("setthreadidentity")
 
     if Identity.Attempt(Action) ~= "returned" then
         Test:Skip("this action does not work at identity 8 either, so the comparison proves nothing")
     end
 
-    local Level: any, Result: string = nil, "waiting"
+    local Level: number?, Result: string = nil, "waiting"
 
     Identity.Attempt(function()
         Level = GetIdentity()
@@ -79,12 +82,8 @@ local Definition: Types.Definition = {
             Fix = "Keep the loadstring of Roblox in the main state, which does not compile code on the client. Register your own version only in the executor globals",
             Run = function(Test: Types.Test)
                 local Game, Load = Witness.Game(Test), Test:Need("loadstring")
-                local Success: boolean, Result: any = pcall(Load, "return 1")
 
-                if not Success or type(Result) ~= "function" then
-                    Test:Skip("loadstring does not compile source code, so this executor has no loadstring of its own")
-                end
-
+                Compile.Need(Test, "return 1")
                 Test:False(
                     Values.Has({ Env.Read(Game, "loadstring") }, Load),
                     "the loadstring of the executor in a game script"

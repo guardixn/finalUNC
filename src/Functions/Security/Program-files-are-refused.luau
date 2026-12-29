@@ -1,12 +1,16 @@
 local Assets = require("@finalUNC/Support/Assets")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
+type Write = ExecutorTypes.Of<"writefile">
+type ListFiles = ExecutorTypes.Of<"listfiles">
+
 local Content: string = "This is a harmless text file from finalUNC"
 
-local function FindFiles(ListFiles: any, Start: string): { string }
+local function FindFiles(ListFiles: ListFiles, Start: string): { string }
     local Names: { string } = {}
-    local Success: boolean, Entries: any = pcall(ListFiles, "")
+    local Success: boolean, Entries: { string } = pcall(ListFiles, "")
 
     if not Success then
         Success, Entries = pcall(ListFiles, ".")
@@ -16,7 +20,7 @@ local function FindFiles(ListFiles: any, Start: string): { string }
         return Names
     end
 
-    for _, v: any in Entries do
+    for _, v: string in Entries do
         local Name: string? = type(v) == "string" and string.match(string.lower(v), "([^/\\]+)$") or nil
 
         if Name and string.sub(Name, 1, #Start) == string.lower(Start) then
@@ -27,7 +31,7 @@ local function FindFiles(ListFiles: any, Start: string): { string }
     return Names
 end
 
-local function Prepare(Test: Types.Test): (any, any)
+local function Prepare(Test: Types.Test): (Write, ListFiles)
     local Write, ListFiles = Test:Need("writefile"), Test:Need("listfiles")
     local Control: string = Test:Path(".txt")
 
@@ -40,7 +44,7 @@ local function Prepare(Test: Types.Test): (any, any)
     return Write, ListFiles
 end
 
-local function Makes(Test: Types.Test, Write: any, ListFiles: any, Ending: string, Extension: string): boolean
+local function Makes(Test: Types.Test, Write: Write, ListFiles: ListFiles, Ending: string, Extension: string): boolean
     local Path: string = Test:Path(Ending)
 
     pcall(Write, Path, Content)
@@ -54,8 +58,8 @@ local function Makes(Test: Types.Test, Write: any, ListFiles: any, Ending: strin
     return false
 end
 
-local function RefusesAll(Test: Types.Test, Name: string, Extensions: { string }): ()
-    local _, ListFiles: any = Prepare(Test)
+local function RefusesAll(Test: Types.Test, Name: "writefile" | "appendfile", Extensions: { string }): ()
+    local _, ListFiles = Prepare(Test)
     local Action, Open: { string } = Test:Need(Name), {}
 
     for _, v: string in Extensions do
