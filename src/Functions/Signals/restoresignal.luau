@@ -1,9 +1,18 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"restoresignal">
 
-local function Hooked(Test: Test): any
+type Hooked = {
+    Object: NumberValue,
+    Record: Signals.Recorder,
+    Hook: Signals.Recorder,
+    Restore: () -> (),
+    HookSignal: ExecutorTypes.Of<"hooksignal">,
+}
+
+local function Hooked(Test: Test): Hooked
     local HookSignal, Object = Signals.NeedHook(Test), Test:Make("NumberValue")
     local Record, Hook = Signals.Recorder(), Signals.Recorder()
 

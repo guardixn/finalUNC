@@ -1,6 +1,5 @@
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"cfiresignal">
 
@@ -16,21 +15,10 @@ local Definition: Types.Definition = {
         {
             Name = "runs each connected function once",
             Level = "Core",
-            Expect = "cfiresignal(NumberValue.Changed, Number) with a random number runs both connected functions one time with this number",
-            Fix = "Convert the values to the types in the event signature and call the fire function of the event descriptor with the instance",
+            Expect = "Sound.DidLoop of a new Sound has three connected functions. Each one runs one time with the random text and the random number of the call",
+            Fix = "Convert the values to the types in the event signature and call the fire function of the event descriptor with the instance. Do not cause the event in another way: nothing in Luau makes a Sound without a file loop",
             Run = function(Test: Test)
-                local Object = Test:Make("NumberValue")
-                local First, Second, Value: number = Signals.Recorder(), Signals.Recorder(), Values.RandomNumber()
-
-                Object.Changed:Connect(First.Action)
-                Object.Changed:Connect(Second.Action)
-                Test.Target(Object.Changed, Value)
-                Signals.Settle(Test)
-
-                for Name: string, v: any in { first = First, second = Second } do
-                    Test:Equal(v.Count, 1, `the number of calls of the {Name} function`)
-                    Test:Equal(v.Values[1], Value, `the value that the {Name} function got`)
-                end
+                Signals.CheckFire(Test, Test.Target)
             end,
         },
         {

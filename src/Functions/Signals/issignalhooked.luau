@@ -7,7 +7,7 @@ local function Block(): boolean
     return false
 end
 
-local function Listen(Test: Test): any
+local function Listen(Test: Test): NumberValue
     local Object = Test:Make("NumberValue")
 
     Object.Changed:Connect(Signals.Recorder().Action)
@@ -42,7 +42,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local HookSignal, Object = Signals.NeedHook(Test), Listen(Test)
 
-                Signals.Hook(Test, HookSignal, Signals.FindRestore(), Object.Changed, Block)
+                Signals.Hook(Test, HookSignal, Test:Find("restoresignal"), Object.Changed, Block)
                 Test:True(Test.Target(Object.Changed), "the result for a hooked signal")
             end,
         },
@@ -72,7 +72,7 @@ local Definition: Types.Definition = {
                 local Object, Other = Listen(Test), Listen(Test)
 
                 Object.AncestryChanged:Connect(Signals.Recorder().Action)
-                Signals.Hook(Test, HookSignal, Signals.FindRestore(), Object.Changed, Block)
+                Signals.Hook(Test, HookSignal, Test:Find("restoresignal"), Object.Changed, Block)
 
                 Test:True(Test.Target(Object.Changed), "the result for the hooked signal")
                 Test:False(Test.Target(Other.Changed), "the result for the same event of a second instance")

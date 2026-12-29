@@ -1,7 +1,12 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getconnection">
+
+local function NeedConnection(Test: Test, Signal: RBXScriptSignal<...any>, Index: number): ExecutorTypes.Connection
+    return Test.Target(Signal, Index) or Test:Fail(`the return value for index {Index}`, "a connection", "nil")
+end
 
 local Definition: Types.Definition = {
     Name = "getconnection",
@@ -21,9 +26,7 @@ local Definition: Types.Definition = {
 
                 Object.Changed:Connect(Record.Action)
 
-                local Entry = Test:Differs(Test.Target(Object.Changed, 1), nil, "the return value for index 1")
-
-                Test:Equal(Entry.Function, Record.Action, "Connection.Function")
+                Test:Equal(NeedConnection(Test, Object.Changed, 1).Function, Record.Action, "Connection.Function")
             end,
         },
         {
@@ -38,13 +41,10 @@ local Definition: Types.Definition = {
                 Object.Changed:Connect(First.Action)
                 Object.Changed:Connect(Second.Action)
 
-                local Functions: { any } = {}
+                local Functions: { unknown } = {}
 
                 for Index: number = 1, 2 do
-                    local Entry = Test.Target(Object.Changed, Index)
-
-                    Test:Differs(Entry, nil, `the return value for index {Index}`)
-                    table.insert(Functions, Entry.Function)
+                    Functions[Index] = NeedConnection(Test, Object.Changed, Index).Function
                 end
 
                 Test:Contains(Functions, First.Action, "the functions at index 1 and 2")
@@ -60,11 +60,8 @@ local Definition: Types.Definition = {
                 local Object = Test:Make("NumberValue")
 
                 Object.Changed:Connect(Signals.Recorder().Action)
-                Test:Differs(Test.Target(Object.Changed, 1), nil, "the return value for index 1")
-
-                local Success: boolean, Entry: any = pcall(Test.Target, Object.Changed, 2)
-
-                Test:Equal(Success and Entry or nil, nil, "the return value for index 2")
+                NeedConnection(Test, Object.Changed, 1)
+                Test:GivesNone("index 2 of a signal with one connection", Test.Target, Object.Changed, 2)
             end,
         },
         {
@@ -78,7 +75,7 @@ local Definition: Types.Definition = {
 
                 Object.Changed:Connect(First.Action)
 
-                local Entry = Test:Differs(Test.Target(Object.Changed, 1), nil, "the return value for index 1")
+                local Entry = NeedConnection(Test, Object.Changed, 1)
 
                 Object.Changed:Connect(Second.Action)
                 Entry:Disable()

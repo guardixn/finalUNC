@@ -5,24 +5,35 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"hooksignal">
 
-local function Hooked(Test: Test, Decide: (...any) -> ...any): any
+type HookInfo = {
+    Function: unknown?,
+    Connection: unknown?,
+    Index: unknown?,
+    IsNative: boolean?,
+    Connected: unknown?,
+}
+type Hooked = {
+    Object: NumberValue,
+    First: Signals.Recorder,
+    Hook: Signals.Recorder,
+    Info: HookInfo,
+}
+
+local function Hooked(Test: Test, Decide: () -> ...any): Hooked
     local Object = Test:Make("NumberValue")
     local First, Hook = Signals.Recorder(), Signals.Recorder()
-    local Info: { [string]: any } = {}
-
     local Native: RBXScriptConnection = Object.Changed:Connect(First.Action)
+    local Info: HookInfo = {}
 
-    Signals.Hook(Test, Test.Target, Signals.FindRestore(), Object.Changed, function(...: any): ...any
+    Signals.Hook(Test, Test.Target, Test:Find("restoresignal"), Object.Changed, function(...: any): ...any
         Hook.Action(...)
-
-        for _, Key: string in { "Function", "Connection", "Index" } do
-            Info[Key] = Env.Read((...), Key)
-        end
-
+        Info.Function = Env.Read((...), "Function")
+        Info.Connection = Env.Read((...), "Connection")
+        Info.Index = Env.Read((...), "Index")
         Info.IsNative = Info.Connection == Native
         Info.Connected = Env.Read(Info.Connection, "Function")
 
-        return Decide(...)
+        return Decide()
     end)
 
     return {
@@ -127,7 +138,7 @@ local Definition: Types.Definition = {
 
                 Object.Changed:Connect(First.Action)
                 Object.Changed:Connect(Second.Action)
-                Signals.Hook(Test, Test.Target, Signals.FindRestore(), Object.Changed, function(Info: any): boolean
+                Signals.Hook(Test, Test.Target, Test:Find("restoresignal"), Object.Changed, function(Info: any): boolean
                     Count += 1
 
                     return Info.Function == First.Action
@@ -235,7 +246,7 @@ local Definition: Types.Definition = {
             Expect = "the hook can call Instance:GetDebugId(), as it can in a normal thread",
             Fix = "Run the hook in a thread that has the identity and the capabilities of the thread that called hooksignal, not those of the event",
             Run = function(Test: Test)
-                local HasRight: any = nil
+                local HasRight: boolean? = nil
                 local Link = Hooked(Test, function(): boolean
                     HasRight = Identity.CanReadId(Test:Make("Folder"))
 
@@ -258,7 +269,7 @@ local Definition: Types.Definition = {
                 local Record, Hook = Signals.Recorder(), Signals.Recorder()
 
                 Object.Event:Connect(Record.Action)
-                Signals.Hook(Test, Test.Target, Signals.FindRestore(), Object.Event, function(...: any): boolean
+                Signals.Hook(Test, Test.Target, Test:Find("restoresignal"), Object.Event, function(...: any): boolean
                     Hook.Action(select(2, ...))
 
                     return true

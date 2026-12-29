@@ -1,4 +1,3 @@
-local Instances = require("@finalUNC/Support/Instances")
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
 
@@ -56,10 +55,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Test:False(Test.Target(Test:Make("BindableEvent").Event), "the result for BindableEvent.Event")
                 Test:False(Test.Target(Test:Make("NumberValue").Changed), "the result for NumberValue.Changed")
-                Test:False(
-                    Test.Target(Instances.Service(Test, "RunService").Heartbeat),
-                    "the result for RunService.Heartbeat"
-                )
+                Test:False(Test.Target(game:GetService("RunService").Heartbeat), "the result for RunService.Heartbeat")
             end,
         },
         {

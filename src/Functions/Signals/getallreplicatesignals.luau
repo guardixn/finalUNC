@@ -1,6 +1,7 @@
 local Instances = require("@finalUNC/Support/Instances")
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"getallreplicatesignals">
 
@@ -23,7 +24,7 @@ local Definition: Types.Definition = {
 
                 Test:True(next(List) ~= nil, "the list has at least one entry")
 
-                for _, v: any in List do
+                for _, v: unknown in List do
                     if typeof(v) ~= "RBXScriptSignal" then
                         Test:Type(v, "RBXScriptSignal", "an entry of the list")
                     end
@@ -50,29 +51,19 @@ local Definition: Types.Definition = {
             Expect = "ChildAdded of Workspace, of the local player and of a Frame in PlayerGui is not in the list, because it never goes to the server",
             Fix = "Read the replication flag of each event descriptor, as cansignalreplicate does. Do not add all events of an instance",
             Run = function(Test: Test)
-                local Object = Signals.Frame(Test)
-                local Wheel: any, HasWheel: boolean = Object.MouseWheelForward, false
-                local Locals: { [string]: any } = {
-                    ["Frame.ChildAdded"] = Object.ChildAdded,
-                    ["Workspace.ChildAdded"] = workspace.ChildAdded,
-                    ["LocalPlayer.ChildAdded"] = Instances.LocalPlayer(Test).ChildAdded,
-                }
+                local Object, List = Signals.Frame(Test), Test:Type(Test.Target(), "table", "the return value")
 
-                for _, v: any in Test.Target() do
-                    HasWheel = HasWheel or v == Wheel
-
-                    for Name: string, Local: any in Locals do
-                        if v == Local then
-                            Test:Fail(`{Name} in the list`, "no local signal in the list", "a list that contains it")
-                        end
-                    end
-                end
-
-                if not HasWheel then
+                if not Values.Has(List, Object.MouseWheelForward) then
                     Test:Skip("the list does not have the Frame of this check, so it proves nothing")
                 end
 
-                Test:True(HasWheel, "Frame.MouseWheelForward is in the list")
+                Test:Lacks(List, Object.ChildAdded, "the list, compared with Frame.ChildAdded")
+                Test:Lacks(List, workspace.ChildAdded, "the list, compared with Workspace.ChildAdded")
+                Test:Lacks(
+                    List,
+                    Instances.LocalPlayer(Test).ChildAdded,
+                    "the list, compared with LocalPlayer.ChildAdded"
+                )
             end,
         },
     },

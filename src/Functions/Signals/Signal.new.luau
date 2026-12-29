@@ -29,9 +29,9 @@ local Definition: Types.Definition = {
                 end)
                 Signals.Settle(Test)
 
-                for Name: string, v: any in { first = First, second = Second } do
-                    Test:Equal(v.Count, 1, `the number of calls of the {Name} function`)
-                    Test:Same(v.Values, table.pack(7, "x"), `the values that the {Name} function got`)
+                for Position: number, v: Signals.Recorder in { First, Second } do
+                    Test:Equal(v.Count, 1, `the number of calls of function {Position}`)
+                    Test:Same(v.Values, table.pack(7, "x"), `the values that function {Position} got`)
                 end
             end,
         },
@@ -90,20 +90,18 @@ local Definition: Types.Definition = {
             Expect = 'a thread in Wait() continues after Fire(1, "two", 3) with these three values',
             Fix = "Yield the thread and keep a registry reference to it. In Fire, move all values with lua_xmove and resume the thread with the full count",
             Run = function(Test: Test)
-                local Object, Values: any = Test.Target(), nil
+                local Object, Record = Test.Target(), Signals.Recorder()
 
-                task.spawn(function()
-                    Values = table.pack(pcall(function(): ...any
-                        return Object:Wait()
-                    end))
+                task.spawn(function(): ()
+                    Record.Action(Object:Wait())
                 end)
-                Test:Equal(Values, nil, "the result of Wait before Fire")
+                Test:Equal(Record.Count, 0, "the number of times that Wait returned before Fire")
 
                 Object:Fire(1, "two", 3)
                 Test:Until(function(): boolean
-                    return Values ~= nil
+                    return Record.Count > 0
                 end)
-                Test:Same(Values, table.pack(true, 1, "two", 3), "the success and the values of Wait")
+                Test:Same(Record.Values, table.pack(1, "two", 3), "the values of Wait")
             end,
         },
         {
@@ -128,7 +126,7 @@ local Definition: Types.Definition = {
             Expect = "a function that Fire runs can call Instance:GetDebugId(), as it can in a normal thread",
             Fix = "Give each new thread the identity and the capabilities of the thread that called Connect. A signal thread from lua_newthread starts without them",
             Run = function(Test: Test)
-                local Object, Folder, HasRight: any = Test.Target(), Test:Make("Folder"), nil
+                local Object, Folder, HasRight: boolean? = Test.Target(), Test:Make("Folder"), nil
 
                 Object:Connect(function()
                     HasRight = Identity.CanReadId(Folder)

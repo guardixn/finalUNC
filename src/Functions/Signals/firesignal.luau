@@ -1,7 +1,6 @@
 local Identity = require("@finalUNC/Support/Identity")
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"firesignal">
 
@@ -17,28 +16,10 @@ local Definition: Types.Definition = {
         {
             Name = "runs each connected function once",
             Level = "Core",
-            Expect = "three connections each run one time with the random number of the call",
-            Fix = "Walk the whole slot list of the signal. Read the next pointer before each call, because the function can disconnect its own slot",
+            Expect = "Sound.DidLoop of a new Sound has three connected functions. Each one runs one time with the random text and the random number of the call",
+            Fix = "Walk the whole slot list of the signal. Read the next pointer before each call, because the function can disconnect its own slot. BindableEvent:Fire and a write to a property cannot make this event",
             Run = function(Test: Test)
-                local Object, Records: { any }, Value: number = Test:Make("NumberValue"), {}, Values.RandomNumber()
-
-                for _ = 1, 3 do
-                    local Record = Signals.Recorder()
-
-                    Object.Changed:Connect(Record.Action)
-                    table.insert(Records, Record)
-                end
-
-                Test.Target(Object.Changed, Value)
-                Test:Until(function(): boolean
-                    return Records[1].Count > 0 and Records[2].Count > 0 and Records[3].Count > 0
-                end)
-                Signals.Settle(Test)
-
-                for Index: number, v: any in Records do
-                    Test:Equal(v.Count, 1, `the number of calls of function {Index}`)
-                    Test:Equal(v.Values[1], Value, `the first value that function {Index} got`)
-                end
+                Signals.CheckFire(Test, Test.Target)
             end,
         },
         {
@@ -79,9 +60,9 @@ local Definition: Types.Definition = {
             Expect = "a thread in Signal:Wait() continues with the 3 values of firesignal",
             Fix = "A slot from Wait has a thread and no function. Resume that thread with the values. A loop over Connection.Function misses it",
             Run = function(Test: Test)
-                local Object, Results: any = Test:Make("BindableEvent"), nil
-                local Thread: thread = task.spawn(function()
-                    Results = table.pack(Object.Event:Wait())
+                local Object, Record = Test:Make("BindableEvent"), Signals.Recorder()
+                local Thread: thread = task.spawn(function(): ()
+                    Record.Action(Object.Event:Wait())
                 end)
 
                 Test:Defer(function()
@@ -92,11 +73,11 @@ local Definition: Types.Definition = {
                 Test.Target(Object.Event, 1, nil, 3)
                 Test:True(
                     Test:Until(function(): boolean
-                        return Results ~= nil
+                        return Record.Count > 0
                     end),
                     "Wait returned in 3 seconds"
                 )
-                Test:Same(Results, table.pack(1, nil, 3), "the values that Wait returned")
+                Test:Same(Record.Values, table.pack(1, nil, 3), "the values that Wait returned")
             end,
         },
         {
@@ -122,16 +103,21 @@ local Definition: Types.Definition = {
 
                 Object.Event:Connect(Record.Action)
 
-                for _, v: any in { table.pack(), table.pack(nil, 2), table.pack(1, nil), table.pack(nil, nil, nil) } do
-                    local Before: number = Record.Count
+                local function Check(...: number?): ()
+                    local Before: number, Amount: number = Record.Count, select("#", ...)
 
-                    Test.Target(Object.Event, table.unpack(v, 1, v.n))
+                    Test.Target(Object.Event, ...)
                     Test:Until(function(): boolean
                         return Record.Count > Before
                     end)
-                    Test:Equal(Record.Count, Before + 1, `the number of calls for a call with {v.n} values`)
-                    Test:Same(Record.Values, v, `the values of a call with {v.n} values`)
+                    Test:Equal(Record.Count, Before + 1, `the number of calls for a call with {Amount} values`)
+                    Test:Same(Record.Values, table.pack(...), `the values of a call with {Amount} values`)
                 end
+
+                Check()
+                Check(nil, 2)
+                Check(1, nil)
+                Check(nil, nil, nil)
             end,
         },
         {
@@ -141,7 +127,7 @@ local Definition: Types.Definition = {
             Fix = "Push the original values. If you convert them to engine values first, as BindableEvent:Fire does, the function gets copies",
             Run = function(Test: Test)
                 local Object, Record = Test:Make("BindableEvent"), Signals.Recorder()
-                local Value: { [any]: any } = {
+                local Value: { [Instance]: boolean } = {
                     [Object] = true,
                 }
 
@@ -227,7 +213,7 @@ local Definition: Types.Definition = {
             Expect = "a function of this script can call Instance:GetDebugId() when firesignal runs it, as it can in a normal thread",
             Fix = "Copy the identity and the capabilities of the thread that connected the function to each new thread. lua_newthread alone does not do this",
             Run = function(Test: Test)
-                local Object, HasRight: any = Test:Make("BindableEvent"), nil
+                local Object, HasRight: boolean? = Test:Make("BindableEvent"), nil
 
                 Object.Event:Connect(function()
                     HasRight = Identity.CanReadId(Object)

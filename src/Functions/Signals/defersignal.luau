@@ -8,28 +8,26 @@ local Definition: Types.Definition = {
     Category = "Signals",
     Tier = "Extended",
     Aliases = { "defer_signal" },
+    Lane = "Listener",
     Purpose = "Runs all Luau functions that are connected to a signal, but after the current thread yields or ends",
     Signature = "defersignal(Signal: RBXScriptSignal, ...: any): ()",
     Cases = {
         {
             Name = "runs each connected function once",
             Level = "Core",
-            Expect = "two connections of one BindableEvent each run one time",
-            Fix = "Walk the whole slot list of the signal and give each function to task.defer, with its own thread",
+            Expect = "Sound.DidLoop of a new Sound has three connected functions. Each one runs one time with the random text and the random number of the call",
+            Fix = "Walk the whole slot list of the signal and give each function to task.defer, with its own thread and all values. task.defer with BindableEvent.Fire works for BindableEvents only",
             Run = function(Test: Test)
-                local Object = Test:Make("BindableEvent")
-                local First, Second = Signals.Recorder(), Signals.Recorder()
-
-                Object.Event:Connect(First.Action)
-                Object.Event:Connect(Second.Action)
-                Test:Runs("defersignal", Test.Target, Object.Event)
-                Test:Until(function(): boolean
-                    return First.Count > 0 and Second.Count > 0
-                end)
-                Signals.Settle(Test)
-
-                Test:Equal(First.Count, 1, "the number of calls of the first function")
-                Test:Equal(Second.Count, 1, "the number of calls of the second function")
+                Signals.CheckFire(Test, Test.Target)
+            end,
+        },
+        {
+            Name = "runs the function of a game script",
+            Level = "Core",
+            Expect = "in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls defersignal, and compares the count",
+            Fix = "Defer each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game",
+            Run = function(Test: Test)
+                Signals.CheckListener(Test, Test.Target)
             end,
         },
         {

@@ -23,9 +23,9 @@ local Definition: Types.Definition = {
             Expect = "Frame.MouseWheelForward with two whole numbers raises no error. Outside the lobby, an error about the Frame is allowed, because the server does not know it",
             Fix = "Read the replication flag from the event descriptor. GuiObject owns this event, so a lookup with the class name Frame does not find it. Do not raise the same error for each call",
             Run = function(Test: Test)
-                local Success: boolean, Problem: any =
+                local Success: boolean, Problem: unknown =
                     pcall(Test.Target, Signals.Wheel(Test), Values.RandomNumber(1, 500), Values.RandomNumber(1, 500))
-                local _, Other: any = pcall(Test.Target)
+                local _, Other: unknown = Test:Try(Test.Target)
 
                 if Success or Lobby.Exists() or tostring(Problem) == tostring(Other) then
                     Test:Equal(Success and "no error" or tostring(Problem), "no error", "the result of two numbers")
@@ -54,7 +54,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Detector =
                     Lobby.NeedFixture(Test, "World", "Objects.ClickNear.Detector", "a server that counts clicks")
-                local Signal: any = Env.Read(Detector, "MouseActionReplicated")
+                local Signal: unknown = Env.Read(Detector, "MouseActionReplicated")
 
                 if typeof(Signal) ~= "RBXScriptSignal" then
                     Test:Skip("the identity of this check cannot read ClickDetector.MouseActionReplicated")
@@ -86,7 +86,7 @@ local Definition: Types.Definition = {
             Expect = "Frame.MouseWheelForward raises an error with no value and with one value, because it needs two",
             Fix = "Compare lua_gettop minus one with the parameter count of the event signature before you convert the values",
             Run = function(Test: Test)
-                local Wheel: RBXScriptSignal = Signals.Wheel(Test)
+                local Wheel = Signals.Wheel(Test)
 
                 Test:Rejects("replicatesignal without values", Test.Target, Wheel)
                 Test:Rejects("replicatesignal with one value of two", Test.Target, Wheel, 121)
@@ -118,7 +118,7 @@ local Definition: Types.Definition = {
             Expect = "five values for an event that needs two raise an error or lose the last three. The client does not crash, and the next call is checked again",
             Fix = "Raise an error if the value count is not the parameter count, or stop at the parameter count. If you copy more values than the signature has, you write past the argument array",
             Run = function(Test: Test)
-                local Wheel: RBXScriptSignal = Signals.Wheel(Test)
+                local Wheel = Signals.Wheel(Test)
                 local Success: boolean = pcall(Test.Target, Wheel, 121, 214, 5, 6, 7)
 
                 task.wait()

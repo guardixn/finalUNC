@@ -2,6 +2,7 @@ local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getsignalwhitelist">
+type Entry = { Parent: string, Event: string }
 
 local Known: { string } = {
     "Kill",
@@ -43,11 +44,13 @@ local Definition: Types.Definition = {
 
                 Test:True(#List > 0, "the list has at least one entry")
 
-                for Index: number, v: any in List do
-                    for _, Key: string in { "Parent", "Event" } do
-                        Test:Type(v[Key], "string", `{Key} of entry {Index}`)
-                        Test:Differs(v[Key], "", `{Key} of entry {Index}`)
-                    end
+                for Index: number, v: Entry in List do
+                    Test:Differs(
+                        Test:Type(v.Parent, "string", `Parent of entry {Index}`),
+                        "",
+                        `Parent of entry {Index}`
+                    )
+                    Test:Differs(Test:Type(v.Event, "string", `Event of entry {Index}`), "", `Event of entry {Index}`)
                 end
 
                 Signals.NeedReplication(Test)
@@ -61,7 +64,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Found: boolean, Events: { string } = false, {}
 
-                for _, v: any in Test.Target() do
+                for _, v: Entry in Test.Target() do
                     Found = Found or table.find(Known, v.Event) ~= nil
                     table.insert(Events, v.Event)
                 end
@@ -80,7 +83,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local CanReplicate = Test:Need("cansignalreplicate")
 
-                for _, v: any in Test.Target() do
+                for _, v: Entry in Test.Target() do
                     if v.Event ~= "MouseWheelForward" then
                         continue
                     end

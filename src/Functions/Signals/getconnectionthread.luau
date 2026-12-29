@@ -1,7 +1,6 @@
-local Lobby = require("@finalUNC/Support/Lobby")
+local Instances = require("@finalUNC/Support/Instances")
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"getconnectionthread">
 
@@ -16,21 +15,28 @@ local Definition: Types.Definition = {
         {
             Name = "returns the thread of the connection",
             Level = "Core",
-            Expect = "a thread for a connection that another thread made. It is not the thread that asks",
-            Fix = "Push the thread that the Luau slot refers to with lua_getref. Do not return the lua_State of the caller, a number, a pointer or nil",
+            Expect = "five threads each make one connection. For each connection, the result is a thread, and not the thread that asks. A pass counts only if it is the thread that called Connect",
+            Fix = "Push the thread that the Luau slot refers to with lua_getref. Do not return the lua_State of the caller, the newest thread, a number, a pointer or nil",
             Run = function(Test: Test)
-                local Link = Signals.LinkFromThread(Test)
-                local Result = Signals.Call(Test, "getconnectionthread", Test.Target, Link)
+                local Count: number, Known: number = 0, 0
 
-                Test:Type(Result, "thread", "the return value")
-                Test:Differs(
-                    Result,
-                    coroutine.running(),
-                    "the return value, compared with the thread that calls getconnectionthread"
-                )
+                for Owner: thread, v: Signals.OwnLink in Signals.LinksFromThreads(Test) do
+                    local Result = Signals.Call(Test, "getconnectionthread", Test.Target, v)
 
-                if Result ~= Link.Thread then
-                    Test:Skip("this is not the thread that called Connect, and nothing here shows whose thread it is")
+                    Test:Type(Result, "thread", "the return value")
+                    Test:Differs(
+                        Result,
+                        coroutine.running(),
+                        "the return value, compared with the thread that calls getconnectionthread"
+                    )
+                    Count += 1
+                    Known += Result == Owner and 1 or 0
+                end
+
+                if Known < Count then
+                    Test:Skip(
+                        `only {Known} of {Count} results are the thread that called Connect, and nothing here shows whose threads the others are`
+                    )
                 end
             end,
         },
@@ -40,26 +46,9 @@ local Definition: Types.Definition = {
             Expect = "in the lobby, a thread that runs the script Signals, for a connection of this script",
             Fix = "Push the thread of the slot, whoever connected it. A new thread from lua_newthread has no stack, so it tells a script nothing",
             Run = function(Test: Test)
-                local Three =
-                    Lobby.NeedFixture(Test, "Shared", "Objects.Signals.Three", "known connections of a game script")
-                local GetConnections, Game = Signals.NeedEntry(Test), Witness.Game(Test)
-                local Thread = Test:Type(Test.Target(GetConnections(Three.Event)[1]), "thread", "the return value")
-                local Stack: { string } = Witness.Stack(Game, Thread)
+                local Signal, GetConnections = Signals.NeedGameSignal(Test, "Three"), Signals.NeedEntry(Test)
 
-                Test:Differs(
-                    Thread,
-                    coroutine.running(),
-                    "the return value, compared with the thread that calls getconnectionthread"
-                )
-
-                if #Stack == 0 then
-                    Test:Skip("this thread runs nothing now, so nothing shows whose thread it is")
-                end
-
-                Test:True(
-                    Witness.StartsInGame(Stack),
-                    `the thread runs a game script (its stack: {table.concat(Stack, ", ")})`
-                )
+                Instances.CheckGameThread(Test, Test.Target(GetConnections(Signal)[1]), "the return value")
             end,
         },
         {

@@ -82,7 +82,7 @@ local Definition: Types.Definition = {
             Expect = "for five random events of random classes, the result is equal (==) to the signal that a normal index gives",
             Fix = "Compare the full name with the event descriptors of the class and its base classes. Do not keep a list with a few names",
             Run = function(Test: Test)
-                for _, v: any in Signals.RandomEvents(Test, 5) do
+                for _, v: Signals.RandomEvent in Signals.RandomEvents(Test, 5) do
                     Test:Equal(Test.Target(v.Object, v.Event), v.Signal, `the signal {v.Name}`)
                 end
             end,

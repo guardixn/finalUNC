@@ -1,3 +1,4 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
 
@@ -42,7 +43,7 @@ local Definition: Types.Definition = {
             Expect = "a connection that C++ code made gives exactly false",
             Fix = "Return false for all other slot types. Do not return true for each valid Connection object",
             Run = function(Test: Test)
-                for _, v: any in Signals.Engine(Test, Signals.NeedEntry(Test)) do
+                for _, v: ExecutorTypes.Connection in Signals.Engine(Test, Signals.NeedEntry(Test)) do
                     if v.LuaConnection == false then
                         Test:False(Test.Target(v), "the result for an engine connection")
                         return

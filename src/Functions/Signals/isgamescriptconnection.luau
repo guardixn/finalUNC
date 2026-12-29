@@ -1,10 +1,32 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Instances = require("@finalUNC/Support/Instances")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"isgamescriptconnection">
+type Connection = ExecutorTypes.Connection
+type Signal = RBXScriptSignal<...any>
+
+local function FindConnection(
+    Test: Test,
+    Sources: { Signal },
+    IsWanted: (Connection: Connection) -> boolean
+): Connection?
+    local GetConnections = Signals.NeedEntry(Test)
+
+    for _, Source: Signal in Sources do
+        for _, v: Connection in GetConnections(Source) do
+            if IsWanted(v) then
+                return v
+            end
+        end
+    end
+
+    return nil
+end
 
 local Definition: Types.Definition = {
     Name = "isgamescriptconnection",
@@ -20,10 +42,9 @@ local Definition: Types.Definition = {
             Expect = "exactly true for a connection of a script in PlayerScripts, such as the script Signals of the lobby",
             Fix = "Read the identity or the script of the thread that called Connect. A LocalScript of the game is not a CoreScript",
             Run = function(Test: Test)
-                local GetConnections, Player = Signals.NeedEntry(Test), Instances.LocalPlayer(Test)
-                local Service = Instances.Service(Test, "UserInputService")
-                local Prefix: string = `Players.{Player.Name}.PlayerScripts.`
-                local Sources: { any } = {
+                local Player, Service = Instances.LocalPlayer(Test), game:GetService("UserInputService")
+                local Game, Prefix: string = Witness.Game(Test), `Players.{Player.Name}.PlayerScripts.`
+                local Sources: { Signal } = {
                     Player.CharacterAdded,
                     Service.InputBegan,
                     Service.InputEnded,
@@ -35,20 +56,16 @@ local Definition: Types.Definition = {
                     table.insert(Sources, 1, Three.Event)
                 end
 
-                for _, Source: any in Sources do
-                    for _, v: any in GetConnections(Source) do
-                        local Action: any = v.Function
+                local Connection: Connection = FindConnection(Test, Sources, function(Connection: Connection): boolean
+                    local Action = Connection.Function
+                    local Source: string? = Action and Game.debug.info(Action, "s")
 
-                        if type(Action) ~= "function" or string.sub(debug.info(Action, "s"), 1, #Prefix) ~= Prefix then
-                            continue
-                        end
+                    return Source ~= nil and string.sub(Source, 1, #Prefix) == Prefix
+                end) or Test:Skip(
+                    "no script in PlayerScripts has a connection that this check can find"
+                )
 
-                        Test:True(Test.Target(v), "the result for a connection of a script in PlayerScripts")
-                        return
-                    end
-                end
-
-                Test:Skip("no script in PlayerScripts has a connection that this check can find")
+                Test:True(Test.Target(Connection), "the result for a connection of a script in PlayerScripts")
             end,
         },
         {
@@ -57,33 +74,22 @@ local Definition: Types.Definition = {
             Expect = "a Luau connection that only a CoreScript can have made gives exactly false",
             Fix = "A CoreScript runs with a higher identity and in a different Luau state. Do not return true for each Luau slot",
             Run = function(Test: Test)
-                local GetConnections, Player = Signals.NeedEntry(Test), Instances.LocalPlayer(Test)
-                local Sources: { any } = {}
-
-                for Name: string, Object: any in
-                    {
-                        FriendRequestEvent = Player.Parent,
-                        FriendStatusChanged = Player,
-                        BlockListChanged = Player,
-                    }
-                do
-                    Sources[#Sources + 1] = Env.Read(Object, Name)
-                end
+                local Player = Instances.LocalPlayer(Test)
+                local Sources: { Signal } = {
+                    Env.Read(Player.Parent, "FriendRequestEvent"),
+                    Env.Read(Player, "FriendStatusChanged"),
+                    Env.Read(Player, "BlockListChanged"),
+                }
 
                 if not game:FindFirstChildWhichIsA("Actor", true) then
-                    Sources[#Sources + 1] = Instances.Service(Test, "UserInputService").InputBegan
+                    table.insert(Sources, game:GetService("UserInputService").InputBegan)
                 end
 
-                for _, Source: any in Sources do
-                    for _, v: any in GetConnections(Source) do
-                        if v.LuaConnection and v.ForeignState then
-                            Test:False(Test.Target(v), "the result for a CoreScript connection")
-                            return
-                        end
-                    end
-                end
+                local Connection: Connection = FindConnection(Test, Sources, function(Connection: Connection): boolean
+                    return Connection.LuaConnection and Connection.ForeignState
+                end) or Test:Skip("no CoreScript has a connection that this check can find")
 
-                Test:Skip("no CoreScript has a connection that this check can find")
+                Test:False(Test.Target(Connection), "the result for a CoreScript connection")
             end,
         },
         {

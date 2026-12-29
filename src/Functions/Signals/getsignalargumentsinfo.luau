@@ -3,9 +3,21 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getsignalargumentsinfo">
 
+local KnownEvents: { [string]: string } = {
+    Folder = "ChildAdded",
+    Sound = "DidLoop",
+    ClickDetector = "MouseClick",
+    Humanoid = "Died",
+}
+
+local function ReadInfo(Test: Test, ClassName: string, Event: string): { { Name: string, Type: string } }
+    local Signal = Signals.OfCopy(Test, ClassName, Event)
+
+    return Test:Type(Test.Target(Signal), "table", `the return value for {ClassName}.{Event}`)
+end
+
 local function CheckNames(Test: Test, ClassName: string, Event: string, Names: { string }): ()
-    local Info =
-        Test:Type(Test.Target(Test:Make(ClassName)[Event]), "table", `the return value for {ClassName}.{Event}`)
+    local Info = ReadInfo(Test, ClassName, Event)
 
     Test:Equal(#Info, #Names, `the number of entries for {ClassName}.{Event}`)
 
@@ -25,12 +37,11 @@ local Definition: Types.Definition = {
         {
             Name = "gives a name and a type",
             Level = "Core",
-            Expect = "Part.Touched gives one entry with the Name otherPart and an object type",
-            Fix = "Make one table for each parameter of the event signature. The keys are Name and Type, with a capital first letter",
+            Expect = "Touched of a cloned Part without a parent gives one entry with the Name otherPart and an object type",
+            Fix = "Make one table for each parameter of the event signature. The keys are Name and Type, with a capital first letter. The signal holds the event descriptor, so do not search the game for the Instance",
             Run = function(Test: Test)
-                local Info = Test.Target(Test:Make("Part").Touched)
+                local Info = ReadInfo(Test, "Part", "Touched")
 
-                Test:Type(Info, "table", "the return value for Touched")
                 Test:Equal(#Info, 1, "the number of entries for Touched")
                 Test:Equal(Info[1].Name, "otherPart", "the Name of the first value of Touched")
                 Test:OneOf(Info[1].Type, { "Instance", "BasePart" }, "the Type of the first value of Touched")
@@ -67,7 +78,7 @@ local Definition: Types.Definition = {
                 Test:Equal(Info[1].Name, "input", "the Name of the first value")
                 Test:OneOf(Info[1].Type, { "Instance", "InputObject" }, "the Type of the first value")
                 Test:Equal(Info[2].Name, "gameProcessedEvent", "the Name of the second value")
-                Test:OneOf(Info[2].Type, Signals.Types.Boolean, "the Type of the second value")
+                Test:OneOf(Info[2].Type, Signals.BooleanTypes, "the Type of the second value")
             end,
         },
         {
@@ -86,12 +97,12 @@ local Definition: Types.Definition = {
             Expect = "for five random events of random classes, the names are those that ReflectionService gives, in the same order",
             Fix = "Check the offset and the entry size of the parameter list. A wrong offset gives random names or a wrong count on some events only",
             Run = function(Test: Test)
-                for _, v: any in Signals.RandomEvents(Test, 5) do
+                for _, v: Signals.RandomEvent in Signals.RandomEvents(Test, 5) do
                     local Info = Test:Type(Test.Target(v.Signal), "table", `the return value for {v.Name}`)
 
                     Test:Equal(Signals.CountTypes(Info), #v.Parameters, `the number of entries for {v.Name}`)
 
-                    for Position: number, Parameter: any in v.Parameters do
+                    for Position: number, Parameter: Signals.Parameter in v.Parameters do
                         Test:Equal(Info[Position].Name, Parameter.Name, `the Name of value {Position} of {v.Name}`)
                     end
                 end
@@ -103,9 +114,11 @@ local Definition: Types.Definition = {
             Expect = "Folder.Destroying gives an empty table, or only one entry with the Type Variant, which Real uses as a filler",
             Fix = "Return an empty table when the parameter list has no entries. Do not return nil or an entry without fields",
             Run = function(Test: Test)
-                local Info = Test:Type(Test.Target(Test:Make("Folder").Destroying), "table", "the return value")
-
-                Test:Equal(Signals.CountTypes(Info), 0, "the number of values of Destroying")
+                Test:Equal(
+                    Signals.CountTypes(ReadInfo(Test, "Folder", "Destroying")),
+                    0,
+                    "the number of values of Destroying"
+                )
             end,
         },
         {
@@ -115,23 +128,22 @@ local Definition: Types.Definition = {
             Fix = "Use the same walk over the parameter list in both functions",
             Run = function(Test: Test)
                 local GetArguments = Test:Need("getsignalarguments")
-                local Success: boolean, Types: any = pcall(GetArguments, Test:Make("Folder").AncestryChanged)
+                local Success: boolean, Names: any = pcall(GetArguments, Test:Make("Folder").AncestryChanged)
 
-                if not Success or type(Types) ~= "table" or next(Types) == nil then
+                if not Success or type(Names) ~= "table" or next(Names) == nil then
                     Test:Skip(
                         "getsignalarguments gives no types for AncestryChanged in this executor. See its own result"
                     )
                 end
 
-                local Sources: { [string]: RBXScriptSignal } = {
-                    ["Folder.ChildAdded"] = Test:Make("Folder").ChildAdded,
-                    ["Sound.DidLoop"] = Test:Make("Sound").DidLoop,
-                    ["ClickDetector.MouseClick"] = Test:Make("ClickDetector").MouseClick,
-                    ["Humanoid.Died"] = Test:Make("Humanoid").Died,
-                }
+                for ClassName: string, Event: string in KnownEvents do
+                    local Signal = Signals.OfCopy(Test, ClassName, Event)
 
-                for Name: string, v: RBXScriptSignal in Sources do
-                    Test:Equal(#Test.Target(v), #GetArguments(v), `the number of entries for {Name}`)
+                    Test:Equal(
+                        #Test.Target(Signal),
+                        #GetArguments(Signal),
+                        `the number of entries for {ClassName}.{Event}`
+                    )
                 end
             end,
         },

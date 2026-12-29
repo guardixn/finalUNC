@@ -1,4 +1,3 @@
-local Lobby = require("@finalUNC/Support/Lobby")
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
 
@@ -19,7 +18,7 @@ local Definition: Types.Definition = {
             Fix = "Signal:Wait() makes its own slot type. Compare the type of the slot with that type",
             Run = function(Test: Test)
                 local GetConnections, Object = Signals.NeedEntry(Test), Test:Make("NumberValue")
-                local Got: any = nil
+                local Got: number? = nil
 
                 task.spawn(function()
                     Got = Object.Changed:Wait()
@@ -39,11 +38,10 @@ local Definition: Types.Definition = {
             Expect = "in the lobby, the entry of the script Signals, which waits in Signal:Wait(), gives exactly true",
             Fix = "Look only at the type of the slot. The answer is the same for each thread of the Luau state, not only for your own threads",
             Run = function(Test: Test)
-                local Path: string, What: string = "Objects.Signals.Waiting", "a game script that waits for a signal"
-                local GetConnections, Waiting = Signals.NeedEntry(Test), Lobby.NeedFixture(Test, "Shared", Path, What)
+                local Signal, GetConnections = Signals.NeedGameSignal(Test, "Waiting"), Signals.NeedEntry(Test)
 
                 Test:True(
-                    Test.Target(Signals.Only(Test, GetConnections, Waiting.Event)),
+                    Test.Target(Signals.Only(Test, GetConnections, Signal)),
                     "the result for the waiting game script"
                 )
             end,
@@ -69,7 +67,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local GetConnections, Object = Signals.NeedConnections(Test), Test:Make("NumberValue")
                 local Native: RBXScriptConnection = Object.Changed:Once(Signals.Recorder().Action)
-                local Link: any = {
+                local Link: Signals.Link = {
                     Native = Native,
                     Entry = Signals.Only(Test, GetConnections, Object.Changed),
                 }

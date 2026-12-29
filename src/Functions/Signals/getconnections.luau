@@ -1,4 +1,5 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Identity = require("@finalUNC/Support/Identity")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
@@ -7,6 +8,12 @@ local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"getconnections">
+
+local GameCounts: { [string]: number } = {
+    Three = 3,
+    Disconnected = 0,
+    None = 0,
+}
 
 local Definition: Types.Definition = {
     Name = "getconnections",
@@ -54,16 +61,18 @@ local Definition: Types.Definition = {
             Expect = "in the lobby, one entry whose Function belongs to the script Vault. It writes a secret into a table, and the server knows the secret. Three has 3 entries, Disconnected and None have none",
             Fix = "Push the function of each slot that belongs to the Luau state of the caller. Do not list only the connections that your own scripts made",
             Run = function(Test: Test)
-                local Folder =
-                    Lobby.NeedFixture(Test, "Shared", "Objects.Signals", "known connections of a game script")
-                local Entry, Box: { [string]: any } = Signals.Only(Test, Test.Target, Folder.Sealed.Event), {}
+                local Entry, Box: { Secret: string? } =
+                    Signals.Only(Test, Test.Target, Signals.NeedGameSignal(Test, "Sealed")), {}
+                local Action = Test:Type(Entry.Function, "function", "Connection.Function")
 
-                Test:Type(Entry.Function, "function", "Connection.Function")
-                Test:Runs("Connection.Function of the game script", Entry.Function, Box)
+                Test:Runs("Connection.Function of the game script", Action, Box)
                 Judge.CheckAnswer(Test, "Connection", Box.Secret, "the secret that the function wrote")
-                Signals.List(Test, Test.Target, Folder.Three.Event, 3, "the number of entries for Three")
-                Signals.List(Test, Test.Target, Folder.Disconnected.Event, 0, "the number of entries for Disconnected")
-                Signals.List(Test, Test.Target, Folder.None.Event, 0, "the number of entries for None")
+
+                for Name: string, Count: number in GameCounts do
+                    local Signal = Signals.NeedGameSignal(Test, Name)
+
+                    Signals.List(Test, Test.Target, Signal, Count, `the number of entries for {Name}`)
+                end
             end,
         },
         {
@@ -126,12 +135,8 @@ local Definition: Types.Definition = {
                 Object.Changed:Connect(First.Action)
                 Object.Changed:Connect(Second.Action)
 
-                local List: { any } = Signals.List(Test, Test.Target, Object.Changed, 2, "the number of entries")
-                local Functions: { any } = {}
-
-                for _, v: any in List do
-                    table.insert(Functions, v.Function)
-                end
+                local List = Signals.List(Test, Test.Target, Object.Changed, 2, "the number of entries")
+                local Functions: { unknown } = { List[1].Function, List[2].Function }
 
                 Test:Contains(Functions, First.Action, "the Function fields of both entries")
                 Test:Contains(Functions, Second.Action, "the Function fields of both entries")
@@ -154,21 +159,24 @@ local Definition: Types.Definition = {
             Expect = "a connection that another thread made does not have the thread that calls getconnections in its Thread field",
             Fix = "sUNC and UNC define Thread as the thread that made the connection. Push the reference of the slot, and do not push the lua_State of the caller",
             Run = function(Test: Test)
-                local Link = Signals.LinkFromThread(Test)
-                local Entry = Signals.Only(Test, Test.Target, Link.Object.Changed)
+                local Known: number = 0
 
-                if type(Entry.Thread) ~= "thread" then
-                    Test:Skip("Connection.Thread is not a thread here, and another check reports this problem")
+                for Owner: thread, v: Signals.OwnLink in Signals.LinksFromThreads(Test) do
+                    local Thread: unknown = Signals.Only(Test, Test.Target, v.Object.Changed).Thread
+
+                    if type(Thread) ~= "thread" then
+                        Test:Skip("Connection.Thread is not a thread here, and another check reports this problem")
+                    end
+
+                    Test:Differs(
+                        Thread,
+                        coroutine.running(),
+                        "Connection.Thread, compared with the thread that calls getconnections"
+                    )
+                    Known += Thread == Owner and 1 or 0
                 end
 
-                Test:Differs(
-                    Entry.Thread,
-                    coroutine.running(),
-                    "Connection.Thread, compared with the thread that calls getconnections"
-                )
-                Test:Note(
-                    `Connection.Thread {Entry.Thread == Link.Thread and "is" or "is not"} the thread that called Connect`
-                )
+                Test:Note(`Connection.Thread is the thread that called Connect for {Known} of the connections`)
             end,
         },
         {
@@ -301,7 +309,7 @@ local Definition: Types.Definition = {
             Expect = "a function of this script can call Instance:GetDebugId() when Fire runs it, as it can in a normal thread",
             Fix = "Copy the identity and the capabilities of the thread that connected the function to the new thread",
             Run = function(Test: Test)
-                local Object, HasRight: any = Test:Make("NumberValue"), nil
+                local Object, HasRight: boolean? = Test:Make("NumberValue"), nil
 
                 Object.Changed:Connect(function()
                     HasRight = Identity.CanReadId(Object)
@@ -513,7 +521,7 @@ local Definition: Types.Definition = {
             Expect = "a thread in Signal:Wait() is one entry, and it still wakes up with the event value",
             Fix = "Signal:Wait() uses its own slot type. Include that type in the walk, and do not change its thread",
             Run = function(Test: Test)
-                local Object, Got: any = Test:Make("NumberValue"), nil
+                local Object, Got: number? = Test:Make("NumberValue"), nil
 
                 task.spawn(function()
                     Got = Object.Changed:Wait()
@@ -565,7 +573,7 @@ local Definition: Types.Definition = {
             Fix = "Do not collect the slots in a buffer with a fixed size, and do not stop the walk at a count. Stop at the end of the list",
             Run = function(Test: Test)
                 local Signal: RBXScriptSignal, Total: number = Test:Make("BindableEvent").Event, 0
-                local Seen: { [any]: boolean }, Count: number = {}, 0
+                local Seen: { [unknown]: boolean }, Count: number = {}, 0
 
                 for Index: number = 1, 2500 do
                     Signal:Connect(function()
@@ -573,10 +581,12 @@ local Definition: Types.Definition = {
                     end)
                 end
 
-                for _, v: any in Signals.List(Test, Test.Target, Signal, 2500, "the number of entries") do
-                    local Action: any = v.Function
+                for _, v: ExecutorTypes.Connection in
+                    Signals.List(Test, Test.Target, Signal, 2500, "the number of entries")
+                do
+                    local Action = v.Function
 
-                    if Action ~= nil and not Seen[Action] then
+                    if Action and not Seen[Action] then
                         Seen[Action] = true
                         Count += 1
                     end
@@ -606,17 +616,15 @@ local Definition: Types.Definition = {
             Expect = "each entry of an engine signal has a boolean in Enabled, ForeignState and LuaConnection",
             Fix = "Check the type of each slot before you read its Luau fields. An engine slot has no Luau reference, so that read uses random memory and can crash",
             Run = function(Test: Test)
-                local Found: { any } = Test:Runs("getconnections on engine signals", function(): { any }
-                    return Signals.Engine(Test, Test.Target)
-                end)
+                local Found = Signals.Engine(Test, Test.Target)
 
                 if #Found == 0 then
                     Test:Skip("the engine signals of this game have no connections now")
                 end
 
-                for _, v: any in Found do
+                for _, v: ExecutorTypes.Connection in Found do
                     for _, Key: string in { "Enabled", "ForeignState", "LuaConnection" } do
-                        Test:Type(v[Key], "boolean", `Connection.{Key} of an engine signal`)
+                        Test:Type(Env.Read(v, Key), "boolean", `Connection.{Key} of an engine signal`)
                     end
                 end
             end,
@@ -629,13 +637,14 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Count: number = 0
 
-                for _, v: any in Signals.Engine(Test, Test.Target) do
-                    local Action: any = Env.Read(v, "Function")
-                    local IsHidden: boolean = Action == nil and Env.Read(v, "ForeignState") ~= false
-                    local IsCore: boolean = type(Action) == "function"
-                        and string.find(debug.info(Action, "s"), "^Core") ~= nil
+                for _, v: ExecutorTypes.Connection in Signals.Engine(Test, Test.Target) do
+                    local Action: ExecutorTypes.Function? = Env.Read(v, "Function")
 
-                    Count += (IsHidden or IsCore) and 1 or 0
+                    if Action then
+                        Count += string.find(debug.info(Action, "s"), "^Core") and 1 or 0
+                    elseif Env.Read(v, "ForeignState") ~= false then
+                        Count += 1
+                    end
                 end
 
                 Test:True(Count > 0, `at least one of the entries is of Roblox itself (found: {Count})`)
@@ -649,7 +658,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Count: number = 0
 
-                for _, v: any in Signals.Engine(Test, Test.Target) do
+                for _, v: ExecutorTypes.Connection in Signals.Engine(Test, Test.Target) do
                     if not v.LuaConnection then
                         Test:True(v.ForeignState, "ForeignState of a C++ connection")
                     end
