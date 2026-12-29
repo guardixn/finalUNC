@@ -1,6 +1,16 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getscriptglobals">
+
+local function ReadGameGlobals(Test: Test): ExecutorTypes.Table
+    local Get = Test:Find("getrenv")
+    local Success: boolean, Result: any = pcall(function(): unknown
+        return Get and Get()
+    end)
+
+    return Success and type(Result) == "table" and Result or {}
+end
 
 local Definition: Types.Definition = {
     Name = "getscriptglobals",
@@ -15,19 +25,14 @@ local Definition: Types.Definition = {
             Expect = "_G and shared are the tables of the executor environment or of the game environment",
             Fix = "Read _G and shared from the globals of the calling state (LUA_GLOBALSINDEX) and set both on the new table. Do not put new empty tables there",
             Run = function(Test: Test)
-                local GetGame = Test:Find("getrenv")
-                local Success: boolean, Outside: any = pcall(GetGame)
-                local Result = Test:Type(Test.Target(), "table", "the return value")
+                local Result, Outside = Test:Type(Test.Target(), "table", "the return value"), ReadGameGlobals(Test)
 
                 for _, v: string in { "_G", "shared" } do
-                    local Known: boolean = rawequal(Result[v], getfenv(0)[v])
-
-                    if not Known and Success and type(Outside) == "table" then
-                        Known = rawequal(Result[v], Outside[v])
-                    end
-
                     Test:Type(Result[v], "table", `{v} in the result`)
-                    Test:True(Known, `{v} is the table that scripts use`)
+                    Test:True(
+                        rawequal(Result[v], getfenv(0)[v]) or rawequal(Result[v], Outside[v]),
+                        `{v} is the table that scripts use`
+                    )
                 end
             end,
         },

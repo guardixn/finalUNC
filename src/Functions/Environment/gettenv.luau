@@ -1,11 +1,12 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
 type Test = Types.TestOf<"gettenv">
 
-local function MakeThread(Test: Test): (thread, any)
-    local Own: any = setmetatable({}, {
+local function MakeThread(Test: Test): (thread, ExecutorTypes.Table)
+    local Own: ExecutorTypes.Table = setmetatable({}, {
         __index = getfenv(0),
     })
 
@@ -63,9 +64,9 @@ local Definition: Types.Definition = {
             Expect = "for a running thread of a game script, the result is the table that getfenv(0) of a game function gives in this thread",
             Fix = "Do not replace the result with an executor table for threads that the executor did not make. Return gt of each thread of this Luau state",
             Run = function(Test: Test)
-                local Game, Result: any, Want: any = Witness.Game(Test), nil, nil
+                local Game, Results: ExecutorTypes.Table?, Want: unknown = Witness.Game(Test), nil, nil
                 local Reader: thread = coroutine.create(function(Thread: thread)
-                    Result = table.pack(pcall(Test.Target, Thread))
+                    Results = table.pack(pcall(Test.Target, Thread))
                 end)
 
                 Witness.Run(Test, function(): ()
@@ -73,7 +74,9 @@ local Definition: Types.Definition = {
                     coroutine.resume(Reader, coroutine.running())
                 end)
 
-                Test:True(Result ~= nil and Result[1], "gettenv returned without an error")
+                local Result = Test:Type(Results, "table", "the results of gettenv in a second thread")
+
+                Test:True(Result[1], "gettenv returned without an error")
                 Test:Equal(Result[2], Want, "the globals of the game thread, compared with its getfenv(0)")
             end,
         },
@@ -127,7 +130,9 @@ local Definition: Types.Definition = {
             Expect = "a call without an argument gives the globals of the current thread. An error is also correct, because some executors need the argument",
             Fix = "If the first argument is missing, use L itself. If you want to require it, raise an argument error and do not return nil",
             Run = function(Test: Test)
-                local Success: boolean, Result: any = pcall(Test.Target)
+                local Success: boolean, Result: unknown = pcall(function(): unknown
+                    return Test.Target()
+                end)
 
                 if not Success then
                     Test:Note("this executor needs the argument")
@@ -144,7 +149,7 @@ local Definition: Types.Definition = {
             Fix = "Compare Thread->global with L->global. If they differ, push nil. A table from another Luau state must not get into this one, because the two garbage collectors then damage each other",
             Run = function(Test: Test)
                 local GetThreads = Test:Need("getactorthreads")
-                local Success: boolean, Threads: any = pcall(GetThreads)
+                local Success: boolean, Threads = pcall(GetThreads)
 
                 if not Success or type(Threads) ~= "table" or type(Threads[1]) ~= "thread" then
                     Test:Skip("getactorthreads gives no thread in this game")

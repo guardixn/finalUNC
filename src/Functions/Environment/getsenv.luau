@@ -1,4 +1,5 @@
 local Environment = require("@finalUNC/Support/Environment")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
@@ -6,31 +7,26 @@ local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"getsenv">
 
-local function GetRunning(Test: Test): (any, any)
-    local Script: any, Result: any = nil, nil
+local function GetRunning(Test: Test): (LocalScript, ExecutorTypes.Table)
+    local Script: LocalScript?, Result: ExecutorTypes.Table? = nil, nil
 
-    Test:Until(function()
+    Test:Until(function(): boolean
         Script, Result = Environment.Running(Test.Target)
 
-        return Result
+        return Result ~= nil
     end, 2)
 
-    if Result then
+    if Script and Result then
         return Script, Result
     end
 
-    local Known = Environment.KnownScript()
+    local Known: LocalScript = Environment.KnownScript()
+        or Test:Skip(
+            "the character has no default Animate script, and no other LocalScript of the player has an environment"
+        )
+    local Name: string = `the running script {Known.Name}`
 
-    if Known then
-        local Name: string = `the running script {Known.Name}`
-
-        return Known,
-            Test:Type(Test:Runs(`the call with {Name}`, Test.Target, Known), "table", `the environment of {Name}`)
-    end
-
-    return Test:Skip(
-        "the character has no default Animate script, and no other LocalScript of the player has an environment"
-    )
+    return Known, Test:Type(Test:Runs(`the call with {Name}`, Test.Target, Known), "table", `the environment of {Name}`)
 end
 
 local Definition: Types.Definition = {
@@ -85,7 +81,7 @@ local Definition: Types.Definition = {
                 local Script, Result = GetRunning(Test)
                 local Key: string, Value: string = Values.RandomName(), Values.RandomName()
 
-                Test:Defer(function()
+                Test:Defer(function(): ()
                     Result[Key] = nil
                 end)
 
@@ -112,7 +108,7 @@ local Definition: Types.Definition = {
             Expect = "the environment has the global game, and it does not have getgenv or hookfunction",
             Fix = "Return the table of the script itself, which has __index = the game globals. If executor functions are in it, they are registered in the globals of the game or the result is an executor table",
             Run = function(Test: Test)
-                local _, Result: any = GetRunning(Test)
+                local _, Result = GetRunning(Test)
 
                 Test:Equal(Result.game, game, "game in the environment")
                 Test:Equal(Result.getgenv, nil, "getgenv in the environment")
@@ -132,11 +128,10 @@ local Definition: Types.Definition = {
         {
             Name = "gives nothing for a module that was never required",
             Level = "Strict",
-            Expect = "a new ModuleScript has no environment, so the call raises an error or returns nil",
+            Expect = "a new ModuleScript and a copy of a game module have no environment, so the call raises an error or returns nil. The code of the module does not run",
             Fix = "Only look for an existing environment. Do not require the module and do not make a table for it",
             Run = function(Test: Test)
-                Test:GivesNone("a ModuleScript that was never required", Test.Target, Test:Make("ModuleScript"))
-                Environment.NeedAnswer(Test)
+                Environment.CheckUnloaded(Test)
             end,
         },
         {

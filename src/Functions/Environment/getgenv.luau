@@ -33,9 +33,9 @@ local Definition: Types.Definition = {
             Fix = "Keep one table in a registry reference and push that reference. Do not make or copy a table for each call, and do not push the globals of the calling thread",
             Run = function(Test: Test)
                 local Shared = Test:Type(Test.Target(), "table", "the return value")
-                local InCoroutine: any, InTask: any = nil, nil
+                local InCoroutine: unknown, InTask: unknown = nil, nil
 
-                coroutine.wrap(function()
+                coroutine.wrap(function(): ()
                     InCoroutine = Test.Target()
                 end)()
                 task.spawn(function()
@@ -168,7 +168,7 @@ local Definition: Types.Definition = {
                 Shared[Key] = Value
                 Test:Equal(rawget(Shared, Key), Value, "the result of rawget for the written key")
 
-                for Name: any in next, Shared do
+                for Name: unknown in next, Shared do
                     if Name == Key then
                         Count += 1
                     end
@@ -194,7 +194,7 @@ local Definition: Types.Definition = {
 
                 for _, v: string in Checked do
                     local Action = Test:Has(v)
-                    local Success: boolean, Problem: any = pcall(Call, Action)
+                    local Success: boolean, Problem: unknown = pcall(Call, Action)
 
                     if Action == nil or Success or type(Problem) ~= "string" then
                         continue

@@ -1,4 +1,5 @@
 local Environment = require("@finalUNC/Support/Environment")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Memory = require("@finalUNC/Support/Memory")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
@@ -17,7 +18,7 @@ local HeapTypes: { [string]: boolean } = {
     vector = true,
 }
 
-local function Finds(Test: Test, IncludeTables: boolean?, Value: any): boolean
+local function Finds(Test: Test, IncludeTables: boolean?, Value: unknown): boolean
     for Try = 1, 3 do
         if Try > 1 then
             task.wait()
@@ -33,7 +34,7 @@ local function Finds(Test: Test, IncludeTables: boolean?, Value: any): boolean
     return false
 end
 
-local function IsWeak(List: any): boolean
+local function IsWeak(List: ExecutorTypes.Table): boolean
     local Meta: any = getmetatable(List)
 
     return type(Meta) == "table" and type(rawget(Meta, "__mode")) == "string"
@@ -81,7 +82,7 @@ local Definition: Types.Definition = {
             Expect = "a function of a game script is in the list. In the finalUNC lobby it is one that no global and no module leads to",
             Fix = "Walk the whole heap of the Luau state. A list of the functions that executor scripts made, or that a search from the globals finds, does not have it",
             Run = function(Test: Test)
-                Environment.FindsGameFunction(Test, function(): any
+                Environment.FindsGameFunction(Test, function(): unknown
                     return Test.Target()
                 end)
             end,
@@ -92,7 +93,7 @@ local Definition: Types.Definition = {
             Expect = "getgc(true) has a table that the executor did not see. In the finalUNC lobby only an upvalue of a game script holds it",
             Fix = "Walk the whole heap of the Luau state. A hook on setmetatable or on require sees only a few of the tables",
             Run = function(Test: Test)
-                Environment.FindsGameTable(Test, function(): any
+                Environment.FindsGameTable(Test, function(): unknown
                     return Test.Target(true)
                 end)
             end,
@@ -117,21 +118,28 @@ local Definition: Types.Definition = {
             Expect = "no entry is a table for getgc(), getgc(nil) and getgc(false)",
             Fix = "Treat a missing argument, nil and false in the same way, and skip objects with tt == LUA_TTABLE for all three",
             Run = function(Test: Test)
-                for _, v: any in { table.pack(), table.pack(nil), table.pack(false) } do
-                    local List = Test:Type(Test.Target(table.unpack(v, 1, v.n)), "table", "the return value")
-                    local Tables: number = 0
+                local Calls: { [string]: () -> unknown } = {
+                    ["getgc()"] = function(): unknown
+                        return Test.Target()
+                    end,
+                    ["getgc(nil)"] = function(): unknown
+                        return Test.Target(nil)
+                    end,
+                    ["getgc(false)"] = function(): unknown
+                        return Test.Target(false)
+                    end,
+                }
 
-                    for _, Object: any in next, List do
+                for Name: string, Call: () -> unknown in Calls do
+                    local List, Tables: number = Test:Type(Call(), "table", `the return value of {Name}`), 0
+
+                    for _, Object: unknown in next, List do
                         if type(Object) == "table" then
                             Tables += 1
                         end
                     end
 
-                    Test:Equal(
-                        Tables,
-                        0,
-                        `the number of tables in the list of getgc({v.n == 0 and "" or tostring(v[1])})`
-                    )
+                    Test:Equal(Tables, 0, `the number of tables in the list of {Name}`)
                 end
             end,
         },
@@ -163,10 +171,10 @@ local Definition: Types.Definition = {
             Fix = "Walk the heap one time with luaM_visitgco, and return false from the visitor. Do not walk references from the registry without a set of visited objects",
             Run = function(Test: Test)
                 local List = Test:Type(Test.Target(), "table", "the return value")
-                local Seen: { [any]: boolean } = {}
+                local Seen: { [unknown]: boolean } = {}
                 local Count: number, Repeated: number = 0, 0
 
-                for _, v: any in next, List do
+                for _, v: unknown in next, List do
                     Count += 1
 
                     if Seen[v] then
@@ -193,7 +201,7 @@ local Definition: Types.Definition = {
                 local List = Test:Type(Test.Target(true), "table", "the return value")
                 local Count: number, Wrong: string? = 0, nil
 
-                for _, v: any in next, List do
+                for _, v: unknown in next, List do
                     Count += 1
 
                     if not HeapTypes[type(v)] then
@@ -251,10 +259,10 @@ local Definition: Types.Definition = {
             Fix = "Collect the object pointers in C++ and store them in the list with lua_rawseti. Do not index, compare or convert the objects while you walk",
             Run = function(Test: Test)
                 local Meta, Calls: () -> number = Environment.Trap()
-                local Trap: any = setmetatable({}, Meta)
+                local Trap: ExecutorTypes.Table = setmetatable({}, Meta)
                 local Proxy: any = newproxy(true)
 
-                for Key: string, Value: any in Meta do
+                for Key: string, Value: unknown in Meta do
                     getmetatable(Proxy)[Key] = Value
                 end
 
@@ -281,7 +289,7 @@ local Definition: Types.Definition = {
             Expect = "after the script drops the list, the garbage collector removes a table that nothing else uses",
             Fix = "Store the objects only in the result table. A saved list, or a lua_ref for each object, keeps all of them in memory",
             Run = function(Test: Test)
-                local Alive: { [any]: boolean } = setmetatable({}, {
+                local Alive: { [ExecutorTypes.Table]: boolean } = setmetatable({}, {
                     __mode = "k",
                 })
 

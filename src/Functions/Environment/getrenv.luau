@@ -1,3 +1,4 @@
+local Environment = require("@finalUNC/Support/Environment")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
@@ -81,23 +82,22 @@ local Definition: Types.Definition = {
         {
             Name = "a new value reaches game scripts",
             Level = "Core",
-            Expect = "a value that is written to the table is a global in the scripts of the game",
-            Fix = "Return the real table that the script threads have as __index. A copy looks correct but changes nothing for the game. If the write itself fails, clear the readonly flag of the table",
+            Expect = "a value that is written to the table is a global in all scripts of the game, and it is not in the own table of one script",
+            Fix = "Return the real table that the script threads have as __index. A copy, or the environment of one script, looks correct but changes nothing for the others. If the write itself fails, clear the readonly flag of the table",
             Run = function(Test: Test)
-                local Game = Witness.Game(Test)
                 local IsLobby: boolean = Lobby.Exists()
                 local Key: string = IsLobby and "TestbedGlobal" or Values.RandomName()
                 local Value: string = IsLobby and Judge.Mark(Test, "SetGlobal") or Values.RandomName()
 
-                local function Write(Global: any): ()
+                local function Write(Global: string?): ()
                     Test.Target()[Key] = Global
                 end
 
-                Test:Defer(function()
+                Test:Defer(function(): ()
                     Write(nil)
                 end)
                 Test:Runs("a write to the table", Write, Value)
-                Test:Equal(Game[Key], Value, "the global in the environment of a game script")
+                Environment.CheckSharedGlobal(Test, Key, Value)
 
                 if IsLobby then
                     Test:True(Judge.Seen(Test, "SetGlobal"), "the running script Vault reads the new global")

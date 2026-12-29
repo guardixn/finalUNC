@@ -20,12 +20,21 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "gives nothing for a module that was never required",
+            Level = "Core",
+            Expect = "a new ModuleScript and a copy of a game module have no environment, so the call raises an error or returns nil. The code of the module does not run",
+            Fix = "Only look for an existing environment. Do not require the module to get one, and do not make a table for a module that did not run",
+            Run = function(Test: Test)
+                Environment.CheckUnloaded(Test)
+            end,
+        },
+        {
             Name = "gives each module its own environment",
             Level = "Strict",
             Expect = "two modules give two tables, and each table has its own script global",
             Fix = "Use the Instance pointer of the module as the key of the search. A cached last result or the first module that is found gives the wrong table",
             Run = function(Test: Test)
-                local Found: { any } = Environment.Modules(Test, 2)
+                local Found = Environment.Modules(Test, 2)
                 local First = Test:Type(Test.Target(Found[1].Module), "table", "the environment of the first module")
                 local Second = Test:Type(Test.Target(Found[2].Module), "table", "the environment of the second module")
 
@@ -41,23 +50,13 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local GetEnvironment = Test:Need("getsenv")
                 local Loaded = Environment.Modules(Test, 1)[1]
-                local Success: boolean, Result: any = pcall(GetEnvironment, Loaded.Module)
+                local Success: boolean, Result: unknown = pcall(GetEnvironment, Loaded.Module)
 
                 if not Success or type(Result) ~= "table" then
                     Test:Skip("getsenv gives no environment for a loaded ModuleScript")
                 end
 
                 Test:Equal(Test.Target(Loaded.Module), Result, "the table that getsenv gives")
-            end,
-        },
-        {
-            Name = "gives nothing for a module that was never required",
-            Level = "Strict",
-            Expect = "a new ModuleScript has no environment, so the call raises an error or returns nil",
-            Fix = "Only look for an existing environment. Do not make a table for a module that did not run",
-            Run = function(Test: Test)
-                Test:GivesNone("a ModuleScript that was never required", Test.Target, Test:Make("ModuleScript"))
-                Environment.NeedAnswer(Test)
             end,
         },
         {

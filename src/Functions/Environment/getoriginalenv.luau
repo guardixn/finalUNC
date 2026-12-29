@@ -19,13 +19,13 @@ local Definition: Types.Definition = {
             Fix = "Clone each function when the executor starts, before any script runs. If the copy holds the same closure as the normal globals, a hook changes both",
             Run = function(Test: Test)
                 local Hook, Restore = Hooks.Need(Test), Test:Find("restorefunction")
-                local Target: any, Value: number = ("").packsize, Values.RandomNumber()
+                local Target, Value: number = ("").packsize, Values.RandomNumber()
                 local Old = Hook(Target, function(): number
                     return Value
                 end)
 
-                Test:Defer(function()
-                    if not pcall(Restore, Target) then
+                Test:Defer(function(): ()
+                    if not Restore or not pcall(Restore, Target) then
                         Hook(Target, Old)
                     end
                 end)
