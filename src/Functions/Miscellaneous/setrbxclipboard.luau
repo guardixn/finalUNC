@@ -1,19 +1,22 @@
-local Clipboard: {[string]: any} = Import("Support/Clipboard")
-local Values: {[string]: any} = Import("Core/Values")
+local Clipboard = require("@finalUNC/Support/Clipboard")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+
+type Test = Types.TestOf<"setrbxclipboard">
 
 local function NewModel(): string
     return table.concat({
-        "<roblox version=\"4\"><Item class=\"Folder\" referent=\"RBX0\">",
+        '<roblox version="4"><Item class="Folder" referent="RBX0">',
         `<Properties><string name="Name">{Values.RandomName()}</string></Properties>`,
-        "</Item></roblox>"
+        "</Item></roblox>",
     })
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "setrbxclipboard",
     Category = "Miscellaneous",
     Tier = "Extended",
-    Aliases = {"set_rbx_clipboard"},
+    Aliases = { "set_rbx_clipboard" },
     Lane = "Input",
     Timeout = 25,
     Blind = "No function reads the clipboard of Roblox Studio. The check finds a function that fails, but it cannot prove that a paste in Studio works",
@@ -25,14 +28,18 @@ return {
             Level = "Core",
             Expect = "the text of an rbxmx file with one Folder raises no error, and the result is nothing or true",
             Fix = "Register the clipboard format of Roblox Studio with RegisterClipboardFormat, then store the bytes with SetClipboardData. A normal text (CF_UNICODETEXT) is not a model for Studio",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Clipboard.Need(Test)
 
-                local Result: any = Test:Runs("setrbxclipboard with a model", Test.Target, NewModel())
+                local Result = Test:Runs("setrbxclipboard with a model", Test.Target, NewModel())
 
                 Test:True(Result == nil or Result == true, "the return value is nothing or true")
-                Test:Skip("the call raised no error, but only a paste in Roblox Studio shows that the model is on the clipboard")
-            end
-        }
-    }
+                Test:Skip(
+                    "the call raised no error, but only a paste in Roblox Studio shows that the model is on the clipboard"
+                )
+            end,
+        },
+    },
 }
+
+return Definition

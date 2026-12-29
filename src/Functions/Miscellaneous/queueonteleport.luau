@@ -1,7 +1,10 @@
-local Teleport: {[string]: any} = Import("Support/Teleport")
-local Values: {[string]: any} = Import("Core/Values")
+local Teleport = require("@finalUNC/Support/Teleport")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local function CheckTime(Test: any, When: any, What: string): ()
+type Test = Types.TestOf<"queueonteleport">
+
+local function CheckTime(Test: Test, When: any, What: string): ()
     if When == "early" then
         Test:Fail(What, "after the teleport", "before the teleport, in the old game session")
     end
@@ -13,11 +16,11 @@ local function CheckTime(Test: any, When: any, What: string): ()
     Test:Equal(When, "late", What)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "queueonteleport",
     Category = "Miscellaneous",
     Tier = "Standard",
-    Aliases = {"queue_on_teleport", "queueteleport", "syn.queue_on_teleport", "queue_on_tp", "queueontp"},
+    Aliases = { "queue_on_teleport", "queueteleport", "syn.queue_on_teleport", "queue_on_tp", "queueontp" },
     Lane = "Teleport",
     Timeout = 30,
     Purpose = "Stores Luau code that runs after the next teleport",
@@ -29,7 +32,7 @@ return {
             Level = "Core",
             Expect = "a call with a text raises no error and does not give the text back. If getteleportqueue exists, it has the code after the call",
             Fix = "Read the text with luaL_checklstring, append a copy to a list in the native part of the executor, and return 0 from the C function. getteleportqueue must return the same list",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Teleport.Keep(Test)
 
                 local Code: string = Teleport.NewCode()
@@ -41,14 +44,14 @@ return {
                 end
 
                 Teleport.NeedProof(Test)
-            end
+            end,
         },
         {
             Name = "does not run the code before the teleport",
             Level = "Strict",
             Expect = "code that sets a value in shared does not run in the first quarter of a second after the call",
             Fix = "Only store the text. Compile and run it after the teleport, when the new DataModel is ready",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Name: string = Values.RandomName()
 
                 Teleport.Keep(Test)
@@ -56,17 +59,20 @@ return {
                     shared[Name] = nil
                 end)
                 Test.Target(`shared.{Name} = true`)
-                Test:False(Test:Until(function()
-                    return shared[Name]
-                end, 0.25), "the code ran before the teleport")
-            end
+                Test:False(
+                    Test:Until(function()
+                        return shared[Name]
+                    end, 0.25),
+                    "the code ran before the teleport"
+                )
+            end,
         },
         {
             Name = "keeps each queued code in order",
             Level = "Strict",
             Expect = "two calls give two entries, and the first one stays first",
             Fix = "Store the codes in a list and append each new one at the end. One text variable keeps only the last code",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:Need("getteleportqueue")
                 Teleport.Keep(Test)
 
@@ -75,22 +81,22 @@ return {
                 Test.Target(One)
                 Test.Target(Two)
 
-                local First: any, Second: any = Teleport.Find(Test, One), Teleport.Find(Test, Two)
+                local First, Second = Teleport.Find(Test, One), Teleport.Find(Test, Two)
 
                 Test:Type(First, "number", "the position of the first code")
                 Test:Type(Second, "number", "the position of the second code")
                 Test:True(First < Second, "the first code is before the second code")
-            end
+            end,
         },
         {
             Name = "rejects a missing code",
             Level = "Strict",
             Expect = "queueonteleport(nil) raises an error",
             Fix = "Read the argument with luaL_checklstring. Without the check, the text nil can enter the queue and raise a syntax error after the teleport",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Teleport.Protect(Test)
                 Test:Rejects("queueonteleport(nil)", Test.Target, nil)
-            end
+            end,
         },
         {
             Name = "runs the code after a teleport",
@@ -98,9 +104,9 @@ return {
             OptIn = "Teleport",
             Expect = "the queued code runs in the new game session and can write a file",
             Fix = "Keep the queue outside the Lua state, because the teleport destroys that state. After the new DataModel is ready, compile each code and run it in a new thread with the globals of the executor",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 CheckTime(Test, Teleport.Results(Test).First, "the time when the queued code ran")
-            end
+            end,
         },
         {
             Name = "runs each queued code",
@@ -108,12 +114,14 @@ return {
             OptIn = "Teleport",
             Expect = "two codes that were queued before one teleport both run",
             Fix = "Store the codes in a list and run each entry in its own thread. One text variable keeps only the last code",
-            Run = function(Test: any)
-                local Results: any = Teleport.Results(Test)
+            Run = function(Test: Test)
+                local Results = Teleport.Results(Test)
 
                 CheckTime(Test, Results.First, "the time when the first code ran")
                 CheckTime(Test, Results.Second, "the time when the second code ran")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
