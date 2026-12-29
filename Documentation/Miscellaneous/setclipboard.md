@@ -55,14 +55,21 @@ print("Copied") --> Copied
 
 `CF_TEXT` loses letters that the code page of Windows does not have.
 
-The checks need [getclipboard](getclipboard.md), because nothing else can read the text back and restore the old one. To find a private variable in place of the clipboard, one check also presses Control and V in a hidden TextBox of Roblox and compares the text. It needs [keypress](../Input/keypress.md), [keyrelease](../Input/keyrelease.md), [isrbxactive](../Input/isrbxactive.md) and the focus on the Roblox window. Without them, that check is skipped.
+The checks read the text back with [getclipboard](getclipboard.md), and they restore the old text at the end. Without `getclipboard`, only the first and the last check run, and only if `UserInputService:GetPasteText()` of Roblox gives a text.
+
+Both functions could use a private variable of the executor in place of the clipboard. So the first check asks somebody else:
+
+1. finalUNC calls `UserInputService:GetPasteText()`, which needs a thread with identity 8. The same text is enough as a proof.
+2. If not, it presses Control and V in two hidden TextBoxes. The one with `TextEditable = false` must stay empty, and the other one must get the text. Roblox must also fire `InputBegan` for both keys. This needs [keypress](../Input/keypress.md), [keyrelease](../Input/keyrelease.md), [isrbxactive](../Input/isrbxactive.md) and the focus on the Roblox window.
+
+If neither confirms the text, the check is skipped. It fails if the paste gives another text.
 
 ## What finalUNC checks
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| puts the text on the clipboard | Core | getclipboard gives two texts back, and Control and V in a TextBox of Roblox gives the same text | Call OpenClipboard, EmptyClipboard, SetClipboardData and CloseClipboard for each call. Without CloseClipboard, the next copy in every program fails. Try OpenClipboard again when another program holds the clipboard |
+| puts the text on the clipboard | Core | getclipboard gives two texts back, and Roblox reads the second one too, through UserInputService:GetPasteText or a paste into a TextBox | Call OpenClipboard, EmptyClipboard, SetClipboardData and CloseClipboard for each call. Without CloseClipboard, the next copy in every program fails. Try OpenClipboard again when another program holds the clipboard |
 | keeps letters of all languages | Strict | accented, Cyrillic and Chinese letters and an emoji do not change | Convert the UTF-8 text with MultiByteToWideChar(CP_UTF8) and store it as CF_UNICODETEXT. CF_TEXT uses the code page of Windows and loses these letters |
 | keeps tabs and line breaks | Strict | a text with a tab and a line break comes back, also when the line break is CR LF | Copy the whole text with its length. Do not remove control characters |
 | copies a large text | Strict | a text of 100000 bytes comes back complete | Allocate the memory with GlobalAlloc for the full UTF-16 length plus a zero character. A buffer with a fixed size cuts the text |

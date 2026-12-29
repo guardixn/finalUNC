@@ -60,7 +60,7 @@ print("Press Ctrl+V in Roblox Studio") --> Press Ctrl+V in Roblox Studio
 > [!NOTE]
 > No function reads the Studio clipboard. finalUNC finds a call that fails, but it shows a good result as skipped, because only a paste in Studio proves it.
 
-The check runs only when [getclipboard](getclipboard.md) finds a text, and it puts this text back. If you copied something in Studio, the clipboard has no text, and the check is skipped.
+The check runs only when [getclipboard](getclipboard.md) or `UserInputService:GetPasteText()` finds a text, and it puts this text back. If you copied something in Studio, the clipboard has no text, and the check is skipped.
 
 ## What finalUNC checks
 

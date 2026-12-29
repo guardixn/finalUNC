@@ -36,7 +36,7 @@ Nothing in Volt and Athena. Real, Lynx and Wave return `true` after a change, an
 | When | What happens |
 | --- | --- |
 | `Name` or `Value` is missing | An error |
-| The flag does not exist or cannot be changed | An error, or `false` |
+| The flag does not exist or cannot be changed | An error, or `false` in Real, Lynx and Wave. Volt does not say it |
 
 ## Example
 

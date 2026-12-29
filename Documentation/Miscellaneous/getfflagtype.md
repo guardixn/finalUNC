@@ -54,12 +54,17 @@ print(TypeOf("FIntFRMMaxGrassDistance") == TypeOf("FFlagDebugGraphicsPreferD3D11
 
 Read the type field of the entry in the flag registry, and return one fixed text for each type. Do not guess the type from the value: a text flag can hold `100` too. Do not read it from the start of the name either. A name such as `FFlagAbcdefg` does not prove that the flag exists, and one check asks for such a name.
 
+> [!TIP]
+> Roblox knows the types too. `game:GetFastFlag(Name)`, `game:GetFastInt(Name)` and `game:GetFastString(Name)` want the name without the type at its start. They raise an error for a flag of another type: `Flag 'FRMMaxGrassDistance' referenced from Lua as 'flag', but it was defined as 'int'`.
+
+The checks use these three functions to pick five random flags of each type that this version of Roblox has. A thread with the rights of a game script cannot call them, so the checks are skipped there.
+
 ## What finalUNC checks
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
-| flags of one type give the same text | Core | all true or false flags give the same type, and a second call gives it again | Return a fixed text for each type of the FastVar registry, such as bool, int or string. Do not return the name or the value of the flag |
+| flags of one type give the same text | Core | five random flags of each type (true or false, number, text) that Roblox has now give one text for each type | Return a fixed text for each type of the FastVar registry, such as bool, int or string. Do not return the name or the value of the flag, and do not keep your own list of flags |
 | different types give different texts | Core | a true or false flag, a number flag and a text flag give three different types | Read the type field of the registry entry. Do not guess the type from the current value, because an empty text flag and a number flag can look alike |
 | gives no type for an unknown flag | Core | a random name that starts with FFlag raises an error, or gives nil or the text unknown, but not the type of a real flag | Look the name up in the FastVar registry, and raise an error when it has no entry. The start of a name, such as FFlag or FInt, does not prove that the flag exists |
 <!-- checks:end -->
