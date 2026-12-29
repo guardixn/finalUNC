@@ -5,9 +5,15 @@ local Kit = require(script.Parent.Parent.Kit)
 
 type Chip = {
     Frame: Frame,
-    Scale: UIScale
+    Scale: UIScale,
+    Name: TextLabel,
+    Low: TextLabel,
+    Icons: {[string]: Frame}
 }
-export type Chips = {{Chip}}
+export type Chips = {
+    List: {Chip},
+    Forecast: number
+}
 
 local CloudColor: Color3 = Color3.fromRGB(206, 218, 236)
 local CloudPuffs: {{number}} = {{12, 32, 24}, {24, 18, 32}, {40, 30, 24}}
@@ -45,7 +51,7 @@ local Icons: {[string]: (Parent: Instance) -> ()} = {
 
 local Chips = {}
 
-local function AddChip(Parent: Instance, Spot: Vector2, Place: News.Place): Chip
+local function AddChip(Parent: Instance, Spot: Vector2): Chip
     local Frame: Frame = Kit.Frame(Parent, Spot.X, Spot.Y, 268, 84, Kit.Colors.Night, 6)
     Frame.AnchorPoint = Vector2.new(0.5, 0.5)
     Frame.BackgroundTransparency = 0.08
@@ -53,41 +59,57 @@ local function AddChip(Parent: Instance, Spot: Vector2, Place: News.Place): Chip
     Kit.Round(Frame, 14)
     Kit.Make(Instance.new("UIStroke"), Frame, {Color = Kit.Colors.Ice, Thickness = 3, Transparency = 0.3})
 
-    local Draw: (Parent: Instance) -> () = Icons[Place.Sky] or Icons.Fog
-    Draw(Kit.Frame(Frame, 4, 6, 72, 72, nil, 2))
-    Kit.Text(Frame, 82, 6, 184, 34, 29, Kit.Fonts.Body, Kit.Colors.Ice, 2).Text = Place.Name
-    Kit.Text(Frame, 82, 34, 184, 48, 46, Kit.Fonts.Narrow, Kit.Colors.White, 2).Text = `{Place.Low} {Degree}C`
+    local Chip: Chip = {
+        Frame = Frame,
+        Scale = Kit.Make(Instance.new("UIScale"), Frame, {Scale = 1}),
+        Name = Kit.Text(Frame, 82, 6, 184, 34, 29, Kit.Fonts.Body, Kit.Colors.Ice, 2),
+        Low = Kit.Text(Frame, 82, 34, 184, 48, 46, Kit.Fonts.Narrow, Kit.Colors.White, 2),
+        Icons = {}
+    }
+    for Name: string, Draw: (Parent: Instance) -> () in Icons do
+        Chip.Icons[Name] = Kit.Frame(Frame, 4, 6, 72, 72, nil, 2)
+        Draw(Chip.Icons[Name])
+    end
 
-    return {Frame = Frame, Scale = Kit.Make(Instance.new("UIScale"), Frame, {Scale = 1})}
+    return Chip
 end
 
 function Chips.New(Parent: Instance): Chips
-    local Sets: Chips = {}
-    for Index: number, Forecast: News.Forecast in News.Forecasts do
-        local Set: {Chip} = {}
-        for Number: number, v: News.Place in Forecast.Places do
-            Set[Number] = AddChip(Parent, Spots[Number], v)
-        end
-
-        Sets[Index] = Set
+    local List: {Chip} = {}
+    for Index: number, v: Vector2 in Spots do
+        List[Index] = AddChip(Parent, v)
     end
 
-    return Sets
+    return {List = List, Forecast = 0}
+end
+
+local function Change(Self: Chips, Index: number): ()
+    Self.Forecast = Index
+    for Number: number, v: Chip in Self.List do
+        local Place: News.Place = News.Forecasts[Index].Places[Number]
+        local Icon: string = Icons[Place.Sky] and Place.Sky or "Fog"
+        v.Name.Text = Place.Name
+        v.Low.Text = `{Place.Low} {Degree}C`
+        for Name: string, Object: Frame in v.Icons do
+            Object.Visible = Name == Icon
+        end
+    end
 end
 
 function Chips.Draw(Self: Chips, Shown: number, Elapsed: number): ()
-    for Index: number, Set: {Chip} in Self do
-        for Number: number, v: Chip in Set do
-            local Alpha: number = (Elapsed - 1.4 - Number * 0.5) / 0.4
-            local Visible: boolean = Index == Shown and Alpha > 0
-            if v.Frame.Visible ~= Visible then
-                v.Frame.Visible = Visible
-            end
+    if Self.Forecast ~= Shown then
+        Change(Self, Shown)
+    end
 
-            local Scale: number = Visible and math.max(Kit.Pop(Alpha), 0.01) or 1
-            if v.Scale.Scale ~= Scale then
-                v.Scale.Scale = Scale
-            end
+    for Number: number, v: Chip in Self.List do
+        local Alpha: number = (Elapsed - 1.4 - Number * 0.5) / 0.4
+        if v.Frame.Visible ~= (Alpha > 0) then
+            v.Frame.Visible = Alpha > 0
+        end
+
+        local Scale: number = Alpha > 0 and math.max(Kit.Pop(Alpha), 0.01) or 1
+        if v.Scale.Scale ~= Scale then
+            v.Scale.Scale = Scale
         end
     end
 end

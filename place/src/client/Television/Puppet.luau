@@ -153,7 +153,7 @@ function Puppet.Pose(
     local Head: CFrame = Body * CFrame.new(Neck) * CFrame.Angles(Pitch, Yaw, Roll) * CFrame.new(-Neck)
 
     Self.Groups.Body, Self.Groups.Head = Body, Head
-    if Self.Mouth.Beak then
+    if Self.Face.Whole then
         MoveWings(Self, Head, Time, Busy)
     end
 

@@ -1,5 +1,6 @@
 --!strict
 local Kit = require(script.Parent.Parent.Kit)
+local Live = require(script.Parent.Parent.Live)
 local Puppet = require(script.Parent.Parent.Puppet)
 local Scenery = require(script.Parent.Parent.Scenery)
 local Stage = require(script.Parent.Stage)
@@ -10,7 +11,8 @@ export type Field = {
     FarSnow: Kit.Snowfall,
     NearSnow: Kit.Snowfall,
     Camera: Camera,
-    Carl: Puppet.Puppet
+    Carl: Puppet.Puppet,
+    Live: Live.Live
 }
 
 local Turn: CFrame = CFrame.Angles(0, -0.12, 0)
@@ -34,8 +36,17 @@ function Field.New(Parent: Instance, Store: Instance): Field
         FarSnow = FarSnow,
         NearSnow = Kit.Snowfall(Set.Frame, Kit.Width, Kit.Height, 26, 22, 4),
         Camera = Camera,
-        Carl = Puppet.New("Carl", Store, World)
+        Carl = Puppet.New("Carl", Store, World),
+        Live = Live.New(Set.Frame, Store)
     }
+end
+
+function Field.Prepare(Self: Field, Event: string): ()
+    Live.Prepare(Self.Live, Event)
+end
+
+function Field.DrawEvent(Self: Field, Event: string?, Elapsed: number, IsPlanned: boolean): ()
+    Live.Show(Self.Live, Event, Elapsed, IsPlanned)
 end
 
 function Field.Draw(

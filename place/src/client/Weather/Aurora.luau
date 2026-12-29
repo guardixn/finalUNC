@@ -15,8 +15,15 @@ type Ray = {
 
 local Rate: number = 20
 local FarthestTurn: number = 0.35
+local PowerRate: number = 10
+
+local Power: number = 0
 
 local Aurora = {}
+
+function Aurora.SetPower(Value: number): ()
+    Power = Value
+end
 
 local function GetRays(Folder: Instance): {Ray}
     local Rays: {Ray} = {}
@@ -45,10 +52,11 @@ local function MoveRay(Ray: Ray, Time: number): ()
     local Drift: number = math.sin(Time * 0.05 + Place * 1.7) * 42 + math.sin(Time * 0.021 + Place) * 60
     local Lift: number = math.sin(Time * 0.04 + Place * 2.3) * 22
     local Lean: number = math.sin(Time * 0.09 + Place * 3.1) * 26
+    local Rise: number = Lift * 1.6 + Power * 130
 
     Ray.Foot.Position = Ray.FootHome + Ray.Along * Drift + Vector3.new(0, Lift, 0)
-    Ray.Head.Position = Ray.HeadHome + Ray.Along * (Drift + Lean) + Vector3.new(0, Lift * 1.6, 0)
-    Ray.Beam.Brightness = Ray.Brightness * (0.75 + math.noise(Time * 0.16, Place * 2.4) * 0.9)
+    Ray.Head.Position = Ray.HeadHome + Ray.Along * (Drift + Lean) + Vector3.new(0, Rise, 0)
+    Ray.Beam.Brightness = Ray.Brightness * (0.75 + math.noise(Time * 0.16, Place * 2.4) * 0.9) * (1 + Power * 1.6)
 end
 
 function Aurora.Start(Context: Types.Context, Folder: Instance): ()
@@ -59,12 +67,13 @@ function Aurora.Start(Context: Types.Context, Folder: Instance): ()
         Slices = Settings.Aurora > 0 and math.round(Rate / Settings.Aurora) or 0
     end)
     Context.Every("Aurora", Rate, function(_: number, Time: number)
-        Slice = Slice % Slices + 1
-        for Index = Slice, #Rays, Slices do
+        local Parts: number = Power > 0 and Rate // PowerRate or Slices
+        Slice = Slice % Parts + 1
+        for Index = Slice, #Rays, Parts do
             MoveRay(Rays[Index], Time)
         end
     end, function()
-        return Slices > 0 and View.Direction().Z < FarthestTurn
+        return (Slices > 0 or Power > 0) and View.Direction().Z < FarthestTurn
     end)
 end
 

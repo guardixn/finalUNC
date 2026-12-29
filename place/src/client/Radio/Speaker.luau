@@ -5,6 +5,7 @@ local Make = require(script.Parent.Parent.Core.Make)
 local Stations = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Stations"))
 
 export type Speaker = {
+    Level: AudioFader,
     Music: AudioPlayer,
     Noise: AudioPlayer,
     Host: AudioTextToSpeech,
@@ -32,6 +33,7 @@ function Speaker.New(Body: BasePart): Speaker
     local Emitter: AudioEmitter = Make(Instance.new("AudioEmitter"), Body, {})
     local Level: AudioFader = Make(Instance.new("AudioFader"), Body, {Volume = Loudness})
     local Result: Speaker = {
+        Level = Level,
         Music = Make(Instance.new("AudioPlayer"), Body, {Volume = 0}),
         Noise = Make(Instance.new("AudioPlayer"), Body, {Volume = NoiseVolume, Asset = `rbxassetid://{Static}`}),
         Host = Make(Instance.new("AudioTextToSpeech"), Body, {AutoLocalize = false, Volume = HostVolume}),
@@ -47,6 +49,13 @@ function Speaker.New(Body: BasePart): Speaker
     Connect(Result.Host, Level)
 
     return Result
+end
+
+function Speaker.SetLevel(Self: Speaker, Share: number): ()
+    local Volume: number = Loudness * Share
+    if Self.Level.Volume ~= Volume then
+        Self.Level.Volume = Volume
+    end
 end
 
 function Speaker.Stop(Self: Speaker): ()

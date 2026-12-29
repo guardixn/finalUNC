@@ -8,6 +8,7 @@ local Graphics = require(script:WaitForChild("Graphics"))
 local Kit = require(script:WaitForChild("Kit"))
 local News = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("News"))
 local Schedule = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Schedule"))
+local Sets = require(script:WaitForChild("Sets"))
 local Scenes = require(script:WaitForChild("Scenes"))
 local Types = require(script.Parent.Core.Types)
 local View = require(script.Parent.Core.View)
@@ -81,7 +82,16 @@ local function GetGlow(State: Director.State): Color3
         return News.Adverts[Shot.Index].Tint:Lerp(Kit.Colors.White, 0.35)
     end
 
-    return Story and State.View == "Full" and Story.Tint:Lerp(Kit.Colors.White, 0.35) or Glows[Shot.Kind]
+    if Shot.Event then
+        return News.Events[Shot.Event].Tint:Lerp(Kit.Colors.White, 0.35)
+    end
+
+    local Look: Sets.Look? = Sets[Shot.Show]
+    if Story and State.View == "Full" then
+        return Story.Tint:Lerp(Kit.Colors.White, 0.35)
+    end
+
+    return Look and Look.Accent:Lerp(Kit.Colors.White, 0.35) or Glows[Shot.Kind] or FirstGlow
 end
 
 local Ready: {[Model]: boolean} = {}
@@ -101,6 +111,9 @@ local function StartVoice(Context: Types.Context, Speaker: Voice.Voice, Show: Sh
 
         if Elapsed > SettleTime then
             Prepare(Show, Next)
+            if Next.Kind == "Intro" then
+                Prepare(Show, Schedule.NextShot(Time - Elapsed + Shot.Length + 0.05))
+            end
         end
 
         Voice.Update(Speaker, Shot, Next, Elapsed, View.Distance(Place) < HearDistance)

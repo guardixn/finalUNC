@@ -1,7 +1,9 @@
 --!strict
 local Players: Players = game:GetService("Players")
+local ReplicatedFirst: ReplicatedFirst = game:GetService("ReplicatedFirst")
 
 local Make = require(script.Parent.Parent.Core.Make)
+local Mark = require(ReplicatedFirst:WaitForChild("Loading"):WaitForChild("Mark"))
 local Results = require(script.Parent.Results)
 local Widgets = require(script.Parent.Widgets)
 
@@ -41,6 +43,7 @@ local TypeSpeed: number = 26
 local TipTime: number = 5
 local TipLeft: number = 32
 local TipTop: number = 628
+local MarkScale: number = 4.4
 local Statuses: {Status} = {
     {Name = "Working", Meaning = "every check passed"},
     {Name = "Partial", Meaning = "works, an edge case failed"},
@@ -77,6 +80,7 @@ local function AddGuide(Tube: Frame): Frame
     Widgets.Label(Guide, 32, 164, 940, 50, Bright, "TEST YOUR EXECUTOR")
     Widgets.Label(Guide, 32, 228, 940, 40, Plain, "1  put the file in workspace")
     Widgets.Label(Guide, 32, 280, 940, 40, Plain, "2  run this line:")
+    Mark.New(Guide, MarkScale, Plain, Bright).Position = UDim2.fromOffset(Width - 34 - Mark.Size.X * MarkScale, 170)
     Widgets.Label(Widgets.Box(Guide, 28, 340, Width - 56, 68, Dim), 12, 9, 930, 39, Bright, RunLine)
 
     return Guide
@@ -153,10 +157,7 @@ function Screen.Tick(Self: Screen, Uptime: number, Rate: number, Found: Results.
     local Seconds: number = math.max(math.floor(Uptime), 0)
     if Self.Seconds ~= Seconds then
         Self.Seconds = Seconds
-        Widgets.Write(
-            Self.Uptime,
-            string.format("%02d:%02d:%02d", Seconds // 3600, Seconds // 60 % 60, Seconds % 60)
-        )
+        Widgets.Write(Self.Uptime, string.format("%02d:%02d:%02d", Seconds // 3600, Seconds // 60 % 60, Seconds % 60))
         Widgets.Write(Self.Players, `{#Players:GetPlayers()}/{Players.MaxPlayers}`)
         Widgets.Write(Self.Rate, tostring(math.round(Rate)))
     end

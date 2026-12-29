@@ -25,8 +25,27 @@ type Radio = {
 local Rate: number = 7
 local TuneTime: number = 0.9
 local EndTime: number = 12
+local GuestLevel: number = 3.4
+
+local Guest: Stations.Item?, GuestStart: number, Current: Radio? = nil, 0, nil
 
 local Radio = {}
+
+function Radio.Invite(Song: Stations.Song, Start: number): ()
+    Guest, GuestStart = {Start = 0, Length = Song.Length, Song = Song}, Start
+end
+
+function Radio.Dismiss(): ()
+    Guest = nil
+end
+
+function Radio.GetPosition(): number?
+    if not Current or not Current.Speaker.Music.IsPlaying or Current.Speaker.Playing ~= Guest then
+        return nil
+    end
+
+    return Current.Speaker.Music.TimePosition
+end
 
 local function GetNext(Station: number): number
     return Station % #Stations.List + 1
@@ -96,6 +115,14 @@ local function Update(Self: Radio): ()
         return
     end
 
+    Speaker.SetLevel(Self.Speaker, Guest and GuestLevel or 1)
+    if Guest then
+        Speaker.Play(Self.Speaker, Guest, Schedule.Now() - GuestStart, "")
+        Self.Shown = nil
+        Panel.Write(Self.Panel, "The lamps chose this song", Guest.Song and Guest.Song.Title or "")
+        return
+    end
+
     local Item: Stations.Item, Elapsed: number, Next: Stations.Item = Schedule.Song(Self.Station, Schedule.Now())
     Speaker.Play(Self.Speaker, Item, Elapsed, Stations.List[Self.Station].Voice)
     if Distance < Panel.ReadDistance then
@@ -118,6 +145,7 @@ function Radio.Start(Context: Types.Context): ()
         ShownEnd = false
     }
 
+    Current = Self
     AddControl(Self, Model:WaitForChild("TuneKnob") :: BasePart)
     Context.Every("Radio", Rate, function()
         Update(Self)

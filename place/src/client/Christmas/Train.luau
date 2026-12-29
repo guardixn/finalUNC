@@ -16,7 +16,20 @@ local HiddenRate: number = 5
 local Reach: number = 60
 local FullTurn: number = math.pi * 2
 
-local Train = {}
+local Center: CFrame, Radius: number = CFrame.identity, 0
+local Extra: number = 0
+
+local Train = {LapTime = LapTime}
+
+function Train.Hurry(Turns: number): ()
+    Extra = Turns * FullTurn
+end
+
+function Train.GetRail(Time: number, Cars: number): CFrame
+    local Turn: number = Time / LapTime * FullTurn + Extra - Cars * CarGap / Radius
+
+    return Center * CFrame.Angles(0, Turn, 0) * CFrame.new(Radius, 0, 0)
+end
 
 local function GetNumber(Object: Instance, Name: string): number
     return Object:GetAttribute(Name) :: number
@@ -61,15 +74,15 @@ local function StartWhistle(Context: Types.Context, Whistle: Sound): ()
 end
 
 function Train.Start(Context: Types.Context, Folder: Instance): ()
-    local Radius: number = GetNumber(Folder, "Radius")
+    Radius = GetNumber(Folder, "Radius")
     local Middle: Vector3 = Folder:GetAttribute("Center") :: Vector3
-    local Center: CFrame = CFrame.new(Middle)
+    Center = CFrame.new(Middle)
     local Parts: {BasePart}, Places: {CFrame} = {}, {}
     local Cars: {Car} = LoadCars(Folder, Radius, Parts)
     local Engine: Instance = Folder:WaitForChild("1Engine"):WaitForChild("Body")
 
     local function Move(Time: number): ()
-        local Turn: number = Time / LapTime * FullTurn
+        local Turn: number = Time / LapTime * FullTurn + Extra
         local Roll: CFrame = CFrame.Angles(-(Turn * Radius / WheelRadius) % FullTurn, 0, 0)
         for _, v: Car in Cars do
             local Rail: CFrame = Center * CFrame.Angles(0, Turn + v.Angle, 0) * CFrame.new(Radius, 0, 0)

@@ -37,7 +37,7 @@ local function Mound(Parent: Instance, Size: Vector3, Position: Vector3, Color: 
     Shape.Parent = Object
 end
 
-local function Prop(Parent: Instance, Store: Instance, Name: string, CF: CFrame, Scale: number): Model
+local function Prop(Parent: Instance?, Store: Instance, Name: string, CF: CFrame, Scale: number): Model
     local Object: Model = (Store:FindFirstChild(Name) :: Model):Clone()
     Object:ScaleTo(Scale)
     Object:PivotTo(CF)

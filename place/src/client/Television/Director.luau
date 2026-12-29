@@ -32,6 +32,22 @@ export type State = {
 }
 
 local AlertLength: number = 3.8
+local Boards: {{Step}} = {
+    {{Part = 0, View = "Board"}, {Part = 0.6, View = "Full"}},
+    {{Part = 0, View = "Host"}, {Part = 0.3, View = "Board"}, {Part = 0.72, View = "Full"}},
+    {{Part = 0, View = "Full"}, {Part = 0.34, View = "Host"}, {Part = 0.66, View = "Board"}}
+}
+local Closings: {{Step}} = {
+    {{Part = 0, View = "Board"}, {Part = 0.45, View = "Near"}},
+    {{Part = 0, View = "Near"}, {Part = 0.5, View = "Host"}},
+    {{Part = 0, View = "Host"}, {Part = 0.4, View = "Near"}}
+}
+local Sofas: {{Step}} = {
+    {{Part = 0, View = "Pair"}, {Part = 0.45, View = "Ask"}},
+    {{Part = 0, View = "Answer"}, {Part = 0.4, View = "Pair"}, {Part = 0.72, View = "Answer"}},
+    {{Part = 0, View = "Ask"}, {Part = 0.6, View = "Pair"}}
+}
+local Alerts: {{Step}} = {{{Part = 0, View = "Medium"}, {Part = 0.5, View = "Close"}}}
 local Patterns: {{Step}} = {
     {{Part = 0, View = "Insert"}, {Part = 0.62, View = "Full"}},
     {{Part = 0, View = "Wide"}, {Part = 0.24, View = "Insert"}, {Part = 0.7, View = "Medium"}},
@@ -45,22 +61,28 @@ local Endings: {{Step}} = {
 
 local Director = {AlertLength = AlertLength}
 
+local function GetPatterns(Shot: News.Shot, Story: News.Story): {{Step}}
+    if Shot.Kind == "Talk" then
+        return Story.Guest and Sofas or {Boards[Shot.Index % #Boards + 1], Closings[Shot.Index % #Closings + 1]}
+    end
+
+    return Story.Picture == "" and Alerts
+        or {Patterns[Shot.Index % #Patterns + 1], Endings[Shot.Index % #Endings + 1]}
+end
+
 local function GetCues(Shot: News.Shot, Story: News.Story): {Cue}
-    local First: News.Line, Second: News.Line = Shot.Lines[1], Shot.Lines[2]
-    local Cues: {Cue} = {}
-    for _, v: Step in Patterns[Shot.Index % 3 + 1] do
-        table.insert(Cues, {At = v.Part == 0 and 0 or First.Start + First.Length * v.Part, View = v.View})
-    end
+    local Cues: {Cue}, Steps: {{Step}} = {}, GetPatterns(Shot, Story)
+    for Index: number, Line: News.Line in Shot.Lines do
+        if Story.Field and Index > 1 then
+            table.insert(Cues, {At = Line.Start - 2.2, View = "Split"})
+            table.insert(Cues, {At = Line.Start + 1.7, View = "Field"})
+            continue
+        end
 
-    if Story.Field then
-        table.insert(Cues, {At = Second.Start - 2.2, View = "Split"})
-        table.insert(Cues, {At = Second.Start + 1.7, View = "Field"})
-
-        return Cues
-    end
-
-    for _, v: Step in Endings[Shot.Index % 3 + 1] do
-        table.insert(Cues, {At = Second.Start - 0.3 + Second.Length * v.Part, View = v.View})
+        for _, v: Step in Steps[Index] do
+            local Start: number = Index == 1 and v.Part == 0 and 0 or Line.Start - 0.3
+            table.insert(Cues, {At = Start + Line.Length * v.Part, View = v.View})
+        end
     end
 
     return Cues
@@ -68,7 +90,7 @@ end
 
 function Director.New(): State
     return {
-        Shot = News.Shots[1],
+        Shot = News.Openings.News,
         Story = nil,
         Cues = {},
         Elapsed = 0,
@@ -100,7 +122,7 @@ local function ReadLines(State: State, GetProgress: GetProgress): ()
         State.Voice.Speaker, State.Voice.Text = v.Speaker, v.Text
         State.Voice.Progress = GetProgress(v) or Moment / v.Length
         State.Speech = State.Voice
-        for _, Page: News.Page in v.Pages do
+        for _, Page: News.Page in News.GetPages(v) do
             if Moment >= Page.Start then
                 State.Subtitle = Page.Text
             end
@@ -122,8 +144,8 @@ end
 
 function Director.Read(State: State, Time: number, GetProgress: GetProgress): ()
     local Shot: News.Shot, Elapsed: number = Schedule.Shot(Time)
-    local Story: News.Story? = Shot.Kind == "Story" and News.Stories[Shot.Index] or nil
-    if State.Shot ~= Shot or State.Story ~= Story then
+    local Story: News.Story? = Shot.Story
+    if State.Shot ~= Shot then
         State.Shot, State.Story = Shot, Story
         State.Cues = Story and GetCues(Shot, Story) or {}
     end

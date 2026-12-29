@@ -11,6 +11,7 @@ export type Voice = {
     Channels: {Channel},
     Theme: AudioPlayer,
     Alert: AudioPlayer,
+    Sting: AudioPlayer,
     Blocked: number,
     LastShot: News.Shot?,
     Silent: boolean
@@ -22,6 +23,18 @@ local RetryTime: number = 45
 local JingleTime: number = 1.5
 local ThemeId: number = 1835869724
 local AlertId: number = 9046701002
+local StingVolume: number = 0.2
+local Stings: {[string]: number} = {
+    Facts = 1839997666,
+    Tech = 1848281810,
+    Sports = 1837584269,
+    Lost = 9040233162,
+    Letters = 9038469951,
+    Kitchen = 9041915227,
+    Mystery = 1840661960,
+    Guests = 1840661843,
+    Weather = 9042216786
+}
 
 local Voice = {}
 
@@ -62,6 +75,7 @@ function Voice.New(Speaker: BasePart): Voice
         Channels = {AddChannel(Speaker, Emitter, "Voice1"), AddChannel(Speaker, Emitter, "Voice2")},
         Theme = AddJingle(Speaker, Emitter, ThemeId, 0.22),
         Alert = AddJingle(Speaker, Emitter, AlertId, 0.2),
+        Sting = AddJingle(Speaker, Emitter, Stings.Facts, StingVolume),
         Blocked = 0,
         LastShot = nil,
         Silent = true
@@ -94,6 +108,8 @@ local function Load(Self: Voice, Line: News.Line, Keep: News.Line?): ()
     Channel.Line = Line
     Channel.Speech.Text = Line.Text
     Channel.Speech.VoiceId = News.Cast[Line.Speaker].Voice
+    Channel.Speech.Pitch = News.Cast[Line.Speaker].Pitch or 0
+    Channel.Speech.Speed = News.Cast[Line.Speaker].Speed or 1
     Channel.Speech.TimePosition = 0
 
     task.spawn(function()
@@ -120,6 +136,7 @@ local function Silence(Self: Voice): ()
     Self.Silent = true
     Self.Theme:Stop()
     Self.Alert:Stop()
+    Self.Sting:Stop()
     for _, v: Channel in Self.Channels do
         Free(v)
     end
@@ -151,12 +168,20 @@ local function Speak(Channel: Channel, Late: number): ()
 end
 
 local function PlayJingle(Self: Voice, Shot: News.Shot): ()
-    local Player: AudioPlayer? = Shot.Kind == "Intro" and Self.Theme
-        or Shot.Kind == "Story" and News.Stories[Shot.Index].Breaking and Self.Alert
+    local Player: AudioPlayer? = Shot.Kind == "Intro" and (Stings[Shot.Show] and Self.Sting or Self.Theme)
+        or Shot.Story and Shot.Story.Breaking and Self.Alert
         or nil
     if Player then
         Player.TimePosition = 0
         Player:Play()
+    end
+end
+
+local function LoadSting(Self: Voice, Following: News.Shot): ()
+    local Id: number? = Following.Kind == "Intro" and Stings[Following.Show] or nil
+    local Asset: string = `rbxassetid://{Id or 0}`
+    if Id and Self.Sting.Asset ~= Asset and not Self.Sting.IsPlaying then
+        Self.Sting.Asset = Asset
     end
 end
 
@@ -186,6 +211,7 @@ function Voice.Update(Self: Voice, Shot: News.Shot, Following: News.Shot, Elapse
         Speak(Active, Elapsed - Line.Start)
     end
 
+    LoadSting(Self, Following)
     if Self.LastShot ~= Shot and Elapsed < JingleTime then
         Self.LastShot = Shot
         PlayJingle(Self, Shot)

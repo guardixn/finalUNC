@@ -6,10 +6,21 @@ local Rate: number = 4
 local Flat: Vector3 = Vector3.new(1, 0, 1)
 local LeastTurn: number = 0.9995
 
+local List: {BasePart} = {}
+local Busy: boolean = false
 local Snowmen = {}
 
+function Snowmen.Take(): {BasePart}
+    Busy = true
+
+    return List
+end
+
+function Snowmen.Release(): ()
+    Busy = false
+end
+
 function Snowmen.Start(Context: Types.Context, Yard: Instance): ()
-    local List: {BasePart} = {}
     for _, v: Instance in Yard:GetChildren() do
         if v.Name == "Snowman" and v:IsA("BasePart") then
             table.insert(List, v)
@@ -28,6 +39,8 @@ function Snowmen.Start(Context: Types.Context, Yard: Instance): ()
                 v.CFrame = CFrame.lookAlong(v.Position, Way)
             end
         end
+    end, function()
+        return not Busy
     end)
 end
 

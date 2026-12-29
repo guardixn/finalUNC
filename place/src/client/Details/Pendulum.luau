@@ -7,7 +7,14 @@ local Reach: number = 60
 local SwingTime: number = 2
 local Swing: number = 0.16
 
+local DanceSwing: number = 0.34
+
+local Power: number, Beat: number = 0, 0
 local Pendulum = {}
+
+function Pendulum.Dance(Share: number, Count: number): ()
+    Power, Beat = Share, Count
+end
 
 function Pendulum.Start(Context: Types.Context, Objects: {Instance}): ()
     for _, v: Instance in Objects do
@@ -17,7 +24,9 @@ function Pendulum.Start(Context: Types.Context, Objects: {Instance}): ()
 
         local Home: CFrame = v:GetPivot()
         Context.Every("Pendulum", Rate, function(_: number, Time: number)
-            v:PivotTo(Home * CFrame.Angles(0, 0, math.sin(Time * math.pi * 2 / SwingTime) * Swing))
+            local Calm: number = math.sin(Time * math.pi * 2 / SwingTime) * Swing
+            local Wild: number = math.sin(Beat * math.pi) * DanceSwing
+            v:PivotTo(Home * CFrame.Angles(0, 0, Calm + (Wild - Calm) * Power))
         end, function()
             return View.Near(Home.Position, 3, Reach)
         end)
