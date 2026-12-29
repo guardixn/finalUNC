@@ -1,12 +1,15 @@
-local Debug: {[string]: any} = Import("Support/Debug")
-local Judge: {[string]: any} = Import("Support/Judge")
-local Values: {[string]: any} = Import("Core/Values")
+local Debug = require("@finalUNC/Support/Debug")
+local Judge = require("@finalUNC/Support/Judge")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-return {
+type Test = Types.TestOf<"debug.setstack">
+
+local Definition: Types.Definition = {
     Name = "debug.setstack",
     Category = "Debug",
     Tier = "Standard",
-    Aliases = {"setstack"},
+    Aliases = { "setstack" },
     Purpose = "Changes a local value of a function that runs now",
     Signature = "debug.setstack(Level: number, Index: number, Value: any): ()",
     Cases = {
@@ -15,7 +18,7 @@ return {
             Level = "Core",
             Expect = "after debug.setstack(1, 1, Value), the first parameter has the new value",
             Fix = "Write to ci->base + index - 1. ci->func + index is wrong in a variadic function, because Luau moves its parameters",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local New: string = Values.RandomName()
 
                 local function Frame(Token: any, Other: any, ...: any): any
@@ -25,15 +28,15 @@ return {
                 end
 
                 Test:Equal(Frame(Values.RandomName(), New, "extra"), New, "parameter 1 after the change")
-            end
+            end,
         },
         {
             Name = "changes a function of the game",
             Level = "Core",
             Expect = "in the finalUNC lobby, a game function that calls this check has the new value in its local variable after that",
             Fix = "Write to the live registers of the CallInfo at the level, whoever compiled the function. Level 1 is the caller of debug.setstack, and level 2 is the game function here",
-            Run = function(Test: any)
-                local Read: any, Sealed: any = Test:Find("debug.getstack") or Test:Has("getstack"), Judge.Sealed(Test)
+            Run = function(Test: Test)
+                local Read, Sealed = Test:Find("debug.getstack") or Test:Has("getstack"), Judge.Sealed(Test)
                 local SlotOfFixture: number = 3
 
                 Judge.CheckEffect(Test, "SetStack", function(Mark: string)
@@ -43,14 +46,14 @@ return {
                         Test.Target(2, Debug.Find(Values, "Vault") or SlotOfFixture, Mark)
                     end)
                 end)
-            end
+            end,
         },
         {
             Name = "changes the caller at level 2",
             Level = "Core",
             Expect = "a helper function changes the first parameter of the function that called it",
             Fix = "Use L->ci - level. Level 0 is your C function, level 1 is its caller and level 2 is the next one",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local New: string = Values.RandomName()
 
                 local function Poke(...: any): string
@@ -60,37 +63,37 @@ return {
                 end
 
                 local function Host(Token: any, ...: any): (any, any)
-                    local Status: any = Poke()
+                    local Status = Poke()
 
                     return Token, Status
                 end
 
                 Test:Equal((Host(Values.RandomName())), New, "parameter 1 of the caller after the change")
-            end
+            end,
         },
         {
             Name = "C function level raises an error",
             Level = "Core",
             Expect = "level 0 raises an error, and level 1 raises an error when pcall calls the function",
             Fix = "Check isLua(ci) before you write. A write to the frame of a C function damages the engine",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:Rejects("level 0", Test.Target, 0, 1, 0)
                 Test:Rejects("level 1, which is pcall here", Test.Target, 1, 1, 0)
-            end
+            end,
         },
         {
             Name = "changes a local variable",
             Level = "Strict",
             Expect = "a local table is replaced at the index that debug.getstack shows",
             Fix = "Use the same base and the same 1-based index as debug.getstack",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Find: any = Debug.Find
-                local Read: any = Test:Need("debug.getstack")
+                local Read = Test:Need("debug.getstack")
 
                 local function Frame(Other: any, ...: any): (any, any)
                     local Box: any = {}
                     local _, Values: any = pcall(Read, 2)
-                    local Index: any = Find(Values, Box)
+                    local Index = Find(Values, Box)
 
                     if Index then
                         Test.Target(1, Index, Other)
@@ -100,22 +103,23 @@ return {
                 end
 
                 local Other: any = {}
-                local Index: any, Box: any = Frame(Other)
+                local Index, Box = Frame(Other)
 
                 if not Index then
                     Test:Skip("debug.getstack does not show the local table, so there is no index to use")
                 end
 
                 Test:Equal(Box, Other, "the local table after the change")
-            end
+            end,
         },
         {
             Name = "keeps the other slots",
             Level = "Strict",
             Expect = "a change of slot 2 does not change parameters 1 and 3",
             Fix = "Write one TValue. Check that the index has exactly one offset of 1",
-            Run = function(Test: any)
-                local One: string, Three: string, New: string = Values.RandomName(), Values.RandomName(), Values.RandomName()
+            Run = function(Test: Test)
+                local One: string, Three: string, New: string =
+                    Values.RandomName(), Values.RandomName(), Values.RandomName()
 
                 local function Frame(First: any, Second: any, Third: any, ...: any): (any, any, any)
                     Test.Target(1, 2, New)
@@ -123,15 +127,19 @@ return {
                     return First, Second, Third
                 end
 
-                Test:Same(table.pack(Frame(One, Values.RandomName(), Three)), table.pack(One, New, Three), "the parameters")
-            end
+                Test:Same(
+                    table.pack(Frame(One, Values.RandomName(), Three)),
+                    table.pack(One, New, Three),
+                    "the parameters"
+                )
+            end,
         },
         {
             Name = "closures see the new value",
             Level = "Strict",
             Expect = "a closure that shares the variable with the running function returns the new value",
             Fix = "Write into the live stack slot. An open UpVal points to this slot, so a copy of the frame is not enough",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local New: string = Values.RandomName()
 
                 local function Outer(Value: any, ...: any): (any, any)
@@ -146,14 +154,14 @@ return {
                 end
 
                 Test:Equal((Outer(Values.RandomName())), New, "the value that the closure reads")
-            end
+            end,
         },
         {
             Name = "returns nothing",
             Level = "Strict",
             Expect = "the call gives zero results",
-            Fix = "Return 0 from the C function. Code such as return \"text\", debug.setstack(1, 1, \"new\") adds each result to its own results",
-            Run = function(Test: any)
+            Fix = 'Return 0 from the C function. Code such as return "text", debug.setstack(1, 1, "new") adds each result to its own results',
+            Run = function(Test: Test)
                 local function Frame(Token: any, ...: any): (any, any)
                     local Count: any = select("#", Test.Target(1, 1, Token))
 
@@ -161,14 +169,14 @@ return {
                 end
 
                 Test:Equal((Frame(Values.RandomName())), 0, "the number of results")
-            end
+            end,
         },
         {
             Name = "changes a suspended thread",
             Level = "Strict",
             Expect = "if the executor accepts a thread as first argument, the suspended function continues with the new value",
             Fix = "Write to the stack of the given thread, then call luaC_threadbarrier for that thread",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Thread: thread = coroutine.create(function(Value: any, ...: any): any
                     coroutine.yield()
 
@@ -186,7 +194,7 @@ return {
                 local _, Value: any = coroutine.resume(Thread)
 
                 Test:Equal(Value, New, "the parameter of the suspended function")
-            end
+            end,
         },
         {
             Name = "index out of range writes nothing",
@@ -194,9 +202,9 @@ return {
             OptIn = "Crash",
             Expect = "index 0 and an index past the frame raise an error or have no effect",
             Fix = "Compare index - 1 with the size of the frame as unsigned numbers. A write past the frame damages the stack of another function",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local function Frame(Token: any, ...: any): any
-                    for _, Index: number in {0, 260} do
+                    for _, Index: number in { 0, 260 } do
                         pcall(function(...: any): any
                             return Test.Target(3, Index, Values.RandomName())
                         end)
@@ -208,7 +216,9 @@ return {
                 local Old: string = Values.RandomName()
 
                 Test:Equal(Frame(Old), Old, "parameter 1 after the calls")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

@@ -1,11 +1,16 @@
-local Debug: {[string]: any} = Import("Support/Debug")
-local Judge: {[string]: any} = Import("Support/Judge")
-local Lobby: {[string]: any} = Import("Support/Lobby")
-local Values: {[string]: any} = Import("Core/Values")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Debug = require("@finalUNC/Support/Debug")
+local Judge = require("@finalUNC/Support/Judge")
+local Lobby = require("@finalUNC/Support/Lobby")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
 
-local function NewPair(Test: any): (any, any, any)
-    local Outer: any, Words: any = Debug.Build(Test, [[
+type Test = Types.TestOf<"debug.setproto">
+
+local function NewPair(Test: Test): (any, any, any)
+    local Outer, Words = Debug.Build(
+        Test,
+        [[
         return function(Seed, ...)
             local function First(...)
                 return Seed, "$First"
@@ -17,8 +22,9 @@ local function NewPair(Test: any): (any, any, any)
 
             return First, Second
         end
-    ]])
-    local Make: any, Other: any =
+    ]]
+    )
+    local Make, Other =
         Debug.Build(Test, [[return function(Seed, ...) return function(...) return Seed, "$New" end end]])
 
     Words.New = Other.New
@@ -26,8 +32,8 @@ local function NewPair(Test: any): (any, any, any)
     return Outer, Make(5), Words
 end
 
-local function CanUndo(Test: any, GetProto: any): boolean
-    local Outer: any, New: any, Words: any = NewPair(Test)
+local function CanUndo(Test: Test, GetProto: any): boolean
+    local Outer, New, Words = NewPair(Test)
     local _, Old: any = pcall(GetProto, Outer, 1)
 
     pcall(Test.Target, Outer, 1, New)
@@ -39,7 +45,7 @@ local function CanUndo(Test: any, GetProto: any): boolean
     return Text == Words.First
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "debug.setproto",
     Category = "Debug",
     Tier = "Extended",
@@ -52,7 +58,7 @@ return {
             Level = "Core",
             Expect = "the next call of the outer function gives the new inner function",
             Fix = "Write the Proto of the replacement to p[index - 1] of the outer Proto and call luaC_objbarrier. NEWCLOSURE reads the Proto from this array",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Number: number = Values.RandomNumber()
 
                 local function Outer(Seed: any, ...: any): any
@@ -71,107 +77,115 @@ return {
                     return New
                 end
 
-                local Old: any, New: any = Outer(Number), Make(Number)
+                local Old, New = Outer(Number), Make(Number)
 
                 Test:Defer(function()
                     Test.Target(Outer, 1, Old)
                 end)
                 Test.Target(Outer, 1, New)
                 Test:Equal(Outer(Number)(), -Number, "the result of the new inner function")
-            end
+            end,
         },
         {
             Name = "changes a function of the game",
             Level = "Core",
             Expect = "in the finalUNC lobby, a game function makes the new inner function when a game script calls it. In other games, a default function of Roblox does the same",
             Fix = "Write to the array p of the Proto that Roblox loaded. A change that only your own compiled functions know has no effect here",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local _, New: any, Words: any = NewPair(Test)
 
                 if not Lobby.Exists() then
-                    local GetFlag: any = Judge.NeedDefault(Test, "FlagUtil", "CommonUtils", "getUserFlag")
-                    local GetProto: any, Word: string = Test:Need("debug.getproto"), Values.RandomName()
+                    local GetFlag = Judge.NeedDefault(Test, "FlagUtil", "CommonUtils", "getUserFlag")
+                    local GetProto, Word: string = Test:Need("debug.getproto"), Values.RandomName()
 
                     if not CanUndo(Test, GetProto) then
-                        Test:Unproven("debug.setproto does not take the value of debug.getproto back, so finalUNC changes no function of this game")
+                        Test:Unproven(
+                            "debug.setproto does not take the value of debug.getproto back, so finalUNC changes no function of this game"
+                        )
                     end
 
-                    local Inner: any = GetProto(GetFlag, 1)
+                    local Inner = GetProto(GetFlag, 1)
 
                     Test:Defer(function()
                         Test.Target(GetFlag, 1, Inner)
                     end)
                     Test.Target(GetFlag, 1, New)
 
-                    local Result: any = GetFlag(Word)
+                    local Result = GetFlag(Word)
 
                     Test.Target(GetFlag, 1, Inner)
-                    Test:Equal(Result, Word, "the result of the default function FlagUtil.getUserFlag with the new inner function, which gives its captured value")
+                    Test:Equal(
+                        Result,
+                        Word,
+                        "the result of the default function FlagUtil.getUserFlag with the new inner function, which gives its captured value"
+                    )
                     return
                 end
 
-                local Outer: any = Debug.GameFunction(Test, "Outer")
-                local Old: any = Outer(5)
+                local Outer = Debug.GameFunction(Test, "Outer")
+                local Old = Outer(5)
 
                 Test:Defer(function()
                     Test.Target(Outer, 1, Old)
                 end)
                 Test.Target(Outer, 1, New)
 
-                local First: any = Witness.Run(Test, Outer, 7)
+                local First = Witness.Run(Test, Outer, 7)
                 local _, Text: any = First()
 
                 Test:Equal(Text, Words.New, "the text from the inner function that the game made")
-            end
+            end,
         },
         {
             Name = "replaces an inner function that captures nothing",
             Level = "Strict",
             Expect = "after the outer function ran one time, its inner function without captured variables is replaced too",
             Fix = "Luau saves the closure of such a function in k, and DUPCLOSURE does not read the array p. Replace this constant too",
-            Run = function(Test: any)
-                local Outer: any = Debug.New(Test, "Shell")
-                local New: any, Words: any = Debug.New(Test, "Reply")
+            Run = function(Test: Test)
+                local Outer = Debug.New(Test, "Shell")
+                local New, Words = Debug.New(Test, "Reply")
 
                 Outer()
                 Test.Target(Outer, 1, New)
                 Test:Equal(Outer()(), Words.Text, "the text from the new inner function")
-            end
+            end,
         },
         {
             Name = "other inner functions stay",
             Level = "Strict",
             Expect = "a change of index 2 replaces the second inner function and not the first one",
             Fix = "Subtract 1 from the index exactly one time before you use it in the array p",
-            Run = function(Test: any)
-                local Outer: any, New: any, Words: any = NewPair(Test)
+            Run = function(Test: Test)
+                local Outer, New, Words = NewPair(Test)
 
                 Test.Target(Outer, 2, New)
 
-                local First: any, Second: any = Outer(7)
+                local First, Second = Outer(7)
                 local _, Text: any = Second()
 
                 Test:Equal(Text, Words.New, "the text from inner function 2")
                 Test:Same(table.pack(First()), table.pack(7, Words.First), "the results of inner function 1")
-            end
+            end,
         },
         {
             Name = "debug.getproto gives the replacement",
             Level = "Strict",
             Expect = "getconstants of proto 1 has the new text and not the old text",
             Fix = "Change the same array p that debug.getproto reads. A hook on the outer function is not enough",
-            Run = function(Test: any)
-                local Read: any = Test:Need("debug.getproto")
-                local Constants: any = Test:Need("debug.getconstants")
-                local Outer: any, New: any, Words: any = NewPair(Test)
+            Run = function(Test: Test)
+                local Read = Test:Need("debug.getproto")
+                local Constants = Test:Need("debug.getconstants")
+                local Outer, New, Words = NewPair(Test)
 
                 Test.Target(Outer, 1, New)
 
-                local List: any = Constants(Read(Outer, 1))
+                local List = Constants(Read(Outer, 1))
 
                 Test:Contains(List, Words.New, "the constants of proto 1")
                 Test:Lacks(List, Words.First, "the constants of proto 1")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
