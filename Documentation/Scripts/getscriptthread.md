@@ -61,7 +61,7 @@ Walk the threads of the global state and compare the script reference behind `lu
 
 ## What finalUNC checks
 
-The check looks at the functions on the stack of the thread. In the finalUNC lobby, one of them must have a global with a random text that only this script and the server know.
+The check looks at the functions on the stack of the thread. In the finalUNC lobby, one of them must have a global with a random text that only this script and the server know. In other games, a new thread with a false `script` global looks the same, so a passed check does not count there.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |

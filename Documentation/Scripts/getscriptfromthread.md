@@ -58,13 +58,14 @@ A new thread copies the reference of its parent. If your executor runs under a h
 
 ## What finalUNC checks
 
-For one check, a game script calls finalUNC, and the thread of this call must give the script. In the finalUNC lobby this is the script `Caller`.
+For two checks, a game script calls finalUNC. The thread of this call must give the script, and so must a new coroutine for `print`, which has no Luau function on its stack. In the finalUNC lobby this is the script `Caller`.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | finds the script of a waiting thread | Core | the thread of a LocalScript that waits gives that LocalScript | Take the thread from argument 1 with lua_tothread. Do not use the thread that calls the function |
 | finds the script of a running game thread | Core | in a function that a game script calls, coroutine.running() gives this game script | Lock the weak script reference in the data behind lua_State.userdata and push the instance. Threads for connections and render steps have this reference too |
+| knows a coroutine that a game script made | Core | a game script makes a coroutine for the C function print. The thread never ran and has no Luau function on its stack, and it still gives the game script | Read the script reference in the data behind lua_State.userdata. A new thread copies it from its parent. A search for a game function on the stack finds nothing here |
 | an executor thread has no script | Core | the thread of this check gives nil | Threads of the executor must have no script reference. If your executor uses a hidden LocalScript, return nil for its threads |
 | new executor threads have no script | Strict | a coroutine that did not start and a task.spawn thread that waits both give nil | A new thread copies the script reference of its parent. Make sure that the parent thread of the executor has none |
 | ignores a false script global | Strict | an executor thread whose global script is a LocalScript still gives nil | Do not read script from lua_State.gt or from the environment of the running function. Any code can write that global |

@@ -57,10 +57,13 @@ print(table.find(getrunningscripts(), Instance.new("LocalScript")) ~= nil) -- fa
 
 ## What finalUNC checks
 
+The finalUNC lobby has an enabled script whose code ended, without a thread and without a connection. A function that only looks at `Enabled` and at the parent lists it, and one that reads the threads does not. Outside of the finalUNC lobby, a passed check of this function does not count.
+
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | lists a script that waits | Core | a LocalScript whose thread waits is in the list | Walk the threads of the global state and read the script reference in the data behind lua_State.userdata. A yielded thread counts as running |
+| asks the threads and not the properties | Core | in the finalUNC lobby, the enabled LocalScript Stopped is not in the list, because its code ended. A Script with RunContext Client that waits is in the list | Walk the threads of the global state. The class, the parent and the property Enabled only say that a script could run |
 | leaves out a script without code | Core | an enabled LocalScript that has no bytecode is not in the list | The property Enabled does not say that a script runs. Add a script only if a thread belongs to it |
 | leaves out a disabled script | Core | a LocalScript with bytecode that never ran, because it is disabled, is not in the list | Do not use bytecode or the parent as proof. Return a script only if a thread belongs to it |
 | lists only scripts | Core | each entry is an Instance of a script class | Return the script instances, not their threads, environments or closures |

@@ -63,14 +63,14 @@ print(string.find(Source, "Humanoid", 1, true) ~= nil) -- true
 
 ## What finalUNC checks
 
-In the finalUNC lobby, ten modules differ only in one word of an inner function, and only the server knows their order. The words must be in the source. The source of another module must compile, and its values and functions must do the same as before. Other games use modules of the default camera scripts.
+In the finalUNC lobby, ten modules differ only in one word of an inner function, and only the server knows their order. The words must be in the source. The source of another module must compile, and its values and functions must do the same as before. In other games, finalUNC clones the default scripts `PlayerScriptsLoader` and `RbxCharacterSounds`, gives the clones random names, and looks for the text that only the code of each one has.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | returns source text | Core | a module gives a string that is not empty and has no zero bytes | Return source text. A zero byte means that the result is bytecode or that a buffer has the wrong length |
 | keeps names and texts | Core | each field name and each text of the table that the module returns is in the source | Decode the string table and the table constants of the bytecode. If the text is an error message, look at the bytecode version and at the service that you use |
-| shows a text that only the code has | Core | a text from a function of the module is in the source, although the value of the module does not show it. In the finalUNC lobby these are ten words in an order that only the server knows | Decode the constants of each inner function, not only those of the main function. A text that you write from the result of require has the fields but not the code |
+| shows a text that only the code has | Core | copies of the default LocalScripts, all without a parent and with random names, give the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows | Decode the constants of the main function and of each inner function. A text that you write from the result of require, or from the name of the script, has nothing from the code |
 | different modules give different text | Core | two modules with different code do not give the same text | Decompile the script from argument 1. A fixed text, such as a message that says not supported, is not a result |
 | the text does the same as the module | Strict | the text compiles, and it returns the same table as the module, with each number, text and boolean | Write number constants with full precision, and decode table constants that have values. The compile error or the field name shows what is wrong |
 | functions in the text do the same as in the module | Strict | the functions of a module give the same results when they come from the text, with upvalues, extra arguments and inner functions | Rebuild each Proto with its parameters, its upvalues and its varargs. The message names the function that differs. CAPTURE instructions after NEWCLOSURE say which local or upvalue an inner function uses |

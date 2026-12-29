@@ -53,13 +53,15 @@ Use the walk of `getscripts` and keep only the class `ModuleScript`.
 
 ## What finalUNC checks
 
+One check clones a module and gives the clone no parent. In the finalUNC lobby, the list must also have a module that only a variable of a game script holds, and the server knows what is in it.
+
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | lists a module that nobody required | Core | a new ModuleScript in ReplicatedStorage is in the list | Do not return the list of getloadedmodules. Walk all instances and keep each ModuleScript, whatever its load state is |
 | lists the modules of the game | Core | a ModuleScript that came with the game is in the list | Do not return only the modules that the executor made. Walk the instance cache in the registry, and add the descendants of the DataModel |
 | lists only ModuleScripts | Core | each entry is a ModuleScript, and a LocalScript is not in the list | Do not return the list of getscripts. Filter by the class ModuleScript, not by LuaSourceContainer |
-| lists modules without a parent | Strict | a ModuleScript whose Parent is nil is in the list | game:GetDescendants() cannot see this module. Walk the instance cache in the registry, or the instance list of the engine |
+| lists modules without a parent | Core | a copy of a game module that has no parent is in the list. In the finalUNC lobby the list also has a module that only an upvalue of a game script holds | game:GetDescendants() cannot see these modules, and Instance.new did not make them. Walk the instance cache in the registry, or the instance list of the engine |
 | keeps a module after require | Strict | a module is in the list before and after require | Do not filter by load state. getmodules also contains the modules of getloadedmodules |
 | lists each module once | Strict | no module is in the list two times | If you join several sources, such as the DataModel and the modules without a parent, keep a set of instance pointers |
 <!-- checks:end -->

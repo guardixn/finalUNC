@@ -60,6 +60,8 @@ end
 
 ## What finalUNC checks
 
+One check clones a script and gives the clone no parent. In the finalUNC lobby, the list must also have a module that only a variable of a game script holds, and the server knows what is in it.
+
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
@@ -67,7 +69,7 @@ end
 | lists ModuleScripts | Core | a ModuleScript that nobody required is in the list | ModuleScript does not inherit from BaseScript. Filter by LuaSourceContainer, not by BaseScript or LocalScript |
 | lists the scripts of the game | Core | a LocalScript that came with the game is in the list | Do not return only the scripts that run now or that the executor made. Walk the instance cache in the registry, and add the descendants of the DataModel |
 | lists only scripts | Core | the list has entries, and each entry is an Instance of a script class | Check the class of each instance before you add it. Tables, functions and other instances do not belong in the list |
-| lists scripts without a parent | Strict | a LocalScript whose Parent is nil is in the list | game:GetDescendants() cannot see this script. Walk the instance cache in the registry, or the instance list of the engine |
+| lists scripts without a parent | Core | a copy of a LocalScript that has no parent is in the list. In the finalUNC lobby the list also has a module that only an upvalue of a game script holds | game:GetDescendants() cannot see these scripts, and Instance.new did not make them. Walk the instance cache in the registry, or the instance list of the engine |
 | leaves out CoreScripts | Strict | no entry has the class CoreScript | CoreScript inherits from BaseScript, so an IsA check accepts it. Remove the class CoreScript by its class name |
 | lists each script once | Strict | no script is in the list two times | If you join several sources, such as the DataModel and the scripts without a parent, keep a set of instance pointers |
 | lists every script of a large group | Strict | 200 new scripts are all in the next list | Do not use a buffer of a fixed size, and do not reuse a list from an earlier call |

@@ -65,7 +65,9 @@ print(getfenv(Main).script == Animate) -- true
 
 ## What finalUNC checks
 
-In the finalUNC lobby, ten modules differ only in one word of an inner function, and only the server knows their order. `debug.getconstants` must show the words in the functions that come from `getscriptclosure`. In other games, the check looks for a text from a function of the default module `BaseOcclusion`.
+In the finalUNC lobby, ten modules differ only in one word of an inner function, and only the server knows their order. `debug.getconstants` must show the words in the functions that come from `getscriptclosure`. In other games, finalUNC clones the default scripts `PlayerScriptsLoader` and `RbxCharacterSounds`, gives the clones random names, and looks for the text that only the code of each one has.
+
+Another check needs no second function. It gives the closure a new environment with `setfenv` and calls it. The functions that the code makes must then have this environment.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
@@ -73,7 +75,8 @@ In the finalUNC lobby, ten modules differ only in one word of an inner function,
 | returns a Luau function | Core | a module gives a function that is a Luau closure, not a C closure | Give the bytecode of the engine to luau_load and return the closure that it pushes. Do not wrap it in newcclosure |
 | the function returns what the module returns | Core | a call of the function gives a table with the same content as require gives | Load the bytecode with the opcode encoding and the version of the client VM, and set an environment that reaches the game globals |
 | the function does not use require | Core | a call of the function runs the code again, so its table is not the table that require gives | Do not return a function that calls require. Load the bytecode of the script into a new closure |
-| the function has the constants of the script | Core | debug.getconstants shows a text that only the code of the module has, in the function or in a function that it returns. In the finalUNC lobby these are ten words in an order that only the server knows | Return the main closure of the bytecode, not a wrapper around it. Tools read the constants of scripts through this function |
+| the function has the constants of the script | Core | for copies of the default LocalScripts, all without a parent and with random names, debug.getconstants shows the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows | Return the main closure of the bytecode, not a wrapper around it. Tools read the constants of scripts through this function |
+| the code runs in the environment of the function | Core | after setfenv with a new table, a call of the function makes all functions of the module in this table. In the finalUNC lobby the code also writes its global into it | Return the main closure itself. A Luau function around it, or around require, runs the code in another environment |
 | accepts a LocalScript | Core | a LocalScript with code gives a function | The bytecode field has another offset in LocalScript than in ModuleScript. Select the offset by the class of the script |
 | makes a new function for each call | Strict | two calls on one script give two different functions | Call luau_load each time. Do not cache the closure, and do not search the live closure in the garbage collector |
 | sets the script global | Strict | in the environment of the function, script is the script from argument 1 | Make a new environment table for the closure and set its script field. A module that uses script.Parent fails without it |

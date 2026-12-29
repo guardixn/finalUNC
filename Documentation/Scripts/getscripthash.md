@@ -59,7 +59,7 @@ Take the bytecode with its real size, run SHA-384 over it, and write each of the
 
 ## What finalUNC checks
 
-In the finalUNC lobby, ten modules return a function that always does the same, and they differ only in one word of its code. They must have ten hashes.
+finalUNC makes two copies of each of a few scripts and gives all of them the same name and no parent. Two copies of one script must have the same hash, and all others must differ. In the finalUNC lobby these scripts are modules that differ only in one word of an inner function. In other games they are the default scripts of Roblox.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
@@ -67,7 +67,7 @@ In the finalUNC lobby, ten modules return a function that always does the same, 
 | returns 96 hexadecimal characters | Core | the hash of a module is a string of 96 characters from 0-9 and a-f, in lowercase or uppercase | Use SHA-384 and write each of its 48 bytes as two hexadecimal characters. 48 characters is the raw digest, 64 is SHA-256 and 128 is SHA-512 |
 | gives the same hash again | Core | two calls on one script give equal hashes | Start each hash with a new state, and hash only the bytecode. Do not add a pointer, a random value or a time |
 | different code gives a different hash | Core | two modules with different code give different hashes | Hash all bytes of the bytecode with its real size. A hash of a C string stops at the first zero byte |
-| knows the code and not the value | Core | in the finalUNC lobby, ten modules that differ only in a text of an inner function have ten hashes | Hash the bytecode that the engine stores. A hash of the value that require gives is the same for all ten modules |
+| knows the code and nothing else | Core | copies of the default LocalScripts, all without a parent and with the same name: two copies of one script have the same hash, and copies of different scripts have different ones. In the finalUNC lobby these are modules that differ only in a text of an inner function | Hash the bytecode that the engine stores for each script. A hash of the name, of the class or of the value that require gives cannot tell these copies apart |
 | hashes a LocalScript | Core | a LocalScript with code gives a hash of 96 characters | The bytecode field has another offset in LocalScript than in ModuleScript. Select the offset by the class of the script |
 | depends only on the code | Core | two copies of a module with different names give equal hashes | Hash the bytecode and nothing else. Do not add the name, the path or the pointer of the instance |
 | shows a small change of the code | Strict | two game modules with the same source give equal hashes, and one with another number gives another hash | Hash all bytes of the bytecode. The number is stored after the string table, so a hash that ends at the first zero byte is the same for all three modules |

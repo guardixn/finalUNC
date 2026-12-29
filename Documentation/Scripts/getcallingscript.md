@@ -58,12 +58,13 @@ This is the work of `getscriptfromthread` for the thread `L` of the call. Share 
 
 ## What finalUNC checks
 
-A game script calls `getcallingscript`. In the finalUNC lobby this is the script `Caller`. In other games, finalUNC replaces a function in a loaded module of the PlayerModule for one frame.
+A game script calls `getcallingscript`, and it also makes a coroutine that runs only this function. In the finalUNC lobby this is the script `Caller`. In other games, finalUNC replaces a function in a loaded module of the PlayerModule for one frame.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | finds the game script that calls | Core | in a function that a game script calls, the result is this game script | Read the script reference in the data behind lua_State.userdata of the running thread. Do not use the environment of the function that calls, because in a hook that is your own function |
+| knows a new coroutine of the game script | Core | a game script makes a coroutine that runs getcallingscript itself. This thread has no Luau function on its stack, and the result is still the game script | Read the script reference in the data behind lua_State.userdata. A new thread copies it from its parent. A search for a game function on the stack finds nothing here |
 | gives nil on an executor thread | Core | a call from this check gives nil | If the running thread belongs to the executor, return nil. If your executor uses a hidden LocalScript, do not return it |
 | gives nil on new executor threads | Strict | a coroutine and a task.defer thread of the executor give nil | A new thread copies the script reference of its parent. Make sure that the parent thread of the executor has none |
 | ignores a false script global | Strict | executor code whose global script is a LocalScript still gets nil | Do not read the global script from lua_State.gt or from the environment of the caller. Any code can write that global |
