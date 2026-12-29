@@ -31,6 +31,7 @@ It works in every game. The [finalUNC lobby](#the-lobby) gives the most exact re
 
 - A failed check shows the problem, the expected result, the result that it got, the error and how to fix it.
 - A missing function shows what it should do and how to build it.
+- Rare functions are optional. finalUNC tests them when they are there, and no executor loses a point without them.
 - The checks include hard cases: yields through hooks, upvalue limits, binary data, deferred signals, other threads and garbage collection.
 - Security has its own score. It shows if a bad script could read your files, spend your Robux or use your login.
 - Each function has a [page](Documentation/README.md) with its syntax, behavior, an example and notes for executor developers.
@@ -43,7 +44,7 @@ It works in every game. The [finalUNC lobby](#the-lobby) gives the most exact re
 | **Partial** | An edge case failed, and no core check did. |
 | **Broken** | A core check failed. Scripts cannot rely on this function. |
 | **Missing** | The executor does not have this function. |
-| **Skipped** | The game, the device or a setting does not allow the check. It does not change the score. |
+| **Skipped** | The function is optional and not there, or the game, the device or a setting does not allow the check. It does not change the score. |
 
 <details>
 <summary><b>How the score works</b></summary>
@@ -53,7 +54,8 @@ It works in every game. The [finalUNC lobby](#the-lobby) gives the most exact re
 The score is the average of all Standard and Extended functions. A working function counts fully. A partial function counts by the share of its checks that passed. A broken or missing function counts as zero, because no script can rely on it. A function is not in the score if none of its core checks has a result, even when an edge case fails.
 
 - **Standard**: sUNC or UNC documents the function.
-- **Extended**: only some executors have it, or no standard describes it.
+- **Extended**: no standard describes it, but at least half of the executors that we compared have it.
+- **Optional**: fewer executors have it. finalUNC tests it when it is there, and the report says how many work. It never changes the score, so a new idea of one executor costs nobody a point.
 - **Security**: protections of the user, with a separate score. A protection counts only when there is something to protect. For example, a script without the right to spend Robux needs no block for it. The report says how many protections it could test.
 
 These lines can appear in the report:
