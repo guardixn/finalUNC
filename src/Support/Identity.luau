@@ -7,9 +7,9 @@ local Identity = {}
 local GameIdentity: number, FullIdentity: number = 2, 8
 
 function Identity.Read(): number?
-    local Success: boolean, Number: any = pcall((Env.Find("getthreadidentity")))
+    local Success: boolean, Number: unknown = pcall((Env.Find("getthreadidentity")))
 
-    return Success and Number or nil
+    return Success and type(Number) == "number" and Number or nil
 end
 
 function Identity.Write(Number: number): ()
@@ -17,7 +17,7 @@ function Identity.Write(Number: number): ()
 end
 
 function Identity.HasRights(): boolean
-    local Success: boolean, Result: any = pcall(function(): any
+    local Success: boolean, Result: boolean = pcall(function(): boolean
         local Gui = Instance.new("ScreenGui")
 
         Gui.OnTopOfCoreBlur = true
@@ -28,11 +28,13 @@ function Identity.HasRights(): boolean
     return Success and Result == true
 end
 
-function Identity.CanReadId(Object: any): boolean
-    return (pcall(Object.GetDebugId, Object))
+function Identity.CanReadId(Object: Instance): boolean
+    return (pcall(function(): ()
+        Object:GetDebugId()
+    end))
 end
 
-function Identity.CheckRights(Test: Types.Test, HasRight: any, What: string): ()
+function Identity.CheckRights(Test: Types.Test, HasRight: unknown, What: string): ()
     local Expected: boolean = Identity.CanReadId(Test:Make("Folder"))
 
     Test:Equal(HasRight, Expected, `Instance:GetDebugId() works in {What}, compared with the thread of the check`)
@@ -56,7 +58,7 @@ local function RunAt(Number: number, Action: () -> ...any): any
     return Results
 end
 
-function Identity.AsGame(Action: () -> any): any
+function Identity.AsGame<T>(Action: () -> T): T?
     local Results: any = {}
 
     task.spawn(function(): ()
@@ -93,11 +95,13 @@ function Identity.CanGetRights(): boolean
     return Result
 end
 
-function Identity.Apart(Test: Types.Test, Action: () -> ...any, Watch: (() -> ())?): ...any
+function Identity.Apart<R...>(Test: Types.TestBase, Action: () -> R..., Watch: (() -> ())?): R...
     local Before: number?, Results: any = Identity.Read(), nil
 
     task.spawn(function(): ()
-        Results = table.pack(pcall(Action))
+        Results = table.pack(pcall(function(): ...any
+            return Action()
+        end))
     end)
 
     local IsFinished: boolean = Test:Until(function(): boolean
@@ -123,8 +127,8 @@ function Identity.Apart(Test: Types.Test, Action: () -> ...any, Watch: (() -> ()
     return table.unpack(Results, 2, Results.n)
 end
 
-function Identity.Elevated(Test: Types.Test, Action: () -> ...any): ...any
-    return Identity.Apart(Test, function(): ...any
+function Identity.Elevated<R...>(Test: Types.TestBase, Action: () -> R...): R...
+    return Identity.Apart(Test, function(): R...
         Identity.Write(FullIdentity)
 
         return Action()

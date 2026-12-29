@@ -1,7 +1,18 @@
 local Bytes = require("@finalUNC/Support/Bytes")
 local Types = require("@finalUNC/Types")
 
+export type Vector = {
+    Key: string,
+    IV: string,
+    Plain: string,
+    Text: string,
+}
+
+type Cipher = (Data: string, Key: string, IV: string, Mode: string?) -> ...string
+
 local Crypt = {}
+
+local AllModes: { string } = { "CBC", "ECB", "CTR", "CFB", "OFB", "GCM" }
 
 Crypt.Key = "YD3rEBXKcb4rc67whX13gR81LAc7YQjXLZgQowkU3/Q="
 Crypt.IV = "AAECAwQFBgcICQoLDA0ODw=="
@@ -15,30 +26,16 @@ Crypt.Plain = Bytes.FromHex(table.concat({
 Crypt.First = string.sub(Crypt.Plain, 1, 16)
 Crypt.NarrowCFB = "3B8ahSCmTbVfzIrFVIROiA=="
 
-Crypt.Modes = {
-    ECB = {
-        IV = Crypt.IV,
-        Text = "8+7RvbXSoDwGS1p+PbGB+FkcyxDUEO0m3FunSjE2KHC27SG5nKb0+fFT57G+r+0dIzBLejn58/8GfY2PniTsx0xF37OztITsNbBRLcjBxNY=",
-    },
-    CBC = {
-        IV = Crypt.IV,
-        Text = "9YxMBNbl8bp3nqv7X3v71pz8TpZ+24CNZ593e8ZwLH058jNpqdm6z6Uw4mMEIxRhsusF4sOb6fzabBkHjGqdGz9GF5bWsNay4MKnK02A5kQ=",
-    },
-    CFB = {
-        IV = Crypt.IV,
-        Text = "3H6Ev9p5Fkt+zYSGmF04YDn/7RQ7KLHIMhE8YzHlQHvfEBMkFeVLkqE+0KgmeuL5daOFdBq5zvggMWI9VbHkcQ==",
-    },
-    OFB = {
-        IV = Crypt.IV,
-        Text = "3H6Ev9p5Fkt+zYSGmF04YE/r3GdA0gs6yI9q2CpPsI1xq0eghuhu7fOdHFu6l8QIASYUHWfze+hTj1qL50DkhA==",
-    },
-    CTR = {
-        IV = Crypt.Counter,
-        Text = "YB7DE3dXiaW3p/UEu/PSKPRD48pNYrWayoTpkMrK9cUrCTDaoj3pTOhwF7othJiN38nFjbZ6raYTwt0IRXlBpg==",
-    },
-}
+local function NewVector(IV: string, Text: string): Vector
+    return {
+        Key = Crypt.Key,
+        IV = IV,
+        Plain = Crypt.Plain,
+        Text = Text,
+    }
+end
 
-Crypt.Tagged = {
+local Tagged: { Vector } = {
     {
         Key = "tSxQWjfXjtpd008gwiVA6htYljz45b+P+oX58kklBbQ=",
         IV = "UWwzkp31oyhP9GPX",
@@ -68,20 +65,44 @@ Crypt.Tagged = {
     },
 }
 
-Crypt.Modes.GCM = Crypt.Tagged[3]
+local Modes: { [string]: Vector } = {
+    ECB = NewVector(
+        Crypt.IV,
+        "8+7RvbXSoDwGS1p+PbGB+FkcyxDUEO0m3FunSjE2KHC27SG5nKb0+fFT57G+r+0dIzBLejn58/8GfY2PniTsx0xF37OztITsNbBRLcjBxNY="
+    ),
+    CBC = NewVector(
+        Crypt.IV,
+        "9YxMBNbl8bp3nqv7X3v71pz8TpZ+24CNZ593e8ZwLH058jNpqdm6z6Uw4mMEIxRhsusF4sOb6fzabBkHjGqdGz9GF5bWsNay4MKnK02A5kQ="
+    ),
+    CFB = NewVector(
+        Crypt.IV,
+        "3H6Ev9p5Fkt+zYSGmF04YDn/7RQ7KLHIMhE8YzHlQHvfEBMkFeVLkqE+0KgmeuL5daOFdBq5zvggMWI9VbHkcQ=="
+    ),
+    OFB = NewVector(
+        Crypt.IV,
+        "3H6Ev9p5Fkt+zYSGmF04YE/r3GdA0gs6yI9q2CpPsI1xq0eghuhu7fOdHFu6l8QIASYUHWfze+hTj1qL50DkhA=="
+    ),
+    CTR = NewVector(
+        Crypt.Counter,
+        "YB7DE3dXiaW3p/UEu/PSKPRD48pNYrWayoTpkMrK9cUrCTDaoj3pTOhwF7othJiN38nFjbZ6raYTwt0IRXlBpg=="
+    ),
+    GCM = Tagged[3],
+}
 
-local function HasMode(Action: any, Field: string, Mode: string): boolean
-    local Row: any = Crypt.Modes[Mode]
-    local Input: string, Key: string = Row[Field] or Crypt.Plain, Row.Key or Crypt.Key
-    local Success: boolean, Result: any = pcall(Action, Input, Key, Row.IV, Mode)
+Crypt.Tagged, Crypt.Modes = Tagged, Modes
+
+local function HasMode(Action: Cipher, Field: "Plain" | "Text", Mode: string): boolean
+    local Vector: Vector = Modes[Mode]
+    local Input: string = Field == "Plain" and Vector.Plain or Vector.Text
+    local Success: boolean, Result: unknown = pcall(Action, Input, Vector.Key, Vector.IV, Mode)
 
     return Success and Result ~= nil
 end
 
-function Crypt.CheckModes(Test: Types.Test, Field: string): ()
+function Crypt.CheckModes(Test: Types.Test, Field: "Plain" | "Text"): ()
     local Refused: { string } = {}
 
-    for _, Mode: string in { "CBC", "ECB", "CTR", "CFB", "OFB", "GCM" } do
+    for _, Mode: string in AllModes do
         if not HasMode(Test.Target, Field, Mode) then
             table.insert(Refused, Mode)
         end
@@ -90,17 +111,17 @@ function Crypt.CheckModes(Test: Types.Test, Field: string): ()
     Test:Equal(table.concat(Refused, ", "), "", `the modes that {Test.TargetName} refuses`)
 end
 
-function Crypt.NeedMode(Test: Types.Test, Field: string, Mode: string): ()
+function Crypt.NeedMode(Test: Types.Test, Field: "Plain" | "Text", Mode: string): ()
     if not HasMode(Test.Target, Field, Mode) then
         Test:Skip(`{Test.TargetName} refuses the mode {Mode}. The check "accepts the six modes of UNC" counts this`)
     end
 end
 
-function Crypt.Spell(Algorithm: string, Action: (string) -> any): string
+function Crypt.Spell(Algorithm: string, Action: (Name: string) -> unknown): string
     local Joined: string = string.gsub(Algorithm, "-", "_")
 
     for _, v: string in { Algorithm, string.upper(Algorithm), Joined, string.upper(Joined) } do
-        local Success: boolean, Result: any = pcall(Action, v)
+        local Success: boolean, Result: unknown = pcall(Action, v)
 
         if Success and type(Result) == "string" then
             return v
@@ -110,15 +131,15 @@ function Crypt.Spell(Algorithm: string, Action: (string) -> any): string
     return Algorithm
 end
 
-function Crypt.RunCipher(
-    Test: Types.Test,
+local function Run(
+    Test: Types.TestBase,
     Name: string,
-    Action: any,
+    Action: Cipher,
     Text: string,
     Key: string,
     IV: string,
     Mode: string?
-): ...any
+): ...string
     if Mode then
         return Test:Runs(`{Name} in {Mode} mode`, Action, Text, Key, IV, Mode)
     end
@@ -126,19 +147,28 @@ function Crypt.RunCipher(
     return Test:Runs(`{Name} without a mode`, Action, Text, Key, IV)
 end
 
-function Crypt.Encrypt(
-    Test: Types.Test,
-    Action: any,
+function Crypt.Decrypt(
+    Test: Types.TestBase,
+    Action: Cipher,
     Text: string,
     Key: string,
     IV: string,
     Mode: string?
-): (string, any)
-    local Cipher, Used = Crypt.RunCipher(Test, "crypt.encrypt", Action, Text, Key, IV, Mode)
+): string
+    return Test:Type((Run(Test, "crypt.decrypt", Action, Text, Key, IV, Mode)), "string", "the decrypted text")
+end
 
-    Test:Type(Cipher, "string", "the ciphertext")
+function Crypt.Encrypt(
+    Test: Types.TestBase,
+    Action: Cipher,
+    Text: string,
+    Key: string,
+    IV: string,
+    Mode: string?
+): (string, string)
+    local Cipher: string, Used: string? = Run(Test, "crypt.encrypt", Action, Text, Key, IV, Mode)
 
-    return Cipher, Used or IV
+    return Test:Type(Cipher, "string", "the ciphertext"), Used or IV
 end
 
 return Crypt

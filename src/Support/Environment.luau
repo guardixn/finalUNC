@@ -1,17 +1,30 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local GameModules = require("@finalUNC/Support/GameModules")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
+local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
+type Function = ExecutorTypes.Function
+type Table = ExecutorTypes.Table
+type Options = { [string]: any }
+
+export type LoadedModule = {
+    Module: ModuleScript,
+    Function: Function,
+}
+
 local Environment = {}
+
+local MostScripts: number = 50
 
 function Environment.Finds(
     Test: Types.Test,
-    Kind: string,
-    Options: { [string]: any },
-    Value: any,
+    Kind: "function" | "table",
+    Options: Options,
+    Value: unknown,
     Tries: number?
 ): boolean
     for Try = 1, Tries or 3 do
@@ -21,9 +34,7 @@ function Environment.Finds(
 
         local List = Test:Runs(`{Test.TargetName} with valid options`, Test.Target, Kind, Options)
 
-        Test:Type(List, "table", "the result without ReturnOne")
-
-        if Values.Has(List, Value) then
+        if Values.Has(Test:Type(List, "table", "the result without ReturnOne"), Value) then
             return true
         end
     end
@@ -31,7 +42,7 @@ function Environment.Finds(
     return false
 end
 
-function Environment.CheckName(Test: Types.Test, Probe: (...any) -> ...any): string
+function Environment.CheckName(Test: Types.TestBase, Probe: Function): string
     local Name: string? = debug.info(Probe, "n")
 
     if not Name or Name == "" then
@@ -41,7 +52,7 @@ function Environment.CheckName(Test: Types.Test, Probe: (...any) -> ...any): str
     return Name or ""
 end
 
-function Environment.Trap(): (any, () -> number)
+function Environment.Trap(): (Table, () -> number)
     local Calls: number = 0
 
     local function Count(): nil
@@ -63,67 +74,60 @@ function Environment.Trap(): (any, () -> number)
     end
 end
 
-local function FindAnimate(): any
-    local LocalPlayer = game:GetService("Players").LocalPlayer
-    local Character: any = LocalPlayer and LocalPlayer.Character
-    local Animate: any = Character and Character:FindFirstChild("Animate")
-
-    if not Animate or not Animate:IsA("LocalScript") or not Animate.Enabled then
-        return nil
-    end
-
-    if not Animate:IsDescendantOf(workspace) or Animate:FindFirstAncestorOfClass("Actor") then
-        return nil
-    end
-
-    if not Animate:FindFirstChild("idle") or not Animate:FindFirstChild("walk") then
-        return nil
-    end
-
-    local Running: { any }? = GameModules.RunningScripts()
-
-    return (not Running or Values.Has(Running, Animate)) and Animate or nil
+local function IsUsualAnimate(Script: LocalScript): boolean
+    return Script.Enabled
+        and Script:IsDescendantOf(workspace)
+        and not Script:FindFirstAncestorOfClass("Actor")
+        and Script:FindFirstChild("idle") ~= nil
+        and Script:FindFirstChild("walk") ~= nil
 end
 
-function Environment.LocalScripts(InActor: boolean): { any }
-    local LocalPlayer = game:GetService("Players").LocalPlayer
-    local List: { any } = {}
+local function FindAnimate(): LocalScript?
+    local Player: Player? = game:GetService("Players").LocalPlayer
+    local Animate: Instance? = Player and Player.Character and Player.Character:FindFirstChild("Animate")
 
-    if not LocalPlayer then
-        return List
+    if not Animate or not Animate:IsA("LocalScript") or not IsUsualAnimate(Animate) then
+        return nil
     end
 
-    if InActor then
-        table.insert(List, Lobby.Find("Scripts", "Actors.Parallel.Worker"))
-    end
+    local Running = GameModules.RunningScripts()
 
-    for _, Name: string in { "PlayerScripts", "PlayerGui" } do
-        local Container = LocalPlayer:FindFirstChildOfClass(Name)
+    return (not Running or table.find(Running, Animate)) and Animate or nil
+end
 
-        for _, v: Instance in (Container and Container:GetDescendants() or {}) do
-            local IsInActor: boolean = v:FindFirstAncestorOfClass("Actor") ~= nil
+local function AddLocalScripts(List: { LocalScript }, Container: Instance?, InActor: boolean): ()
+    for _, v: Instance in Container and Container:GetDescendants() or {} do
+        local IsInActor: boolean = v:FindFirstAncestorOfClass("Actor") ~= nil
 
-            if #List < 50 and v:IsA("LocalScript") and v.Enabled and IsInActor == InActor then
-                table.insert(List, v)
-            end
+        if #List < MostScripts and v:IsA("LocalScript") and v.Enabled and IsInActor == InActor then
+            table.insert(List, v)
         end
     end
+end
+
+function Environment.LocalScripts(InActor: boolean): { LocalScript }
+    local Player: Player? = game:GetService("Players").LocalPlayer
+    local Worker: LocalScript? = Lobby.Find("Scripts", "Actors.Parallel.Worker")
+    local List: { LocalScript } = {}
+
+    if InActor and Worker then
+        table.insert(List, Worker)
+    end
+
+    AddLocalScripts(List, GameModules.PlayerScripts(), InActor)
+    AddLocalScripts(List, Player and Player:FindFirstChildOfClass("PlayerGui"), InActor)
 
     return List
 end
 
-function Environment.KnownScript(): any
+function Environment.KnownScript(): LocalScript?
     return Lobby.Find("Scripts", "Waiting") or FindAnimate()
 end
 
-local function ListScripts(): { any }
+function Environment.Running(GetEnvironment: Function): (LocalScript?, Table?)
     local Known = Environment.KnownScript()
 
-    return Known and { Known } or Environment.LocalScripts(false)
-end
-
-function Environment.Running(GetEnvironment: (any) -> any): (any, any)
-    for _, v: any in ListScripts() do
+    for _, v: LocalScript in Known and { Known } or Environment.LocalScripts(false) do
         local Success: boolean, Result: any = pcall(GetEnvironment, v)
 
         if Success and type(Result) == "table" then
@@ -134,32 +138,49 @@ function Environment.Running(GetEnvironment: (any) -> any): (any, any)
     return nil, nil
 end
 
-local function LobbyModules(): { any }
-    local Modules: { any } = {}
+local function LobbyModules(Test: Types.TestBase): { ModuleScript }
+    local What: string = "loaded modules with functions"
 
-    for _, v: string in { "Loaded", "Action", "Nested.Inner" } do
-        table.insert(Modules, Lobby.Find("Shared", `Modules.{v}`))
+    return {
+        Lobby.NeedFixture(Test, "Shared", "Modules.Loaded", What),
+        Lobby.NeedFixture(Test, "Shared", "Modules.Action", What),
+        Lobby.NeedFixture(Test, "Shared", "Modules.Nested.Inner", What),
+    }
+end
+
+local function DefaultModules(): { ModuleScript }
+    local Main: ModuleScript?, Loader: Instance? = GameModules.PlayerModule()
+    local Modules: { ModuleScript } = {}
+
+    if not Main or not Loader then
+        return Modules
+    end
+
+    table.insert(Modules, Main)
+
+    for _, Name: string in { "CameraModule", "ControlModule" } do
+        local Child: Instance? = Main:FindFirstChild(Name)
+
+        if Child and Child:IsA("ModuleScript") then
+            table.insert(Modules, Child)
+        end
     end
 
     return Modules
 end
 
-local function ListModules(Test: Types.Test): { any }
+local function ListModules(Test: Types.TestBase): { ModuleScript }
     if Lobby.Exists() then
-        return LobbyModules()
+        return LobbyModules(Test)
     end
 
-    local Loaded: { any }, PlayerModule, Loader = GameModules.Loaded(Test), GameModules.PlayerModule()
+    local Loaded: { ModuleScript } = GameModules.Loaded(Test)
 
-    if #Loaded > 0 or not Loader then
-        return Loaded
-    end
-
-    return { PlayerModule, PlayerModule:FindFirstChild("CameraModule"), PlayerModule:FindFirstChild("ControlModule") }
+    return #Loaded > 0 and Loaded or DefaultModules()
 end
 
-local function FunctionOf(Game: any, Module: any): any
-    for _, v: any in GameModules.Functions(GameModules.Require(Module)) do
+local function FunctionOf(Game: Witness.Globals, Module: ModuleScript): Function?
+    for _, v: Function in GameModules.Functions(GameModules.Require(Module)) do
         if rawget(Game.getfenv(v), "script") == Module then
             return v
         end
@@ -168,11 +189,11 @@ local function FunctionOf(Game: any, Module: any): any
     return nil
 end
 
-local function FindModules(Test: Types.Test, Count: number): { { Module: any, Function: any } }
-    local Game, Found: { { Module: any, Function: any } } = Witness.Game(Test), {}
+local function FindModules(Test: Types.TestBase, Count: number): { LoadedModule }
+    local Game, Found: { LoadedModule } = Witness.Game(Test), {}
 
-    for _, v: any in ListModules(Test) do
-        local Function = FunctionOf(Game, v)
+    for _, v: ModuleScript in ListModules(Test) do
+        local Function: Function? = FunctionOf(Game, v)
 
         if Function then
             table.insert(Found, {
@@ -189,8 +210,8 @@ local function FindModules(Test: Types.Test, Count: number): { { Module: any, Fu
     return Found
 end
 
-function Environment.Modules(Test: Types.Test, Count: number): { { Module: any, Function: any } }
-    local Found: { { Module: any, Function: any } } = FindModules(Test, Count)
+function Environment.Modules(Test: Types.TestBase, Count: number): { LoadedModule }
+    local Found: { LoadedModule } = FindModules(Test, Count)
 
     if #Found < Count then
         Test:Skip(`the check found {#Found} of the {Count} loaded ModuleScripts with a Luau function that it needs`)
@@ -199,55 +220,52 @@ function Environment.Modules(Test: Types.Test, Count: number): { { Module: any, 
     return Found
 end
 
-function Environment.FindsGameFunction(Test: Types.Test, Search: ({ [string]: any }) -> any): ()
-    if not Lobby.Exists() then
-        local Function = Environment.Modules(Test, 1)[1].Function
-        local List = Search({
-            Name = Environment.CheckName(Test, Function),
-        })
+function Environment.CheckSharedGlobal(Test: Types.TestBase, Name: string, Value: unknown): ()
+    local Game = Witness.Game(Test)
 
-        Test:Contains(List, Function, "the result, for a function of a game module")
-        return
+    Test:Equal(Game[Name], Value, "the global in the environment of a game script")
+    Test:Equal(rawget(Game, Name), nil, "the global in the own table of this script, because all scripts must share it")
+
+    for _, v: LoadedModule in FindModules(Test, 3) do
+        Test:Equal(Game.getfenv(v.Function)[Name], Value, `the global in the module {v.Module.Name}`)
     end
+end
 
-    local Info, Texts: { string } = Witness.Game(Test).debug.info, {}
-    local List = Search({
-        Name = "TestbedKeeper",
-    })
+local function FindsLobbyFunction(Test: Types.TestBase, Search: (Options: Options) -> unknown): ()
+    local Info, Texts: { unknown } = Witness.Game(Test).debug.info, {}
 
-    for _, v: any in next, Test:Type(List, "table", "the result") do
+    for _, v: any in next, Test:Type(Search({ Name = "TestbedKeeper" }), "table", "the result") do
         if type(v) == "function" and Info(v, "n") == "TestbedKeeper" then
-            local _, Result: any = pcall(v)
+            local _, Text: unknown = pcall(v)
 
-            table.insert(Texts, type(Result) == "string" and Result or nil)
+            table.insert(Texts, type(Text) == "string" and Text or nil)
         end
     end
 
     Test:True(Judge.HasAnswer(Test, "Function", Texts), "the server knows the text of the found function TestbedKeeper")
 end
 
-function Environment.FindsGameTable(Test: Types.Test, Search: ({ [string]: any }) -> any): ()
-    if not Lobby.Exists() then
-        local Value: string = Values.RandomName()
-        local Object = Witness.Game(Test).table.pack(Value)
-        local List = Search({
-            Values = { Value },
-        })
-
-        Test:Contains(List, Object, "the result, for a table that a function of the game made")
-        Test:Equal(Object[1], Value, "the value in the table")
+function Environment.FindsGameFunction(Test: Types.TestBase, Search: (Options: Options) -> unknown): ()
+    if Lobby.Exists() then
+        FindsLobbyFunction(Test, Search)
         return
     end
 
-    local Texts: { string } = {}
+    local Function: Function = Environment.Modules(Test, 1)[1].Function
     local List = Search({
-        Keys = { "TestbedTable" },
+        Name = Environment.CheckName(Test, Function),
     })
 
-    for _, v: any in next, Test:Type(List, "table", "the result") do
-        local Value = type(v) == "table" and rawget(v, "TestbedTable")
+    Test:Contains(List, Function, "the result, for a function of a game module")
+end
 
-        table.insert(Texts, type(Value) == "string" and Value or nil)
+local function FindsLobbyTable(Test: Types.TestBase, Search: (Options: Options) -> unknown): ()
+    local Texts: { unknown } = {}
+
+    for _, v: any in next, Test:Type(Search({ Keys = { "TestbedTable" } }), "table", "the result") do
+        local Text: unknown = type(v) == "table" and rawget(v, "TestbedTable")
+
+        table.insert(Texts, type(Text) == "string" and Text or nil)
     end
 
     Test:True(
@@ -256,8 +274,24 @@ function Environment.FindsGameTable(Test: Types.Test, Search: ({ [string]: any }
     )
 end
 
+function Environment.FindsGameTable(Test: Types.TestBase, Search: (Options: Options) -> unknown): ()
+    if Lobby.Exists() then
+        FindsLobbyTable(Test, Search)
+        return
+    end
+
+    local Value: string = Values.RandomName()
+    local Object = Witness.Game(Test).table.pack(Value)
+    local List = Search({
+        Values = { Value },
+    })
+
+    Test:Contains(List, Object, "the result, for a table that a function of the game made")
+    Test:Equal(Object[1], Value, "the value in the table")
+end
+
 local function CheckOwnGlobal(Test: Types.Test): ()
-    local Module = Lobby.Find("Shared", "Modules.Loaded")
+    local Module: ModuleScript? = Lobby.Find("Shared", "Modules.Loaded")
 
     if not Module then
         return
@@ -271,19 +305,33 @@ end
 function Environment.CheckModule(Test: Types.Test): ()
     CheckOwnGlobal(Test)
 
-    local Loaded = Environment.Modules(Test, 1)[1]
+    local Loaded: LoadedModule = Environment.Modules(Test, 1)[1]
     local Result = Test:Type(Test.Target(Loaded.Module), "table", "the environment of a loaded ModuleScript")
 
     Test:Equal(Result.script, Loaded.Module, "the script global in the result")
     Test:Equal(Result, Witness.Game(Test).getfenv(Loaded.Function), "the environment of a function of the module")
 end
 
+function Environment.CheckUnloaded(Test: Types.Test): ()
+    local Unused: ModuleScript? = Lobby.Find("Shared", "Modules.NotLoaded")
+
+    Test:GivesNone("a ModuleScript without code", Test.Target, Test:Make("ModuleScript"))
+    Test:GivesNone("a new copy of a game module", Test.Target, Scripts.FreshWithFunctions(Test))
+
+    if Unused and Unused:GetAttribute("Ran") == nil then
+        Test:GivesNone("the module NotLoaded", Test.Target, Unused)
+        Test:Equal(Unused:GetAttribute("Ran"), nil, "the attribute that the module NotLoaded sets when it runs")
+    end
+
+    Environment.NeedAnswer(Test)
+end
+
 function Environment.CheckRawSearch(Test: Types.Test): ()
-    local Meta, Calls: () -> number = Environment.Trap()
-    local Trap: any = setmetatable({}, Meta)
+    local Meta: Table, Calls: () -> number = Environment.Trap()
+    local Trap: Table = setmetatable({}, Meta)
     local Probe: any = setfenv(function() end, Trap)
 
-    pcall(Test.Target, Test:Make("ModuleScript"))
+    Test:Try(Test.Target, Test:Make("ModuleScript"))
     Test:Equal(Calls(), 0, "the number of metamethod calls")
     Test:True(rawequal(getfenv(Probe), Trap), "the function of the check still has its environment")
     Environment.NeedAnswer(Test)
@@ -294,8 +342,8 @@ function Environment.NeedAnswer(Test: Types.Test): ()
         return
     end
 
-    for _, v: any in FindModules(Test, 1) do
-        local Success: boolean, Result: any = pcall(Test.Target, v.Module)
+    for _, v: LoadedModule in FindModules(Test, 1) do
+        local Success: boolean, Result: unknown = pcall(Test.Target, v.Module)
 
         if Success and type(Result) == "table" then
             return

@@ -1,54 +1,69 @@
 local Drawing = require("@finalUNC/Support/Drawing")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Question = require("@finalUNC/Support/Question")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
+
+type Object = ExecutorTypes.Drawing
+
+type Layer = {
+    ZIndex: number,
+    Visible: boolean,
+    Color: Color3,
+}
 
 local DrawnShapes = {}
 
 local DotSize: number, TextSize: number = 10, 60
 
-local Shapes: { [string]: (any, Vector2) -> () } = {
-    Line = function(Object: any, Corner: Vector2): ()
+local Shapes: { [string]: (Object: Object, Corner: Vector2) -> () } = {
+    Line = function(Object: Object, Corner: Vector2): ()
         Object.From = Corner + Vector2.new(0, DotSize / 2)
         Object.To = Corner + Vector2.new(DotSize, DotSize / 2)
         Object.Thickness = DotSize
     end,
-    Circle = function(Object: any, Corner: Vector2): ()
+    Circle = function(Object: Object, Corner: Vector2): ()
         Object.Position = Corner + Vector2.one * (DotSize / 2)
         Object.Radius = DotSize / 2
         Object.NumSides = 16
         Object.Filled = true
     end,
-    Square = function(Object: any, Corner: Vector2): ()
+    Square = function(Object: Object, Corner: Vector2): ()
         Object.Position = Corner
         Object.Size = Vector2.one * DotSize
         Object.Filled = true
     end,
-    Quad = function(Object: any, Corner: Vector2): ()
+    Quad = function(Object: Object, Corner: Vector2): ()
         Object.PointA = Corner
         Object.PointB = Corner + Vector2.xAxis * DotSize
         Object.PointC = Corner + Vector2.one * DotSize
         Object.PointD = Corner + Vector2.yAxis * DotSize
         Object.Filled = true
     end,
-    Triangle = function(Object: any, Corner: Vector2): ()
+    Triangle = function(Object: Object, Corner: Vector2): ()
         Object.PointA = Corner + Vector2.new(DotSize / 2, 0)
         Object.PointB = Corner + Vector2.one * DotSize
         Object.PointC = Corner + Vector2.yAxis * DotSize
         Object.Filled = true
     end,
-    Image = function(Object: any, Corner: Vector2): ()
+    Image = function(Object: Object, Corner: Vector2): ()
         Object.Data = Drawing.Picture()
         Object.Position = Corner
         Object.Size = Vector2.one * DotSize
     end,
 }
 
-local function DrawLayer(Test: Types.Test, Kinds: { string }, Number: string, GetCorner: any, Layer: any): { any }
-    local Objects: { any } = {}
+local function DrawLayer(
+    Test: Types.Test,
+    Kinds: { string },
+    Number: string,
+    GetCorner: (Position: number) -> Vector2,
+    Layer: Layer
+): { Object }
+    local Objects: { Object } = {}
 
-    local function Add(Kind: string): any
-        local Object = Drawing.New(Test, Kind)
+    local function Add(Kind: string): Object
+        local Object: Object = Drawing.New(Test, Kind)
 
         Object.ZIndex = Layer.ZIndex
         Object.Visible = Layer.Visible
@@ -66,7 +81,7 @@ local function DrawLayer(Test: Types.Test, Kinds: { string }, Number: string, Ge
         local Digit: string, Corner: Vector2 = string.sub(Number, Position, Position), GetCorner(Position)
 
         if Kind == "Text" then
-            local Object = Add(Kind)
+            local Object: Object = Add(Kind)
 
             Object.Text = Digit
             Object.Size = TextSize
@@ -74,7 +89,7 @@ local function DrawLayer(Test: Types.Test, Kinds: { string }, Number: string, Ge
             continue
         end
 
-        Question.DrawDigit(Digit, Corner, function(Dot: Vector2)
+        Question.DrawDigit(Digit, Corner, function(Dot: Vector2): ()
             Shapes[Kind](Add(Kind), Dot)
         end)
     end
@@ -82,45 +97,52 @@ local function DrawLayer(Test: Types.Test, Kinds: { string }, Number: string, Ge
     return Objects
 end
 
-function DrawnShapes.Ask(Test: Types.Test, Erase: ({ any }) -> ()): (string?, string)
+function DrawnShapes.Ask(Test: Types.Test, Erase: (Objects: { Object }) -> ()): (string?, string)
     local Kinds: { string } = Values.Shuffle(Drawing.Types)
-    local White: Color3, Black: Color3 = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
     local Eights: string, Squares: { string } = string.rep("8", #Kinds), table.create(#Kinds, "Square")
+    local White: Color3, Black: Color3 = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 
-    return Question.AskNumber(Test, Kinds, function(Number: string, GetCorner: any)
-        local function Add(Text: string, Types: { string }, ZIndex: number, Visible: boolean, Color: Color3): { any }
-            return DrawLayer(Test, Types, Text, GetCorner, {
-                ZIndex = ZIndex,
-                Visible = Visible,
-                Color = Color,
-            })
-        end
-
-        local Old: { any } = Add(Eights, Kinds, 9, true, White)
+    return Question.AskNumber(Test, Kinds, function(Number: string, GetCorner: (Position: number) -> Vector2): ()
+        local Old: { Object } = DrawLayer(Test, Kinds, Eights, GetCorner, {
+            ZIndex = 9,
+            Visible = true,
+            Color = White,
+        })
 
         task.wait()
         task.wait()
         Erase(Old)
 
-        Add(Number, Kinds, 5, true, White)
-        Add(Eights, Kinds, 9, false, White)
-        Add(Eights, Squares, 2, true, Black)
+        DrawLayer(Test, Kinds, Number, GetCorner, {
+            ZIndex = 5,
+            Visible = true,
+            Color = White,
+        })
+        DrawLayer(Test, Kinds, Eights, GetCorner, {
+            ZIndex = 9,
+            Visible = false,
+            Color = White,
+        })
+        DrawLayer(Test, Squares, Eights, GetCorner, {
+            ZIndex = 2,
+            Visible = true,
+            Color = Black,
+        })
     end)
 end
 
 function DrawnShapes.NeedProof(Test: Types.Test): ()
     local New = Test:Need("Drawing.new")
-    local WasSeen: boolean? = Question.WasSeen(New)
 
-    if WasSeen == false then
+    if Question.WasSeen(New) == false then
         Test:Skip("Drawing.new draws nothing that you can read. See its own result")
-    elseif not WasSeen and not Question.IsNative(Test, New) then
-        Test:Skip(`Drawing.new is a Luau function here, and no script can see if it draws. {Question.HowTo}`)
     end
+
+    Question.NeedAnswer(Test, New, "No script can see if Drawing.new draws, so only you can prove it")
 end
 
-local function DestroyAll(Objects: { any }): ()
-    for _, v: any in Objects do
+local function DestroyAll(Objects: { Object }): ()
+    for _, v: Object in Objects do
         Drawing.Destroy(v)
     end
 end
@@ -143,7 +165,7 @@ function DrawnShapes.Check(Test: Types.Test): ()
     Test:True(Question.WasSeen(New), "you read the correct number")
 end
 
-function DrawnShapes.NewCase(): any
+function DrawnShapes.NewCase(): Types.Case
     return {
         Name = "you can see the shapes",
         Level = "Core",

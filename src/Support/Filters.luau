@@ -1,13 +1,25 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 
-local Filters = {}
+type Function = ExecutorTypes.Function
+type Filter = ExecutorTypes.Filter
+
+type Name =
+    "AllFilter.new"
+    | "AnyFilter.new"
+    | "ArgCountFilter.new"
+    | "ArgumentFilter.new"
+    | "NamecallFilter.new"
+    | "TypeFilter.new"
 
 type Sample = {
     Settings: { any },
     Matching: { any },
     Other: { any },
 }
+
+local Filters = {}
 
 local Working: { [string]: boolean } = {}
 
@@ -29,7 +41,7 @@ local Samples: { [string]: Sample } = {
     },
 }
 
-local function Answer(Label: string): (...any) -> ...any
+local function Answer(Label: string): Function
     return function(...: any): ...any
         return Label, ...
     end
@@ -62,9 +74,10 @@ local function CanRoute(): boolean
     return false
 end
 
-function Filters.Make(Test: Types.Test, Name: string, ...: any): any
-    local Success: boolean, Filter: any = pcall(Test:Need(Name), ...)
-    local HasSample: boolean = Samples[Name] ~= nil and Test:Has("getfilter") ~= nil
+function Filters.Make(Test: Types.Test, Name: Name, ...: any): Filter
+    local New: Function = Test:Need(Name)
+    local Success: boolean, Filter: any = pcall(New, ...)
+    local HasSample: boolean = Samples[Name] ~= nil and Test:Find("getfilter") ~= nil
     local CanProve: boolean = HasSample and Test.Definition.Name ~= "getfilter"
 
     if not Success or CanProve and not IsWorking(Name) then
@@ -74,7 +87,7 @@ function Filters.Make(Test: Types.Test, Name: string, ...: any): any
     return Filter
 end
 
-function Filters.Route(Test: Types.Test, Filter: any): (...any) -> ...any
+function Filters.Route(Test: Types.Test, Filter: Filter): Function
     local Join = Test:Need("getfilter")
 
     if not CanRoute() then
@@ -86,11 +99,11 @@ function Filters.Route(Test: Types.Test, Filter: any): (...any) -> ...any
     return Test:Type(Route, "function", "the return value of getfilter")
 end
 
-function Filters.Goes(Test: Types.Test, Route: (...any) -> ...any, Want: string, What: string, ...: any): ()
+function Filters.Goes(Test: Types.Test, Route: Function, Want: string, What: string, ...: any): ()
     Test:Equal((Test:Runs(`a call with {What}`, Route, ...)), Want, `the function that runs for {What}`)
 end
 
-function Filters.RouteMethods(Test: Types.Test, Filter: any): any
+function Filters.RouteMethods(Test: Types.Test, Filter: Filter): any
     local Object: any = newproxy(true)
 
     getmetatable(Object).__namecall = Filters.Route(Test, Filter)

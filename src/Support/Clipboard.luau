@@ -1,58 +1,96 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Identity = require("@finalUNC/Support/Identity")
 local Input = require("@finalUNC/Support/Input")
 local Question = require("@finalUNC/Support/Question")
 local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
+
+type Read = ExecutorTypes.Of<"getclipboard">
+type Write = ExecutorTypes.Of<"setclipboard">
+type UseKey = ExecutorTypes.Of<"keypress">
+
+type Pair = {
+    Get: Read,
+    Set: Write,
+    Name: string,
+}
 
 local Clipboard = {}
 
 local ControlKey: number, PasteKey: number = 0x11, 0x56
 local LongestLetter: number = 4
-local Proven: any = nil
+local Proven: Pair? = nil
 
-function Clipboard.Need(Test: Types.Test): (any, any)
-    local Get = Test:Need("getclipboard")
-    local Set = Test:Need("setclipboard")
+local function ReadByRoblox(): string?
+    local Text: string? = nil
+
+    Identity.Attempt(function(): ()
+        local Service: UserInputService = game:GetService("UserInputService")
+
+        if Values.TypeOf(Service) == "Instance" then
+            Text = Service:GetPasteText()
+        end
+    end)
+
+    return Text
+end
+
+local function CheckReader(Test: Types.Test, Get: Read): string
     local Marker: string = Test:Random(20)
-    local Results = table.pack(pcall(Get, Marker))
+    local Results: { n: number, [number]: unknown } = table.pack(Test:Try(Get, Marker))
+    local Text: unknown = Results[2]
 
-    if Test.Definition.Name ~= "getclipboard" and (not Results[1] or Results.n == 1 or Results[2] == Marker) then
+    if Test.Definition.Name ~= "getclipboard" and (not Results[1] or Results.n == 1 or Text == Marker) then
         Test:Skip("getclipboard does not work here, so nothing can show what is on the clipboard")
     end
 
     if not Results[1] then
         Test:Fail("a read of the clipboard", "text or nil", "an error")
-    end
-
-    if Results.n == 1 then
+    elseif Results.n == 1 then
         Test:Fail("a read of the clipboard", "text or nil", "no return value")
-    end
-
-    if Results[2] == Marker then
+    elseif Text == Marker then
         Test:Fail("a read of the clipboard", "the text of the clipboard", "the argument of the call")
-    end
-
-    if Results[2] == nil or Results[2] == "" then
+    elseif Text == nil or Text == "" then
         Test:Skip("the clipboard has no text, and an image could not be put back. Copy any text and run again")
+    elseif type(Text) ~= "string" then
+        Test:Fail("the type of the clipboard text", "string", typeof(Text))
     end
 
-    if type(Results[2]) ~= "string" then
-        Test:Fail("the type of the clipboard text", "string", typeof(Results[2]))
+    return tostring(Text)
+end
+
+function Clipboard.Need(Test: Types.Test): (Read, Write)
+    local Get: Read, Set: Write = Test:Find("getclipboard") or ReadByRoblox, Test:Need("setclipboard")
+
+    if Get == ReadByRoblox and not ReadByRoblox() then
+        Test:Skip(
+            "this check also needs getclipboard, because this thread cannot call UserInputService:GetPasteText either"
+        )
     end
 
-    Test:Defer(function()
-        Set(Results[2])
+    local Old: string = CheckReader(Test, Get)
+
+    Test:Defer(function(): ()
+        Set(Old)
     end)
 
     return Get, Set
 end
 
-function Clipboard.Copies(Test: Types.Test, Get: any, Set: any, Value: any, Matches: (any) -> boolean): boolean
+function Clipboard.Copies(
+    Test: Types.Test,
+    Get: Read,
+    Set: Write,
+    Text: string,
+    Matches: (Text: string) -> boolean
+): boolean
     for _ = 1, 2 do
-        Test:Runs("the write to the clipboard", Set, Value)
+        Test:Runs("the write to the clipboard", Set, Text)
 
-        local Found: boolean = Test:Until(function()
-            local Success: boolean, Text: any = pcall(Get)
+        local Found: boolean = Test:Until(function(): boolean
+            local Success: boolean, Current: unknown = pcall(Get)
 
-            return Success and Matches(Text)
+            return Success and type(Current) == "string" and Matches(Current)
         end, 2)
 
         if Found then
@@ -63,7 +101,23 @@ function Clipboard.Copies(Test: Types.Test, Get: any, Set: any, Value: any, Matc
     return false
 end
 
-local function AddTextBox(Test: Types.Test): any
+local function CheckText(Test: Types.Test, Get: Read, Set: Write, Text: string, What: string): ()
+    local Good: boolean = Clipboard.Copies(Test, Get, Set, Text, function(Current: string): boolean
+        return string.gsub(Current, "\r\n", "\n") == Text
+    end)
+
+    Test:True(Good, What)
+end
+
+function Clipboard.CheckCopy(Test: Types.Test, Text: string, What: string): ()
+    Test:Need("getclipboard")
+
+    local Get: Read, Set: Write = Clipboard.Need(Test)
+
+    CheckText(Test, Get, Set, Text, What)
+end
+
+local function AddTextBox(Test: Types.Test, IsEditable: boolean): TextBox
     local Gui = Test:Make("ScreenGui", {
         Name = Test:Random(),
     })
@@ -71,6 +125,7 @@ local function AddTextBox(Test: Types.Test): any
         Size = UDim2.fromOffset(1, 1),
         BackgroundTransparency = 1,
         TextTransparency = 1,
+        TextEditable = IsEditable,
         Text = "",
         Parent = Gui,
     })
@@ -79,46 +134,60 @@ local function AddTextBox(Test: Types.Test): any
         Test:Skip("a paste needs a TextBox that the scripts of the game cannot read, and this executor has no gethui")
     end
 
-    return Box
-end
-
-local function Paste(Session: any, Press: any, Release: any): string
-    local Test: Types.Test, Box = Session.Test, AddTextBox(Session.Test)
-
-    Test:Defer(function()
-        pcall(Release, PasteKey)
-        pcall(Release, ControlKey)
-        Box:ReleaseFocus()
-    end)
     Box:CaptureFocus()
 
-    if not Test:Until(function()
+    if not Test:Until(function(): boolean
         return Box:IsFocused()
     end, 1) then
         Test:Skip("a TextBox did not get the focus, so nothing could be pasted")
     end
 
-    for _, v: { any } in { { Press, ControlKey }, { Press, PasteKey }, { Release, PasteKey }, { Release, ControlKey } } do
-        Session:Send("a key of Control and V", v[1], v[2])
-        task.wait()
-    end
+    return Box
+end
 
-    Test:Until(function()
+local function Paste(Session: Input.Session, Press: UseKey, Release: UseKey, IsEditable: boolean): string
+    local Test: Types.Test, Box: TextBox = Session.Test, AddTextBox(Session.Test, IsEditable)
+
+    Test:Defer(function(): ()
+        pcall(Release, PasteKey)
+        pcall(Release, ControlKey)
+        Box:ReleaseFocus()
+    end)
+
+    Session:Send("the key Control", Press, ControlKey)
+    task.wait()
+    Session:Send("the key V", Press, PasteKey)
+    task.wait()
+    Session:Send("the end of the key V", Release, PasteKey)
+    task.wait()
+    Session:Send("the end of the key Control", Release, ControlKey)
+    Test:Until(function(): boolean
         return Box.Text ~= ""
-    end, 1)
+    end, IsEditable and 1 or 0.25)
 
     local Text: string = Box.Text
 
     Box.Text = ""
+    Box:ReleaseFocus()
 
     return Text
 end
 
 local function CheckPaste(Test: Types.Test, Text: string): ()
-    local Press, Release = Test:Need("keypress"), Test:Need("keyrelease")
+    local Press: UseKey, Release: UseKey = Test:Need("keypress"), Test:Need("keyrelease")
 
-    Input.Run(Test, "Keys", {}, function(Session: any)
-        local Pasted: string = Paste(Session, Press, Release)
+    Input.Run(Test, "Keys", function(Session: Input.Session): ()
+        if Paste(Session, Press, Release, false) ~= "" then
+            Test:Skip("keypress writes into a TextBox that nobody can edit, so Roblox did not paste this text")
+        end
+
+        if Session:Count("Began", "LeftControl") == 0 or Session:Count("Began", "V") == 0 then
+            Test:Skip(
+                "Roblox got no InputBegan for Control and V from keypress, so a paste with them does not show what is on the clipboard"
+            )
+        end
+
+        local Pasted: string = Paste(Session, Press, Release, true)
 
         if #Pasted <= LongestLetter then
             Test:Skip(
@@ -130,34 +199,47 @@ local function CheckPaste(Test: Types.Test, Text: string): ()
     end)
 end
 
-function Clipboard.CheckCopy(Test: Types.Test, Text: string, What: string): ()
-    local Get, Set = Clipboard.Need(Test)
-    local Good: boolean = Clipboard.Copies(Test, Get, Set, Text, function(Value: any)
-        return type(Value) == "string" and string.gsub(Value, "\r\n", "\n") == Text
-    end)
+local function Confirm(Test: Types.Test, Text: string): ()
+    local Current: string? = nil
 
-    Test:True(Good, What)
+    Test:Until(function(): boolean
+        Current = ReadByRoblox()
+
+        return Current == nil or Current == "" or Current == Text
+    end, 1)
+
+    if Current == Text then
+        Test:True(true, "UserInputService:GetPasteText gives the text")
+        return
+    end
+
+    CheckPaste(Test, Text)
+
+    if Current and Current ~= "" then
+        Test:Skip("Control and V paste the text, but UserInputService:GetPasteText gives another one")
+    end
 end
 
 function Clipboard.CheckRoundTrip(Test: Types.Test): ()
-    local Text: string, Get, Set = "", Test:Need("getclipboard"), Test:Need("setclipboard")
+    local Get: Read, Set: Write = Clipboard.Need(Test)
+    local What: string, Text: string = "the clipboard has the text that setclipboard wrote last", ""
 
     if Proven and Proven.Get == Get and Proven.Set == Set and Proven.Name ~= Test.Definition.Name then
         Proven = nil
-        Test:True(true, "getclipboard gives the text that setclipboard wrote last")
+        Test:True(true, What)
         return
     end
 
     for _ = 1, 2 do
         Text = Test:Random(20)
-        Clipboard.CheckCopy(Test, Text, "getclipboard gives the text that setclipboard wrote last")
+        CheckText(Test, Get, Set, Text, What)
     end
 
-    CheckPaste(Test, Text)
+    Confirm(Test, Text)
     Proven = {
-        Name = Test.Definition.Name,
         Get = Get,
         Set = Set,
+        Name = Test.Definition.Name,
     }
 end
 

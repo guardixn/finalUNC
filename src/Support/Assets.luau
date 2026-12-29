@@ -1,13 +1,26 @@
 local Bytes = require("@finalUNC/Support/Bytes")
-local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
+
+type Read = ExecutorTypes.Of<"readfile">
+type Write = ExecutorTypes.Of<"writefile">
+type GetAsset = ExecutorTypes.Of<"getcustomasset">
+
+type Store = (Data: string, Extension: string) -> unknown
+
+type SoundFormat = {
+    Extension: string,
+    Make: (Frames: number) -> string,
+}
 
 local Assets = {}
 
 local OwnImage: string, OwnSound: string = "rbxasset://textures/face.png", "rbxasset://sounds/action_jump.mp3"
 local FrameSeconds: number = 0.024
+local SoundsForProof: number, FewestFrames: number, FrameStep: number = 3, 40, 120
 local SilentFrame: string = `\255\251\20\196{string.rep("\0", 92)}`
 local WaveFrame: string = string.rep("\0", 384)
 
@@ -21,13 +34,13 @@ Assets.Blue = Bytes.FromHex([[
     636060f8ff1f3f1e110a0043577f81e6b4ea250000000049454e44ae426082
 ]])
 
-function Assets.IsContent(Id: any): boolean
+function Assets.IsContent(Id: unknown): boolean
     return type(Id) == "string" and (string.find(Id, "^rbxasset://.") or string.find(Id, "^rbxtemp://.")) ~= nil
 end
 
-local function IsDrawn(Test: Types.Test, Id: any): boolean
+local function IsDrawn(Test: Types.Test, Id: unknown): boolean
     local Player = game:GetService("Players").LocalPlayer
-    local Screens: any = Player and Player:FindFirstChildOfClass("PlayerGui")
+    local Screens: PlayerGui? = Player and Player:FindFirstChildOfClass("PlayerGui")
 
     if not Screens then
         Test:Skip("this game has no PlayerGui, so Roblox draws no image")
@@ -48,7 +61,7 @@ local function IsDrawn(Test: Types.Test, Id: any): boolean
     end, 3)
 end
 
-function Assets.CheckImage(Test: Types.Test, Id: any): ()
+function Assets.CheckImage(Test: Types.Test, Id: unknown): ()
     Test:Type(Id, "string", "the return value")
 
     if not IsDrawn(Test, OwnImage) then
@@ -58,7 +71,7 @@ function Assets.CheckImage(Test: Types.Test, Id: any): ()
     Test:True(IsDrawn(Test, Id), "IsLoaded of an ImageLabel with the returned content ID")
 end
 
-local Sounds: { any } = {
+local Sounds: { SoundFormat } = {
     {
         Extension = ".mp3",
         Make = function(Frames: number): string
@@ -78,7 +91,7 @@ local Sounds: { any } = {
     },
 }
 
-local function ReadLength(Test: Types.Test, Id: any): number
+local function ReadLength(Test: Types.Test, Id: unknown): number
     local Sound = Test:Make("Sound", {
         SoundId = Id,
         Parent = game:GetService("SoundService"),
@@ -91,20 +104,32 @@ local function ReadLength(Test: Types.Test, Id: any): number
     return Sound.TimeLength
 end
 
-local function FindSoundProblem(Test: Types.Test, Store: (string, string) -> any): string?
+local function FindFormatProblem(Test: Types.Test, Format: SoundFormat, Store: Store): string?
+    for Position: number = 0, SoundsForProof - 1 do
+        local First: number = FewestFrames + Position * FrameStep
+        local Frames: number = Values.RandomNumber(First, First + FrameStep - 1)
+        local Id: unknown = Store(Format.Make(Frames), Format.Extension)
+        local Length: number, Want: number = Assets.IsContent(Id) and ReadLength(Test, Id) or 0, Frames * FrameSeconds
+
+        if math.abs(Length - Want) >= FrameSeconds / 2 then
+            return string.format("%.3f seconds for a file of %.3f seconds (%s)", Length, Want, Format.Extension)
+        end
+    end
+
+    return nil
+end
+
+local function FindSoundProblem(Test: Types.Test, Store: Store): string?
     local Problem: string? = nil
 
-    for _, v: any in Sounds do
-        local Frames: number = Values.RandomNumber(40, 400)
-        local Id = Store(v.Make(Frames), v.Extension)
-        local Length: number = type(Id) == "string" and Id ~= "" and ReadLength(Test, Id) or 0
+    for _, v: SoundFormat in Sounds do
+        local FormatProblem: string? = FindFormatProblem(Test, v, Store)
 
-        if math.abs(Length - Frames * FrameSeconds) < FrameSeconds / 2 then
+        if not FormatProblem then
             return nil
         end
 
-        Problem = Problem
-            or string.format("%.3f seconds for an %s file of %.3f seconds", Length, v.Extension, Frames * FrameSeconds)
+        Problem = Problem or FormatProblem
     end
 
     return Problem
@@ -114,7 +139,7 @@ local function CanReadSounds(Test: Types.Test): boolean
     return ReadLength(Test, OwnSound) > 0
 end
 
-function Assets.CheckSound(Test: Types.Test, Store: (string, string) -> any): ()
+function Assets.CheckSound(Test: Types.Test, Store: Store): ()
     if not CanReadSounds(Test) then
         Test:Skip(`this client does not load its own sound {OwnSound}, so nothing shows if it can load another one`)
     end
@@ -124,27 +149,47 @@ function Assets.CheckSound(Test: Types.Test, Store: (string, string) -> any): ()
     Test:Equal(FindSoundProblem(Test, Store) or Correct, Correct, "TimeLength of a Sound with the returned content ID")
 end
 
-Assets.NeedDisk = Proof.Once(function(Test: Types.Test): string?
-    local Write: any, GetAsset: any = Env.Find("writefile"), Env.Find("getcustomasset")
-
-    if not Write or not GetAsset then
-        return "only a file that Roblox loads proves that it is on the disk, and this needs writefile and getcustomasset"
-    elseif not CanReadSounds(Test) then
-        return `this client does not load its own sound {OwnSound}, so nothing proves that a file is on the disk`
-    end
-
-    local Problem: string? = FindSoundProblem(Test, function(Data: string, Extension: string): any
+local function FindDoubt(Test: Types.Test, Write: Write, GetAsset: GetAsset): string?
+    local Problem: string? = FindSoundProblem(Test, function(Data: string, Extension: string): unknown
         local Path: string = Test:Path(Extension)
 
         pcall(Write, Path, Data)
 
-        local Success: boolean, Id: any = pcall(GetAsset, Path)
+        local Success: boolean, Id: unknown = pcall(GetAsset, Path)
 
         return Success and Id or ""
     end)
 
     return Problem
         and "Roblox does not load a file from writefile and getcustomasset, so nothing proves that files are on the disk. Look at the results of getcustomasset and writefile first"
+end
+
+local function IsNativeReader(Test: Types.Test, Write: Write, Read: Read): boolean
+    local Path: string, Data: string = Test:Path(".txt"), Values.RandomName(30)
+
+    for _ = 1, 2 do
+        if pcall(Read, Path) then
+            return false
+        end
+    end
+
+    pcall(Write, Path, Data)
+
+    local Success: boolean, Text: unknown = pcall(Read, Path)
+
+    return Success and Text == Data and Witness.IsNative(Witness.Game(Test), Read)
+end
+
+Assets.NeedDisk = Proof.Once(function(Test: Types.Test): string?
+    local Write, Read, GetAsset = Test:Find("writefile"), Test:Find("readfile"), Test:Find("getcustomasset")
+
+    if Write and GetAsset and CanReadSounds(Test) then
+        return FindDoubt(Test, Write, GetAsset)
+    elseif Write and Read and IsNativeReader(Test, Write, Read) then
+        return nil
+    end
+
+    return "nothing proves that the files are on the disk. Roblox must load a sound from writefile and getcustomasset, or readfile must be a C function"
 end)
 
 return Assets

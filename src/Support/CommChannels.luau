@@ -2,55 +2,59 @@ local Actors = require("@finalUNC/Support/Actors")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
+export type Id = number | string
+export type Message = { n: number, [number]: any }
+
 local CommChannels = {}
 
-function CommChannels.Open(Test: Types.Test, Listener: ((...any) -> ())?): (any, { any })
-    local Create = Test:Need("createcommchannel")
-    local IsOther: boolean = Test.Definition.Name ~= "createcommchannel"
-    local Created: boolean, Id: any, Channel: any = pcall(Create)
-    local Received: { any } = {}
-
+local function Create(Test: Types.Test): (Id, any)
+    local Success: boolean, Id: any, Channel: any = Test:Try(Test:Need("createcommchannel"))
     local IsId: boolean = type(Id) == "number" or type(Id) == "string"
 
-    if IsOther and (not Created or not IsId or Channel == nil) then
+    if Test.Definition.Name ~= "createcommchannel" and (not Success or not IsId or Channel == nil) then
         Test:Skip("createcommchannel did not give an id and a channel, so there is nothing to look for")
-    end
-
-    if not Created then
+    elseif not Success then
         Test:Fail("a call with no argument", "no error", `the error "{tostring(Id)}"`)
     end
 
-    Test:Defer(function()
+    Test:Defer(function(): ()
         if typeof(Channel) == "Instance" then
-            Channel:Destroy()
+            local Object: Instance = Channel
+
+            Object:Destroy()
         end
     end)
     Test:OneOf(Values.TypeOf(Id), { "number", "string" }, "the type of the first return value")
     Test:Differs(Channel, nil, "the second return value")
 
-    local Connected: boolean, Problem: any = pcall(function()
-        Test:Connect(Channel.Event, function(...: any)
+    return Id, Channel
+end
+
+function CommChannels.Open(Test: Types.Test, Listener: (() -> ())?): (Id, { Message })
+    local Id: Id, Channel: any = Create(Test)
+    local Received: { Message } = {}
+
+    local Success: boolean, Problem: unknown = pcall(function(): ()
+        Test:Connect(Channel.Event, function(...: any): ()
             table.insert(Received, table.pack(...))
 
             if Listener then
-                Listener(...)
+                Listener()
             end
         end)
     end)
 
-    if IsOther and not Connected then
+    if not Success and Test.Definition.Name ~= "createcommchannel" then
         Test:Skip("the channel of createcommchannel accepts no listener, so no check can see a message")
-    end
-
-    if not Connected then
+    elseif not Success then
         Test:Fail("Channel.Event:Connect with a function", "no error", `the error "{tostring(Problem)}"`)
     end
 
     return Id, Received
 end
 
-function CommChannels.Receive(Test: Types.Test, Received: { any }, Count: number): any
-    Test:Until(function()
+function CommChannels.Receive(Test: Types.Test, Received: { Message }, Count: number): Message
+    Test:Until(function(): boolean
         return #Received >= Count
     end, 4)
 
@@ -61,14 +65,15 @@ function CommChannels.Receive(Test: Types.Test, Received: { any }, Count: number
     return Received[Count]
 end
 
-function CommChannels.SendFromActor(Test: Types.Test, Body: string): any
+function CommChannels.SendFromActor(Test: Types.Test, Body: string, Fields: { [string]: any }?): Message
     Test:Need("getcommchannel")
 
-    local Id, Received: { any } = CommChannels.Open(Test)
+    local Id: Id, Received: { Message } = CommChannels.Open(Test)
 
     Actors.Run(Test, {
         Channel = Id,
         Body = Body,
+        Values = Fields,
     })
 
     return CommChannels.Receive(Test, Received, 1)

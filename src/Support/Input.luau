@@ -1,28 +1,34 @@
 local InputSession = require("@finalUNC/Support/InputSession")
 local Types = require("@finalUNC/Types")
 
+export type Session = InputSession.Session
+export type Mode = InputSession.Mode
+export type Finding = InputSession.Finding
+
+type Run = (Test: Types.Test) -> ()
+
 local Input = {}
 
-function Input.Run(Test: Types.Test, Mode: string, Arguments: { any }, Body: (any) -> ()): ()
-    local Session = InputSession.New(Test, Mode, Arguments)
+function Input.Run(Test: Types.Test, Mode: Mode, Body: (Session: Session) -> ()): ()
+    local Session: Session = InputSession.New(Test, Mode)
     local Deadline: number, HasRetried: boolean = os.clock() + 10, false
-    local Start = Session:Location()
+    local Start: Vector2 = Session:Location()
     local HasStart: boolean = Mode ~= "Keys" and Session:IsInside(0)
 
     if HasStart then
-        Test:Defer(function()
+        Test:Defer(function(): ()
             Session:RestoreCursor(Start)
         end)
     end
 
-    Test:Defer(function()
+    Test:Defer(function(): ()
         Session:LetGo()
     end)
 
     repeat
         Session:Prepare()
 
-        local Success: boolean, Problem: any = pcall(Body, Session)
+        local Success: boolean, Problem: unknown = pcall(Body, Session)
 
         if Success then
             Session.IsCalm = not HasRetried and Session:SawOnlyOwnInput()
@@ -43,25 +49,25 @@ function Input.Run(Test: Types.Test, Mode: string, Arguments: { any }, Body: (an
     Test:Skip("the mouse or the keyboard moved during each try, so leave them alone and run this again")
 end
 
-function Input.Shared(Mode: string, Arguments: { any }, Perform: (any) -> any): (any) -> (any) -> ()
-    local Facts: any, Users: { [any]: any } = nil, {}
+function Input.Shared<Facts>(Mode: Mode, Perform: (Session: Session) -> Facts): (Look: (Found: Facts) -> Finding) -> Run
+    local Facts: Facts?, Users: { [Types.Case]: Types.Test } = nil, {}
 
-    return function(Look: (any) -> (boolean, string, string?, string?, string?)): (any) -> ()
+    return function(Look: (Found: Facts) -> Finding): Run
         return function(Test: Types.Test): ()
-            local Passed: boolean, What: string = false, ""
+            local Known: Facts? = Facts
 
-            if Facts and (Users[Test.Case] or Test) == Test then
-                Passed, What = Look(Facts)
+            if Known ~= nil and (Users[Test.Case] or Test) == Test then
+                local Finding: Finding = Look(Known)
+
+                if Finding.Passed then
+                    Users[Test.Case] = Test
+                    Test:True(true, Finding.What)
+                    return
+                end
             end
 
-            if Passed then
-                Users[Test.Case] = Test
-                Test:True(true, What)
-                return
-            end
-
-            Input.Run(Test, Mode, Arguments, function(Session: any): ()
-                local Found = Perform(Session)
+            Input.Run(Test, Mode, function(Session: Session): ()
+                local Found: Facts = Perform(Session)
 
                 Session:Check(Look(Found))
                 Facts, Users = Found, {

@@ -1,36 +1,46 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local GameModules = require("@finalUNC/Support/GameModules")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
 
+type Table = ExecutorTypes.Table
+type OwnedScript = LocalScript | Script
+
+export type Fixture = {
+    Script: OwnedScript,
+    Waits: boolean,
+    Stopped: boolean,
+    GetSecond: () -> OwnedScript,
+    GetDisabled: () -> OwnedScript,
+    ReadHistory: () -> (),
+}
+
 local LiveScripts = {}
 
 local Poses: { string } = { "idle", "walk", "run", "jump", "fall", "climb", "sit", "toolnone" }
-local Unusual: boolean = false
+local HasUnusualAnimate: boolean = false
 
-local function LobbyScripts(): any
+local function LobbyFixture(Test: Types.TestBase): Fixture
     return {
-        Script = Lobby.Find("Scripts", "Waiting"),
+        Script = Lobby.NeedFixture(Test, "Scripts", "Waiting", "a script that waits"),
         Waits = true,
-        Second = function(): any
-            return Lobby.Find("Shared", "Scripts.ClientContext")
+        Stopped = false,
+        GetSecond = function(): OwnedScript
+            return Lobby.NeedFixture(Test, "Shared", "Scripts.ClientContext", "a Script that runs on the client")
         end,
-        Disabled = function(): any
-            return Lobby.Find("Scripts", "Disabled")
+        GetDisabled = function(): OwnedScript
+            return Lobby.NeedFixture(Test, "Scripts", "Disabled", "a disabled script")
         end,
+        ReadHistory = function(): () end,
     }
 end
 
-function LiveScripts.New(Test: Types.Test): any
-    if Lobby.Find("Scripts", "Waiting") then
-        return LobbyScripts()
-    end
+local function NeedAnimate(Test: Types.TestBase): LocalScript
+    local Player: Player? = game:GetService("Players").LocalPlayer
+    local Source: Instance? = Player and Player.Character and Player.Character:FindFirstChild("Animate")
 
-    local Player = game:GetService("Players").LocalPlayer
-    local Source: any = Player and Player.Character and Player.Character:FindFirstChild("Animate")
-    local Parent = GameModules.PlayerScripts() or Player and Player:FindFirstChildOfClass("PlayerGui")
-
-    if not Source or not Parent or not Source:IsA("LocalScript") or not Source.Enabled then
-        Test:Skip("the character has no Animate script, and this check runs a copy of it")
+    if not Source or not Source:IsA("LocalScript") or not Source.Enabled then
+        return Test:Skip("the character has no Animate script, and this check runs a copy of it")
     end
 
     for _, v: string in Poses do
@@ -39,88 +49,95 @@ function LiveScripts.New(Test: Types.Test): any
         end
     end
 
-    local Name: string = Test:Random()
+    return Source
+end
+
+local function NeedContainer(Test: Types.TestBase): Instance
+    local Player: Player? = game:GetService("Players").LocalPlayer
+
+    return GameModules.PlayerScripts()
+        or Player and Player:FindFirstChildOfClass("PlayerGui")
+        or Test:Skip("this game has no PlayerScripts and no PlayerGui, so a script cannot run there")
+end
+
+function LiveScripts.New(Test: Types.TestBase): Fixture
+    if Lobby.Find("Scripts", "Waiting") then
+        return LobbyFixture(Test)
+    end
+
+    local Source: LocalScript, Name: string = NeedAnimate(Test), Test:Random()
+    local LogService: LogService = game:GetService("LogService")
     local Folder = Test:Make("Folder", {
         Name = Test:Random(16),
-        Parent = Parent,
+        Parent = NeedContainer(Test),
     })
 
-    local Fixture: any = {
-        Waits = false,
-        Stopped = false,
-    }
+    local function Add(IsEnabled: boolean): LocalScript
+        local Copy = Source:Clone() or Test:Skip("the Animate script of this game cannot be copied")
 
-    local function Read(Text: any, Kind: any): ()
-        if type(Text) ~= "string" or not string.find(Text, Folder.Name, 1, true) then
-            return
-        end
-
-        Fixture.Waits = Fixture.Waits or Kind == Enum.MessageType.MessageWarning
-        Fixture.Stopped = Fixture.Stopped or Kind == Enum.MessageType.MessageError
-    end
-
-    function Fixture.ReadHistory(): ()
-        local Success: boolean, History: any = pcall(function(): any
-            return game:GetService("LogService"):GetLogHistory()
-        end)
-
-        for _, v: any in (Success and History or {}) do
-            Read(v.message, v.messageType)
-        end
-    end
-
-    local function Add(Enabled: boolean): any
-        local Copy = Source:Clone()
-
-        if not Copy then
-            Test:Skip("the Animate script of this game cannot be copied")
-        end
-
-        Copy.Name, Copy.Enabled = Name, Enabled
+        Copy.Name, Copy.Enabled = Name, IsEnabled
         Copy.Parent = Folder
 
-        for _ = 1, Enabled and 2 or 0 do
+        for _ = 1, IsEnabled and 2 or 0 do
             task.wait()
         end
 
         return Copy
     end
 
-    Test:Connect(game:GetService("LogService").MessageOut, Read)
+    local Fixture: Fixture = {
+        Script = Source,
+        Waits = false,
+        Stopped = false,
+        GetSecond = function(): OwnedScript
+            return Add(true)
+        end,
+        GetDisabled = function(): OwnedScript
+            return Add(false)
+        end,
+        ReadHistory = function(): () end,
+    }
+
+    local function Read(Text: string, Kind: Enum.MessageType): ()
+        if string.find(Text, Folder.Name, 1, true) then
+            Fixture.Waits = Fixture.Waits or Kind == Enum.MessageType.MessageWarning
+            Fixture.Stopped = Fixture.Stopped or Kind == Enum.MessageType.MessageError
+        end
+    end
+
+    function Fixture.ReadHistory(): ()
+        pcall(function(): ()
+            for _, v in LogService:GetLogHistory() do
+                Read(v.message, v.messageType)
+            end
+        end)
+    end
+
+    Test:Connect(LogService.MessageOut, Read)
     Fixture.Script = Add(true)
-
-    function Fixture.Second(): any
-        return Add(true)
-    end
-
-    function Fixture.Disabled(): any
-        return Add(false)
-    end
 
     return Fixture
 end
 
-local function HasThread(Test: Types.Test, Script: any): boolean
+local function OwnsThread(Test: Types.Test, Script: OwnedScript): boolean
     local GetThread, GetScript = Test:Find("getscriptthread"), Test:Find("getscriptfromthread")
 
-    if GetThread == Test.Target then
+    if not GetThread or not GetScript or GetThread == Test.Target then
         return false
     end
 
-    local Success: boolean, Thread: any = pcall(GetThread, Script)
+    local Success: boolean, Result: boolean = pcall(function(): boolean
+        local Thread: thread? = GetThread(Script)
 
-    if not Success or type(Thread) ~= "thread" or coroutine.status(Thread) ~= "suspended" then
-        return false
-    end
+        return Thread ~= nil and coroutine.status(Thread) == "suspended" and GetScript(Thread) == Script
+    end)
 
-    local Found: boolean, Owner: any = pcall(GetScript, Thread)
-
-    return Found and Owner == Script
+    return Success and Result
 end
 
 function LiveScripts.Expect(
     Test: Types.Test,
-    Fixture: any,
+    Fixture: Fixture,
     Condition: () -> (boolean, string),
     What: string,
     Expected: string
@@ -135,14 +152,14 @@ function LiveScripts.Expect(
         return Success
     end
 
-    if Test:Until(Check, Unusual and 1 or 3) then
+    if Test:Until(Check, HasUnusualAnimate and 1 or 3) then
         Test:True(true, What)
         return
     end
 
     Test:Until(function(): boolean
         return Fixture.Waits or Fixture.Stopped
-    end, Unusual and 0 or 8)
+    end, HasUnusualAnimate and 0 or 8)
 
     if not Fixture.Waits and not Fixture.Stopped then
         Fixture.ReadHistory()
@@ -152,7 +169,7 @@ function LiveScripts.Expect(
         Test:Fail(What, Expected, `{Got}, although the script is alive and waits`)
     end
 
-    if not Fixture.Stopped and HasThread(Test, Fixture.Script) then
+    if not Fixture.Stopped and OwnsThread(Test, Fixture.Script) then
         Test:Fail(
             What,
             Expected,
@@ -160,7 +177,7 @@ function LiveScripts.Expect(
         )
     end
 
-    Unusual = true
+    HasUnusualAnimate = true
 
     if Fixture.Stopped then
         Test:Skip("the Animate script of this game is not the default one, so its copy stopped with an error")
@@ -171,27 +188,22 @@ function LiveScripts.Expect(
     )
 end
 
-local function NeedEnvironment(Test: Types.Test, Fixture: any): any
-    local GetEnvironment = Test:Need("getsenv")
-    local Space: any = nil
+local function NeedEnvironment(Test: Types.TestBase, Script: OwnedScript): Table
+    local GetEnvironment, Space: Table? = Test:Need("getsenv"), nil
 
     Test:Until(function(): boolean
-        local Success: boolean, Result: any = pcall(GetEnvironment, Fixture.Script)
+        local Success: boolean, Result: any = pcall(GetEnvironment, Script)
 
-        Space = Success and Result
+        Space = Success and type(Result) == "table" and rawget(Result, "script") == Script and Result or nil
 
-        return type(Space) == "table" and rawget(Space, "script") == Fixture.Script
+        return Space ~= nil
     end, 3)
 
-    if type(Space) ~= "table" or rawget(Space, "script") ~= Fixture.Script then
-        Test:Skip("getsenv did not give the environment of the running script, see the result of getsenv")
-    end
-
-    return Space
+    return Space or Test:Skip("getsenv did not give the environment of the running script, see the result of getsenv")
 end
 
-function LiveScripts.WithScript(Test: Types.Test, Fixture: any, Script: any, Action: () -> any): any
-    local Space = NeedEnvironment(Test, Fixture)
+function LiveScripts.WithScript<T>(Test: Types.TestBase, Fixture: Fixture, Script: LocalScript?, Action: () -> T): T
+    local Space: Table = NeedEnvironment(Test, Fixture.Script)
 
     Space.script = Script
 
@@ -206,33 +218,33 @@ function LiveScripts.WithScript(Test: Types.Test, Fixture: any, Script: any, Act
     return Result
 end
 
-function LiveScripts.NeedThread(Test: Types.Test, Fixture: any, Script: any): any
-    local GetThread = Test:Need("getscriptthread")
-    local Found: any = nil
+function LiveScripts.NeedThread(Test: Types.TestBase, Script: OwnedScript): thread
+    local GetThread, Found: thread? = Test:Need("getscriptthread"), nil
 
     Test:Until(function(): boolean
         local Success: boolean, Result: any = pcall(GetThread, Script)
 
-        Found = Success and Result
+        Found = Success and type(Result) == "thread" and coroutine.status(Result) == "suspended" and Result or nil
 
-        return type(Found) == "thread" and coroutine.status(Found) == "suspended"
+        return Found ~= nil
     end, 3)
 
-    if type(Found) ~= "thread" or coroutine.status(Found) ~= "suspended" or GetThread(Script) ~= Found then
-        Test:Skip("getscriptthread did not give the thread of a running script, see the result of getscriptthread")
+    if not Found or GetThread(Script) ~= Found then
+        return Test:Skip(
+            "getscriptthread did not give the thread of a running script, see the result of getscriptthread"
+        )
     end
 
     return Found
 end
 
-function LiveScripts.RunAs(Test: Types.Test, Action: () -> any): any
-    local Space: any = setmetatable({
-        script = Test:Make("LocalScript"),
-    }, {
-        __index = getfenv(),
-    })
-
-    local Results: any = nil
+function LiveScripts.CallWithFalseScript(Test: Types.TestBase, Action: () -> unknown): unknown
+    local Results: Table?, Space: Table =
+        nil, setmetatable({
+            script = Test:Make("LocalScript"),
+        }, {
+            __index = getfenv(),
+        })
 
     local function Body(): ()
         setfenv(0, Space)
@@ -241,11 +253,15 @@ function LiveScripts.RunAs(Test: Types.Test, Action: () -> any): any
 
     setfenv(Body, Space)
     task.spawn(Body)
-    Test:Until(function(): any
-        return Results
+    Test:Until(function(): boolean
+        return Results ~= nil
     end, 3)
 
-    return Results
+    local Result = Test:Type(Results, "table", "the results of the call in a thread with a false script global")
+
+    Test:True(Result[1], "the call in a thread with a false script global returned without an error")
+
+    return Result[2]
 end
 
 return LiveScripts

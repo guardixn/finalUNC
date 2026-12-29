@@ -1,33 +1,34 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
+
+type Function = ExecutorTypes.Function
+
+export type Trap = {
+    Answer: string,
+    Plain: unknown,
+    Hook: Function,
+    SetOriginal: (Original: Function?) -> (),
+    Read: () -> unknown,
+}
 
 local Hooks = {
     Method = ("").reverse,
 }
 
-local Proven: { [any]: boolean } = {}
+local Proven: { [Function]: boolean } = {}
 
-function Hooks.Restore(Target: any): ()
+function Hooks.Restore(Target: Function): ()
     pcall(Env.Find("restorefunction"), Target)
 end
 
-function Hooks.NewTrap(): any
+function Hooks.NewTrap(): Trap
     local Question: string, Answer: string = Values.RandomName(), Values.RandomName()
-    local Trap: any = {
-        Answer = Answer,
-    }
+    local Next: Function? = nil
 
-    function Trap.Hook(Text: any, ...: any): ...any
-        if Text == Question or type(Trap.Original) ~= "function" then
-            return Answer
-        end
-
-        return Trap.Original(Text, ...)
-    end
-
-    function Trap.Read(): any
-        local _, Result: any = pcall(function(): any
+    local function Read(): unknown
+        local _, Result: unknown = pcall(function(): string?
             local Called, Saved = Question:reverse(), Hooks.Method(Question)
 
             return Called == Saved and Called or nil
@@ -36,34 +37,41 @@ function Hooks.NewTrap(): any
         return Result
     end
 
-    Trap.Plain = Trap.Read()
+    return {
+        Answer = Answer,
+        Plain = Read(),
+        Hook = function(Text: unknown, ...: any): ...any
+            local Original: Function? = Next
 
-    return Trap
+            if Text == Question or not Original then
+                return Answer
+            end
+
+            return Original(Text, ...)
+        end,
+        SetOriginal = function(Original: Function?): ()
+            Next = Original
+        end,
+        Read = Read,
+    }
 end
 
-local function RemoveTrap(Hook: any, Trap: any): ()
-    if Trap.Read() ~= Trap.Answer then
-        return
-    end
-
-    Hooks.Restore(Hooks.Method)
-
-    if Trap.Read() == Trap.Answer then
-        pcall(Hook, Hooks.Method, Trap.Original)
-    end
-end
-
-function Hooks.SetTrap(Test: Types.Test): any
-    local Hook, Trap = Test:Need("hookfunction"), Hooks.NewTrap()
+function Hooks.SetTrap(Test: Types.Test): (Trap, () -> ())
+    local Hook: Function, Trap = Test:Need("hookfunction"), Hooks.NewTrap()
     local Success: boolean, Original: any = pcall(Hook, Hooks.Method, Trap.Hook)
 
-    Trap.Original = Success and Original
+    local function Remove(): ()
+        if Trap.Read() == Trap.Answer then
+            Hooks.Restore(Hooks.Method)
+        end
 
-    function Trap.Remove(): ()
-        RemoveTrap(Hook, Trap)
+        if Trap.Read() == Trap.Answer then
+            pcall(Hook, Hooks.Method, Original)
+        end
     end
 
-    Test:Defer(Trap.Remove)
+    Trap.SetOriginal(Success and type(Original) == "function" and Original or nil)
+    Test:Defer(Remove)
 
     if Trap.Read() ~= Trap.Answer then
         Test:Skip(
@@ -71,21 +79,27 @@ function Hooks.SetTrap(Test: Types.Test): any
         )
     end
 
-    return Trap
+    return Trap, Remove
 end
 
-function Hooks.Need(Test: Types.Test): any
-    local Hook = Test:Need("hookfunction")
+function Hooks.Need(Test: Types.Test): Function
+    local Hook: Function = Test:Need("hookfunction")
 
     if not Proven[Hook] then
-        Hooks.SetTrap(Test).Remove()
+        local _, Remove = Hooks.SetTrap(Test)
+
+        Remove()
         Proven[Hook] = true
     end
 
     return Hook
 end
 
-function Hooks.Replace(Test: Types.Test, Target: any, Hook: any, What: string?): any
+function Hooks.Prove(Test: Types.Test): ()
+    Hooks.Need(Test)
+end
+
+function Hooks.Replace(Test: Types.Test, Target: Function, Hook: Function, What: string?): Function
     if Test.Definition.Name == "hookfunction" then
         Test:Defer(function(): ()
             Hooks.Restore(Target)
@@ -109,8 +123,8 @@ function Hooks.Replace(Test: Types.Test, Target: any, Hook: any, What: string?):
     return Original
 end
 
-function Hooks.NeedResult(Test: Types.Test, Target: any, Argument: any, Want: any): ()
-    local Success: boolean, Result: any = pcall(Target, Argument)
+function Hooks.NeedResult(Test: Types.Test, Target: Function, Argument: unknown, Want: unknown): ()
+    local Success: boolean, Result: unknown = pcall(Target, Argument)
 
     if not Success or Result ~= Want then
         Test:Skip("this check also needs a hookfunction that works")

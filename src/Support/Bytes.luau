@@ -84,7 +84,7 @@ local function FirstDifference(Got: string, Want: string): number
     return #Want + 1
 end
 
-function Bytes.Difference(Got: any, Want: string): string?
+function Bytes.Difference(Got: unknown, Want: string): string?
     if type(Got) ~= "string" then
         return `a value of type {typeof(Got)} and not the bytes`
     elseif Got == Want then
@@ -98,7 +98,7 @@ function Bytes.Difference(Got: any, Want: string): string?
     return `byte {Position} is {string.byte(Got, Position)} and not {string.byte(Want, Position)}`
 end
 
-local function Extract(Test: Types.Test, Text: string, Position: number): string
+local function Extract(Test: Types.TestBase, Text: string, Position: number): string
     if Position > #Text then
         return `the end of the text after {#Text} bytes`
     end
@@ -106,7 +106,7 @@ local function Extract(Test: Types.Test, Text: string, Position: number): string
     return `{Test.Describe(string.sub(Text, Position, Position + 31))} at byte {Position} of {#Text}`
 end
 
-function Bytes.Equal(Test: Types.Test, Got: any, Want: string, What: string, Causes: { [any]: string }?): ()
+function Bytes.Equal(Test: Types.TestBase, Got: unknown, Want: string, What: string, Causes: { [any]: string }?): ()
     if Causes and Got ~= nil and Got ~= Want and Causes[Got] then
         Test:Note(Causes[Got])
     end
@@ -133,7 +133,7 @@ function Bytes.CountKinds(Text: string): number
     return Count
 end
 
-function Bytes.CheckFresh(Test: Types.Test, What: string, Action: () -> any): ()
+function Bytes.CheckFresh(Test: Types.TestBase, What: string, Action: () -> unknown): ()
     local Seen: { [string]: boolean } = {}
 
     for _ = 1, 32 do
@@ -147,12 +147,14 @@ function Bytes.CheckFresh(Test: Types.Test, What: string, Action: () -> any): ()
     end
 end
 
-function Bytes.NeedEncodingService(Test: Types.Test): any
-    local Success: boolean, Service: any = pcall(function()
-        return Enum.CompressionAlgorithm.Zstd and Enum.HashAlgorithm.Sha256 and game:GetService("EncodingService")
+function Bytes.NeedEncodingService(Test: Types.TestBase): EncodingService
+    local Success: boolean, Service: EncodingService = pcall(function(): EncodingService
+        local _, _ = Enum.CompressionAlgorithm.Zstd, Enum.HashAlgorithm.Sha256
+
+        return game:GetService("EncodingService")
     end)
 
-    if not Success or not Service then
+    if not Success then
         Test:Skip("this Roblox client does not have EncodingService, so there is no second library to compare with")
     end
 

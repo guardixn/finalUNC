@@ -1,8 +1,12 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local GameModules = require("@finalUNC/Support/GameModules")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
+
+type Function = ExecutorTypes.Function
 
 local Judge = {}
 
@@ -32,16 +36,32 @@ local function Count(Test: Types.TestBase, Name: string): number
     return Ask(Test, "Count", Name)
 end
 
+local function ExpectNo(Test: Types.TestBase, Question: string, Verdict: unknown): ()
+    if Verdict ~= false then
+        Test:Fail(
+            `the answer of the lobby server to {Question}`,
+            "false",
+            "another answer, so something in this game changes the answers of the server"
+        )
+    end
+end
+
 function Judge.NeedSession(Test: Types.TestBase): ()
     Count(Test, "Judge")
 end
 
 function Judge.Answer(Test: Types.TestBase, Task: string, Value: unknown): boolean
-    return Ask(Test, "Answer", Task, Value)
+    local IsRight: boolean = Ask(Test, "Answer", Task, Value)
+
+    if IsRight then
+        ExpectNo(Test, "a wrong value", Ask(Test, "Answer", Task, `{Task}-{Values.RandomText(12)}`))
+    end
+
+    return IsRight
 end
 
-function Judge.HasAnswer(Test: Types.TestBase, Task: string, Values: { unknown }): boolean
-    for Position: number, v: unknown in Values do
+function Judge.HasAnswer(Test: Types.TestBase, Task: string, Candidates: { any }): boolean
+    for Position: number, v: unknown in Candidates do
         if Position <= MostAnswers and Judge.Answer(Test, Task, v) then
             return true
         end
@@ -54,7 +74,7 @@ function Judge.CheckAnswer(Test: Types.TestBase, Task: string, Value: unknown, W
     Test:True(Judge.Answer(Test, Task, Value), `the server of the lobby knows {What}`)
 end
 
-function Judge.Find(List: { [any]: any }, Task: string): string?
+function Judge.Find(List: ExecutorTypes.Table, Task: string): string?
     for _, v: unknown in List do
         if type(v) == "string" and string.find(v, `^{Task}%-%x+$`) then
             return v
@@ -76,7 +96,11 @@ function Judge.Mark(Test: Types.TestBase, Task: string): string
     Judge.NeedSession(Test)
     Look(Task)
 
-    return Ask(Test, "Mark", Task)
+    local Mark: string = Ask(Test, "Mark", Task)
+
+    ExpectNo(Test, "a change that nobody made yet", Ask(Test, "Seen", Task))
+
+    return Mark
 end
 
 function Judge.Seen(Test: Types.TestBase, Task: string): boolean
@@ -128,7 +152,7 @@ local function RequireInGame(Test: Types.TestBase, Module: ModuleScript): any
     return Result
 end
 
-function Judge.Sealed(Test: Types.TestBase): any
+function Judge.Sealed(Test: Types.TestBase): { [string]: Function }
     local What: string = "game functions with values that only the server knows"
     local Module: ModuleScript = Lobby.NeedFixture(Test, "Shared", "Modules.Sealed", What)
 
@@ -152,8 +176,8 @@ function Judge.Pages(Test: Types.TestBase): { ModuleScript }
     return Pages
 end
 
-function Judge.PageFunctions(Test: Types.TestBase): { any }
-    local Functions: { any } = {}
+function Judge.PageFunctions(Test: Types.TestBase): { Function }
+    local Functions: { Function } = {}
 
     for Position: number, v: ModuleScript in Judge.Pages(Test) do
         Functions[Position] = RequireInGame(Test, v)
@@ -162,8 +186,8 @@ function Judge.PageFunctions(Test: Types.TestBase): { any }
     return Functions
 end
 
-local function FindWord(Value: any, Pattern: string): string?
-    for _, v: any in next, (type(Value) == "table" and Value or { Value }) do
+local function FindWord(Value: unknown, Pattern: string): string?
+    for _, v: unknown in next, (type(Value) == "table" and Value or { Value }) do
         local Word: string? = type(v) == "string" and string.match(v, Pattern) or nil
 
         if Word then
@@ -174,10 +198,10 @@ local function FindWord(Value: any, Pattern: string): string?
     return nil
 end
 
-function Judge.CheckPages(Test: Types.TestBase, Pages: { any }, Read: (any) -> any): ()
+function Judge.CheckPages<T>(Test: Types.TestBase, Pages: { T }, Read: (T) -> unknown): ()
     local Words: { string } = {}
 
-    for Position: number, v: any in Pages do
+    for Position: number, v: T in Pages do
         local Word: string? = FindWord(Read(v), "Testbed(%u%l+)")
 
         if not Word then
@@ -190,7 +214,12 @@ function Judge.CheckPages(Test: Types.TestBase, Pages: { any }, Read: (any) -> a
     Judge.CheckAnswer(Test, "Pages", table.concat(Words, " "), "the ten words of the pages in this order")
 end
 
-function Judge.NeedDefault(Test: Types.TestBase, ModuleName: string, ParentName: string, Name: string): (any, any)
+function Judge.NeedDefault(
+    Test: Types.TestBase,
+    ModuleName: string,
+    ParentName: string,
+    Name: string
+): (Function, ExecutorTypes.Table)
     local Module: ModuleScript? = GameModules.FindDefault(ModuleName, ParentName)
     local Class: any = Module and RequireInGame(Test, Module)
     local Function: any = Env.Read(Class, Name)
@@ -202,11 +231,17 @@ function Judge.NeedDefault(Test: Types.TestBase, ModuleName: string, ParentName:
     return Function, Class
 end
 
-local function CheckText(Test: Types.TestBase, Read: (any) -> any, Function: any, Text: string, Name: string): ()
+local function CheckText(
+    Test: Types.TestBase,
+    Read: (Function) -> unknown,
+    Function: Function,
+    Text: string,
+    Name: string
+): ()
     Test:True(FindWord(Read(Function), Text) ~= nil, `the result has the text "{Text}" of the default function {Name}`)
 end
 
-function Judge.CheckGameText(Test: Types.TestBase, Read: (any) -> any): ()
+function Judge.CheckGameText(Test: Types.TestBase, Read: (Function) -> unknown): ()
     if Lobby.Exists() then
         Judge.CheckPages(Test, Judge.PageFunctions(Test), Read)
         return
@@ -217,7 +252,7 @@ function Judge.CheckGameText(Test: Types.TestBase, Read: (any) -> any): ()
     CheckText(Test, Read, Function, "BaseOcclusion Get", "BaseOcclusion:GetOcclusionMode")
 end
 
-function Judge.CheckInnerText(Test: Types.TestBase, Read: (any) -> any): ()
+function Judge.CheckInnerText(Test: Types.TestBase, Read: (Function) -> unknown): ()
     if Lobby.Exists() then
         Judge.CheckPages(Test, Judge.PageFunctions(Test), Read)
         return

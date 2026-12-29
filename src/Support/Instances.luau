@@ -1,68 +1,73 @@
+local Env = require("@finalUNC/Core/Env")
 local Judge = require("@finalUNC/Support/Judge")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
+export type Event = {
+    Name: string,
+    Argument: any,
+    Count: number,
+}
+export type Log = { Event }
+
 local Instances = {}
 
-function Instances.Service(Test: Types.Test, Name: string): any
-    return Test:Type(game:GetService(Name), "Instance", `the service {Name} of game`)
+function Instances.Real<T>(Test: Types.Test, Object: T): T
+    Test:Type(Object, "Instance", `the object {tostring(Object)} of the game`)
+
+    return Object
 end
 
-function Instances.LocalPlayer(Test: Types.Test): any
-    local Players = Instances.Service(Test, "Players")
+function Instances.LocalPlayer(Test: Types.Test): Player
+    local Players = Instances.Real(Test, game:GetService("Players"))
+    local Player: Player? = nil
 
-    if not Test:Until(function()
-        return Players.LocalPlayer
-    end) then
-        Test:Skip("there is no local player yet")
-    end
+    Test:Until(function(): unknown
+        Player = Players.LocalPlayer
 
-    return Players.LocalPlayer
+        return Player
+    end)
+
+    return Player or Test:Skip("there is no local player yet")
 end
 
 function Instances.Radius(Test: Types.Test): number?
-    local Player = Instances.LocalPlayer(Test)
-    local Success: boolean, Radius: any = pcall(function(): any
-        return Player.SimulationRadius
-    end)
+    local Radius: unknown = Env.Read(Instances.LocalPlayer(Test), "SimulationRadius")
 
-    return Success and type(Radius) == "number" and Radius or nil
+    return type(Radius) == "number" and Radius or nil
 end
 
-function Instances.CheckPlayer(Test: Types.Test, Value: any, What: string): ()
+function Instances.CheckPlayer(Test: Types.Test, Value: unknown, What: string): ()
     Test:Type(Value, "Instance", What)
     Test:True(Value == Instances.LocalPlayer(Test), `{What} == Players.LocalPlayer`)
 end
 
-function Instances.Waits(Test: Types.Test, Log: { any }, Name: string): any
-    local Found: any
+function Instances.CheckGameThread(Test: Types.Test, Value: unknown, What: string): ()
+    local Thread: thread = Test:Type(Value, "thread", What)
 
-    Test:Until(function()
-        for _, v: any in Log do
-            if v.Name == Name then
-                Found = v
-            end
-        end
+    Test:Differs(Thread, coroutine.running(), `{What}, compared with the thread that asks`)
 
-        return Found
-    end)
-    Test:True(Found ~= nil, `{Name} fired in 3 seconds`)
+    local Stack: { string } = Witness.Stack(Witness.Game(Test), Thread)
 
-    return Found.Argument
+    if #Stack == 0 then
+        Test:Skip("this thread runs nothing now, so nothing shows whose thread it is")
+    end
+
+    Test:True(Witness.StartsInGame(Stack), `{What} runs a game script (its stack: {table.concat(Stack, ", ")})`)
 end
 
-function Instances.Clone(Test: Types.Test, Object: any): any
-    local Copy = Object:Clone()
+function Instances.Clone<T>(Test: Types.Test, Object: T & Instance): T
+    local Copy = Object.Clone(Object)
 
-    Test:Defer(function()
+    Test:Defer(function(): ()
         Copy:Destroy()
     end)
 
     return Copy
 end
 
-function Instances.Family(Test: Types.Test): (any, any, string)
+function Instances.Family(Test: Types.Test): (Folder, Part, string)
     local Name: string = Test:Random()
     local Folder = Test:Make("Folder")
     local Child = Test:Make("Part", {
@@ -73,19 +78,10 @@ function Instances.Family(Test: Types.Test): (any, any, string)
     return Folder, Child, Name
 end
 
-function Instances.Stage(Test: Types.Test, Near: boolean?): any
-    local Position: Vector3 = Vector3.new(0, 10000, 0)
-
-    if Near then
-        local Character = Instances.LocalPlayer(Test).Character
-        local Place: CFrame = Character and Character:GetPivot() or workspace.CurrentCamera.CFrame
-
-        Position = Place.Position + Vector3.new(0, 4, 0)
-    end
-
+local function NewStage(Test: Types.Test, Position: Vector3): Part
     return Test:Make("Part", {
         Name = Test:Random(),
-        Size = Vector3.new(1, 1, 1),
+        Size = Vector3.one,
         Position = Position,
         Anchored = true,
         CanCollide = false,
@@ -94,7 +90,18 @@ function Instances.Stage(Test: Types.Test, Near: boolean?): any
     })
 end
 
-local function IsSecond(Test: Types.Test, Copy: any, Object: any): boolean
+function Instances.FarStage(Test: Types.Test): Part
+    return NewStage(Test, Vector3.new(0, 10000, 0))
+end
+
+function Instances.NearStage(Test: Types.Test): Part
+    local Character: Model? = Instances.LocalPlayer(Test).Character
+    local Place: CFrame = Character and Character:GetPivot() or workspace.CurrentCamera.CFrame
+
+    return NewStage(Test, Place.Position + Vector3.new(0, 4, 0))
+end
+
+local function IsSecond(Test: Types.Test, Copy: any, Object: Instance): boolean
     if Values.TypeOf(Copy) ~= "Instance" or Copy == Object then
         return false
     end
@@ -106,17 +113,17 @@ local function IsSecond(Test: Types.Test, Copy: any, Object: any): boolean
     return Object.Name == Name
 end
 
-function Instances.Second(Test: Types.Test, Object: any): any
+function Instances.Second<T>(Test: Types.Test, Object: T & Instance): T
     local Holder = Test:Make("ObjectValue", {
         Value = Object,
     })
-    local Success: boolean, Copy: any = pcall(Test:Find("cloneref"), Object)
+    local Success: boolean, Copy: any = pcall((Env.Find("cloneref")), Object)
 
     if Success and IsSecond(Test, Copy, Object) then
         return Copy
     end
 
-    pcall(Test:Find("cache.invalidate"), Object)
+    pcall((Env.Find("cache.invalidate")), Object)
     Copy = Holder.Value
 
     if not IsSecond(Test, Copy, Object) then
@@ -126,7 +133,7 @@ function Instances.Second(Test: Types.Test, Object: any): any
     return Copy
 end
 
-function Instances.NeedInvalidate(Test: Types.Test): (any) -> ()
+function Instances.NeedInvalidate(Test: Types.Test): (Object: Instance) -> ()
     local Invalidate = Test:Need("cache.invalidate")
     local Folder, Child, Name: string = Instances.Family(Test)
     local Success: boolean = pcall(Invalidate, Child)
@@ -138,11 +145,11 @@ function Instances.NeedInvalidate(Test: Types.Test): (any) -> ()
     return Invalidate
 end
 
-function Instances.Listen(Test: Types.Test, Object: any, Names: { string }): { any }
-    local Log: { any } = {}
+function Instances.Listen(Test: Types.Test, Object: Instance, Names: { string }): Log
+    local Log: Log = {}
 
     for _, v: string in Names do
-        Test:Connect(Object[v], function(...: any)
+        Test:Connect(Env.Read(Object, v), function(...: any): ()
             table.insert(Log, {
                 Name = v,
                 Argument = (...),
@@ -154,8 +161,36 @@ function Instances.Listen(Test: Types.Test, Object: any, Names: { string }): { a
     return Log
 end
 
-function Instances.Settle(Test: Types.Test, Log: { any }, Count: number): string
-    Test:Until(function()
+function Instances.Names(Log: Log): string
+    local Names: { string } = {}
+
+    for Position: number, v: Event in Log do
+        Names[Position] = v.Name
+    end
+
+    return table.concat(Names, ", ")
+end
+
+function Instances.WaitFor(Test: Types.Test, Log: Log, Name: string): any
+    local Found: Event? = nil
+
+    Test:Until(function(): unknown
+        for _, v: Event in Log do
+            Found = v.Name == Name and v or Found
+        end
+
+        return Found
+    end)
+
+    if not Found then
+        return Test:Fail(`the event {Name}`, "one event in 3 seconds", "no event")
+    end
+
+    return Found.Argument
+end
+
+function Instances.Settle(Test: Types.Test, Log: Log, Count: number): string
+    Test:Until(function(): boolean
         return #Log >= Count
     end)
 
@@ -169,53 +204,53 @@ function Instances.Settle(Test: Types.Test, Log: { any }, Count: number): string
     return Instances.Names(Log)
 end
 
-function Instances.Names(Log: { any }): string
-    local Names: { string } = {}
-
-    for _, v: any in Log do
-        table.insert(Names, v.Name)
-    end
-
-    return table.concat(Names, ", ")
-end
-
-function Instances.Waiter(Test: Types.Test, Signal: any): () -> any
-    local Result: any
-    local Thread: thread = task.spawn(function()
+function Instances.CheckWake(Test: Types.Test, Name: string, Signal: RBXScriptSignal<...any>, Fire: () -> ()): any
+    local Result: any = nil
+    local Thread: thread = task.spawn(function(): ()
         Result = Signal:Wait()
     end)
 
-    Test:Defer(function()
+    Test:Defer(function(): ()
         if coroutine.status(Thread) == "suspended" then
             task.cancel(Thread)
         end
     end)
+    Fire()
+    Test:True(
+        Test:Until(function(): boolean
+            return Result ~= nil
+        end),
+        `{Name}:Wait() returned in 3 seconds`
+    )
 
-    return function(): any
-        return Result
-    end
+    return Result
 end
 
-function Instances.Writes(Test: Types.Test, Object: any, Only: { string }?): { string }
-    local Log: { string } = {}
+function Instances.Writes(Test: Types.Test, Object: Instance, Only: { string }?): { string }
+    local Properties: { string } = {}
 
-    Test:Connect(Object.Changed, function(Property: string)
+    Test:Connect(Object.Changed, function(Property: string): ()
         if not Only or table.find(Only, Property) then
-            table.insert(Log, Property)
+            table.insert(Properties, Property)
         end
     end)
 
-    return Log
+    return Properties
 end
 
-function Instances.Distance(Test: Types.Test, First: any, Second: any): () -> number
+function Instances.WatchGap(Test: Types.Test, First: BasePart, Second: BasePart): () -> number
     local Smallest: number = math.huge
 
     local function Measure(): ()
-        Smallest = math.min(Smallest, (First.Position - Second.Position).Magnitude)
+        local Distance: number = (First.Position - Second.Position).Magnitude
+
+        Smallest = math.min(Smallest, Distance - (First.Size.Magnitude + Second.Size.Magnitude) / 2)
     end
 
-    Test:Connect(Instances.Service(Test, "RunService").PreSimulation, Measure)
+    Test:Connect(game:GetService("RunService").PreSimulation, Measure)
+    Test:Connect(game:GetService("RunService").PostSimulation, Measure)
+    Test:Connect(First.Changed, Measure)
+    Test:Connect(Second.Changed, Measure)
 
     return function(): number
         Measure()
@@ -224,34 +259,30 @@ function Instances.Distance(Test: Types.Test, First: any, Second: any): () -> nu
     end
 end
 
-function Instances.CheckGameFunction(Test: Types.Test, Action: any, Script: string, Name: string, What: string): ()
-    Test:Type(Action, "function", What)
+function Instances.CheckGameFunction(Test: Types.Test, Action: unknown, Script: string, Name: string, What: string): ()
+    local Source: string?, Found: string? = Witness.Game(Test).debug.info(Test:Type(Action, "function", What), "sn")
 
-    local Source: string, Found: string = Witness.Game(Test).debug.info(Action, "sn")
-
-    Test:Equal(string.match(Source, "[^%.]+$"), Script, `the script of {What}`)
+    Test:Equal(string.match(Source or "", "[^%.]+$"), Script, `the script of {What}`)
     Test:Equal(Found, Name, `the name of {What}`)
 end
 
-function Instances.CheckHidden(Test: Types.Test, List: any): ()
-    local Names: { string }, Objects: { [string]: any } = {}, {}
+function Instances.CheckHidden(Test: Types.Test, List: unknown): ()
+    local Names: { string }, Folders: { [string]: Instance } = {}, {}
 
     for _, v: any in Test:Type(List, "table", "the return value") do
-        local Success: boolean, Name: any = pcall(function(): any
-            return v.ClassName == "Folder" and v.Name
-        end)
+        local Name: unknown = Env.Read(v, "ClassName") == "Folder" and Env.Read(v, "Name")
 
-        if Success and type(Name) == "string" then
+        if type(Name) == "string" then
             table.insert(Names, Name)
-            Objects[Name] = v
+            Folders[Name] = v
         end
     end
 
-    local Name: string? = Judge.Find(Names, "Instance")
+    local Name: string = Judge.Find(Names, "Instance")
+        or Test:Fail("the list", "a Folder that only the script Vault of the lobby holds", "a list without it")
 
-    Test:Differs(Name, nil, "the name of a Folder that only the script Vault of the lobby holds")
     Judge.CheckAnswer(Test, "Instance", Name, `the Folder {Name}`)
-    Test:Equal(Objects[Name].Parent, nil, "the parent of that Folder")
+    Test:Equal(Folders[Name].Parent, nil, "the parent of that Folder")
 end
 
 local function IsObject(Value: any): boolean
@@ -259,22 +290,19 @@ local function IsObject(Value: any): boolean
         return true
     end
 
-    local Success: boolean, Result: any = pcall(function(): any
+    local Success: boolean, Result: unknown = pcall(function(): unknown
         return Value:IsA("Object")
     end)
 
     return Success and Result == true
 end
 
-function Instances.CountEntries(List: any): (number, number)
+function Instances.CountEntries(List: { [any]: any }): (number, number)
     local Total: number, Wrong: number = 0, 0
 
     for _, v: any in next, List do
         Total += 1
-
-        if not IsObject(v) then
-            Wrong += 1
-        end
+        Wrong += IsObject(v) and 0 or 1
     end
 
     return Total, Wrong

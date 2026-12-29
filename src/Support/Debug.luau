@@ -1,11 +1,19 @@
 local Compile = require("@finalUNC/Support/Compile")
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local GameModules = require("@finalUNC/Support/GameModules")
+local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
+local Witness = require("@finalUNC/Support/Witness")
 
 local Debug = {}
+
+type Function = ExecutorTypes.Function
+type Table = ExecutorTypes.Table
+
+export type Words = { [string]: any }
 
 Debug.Mixed = [[
 return function(Value, ...)
@@ -18,7 +26,7 @@ return function(Value, ...)
 end
 ]]
 
-local Templates: { [string]: string } = {
+local Templates = {
     Reply = [[
         return function(...)
             return "$Text"
@@ -55,18 +63,9 @@ local Templates: { [string]: string } = {
             return Ran
         end
     ]],
-    Traced = [[
-        return function(Seed, ...)
-            local function Sample(...)
-                return Seed, debug.traceback()
-            end
-
-            return Sample
-        end
-    ]],
 }
 
-local Fixed: { [string]: any } = {
+local Fixed: { [string]: { Function: Function, Words: Words } } = {
     Reply = {
         Function = function(...: any): string
             return "Kestrel"
@@ -76,7 +75,7 @@ local Fixed: { [string]: any } = {
         },
     },
     Words = {
-        Function = function(Value: any, ...: any): (any, any, any, any)
+        Function = function(Value: any, ...: any): (string, string, string, number)
             return Value .. "Osprey", Value .. "Merlin", Value .. "Osprey", Value * 98765.25
         end,
         Words = {
@@ -91,8 +90,8 @@ function Debug.Compile(Test: Types.Test, Source: string, ...: any): ...any
     return Compile.Need(Test, Source, `={Values.RandomName()}`)(...)
 end
 
-function Debug.Build(Test: Types.Test, Template: string): (any, { [string]: any })
-    local Words: { [string]: any } = {}
+function Debug.Build(Test: Types.Test, Template: string): (Function, Words)
+    local Words: Words = {}
 
     local Source: string = string.gsub(Template, "%$(%a+)", function(Name: string): string
         if not Words[Name] then
@@ -105,19 +104,21 @@ function Debug.Build(Test: Types.Test, Template: string): (any, { [string]: any 
     return Debug.Compile(Test, Source), Words
 end
 
-function Debug.New(Test: Types.Test, Name: string): (any, { [string]: any })
-    if Fixed[Name] and not Compile.Try("return 1") then
-        return Fixed[Name].Function, Fixed[Name].Words
+function Debug.New(Test: Types.Test, Name: "Reply" | "Words" | "Nest" | "Shell"): (Function, Words)
+    local Known = Fixed[Name]
+
+    if Known and not Compile.Try("return 1") then
+        return Known.Function, Known.Words
     end
 
     return Debug.Build(Test, Templates[Name])
 end
 
-function Debug.Capture(Seed: any, ...: any): (any, any, any, any)
-    local One: any, Two: any, Three: any = {}, nil, Seed
+function Debug.Capture(Seed: any, ...: any): (Function, Function, Function, Table)
+    local One: Table, Two: any, Three: any = {}, nil, Seed
     local Counter: any = Seed
 
-    local function Read(...: any): (any, any, any, any)
+    local function Read(...: any): (Table, any, any, any)
         return One, Two, Three, Counter
     end
 
@@ -136,14 +137,14 @@ function Debug.Capture(Seed: any, ...: any): (any, any, any, any)
     return Read, Bump, Peek, One
 end
 
-function Debug.Find(List: any, Value: any): number?
+function Debug.Find(List: unknown, Value: unknown): number?
     local Found: number? = nil
 
     if type(List) ~= "table" then
         return nil
     end
 
-    for Key: any, v: any in next, List do
+    for Key: unknown, v: unknown in next, List do
         if type(Key) == "number" and rawequal(v, Value) and (not Found or Key < Found) then
             Found = Key
         end
@@ -152,27 +153,65 @@ function Debug.Find(List: any, Value: any): number?
     return Found
 end
 
-function Debug.NewPair(Test: Types.Test): (any, any)
-    local Factory = Debug.New(Test, "Traced")
+function Debug.NewSample(Seed: number): Function
+    local function Sample(ReadStack: (() -> string)?, ...: any): (number, string)
+        return Seed, ReadStack and ReadStack() or ""
+    end
 
-    return Factory(1), Factory(2)
+    return Sample
 end
 
-function Debug.GameFunction(Test: Types.Test, Name: string): any
-    local Module = Lobby.NeedFixture(Test, "Shared", "Modules.Loaded", "a game function with known content")
-    local Function: any = Env.Read(GameModules.Require(Module), Name)
+function Debug.NewTwin(Seed: number): Function
+    local function Sample(ReadStack: (() -> string)?, ...: any): (number, string)
+        return Seed, ReadStack and ReadStack() or ""
+    end
 
-    if type(Function) ~= "function" then
+    return Sample
+end
+
+function Debug.GameFunction(Test: Types.Test, Name: string): Function
+    local Module = Lobby.NeedFixture(Test, "Shared", "Modules.Loaded", "a game function with known content")
+    local Found: any = Env.Read(GameModules.Require(Module), Name)
+
+    if type(Found) ~= "function" then
         Test:Skip("require does not load the modules of the game in this executor. See the result of require")
     end
 
-    return Function
+    return Found
 end
 
-function Debug.CheckImports(Test: Types.Test, ReadConstants: (any) -> any): ()
+local function LoadCopy(Test: Types.Test, Module: ModuleScript): any
+    local Require, Copy, Result: any = Witness.Game(Test).require, Module:Clone(), nil
+
+    Copy.Name = Values.RandomName()
+    Test:Defer(function(): ()
+        Copy:Destroy()
+    end)
+    Witness.Run(Test, function(): ()
+        Result = Require(Copy)
+    end)
+
+    return Result
+end
+
+function Debug.GameTwins(Test: Types.Test): (Function, Function, Function)
+    if Lobby.Exists() then
+        local Pages, Functions = Judge.Pages(Test), Judge.PageFunctions(Test)
+        local Position: number = Values.RandomNumber(2, #Pages)
+
+        return Functions[Position], LoadCopy(Test, Pages[Position]), Functions[Position - 1]
+    end
+
+    local Original, Class = Judge.NeedDefault(Test, "BaseOcclusion", "CameraModule", "GetOcclusionMode")
+    local Module = GameModules.FindDefault("BaseOcclusion", "CameraModule")
+
+    return Original, Module and Env.Read(LoadCopy(Test, Module), "GetOcclusionMode"), Class.new
+end
+
+function Debug.CheckImports(Test: Types.Test, ReadConstants: (Function) -> unknown): ()
     local Sample, Words = Debug.Build(Test, '--!optimize 1\nreturn function() return math.floor, "$Text" end')
 
-    for Key: any, v: any in next, Test:Type(ReadConstants(Sample), "table", "the constants") do
+    for Key: unknown, v: unknown in next, Test:Type(ReadConstants(Sample), "table", "the constants") do
         Test:OneOf(v, { "math", "floor", Words.Text }, `constant {tostring(Key)}`)
     end
 
@@ -180,7 +219,9 @@ function Debug.CheckImports(Test: Types.Test, ReadConstants: (any) -> any): ()
         return
     end
 
-    for Key: any, v: any in next, ReadConstants(Debug.GameFunction(Test, "Count")) do
+    local Constants = ReadConstants(Debug.GameFunction(Test, "Count"))
+
+    for Key: unknown, v: unknown in next, Test:Type(Constants, "table", "the constants of the game function") do
         Test:OneOf(
             type(v),
             { "number", "string", "boolean", "vector" },
@@ -189,16 +230,16 @@ function Debug.CheckImports(Test: Types.Test, ReadConstants: (any) -> any): ()
     end
 end
 
-function Debug.Shuffled(Test: Types.Test): (any, { any })
+function Debug.Shuffled(Test: Types.Test): (Function, { unknown })
     local Names: { string } = Values.Shuffle({ "A", "B", "C", "D" })
-    local Contents: { [string]: any } = {
+    local Contents: { [string]: unknown } = {
         A = {},
         B = Values.RandomNumber(),
         C = Values.RandomName(),
         D = function(): () end,
     }
     local Code: string = `local A, B, C, D = ... return function() return {table.concat(Names, ", ")} end`
-    local Order: { any } = {}
+    local Order: { unknown } = {}
 
     for Position: number, v: string in Names do
         Order[Position] = Contents[v]
@@ -207,7 +248,7 @@ function Debug.Shuffled(Test: Types.Test): (any, { any })
     return Debug.Compile(Test, Code, Contents.A, Contents.B, Contents.C, Contents.D), Order
 end
 
-function Debug.FlagReader(Test: Types.Test): (...any) -> ...any
+function Debug.FlagReader(Test: Types.Test): ExecutorTypes.Of<"debug.getsafeenv">
     return Test:Has("debug.issafeenv") or Test:Need("debug.getsafeenv")
 end
 
@@ -215,17 +256,21 @@ local function Absolute(Value: number): number
     return math.abs(Value)
 end
 
-function Debug.NewEnvironment(Test: Types.Test): (any, { [any]: any }, () -> boolean)
+function Debug.NewEnvironment(Test: Types.Test): (Function, Table, () -> boolean)
     local Code: string = "--!optimize 1\nreturn function(Value) return math.abs(Value) end"
-    local Sample = Compile.Try("return 1") and Debug.Compile(Test, Code) or Absolute
+    local Sample: Function = Absolute
     local Number: number = Values.RandomNumber()
-    local Space: { [any]: any } = {
+    local Space: Table = {
         math = {
             abs = function(): string
                 return "own"
             end,
         },
     }
+
+    if Compile.Try("return 1") then
+        Sample = Debug.Compile(Test, Code)
+    end
 
     Test:Need("setfenv")(Sample, Space)
 
