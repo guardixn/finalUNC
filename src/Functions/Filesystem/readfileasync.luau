@@ -1,9 +1,12 @@
-local Assets: {[string]: any} = Import("Support/Assets")
-local Bytes: {[string]: any} = Import("Support/Bytes")
-local Filesystem: {[string]: any} = Import("Support/Filesystem")
-local Proof: {[string]: any} = Import("Support/Proof")
+local Assets = require("@finalUNC/Support/Assets")
+local Bytes = require("@finalUNC/Support/Bytes")
+local Filesystem = require("@finalUNC/Support/Filesystem")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"readfileasync">
+
+local Definition: Types.Definition = {
     Name = "readfileasync",
     Category = "Filesystem",
     Tier = "Extended",
@@ -15,40 +18,40 @@ return {
             Level = "Core",
             Expect = "525 bytes with zero bytes, byte 26, all line breaks and invalid UTF-8 come back without a change",
             Fix = "Keep the bytes in a std::string or std::vector with a size, read in binary mode, and push them with lua_pushlstring on the Luau thread",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Path: string = Filesystem.File(Test, Filesystem.Binary)
-                local Result: any = Test:Runs("readfileasync on a binary file", Test.Target, Path)
+                local Result = Test:Runs("readfileasync on a binary file", Test.Target, Path)
 
                 Bytes.Equal(Test, Result, Filesystem.Binary, "the return value")
-            end
+            end,
         },
         {
             Name = "missing file raises an error in the caller",
             Level = "Core",
             Expect = "pcall around readfileasync catches an error if the file does not exist",
             Fix = "Send the error to the waiting thread with lua_resumeerror. If the worker only stops, or raises the error in another thread, the script waits forever",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:Rejects("readfileasync on a file that does not exist", Test.Target, Test:Path(".txt"))
-            end
+            end,
         },
         {
             Name = "empty file gives an empty string",
             Level = "Strict",
             Expect = "a file with zero bytes gives an empty string, and the thread continues",
             Fix = "Do not use an empty buffer as the sign for not ready yet. Use a separate flag",
-            Run = function(Test: any)
-                local Result: any = Test:Runs("readfileasync on an empty file", Test.Target, Filesystem.File(Test, ""))
+            Run = function(Test: Test)
+                local Result = Test:Runs("readfileasync on an empty file", Test.Target, Filesystem.File(Test, ""))
 
                 Test:Equal(Result, "", "the return value")
-            end
+            end,
         },
         {
             Name = "ten reads at the same time do not mix",
             Level = "Strict",
             Expect = "each of ten threads gets the content of its own file",
             Fix = "Keep the thread, the path and the result in one object for each request. One global result or one global waiting thread mixes them",
-            Run = function(Test: any)
-                local Folder: string, Results: {any}, Finished: number = Filesystem.Folder(Test), {}, 0
+            Run = function(Test: Test)
+                local Folder: string, Results: { any }, Finished: number = Filesystem.Folder(Test), {}, 0
 
                 for Index = 1, 10 do
                     Filesystem.Call(Test, "writefile", Filesystem.Inside(Folder, `{Index}.txt`), `content {Index}`)
@@ -71,7 +74,9 @@ return {
                 for Index = 1, 10 do
                     Test:Equal(Results[Index], `content {Index}`, `the result of thread {Index}`)
                 end
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

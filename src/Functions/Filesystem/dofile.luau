@@ -1,13 +1,16 @@
-local Assets: {[string]: any} = Import("Support/Assets")
-local Filesystem: {[string]: any} = Import("Support/Filesystem")
-local Proof: {[string]: any} = Import("Support/Proof")
+local Assets = require("@finalUNC/Support/Assets")
+local Filesystem = require("@finalUNC/Support/Filesystem")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
+
+type Test = Types.TestOf<"dofile">
 
 local function Count(Key: string, Step: number): string
     return `getgenv().{Key} = (getgenv().{Key} or 0) + {Step}`
 end
 
-local function RunFile(Test: any, Path: string): ()
-    local Result: any = Test:Runs("dofile on a correct file", Test.Target, Path)
+local function RunFile(Test: Test, Path: string): ()
+    local Result = Test:Runs("dofile on a correct file", Test.Target, Path)
 
     if type(Result) == "function" then
         Test:Skip("this dofile returns the file as a function and does not run it. The first check counts that")
@@ -19,11 +22,11 @@ local function Settle(): ()
     task.wait()
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "dofile",
     Category = "Filesystem",
     Tier = "Standard",
-    Aliases = {"runfile", "dofileasync"},
+    Aliases = { "runfile", "dofileasync" },
     Purpose = "Loads a Luau file from the workspace and runs it",
     Signature = "dofile(Path: string): ()",
     Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -32,8 +35,8 @@ return {
             Level = "Core",
             Expect = "one call runs the file exactly one time",
             Fix = "After the load, call the closure or resume a thread with it. If the count is 2, the function runs the file once to look for errors and once more to run it",
-            Run = function(Test: any)
-                local Key: string, Globals: any = Filesystem.Key(Test)
+            Run = function(Test: Test)
+                local Key: string, Globals = Filesystem.Key(Test)
 
                 Test:Runs("dofile on a correct file", Test.Target, Filesystem.File(Test, Count(Key, 1), ".lua"))
                 Test:Until(function()
@@ -41,15 +44,15 @@ return {
                 end)
                 Settle()
                 Test:Equal(Globals[Key], 1, "the number of times that the file ran")
-            end
+            end,
         },
         {
             Name = "file sees the executor globals",
             Level = "Core",
             Expect = "the file can read a value from getgenv() by its global name",
             Fix = "Run the file in a thread with the global table of the executor. A new thread from the main state of the game has the globals of the game",
-            Run = function(Test: any)
-                local From: string, Globals: any = Filesystem.Key(Test)
+            Run = function(Test: Test)
+                local From: string, Globals = Filesystem.Key(Test)
                 local To: string, Value: string = Filesystem.Key(Test), Test:Random()
 
                 Globals[From] = Value
@@ -58,15 +61,15 @@ return {
                     return Globals[To]
                 end)
                 Test:Equal(Globals[To], Value, "the executor global that the file read by its name")
-            end
+            end,
         },
         {
             Name = "runs again on each call",
             Level = "Strict",
             Expect = "three calls run the file three times",
             Fix = "Do not keep a list of files that already ran. That is the behavior of require",
-            Run = function(Test: any)
-                local Key: string, Globals: any = Filesystem.Key(Test)
+            Run = function(Test: Test)
+                local Key: string, Globals = Filesystem.Key(Test)
                 local Path: string = Filesystem.File(Test, Count(Key, 1), ".lua")
 
                 for _ = 1, 3 do
@@ -78,33 +81,36 @@ return {
                 end)
                 Settle()
                 Test:Equal(Globals[Key], 3, "the number of times that the file ran")
-            end
+            end,
         },
         {
             Name = "file with a syntax error does not run",
             Level = "Strict",
             Expect = "if line 2 does not compile, line 1 does not run",
             Fix = "Compile the complete file before you run it. Do not run it line by line, and do not run the part before the error",
-            Run = function(Test: any)
-                local Key: string, Globals: any = Filesystem.Key(Test)
+            Run = function(Test: Test)
+                local Key: string, Globals = Filesystem.Key(Test)
                 local Control: string = Filesystem.Key(Test)
 
                 pcall(Test.Target, Filesystem.File(Test, `{Count(Key, 1)}\nlocal = 1`, ".lua"))
                 RunFile(Test, Filesystem.File(Test, Count(Control, 1), ".lua"))
-                Test:True(Test:Until(function()
-                    return Globals[Control]
-                end), "the correct file ran after the one with the error")
+                Test:True(
+                    Test:Until(function()
+                        return Globals[Control]
+                    end),
+                    "the correct file ran after the one with the error"
+                )
                 Settle()
                 Test:Equal(Globals[Key], nil, "the number of times that line 1 of the wrong file ran")
-            end
+            end,
         },
         {
             Name = "file can wait",
             Level = "Strict",
             Expect = "a file that calls task.wait continues after it",
             Fix = "Run the file in a thread that the task scheduler of Roblox can resume. lua_pcall from a C function without a continuation cannot yield",
-            Run = function(Test: any)
-                local Key: string, Globals: any = Filesystem.Key(Test)
+            Run = function(Test: Test)
+                local Key: string, Globals = Filesystem.Key(Test)
 
                 local Path: string = Filesystem.File(Test, `task.wait()\n{Count(Key, 1)}`, ".lua")
 
@@ -113,15 +119,15 @@ return {
                     return Globals[Key]
                 end)
                 Test:Equal(Globals[Key], 1, "the number of times that the line after task.wait ran")
-            end
+            end,
         },
         {
             Name = "reads the file again on each call",
             Level = "Strict",
             Expect = "after the file changes, the next call runs the new code",
             Fix = "Do not keep the compiled file in a table with the path as the key",
-            Run = function(Test: any)
-                local Key: string, Globals: any = Filesystem.Key(Test)
+            Run = function(Test: Test)
+                local Key: string, Globals = Filesystem.Key(Test)
                 local Path: string = Filesystem.File(Test, Count(Key, 1), ".lua")
 
                 RunFile(Test, Path)
@@ -134,7 +140,9 @@ return {
                     return Globals[Key] ~= 1
                 end)
                 Test:Equal(Globals[Key], 11, "1 from the old code plus 10 from the new code")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition
