@@ -5,6 +5,24 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"rconsoletoggle">
 
+local NeedWindow = Console.NeedWindow(function(Window: Console.Window, Toggle: () -> ()): boolean
+    Window:Open()
+
+    if not Window:TookFocus() then
+        return false
+    end
+
+    Toggle()
+
+    if not Window:GaveFocusBack() then
+        return false
+    end
+
+    Toggle()
+
+    return Window:TookFocus()
+end)
+
 local Definition: Types.Definition = {
     Name = "rconsoletoggle",
     Category = "Console",
@@ -15,7 +33,7 @@ local Definition: Types.Definition = {
     Lane = "Solo",
     Timeout = 20,
     Ordered = true,
-    Cases = Proof.AfterEach(Console.NeedWindow, {
+    Cases = Proof.AfterEach(NeedWindow, {
         {
             Name = "you see that the window goes and comes back",
             Level = "Core",

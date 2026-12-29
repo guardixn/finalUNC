@@ -5,6 +5,12 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"rconsolecreate">
 
+local NeedWindow = Console.NeedWindow(function(Window: Console.Window, Create: () -> ()): boolean
+    Window:Close()
+
+    return Window:GaveFocusBack() and pcall(Create) and Window:TookFocus()
+end)
+
 local Definition: Types.Definition = {
     Name = "rconsolecreate",
     Category = "Console",
@@ -15,7 +21,7 @@ local Definition: Types.Definition = {
     Lane = "Solo",
     Timeout = 20,
     Ordered = true,
-    Cases = Proof.AfterEach(Console.NeedWindow, {
+    Cases = Proof.AfterEach(NeedWindow, {
         {
             Name = "you can see the window",
             Level = "Core",

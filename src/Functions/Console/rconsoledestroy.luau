@@ -6,6 +6,12 @@ local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"rconsoledestroy">
 
+local NeedWindow = Console.NeedWindow(function(Window: Console.Window, Destroy: () -> ()): boolean
+    Window:Open()
+
+    return Window:TookFocus() and pcall(Destroy) and Window:GaveFocusBack()
+end)
+
 local Definition: Types.Definition = {
     Name = "rconsoledestroy",
     Category = "Console",
@@ -16,7 +22,7 @@ local Definition: Types.Definition = {
     Lane = "Solo",
     Timeout = 20,
     Ordered = true,
-    Cases = Proof.AfterEach(Console.NeedWindow, {
+    Cases = Proof.AfterEach(NeedWindow, {
         {
             Name = "you see that the window is gone",
             Level = "Core",

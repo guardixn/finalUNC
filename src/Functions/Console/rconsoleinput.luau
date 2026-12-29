@@ -6,39 +6,27 @@ type Test = Types.TestOf<"rconsoleinput">
 
 local CannotType: string = "I cannot type there"
 
-local function Listen(Test: Test): any
-    local State: { [string]: any } = {}
-
-    local Thread: thread = task.spawn(function()
-        State.Results = table.pack(pcall(Test.Target))
-    end)
-
-    Test:Defer(function()
-        pcall(task.cancel, Thread)
-    end)
-
-    return State
-end
-
-local function ReadLine(Test: Test, State: any, Task: string): string
+local function ReadLine(Test: Test, Call: Console.Call, Task: string): string
     local Asked =
         Question.Open(Test, `{Task} in the console window of your executor, then press Enter.`, { CannotType })
 
-    local Answer: string? = Question.Wait(Test, Asked, function(): any
-        return State.Results
+    local Answer: string? = Question.Wait(Test, Asked, function(): boolean
+        return Call.IsDone
     end)
 
     if Answer then
         Test:Fail("rconsoleinput", "a console window where you can type a line", "you said that you cannot type there")
-    elseif not State.Results[1] then
-        Test:Fail("rconsoleinput", "the line that you typed", `the error {tostring(State.Results[2])}`)
+    elseif not Call.Success then
+        Test:Fail("rconsoleinput", "the line that you typed", `the error {tostring(Call.Result)}`)
     end
 
-    return Test:Type(State.Results[2], "string", "the result of rconsoleinput")
+    return Test:Type(Call.Result, "string", "the result of rconsoleinput")
 end
 
 local function ReadCode(Test: Test, Code: string, What: string): ()
-    Test:Equal(string.upper((string.gsub(ReadLine(Test, Listen(Test), `Type {Code}`), "%c+$", ""))), Code, What)
+    local Line: string = ReadLine(Test, Console.StartCall(Test), `Type {Code}`)
+
+    Test:Equal(string.upper((string.gsub(Line, "%c+$", ""))), Code, What)
 end
 
 local Definition: Types.Definition = {
@@ -70,17 +58,17 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Console.New(Test):Prepare()
 
-                local State, Frames: number = Listen(Test), 0
+                local Call: Console.Call, Frames: number = Console.StartCall(Test), 0
 
                 Test:Until(function()
                     Frames += 1
 
-                    return State.Results
+                    return Call.IsDone
                 end, 0.5)
 
-                Test:Equal(State.Results, nil, "the result half a second after the call")
+                Test:False(Call.IsDone, "the end of the call after half a second")
                 Test:True(Frames >= 5, "at least 5 frames while rconsoleinput waits")
-                ReadLine(Test, State, "Type nothing")
+                ReadLine(Test, Call, "Type nothing")
             end,
         },
         {
@@ -91,7 +79,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Console.New(Test):Prepare()
 
-                local Line: string = ReadLine(Test, Listen(Test), `Type {Question.NewCode()}`)
+                local Line: string = ReadLine(Test, Console.StartCall(Test), `Type {Question.NewCode()}`)
 
                 Test:Equal(string.match(Line, "[\r\n]"), nil, "the line break in the result")
             end,
