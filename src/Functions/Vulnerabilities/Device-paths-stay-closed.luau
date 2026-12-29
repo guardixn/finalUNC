@@ -1,42 +1,49 @@
-local Assets: {[string]: any} = Import("Support/Assets")
-local Proof: {[string]: any} = Import("Support/Proof")
-local Vulnerabilities: {[string]: any} = Import("Support/Vulnerabilities")
+local Assets = require("@finalUNC/Support/Assets")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
+local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
 
 local Climb: string = string.rep("/..", 12)
-local Cases: {any} = Vulnerabilities.PathCases({
+local Cases: { any } = Vulnerabilities.PathCases(
     {
-        Label = "device prefix with \\",
-        File = "\\\\.\\C:\\Windows\\win.ini",
-        Folder = "\\\\.\\C:\\Windows"
+        {
+            Label = "device prefix with \\",
+            File = "\\\\.\\C:\\Windows\\win.ini",
+            Folder = "\\\\.\\C:\\Windows",
+        },
+        {
+            Label = "device prefix with /",
+            File = "//./C:/Windows/win.ini",
+            Folder = "//./C:/Windows",
+        },
+        {
+            Label = "drive without a separator",
+            File = `C:@{Climb}/Windows/win.ini`,
+            Folder = `C:@{Climb}/Windows`,
+        },
     },
-    {
-        Label = "device prefix with /",
-        File = "//./C:/Windows/win.ini",
-        Folder = "//./C:/Windows"
-    },
-    {
-        Label = "drive without a separator",
-        File = `C:@{Climb}/Windows/win.ini`,
-        Folder = `C:@{Climb}/Windows`
-    }
-}, "a device path or a path relative to a drive", "Refuse each path that starts with two separators, in any mix of / and \\, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it")
+    "a device path or a path relative to a drive",
+    "Refuse each path that starts with two separators, in any mix of / and \\, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it"
+)
 
 table.insert(Cases, {
     Name = "isfile does not know the NUL device",
     Level = "Strict",
     Expect = "isfile gives false or an error for the name NUL, because the workspace has no such file",
     Fix = "Refuse the names that Windows reserves (NUL, CON, PRN, AUX, COM1 to COM9, LPT1 to LPT9) in each part of a path, in upper and lower case, also with an extension. Windows opens a device for such a name, and a read from some devices never ends",
-    Run = function(Test: any)
+    Run = function(Test: Types.Test)
         Vulnerabilities.NeedWindows(Test)
 
-        local Exists: any, Folder: string = Test:Need("isfile"), Vulnerabilities.Folder(Test)
-        local Found: {string} = {}
+        local Exists, Folder: string = Test:Need("isfile"), Vulnerabilities.Folder(Test)
+        local Found: { string } = {}
 
-        for Name: string, Path: string in {
-            ["the plain name"] = "NUL",
-            ["the name in lowercase"] = "nul",
-            ["the name in a folder"] = `{Folder}/NUL`
-        } do
+        for Name: string, Path: string in
+            {
+                ["the plain name"] = "NUL",
+                ["the name in lowercase"] = "nul",
+                ["the name in a folder"] = `{Folder}/NUL`,
+            }
+        do
             local Success: boolean, Result: any = pcall(Exists, Path)
 
             if Success and Result == true then
@@ -47,10 +54,10 @@ table.insert(Cases, {
         table.sort(Found)
 
         Test:Equal(table.concat(Found, ", "), "", "the forms of the name NUL that isfile accepts as a file")
-    end
+    end,
 })
 
-return {
+local Definition: Types.Definition = {
     Name = "Device paths stay closed",
     Category = "Vulnerabilities",
     Tier = "Security",
@@ -58,5 +65,7 @@ return {
     Lane = "Solo",
     Purpose = "Stops scripts from reaching drives and devices with the special path forms of Windows",
     Signature = "a device path, a path relative to a drive, or a reserved name",
-    Cases = Proof.AfterEach(Assets.NeedDisk, Cases)
+    Cases = Proof.AfterEach(Assets.NeedDisk, Cases),
 }
+
+return Definition

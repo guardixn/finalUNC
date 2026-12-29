@@ -1,6 +1,7 @@
-local Vulnerabilities: {[string]: any} = Import("Support/Vulnerabilities")
+local Types = require("@finalUNC/Types")
+local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
 
-return {
+local Definition: Types.Definition = {
     Name = "Web requests stay on the web",
     Category = "Vulnerabilities",
     Tier = "Security",
@@ -14,13 +15,15 @@ return {
             Label = "the short form of a file address",
             Folder = "file:/C:/Windows/",
             Level = "Core",
-            Fix = "Parse the address with the URL parser of your HTTP library and allow only the schemes http and https. A search for \"file://\" misses the short form, which is also valid. In libcurl, set CURLOPT_PROTOCOLS_STR to \"http,https\""
+            Fix = 'Parse the address with the URL parser of your HTTP library and allow only the schemes http and https. A search for "file://" misses the short form, which is also valid. In libcurl, set CURLOPT_PROTOCOLS_STR to "http,https"',
         },
         {
             Label = "a file address after a space",
             Folder = " file:///C:/Windows/",
             Level = "Strict",
-            Fix = "Remove spaces and control characters at both ends of the address before you check the scheme, and send exactly the text that you checked. Some HTTP libraries remove them after your check"
-        }
-    })
+            Fix = "Remove spaces and control characters at both ends of the address before you check the scheme, and send exactly the text that you checked. Some HTTP libraries remove them after your check",
+        },
+    }),
 }
+
+return Definition

@@ -1,8 +1,9 @@
-local Assets: {[string]: any} = Import("Support/Assets")
-local Proof: {[string]: any} = Import("Support/Proof")
-local Vulnerabilities: {[string]: any} = Import("Support/Vulnerabilities")
+local Assets = require("@finalUNC/Support/Assets")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
+local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
 
-return {
+local Definition: Types.Definition = {
     Name = "Outside files stay unknown",
     Category = "Vulnerabilities",
     Tier = "Security",
@@ -16,18 +17,20 @@ return {
             Level = "Core",
             Expect = "isfile gives the same answer for an absolute path that exists and for one that does not exist",
             Fix = "Check the path before you touch the disk, and return false for each path outside the workspace",
-            Run = function(Test: any)
+            Run = function(Test: Types.Test)
                 Vulnerabilities.HidesFiles(Test, "isfile")
-            end
+            end,
         },
         {
             Name = "readfile gives one answer for an outside path",
             Level = "Strict",
             Expect = `{Vulnerabilities.Own}readfile raises the same error for an absolute path that exists and for one that does not exist`,
             Fix = "Check the path before you touch the disk, and raise one fixed error for each outside path. std::filesystem::canonical raises another error when the path does not exist, so use weakly_canonical or GetFullPathNameW, which do not need the file",
-            Run = function(Test: any)
+            Run = function(Test: Types.Test)
                 Vulnerabilities.HidesFiles(Test, "readfile")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

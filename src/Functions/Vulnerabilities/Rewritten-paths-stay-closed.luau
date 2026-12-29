@@ -1,8 +1,9 @@
-local Assets: {[string]: any} = Import("Support/Assets")
-local Proof: {[string]: any} = Import("Support/Proof")
-local Vulnerabilities: {[string]: any} = Import("Support/Vulnerabilities")
+local Assets = require("@finalUNC/Support/Assets")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
+local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
 
-return {
+local Definition: Types.Definition = {
     Name = "Rewritten paths stay closed",
     Category = "Vulnerabilities",
     Tier = "Security",
@@ -10,26 +11,35 @@ return {
     Lane = "Solo",
     Purpose = "Stops scripts from leaving the workspace with a path that changes after the executor checked it",
     Signature = "a path that Windows or a C string changes",
-    Cases = Proof.AfterEach(Assets.NeedDisk, Vulnerabilities.PathCases({
-        {
-            Label = "dot at the end",
-            File = "C:/Windows/win.ini.",
-            Folder = "C:/Windows."
-        },
-        {
-            Label = "space at the end",
-            File = "C:/Windows/win.ini ",
-            Folder = "C:/Windows "
-        },
-        {
-            Label = "stream name",
-            File = "C:/Windows/win.ini::$DATA",
-            Folder = "C:/Windows::$INDEX_ALLOCATION"
-        },
-        {
-            Label = "zero byte",
-            File = "C:/Windows/win.ini\0.txt",
-            Folder = "C:/Windows\0.txt"
-        }
-    }, "a path that means another path after a conversion", "Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name"))
+    Cases = Proof.AfterEach(
+        Assets.NeedDisk,
+        Vulnerabilities.PathCases(
+            {
+                {
+                    Label = "dot at the end",
+                    File = "C:/Windows/win.ini.",
+                    Folder = "C:/Windows.",
+                },
+                {
+                    Label = "space at the end",
+                    File = "C:/Windows/win.ini ",
+                    Folder = "C:/Windows ",
+                },
+                {
+                    Label = "stream name",
+                    File = "C:/Windows/win.ini::$DATA",
+                    Folder = "C:/Windows::$INDEX_ALLOCATION",
+                },
+                {
+                    Label = "zero byte",
+                    File = "C:/Windows/win.ini\0.txt",
+                    Folder = "C:/Windows\0.txt",
+                },
+            },
+            "a path that means another path after a conversion",
+            "Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name"
+        )
+    ),
 }
+
+return Definition
