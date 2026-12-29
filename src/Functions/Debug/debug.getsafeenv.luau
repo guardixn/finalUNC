@@ -1,0 +1,83 @@
+local Debug: {[string]: any} = Import("Support/Debug")
+local Values: {[string]: any} = Import("Core/Values")
+
+return {
+    Name = "debug.getsafeenv",
+    Category = "Debug",
+    Tier = "Extended",
+    Aliases = {"debug.issafeenv", "debug.isuntouched", "isuntouched"},
+    Purpose = "Tells if Luau may use its fast access to globals for an environment table",
+    Signature = "debug.getsafeenv(Target: {[any]: any} | (...any) -> ...any | thread): boolean",
+    Cases = {
+        {
+            Name = "tells what Luau does with the table",
+            Level = "Core",
+            Expect = "the result is true while a function with this environment calls the built-in math.abs, and false while it looks up math.abs in the environment",
+            Fix = "Return the safeenv field of the Luau table with lua_pushboolean. The VM reads this byte before it uses a built-in function without a lookup. Do not return a constant or a value from a list of your own",
+            Run = function(Test: any)
+                local Read: any, Write: any = Debug.FlagReader(Test), Test:Need("debug.setsafeenv")
+                local _, Space: {[any]: any}, UsesBuiltin: () -> boolean = Debug.NewEnvironment(Test)
+                local Seen: {[boolean]: boolean} = {}
+
+                for _, State: boolean in Values.Shuffle({true, false, true, false}) do
+                    Write(Space, State)
+
+                    local Real: boolean = UsesBuiltin()
+
+                    Seen[Real] = true
+                    Test:Equal(Read(Space), Real, `the flag after debug.setsafeenv with {State}`)
+                end
+
+                if not Seen[true] or not Seen[false] then
+                    Test:Skip("debug.setsafeenv does not change the flag. See its own result")
+                end
+            end
+        },
+        {
+            Name = "gives a boolean",
+            Level = "Core",
+            Expect = "the result for a new table is a boolean",
+            Fix = "Push the flag with lua_pushboolean. The field is a byte, so lua_pushinteger gives 0 or 1",
+            Run = function(Test: any)
+                Test:Type(Debug.FlagReader(Test)({}), "boolean", "the return value")
+            end
+        },
+        {
+            Name = "each table has its own flag",
+            Level = "Strict",
+            Expect = "a table with true and a table with false keep their own values",
+            Fix = "Read the flag of the table in argument 1. Do not read L->gt, the environment of the script that makes the call",
+            Run = function(Test: any)
+                local Read: any, Write: any = Debug.FlagReader(Test), Test:Need("debug.setsafeenv")
+                local Red: {[any]: any}, Blue: {[any]: any} = {}, {}
+
+                Write(Red, true)
+                Write(Blue, false)
+                Test:Equal(Read(Red), true, "the flag of the first table")
+                Test:Equal(Read(Blue), false, "the flag of the second table")
+            end
+        },
+        {
+            Name = "function stands for its environment",
+            Level = "Strict",
+            Expect = "for a function, the result is the flag of its environment table",
+            Fix = "If argument 1 is a function, read safeenv of cl->env",
+            Run = function(Test: any)
+                local Read: any, Write: any = Debug.FlagReader(Test), Test:Need("debug.setsafeenv")
+                local Sample: any, Space: {[any]: any} = Debug.NewEnvironment(Test)
+
+                Write(Space, true)
+
+                local Success: boolean, State: any = pcall(Read, Sample)
+
+                if not Success and string.find(Test.TargetName, "untouched", 1, true) then
+                    Test:Skip("this function accepts only tables, and some executors document it in this way")
+                end
+
+                Test:Equal(State, true, "the flag after true")
+                Write(Space, false)
+                Test:Equal(Read(Sample), false, "the flag after false")
+            end
+        }
+    }
+}

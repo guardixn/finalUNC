@@ -1,0 +1,77 @@
+# defersignal
+
+Runs all Luau functions that are connected to a signal, but not at once. They start after the current thread yields or ends, as with `task.defer`.
+
+**Extended** | Signals | Alias: `defer_signal`
+
+## Syntax
+
+```luau
+defersignal(Signal: RBXScriptSignal, ...: any): ()
+```
+
+## Parameters
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `Signal` | `RBXScriptSignal` | The signal whose functions you want to run |
+| `...` | `any` | The values for the functions. You can leave them out |
+
+## Returns
+
+Nothing.
+
+## Behavior
+
+- Nothing runs before `defersignal` returns.
+- Each connected function runs one time and gets all your values. A nil value counts.
+- Only the signal of this instance fires. The event does not really happen, and the server gets nothing.
+- In Lynx, a `Once` connection closes when the call is made, not when its function runs.
+
+## Errors
+
+No document describes the errors. Lynx and Wave expect a signal as argument 1.
+
+## Example
+
+```luau
+local Event = Instance.new("BindableEvent")
+
+Event.Event:Connect(function(Text)
+    print("got", Text)
+end)
+
+defersignal(Event.Event, "hello")
+print("first")
+task.wait()
+--> first
+--> got hello
+```
+
+## Notes for executor developers
+
+1. Find the slot list, as in [firesignal](firesignal.md).
+2. Copy all values with the count from `lua_gettop`, and keep references to them.
+3. Give each function its own thread and put it into the queue of `task.defer`.
+
+Common mistakes:
+
+- It is a second name for `firesignal`, so the functions run too early.
+- The values stay on the stack of the caller. That stack is gone when the functions run.
+- Only the first connection runs.
+
+## What finalUNC checks
+
+<!-- checks:start -->
+| Check | Level | Expected result | How to fix a failure |
+| --- | --- | --- | --- |
+| runs each connected function once | Core | two connections of one BindableEvent each run one time | Walk the whole slot list of the signal and give each function to task.defer, with its own thread |
+| waits for the current thread | Core | the function did not run on the line after the call, and it runs later | Put the calls into the queue of task.defer. This function must not be a second name for firesignal |
+| keeps the number of values | Strict | defersignal(Signal, "x", nil, 3, nil) gives the function exactly these 4 values | Copy all values from the stack with the count from lua_gettop, and keep references to them until the call |
+| fires only the given signal | Strict | the same event of a second instance does not fire | Find the slot list from the instance and the event descriptor in the signal, not from the event name |
+<!-- checks:end -->
+
+## See also
+
+- [firesignal](firesignal.md): runs the functions at once
+- [Connection](Connection.md): `Defer` does the same for one connection

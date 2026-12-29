@@ -1,0 +1,116 @@
+local GameModules: {[string]: any} = Import("Support/GameModules")
+local Scripts: {[string]: any} = Import("Support/Scripts")
+
+return {
+    Name = "getmodules",
+    Category = "Scripts",
+    Tier = "Extended",
+    Purpose = "Returns every ModuleScript that the client has, required or not",
+    Signature = "getmodules(): {ModuleScript}",
+    Cases = {
+        {
+            Name = "lists a module that nobody required",
+            Level = "Core",
+            Expect = "a new ModuleScript in ReplicatedStorage is in the list",
+            Fix = "Do not return the list of getloadedmodules. Walk all instances and keep each ModuleScript, whatever its load state is",
+            Run = function(Test: any)
+                local Blank: any = Test:Make("ModuleScript", {
+                    Name = Test:Random(),
+                    Parent = game:GetService("ReplicatedStorage")
+                })
+
+                Test:Contains(Test:Runs("getmodules", Test.Target), Blank, "the list of modules")
+            end
+        },
+        {
+            Name = "lists the modules of the game",
+            Level = "Core",
+            Expect = "a ModuleScript that came with the game is in the list",
+            Fix = "Do not return only the modules that the executor made. Walk the instance cache in the registry, and add the descendants of the DataModel",
+            Run = function(Test: any)
+                local Modules: {any} = Scripts.Modules()
+
+                if #Modules == 0 then
+                    Test:Skip("this game does not have the default Roblox modules that this check looks for")
+                end
+
+                if Scripts.Module("NotLoaded") then
+                    table.insert(Modules, Scripts.Module("NotLoaded"))
+                end
+
+                local List: any = Test:Runs("getmodules", Test.Target)
+
+                for _, v: any in Modules do
+                    Test:Contains(List, v, "the list of modules")
+                end
+            end
+        },
+        {
+            Name = "lists only ModuleScripts",
+            Level = "Core",
+            Expect = "each entry is a ModuleScript, and a LocalScript is not in the list",
+            Fix = "Do not return the list of getscripts. Filter by the class ModuleScript, not by LuaSourceContainer",
+            Run = function(Test: any)
+                local Script: any = Test:Make("LocalScript", {
+                    Parent = game:GetService("ReplicatedStorage")
+                })
+
+                local Module: any = Test:Make("ModuleScript", {
+                    Parent = game:GetService("ReplicatedStorage")
+                })
+
+                local List: any = Test:Runs("getmodules", Test.Target)
+                local Survey: any = Scripts.Survey(Test, List, "the list of modules")
+
+                Test:Contains(List, Module, "the list of modules")
+                Test:Lacks(List, Script, "the list of modules")
+                Test:Equal(Survey.Strange or Survey.Other, nil, "the first entry that is not a ModuleScript")
+            end
+        },
+        {
+            Name = "lists modules without a parent",
+            Level = "Strict",
+            Expect = "a ModuleScript whose Parent is nil is in the list",
+            Fix = "game:GetDescendants() cannot see this module. Walk the instance cache in the registry, or the instance list of the engine",
+            Run = function(Test: any)
+                local Blank: any = Test:Make("ModuleScript", {
+                    Name = Test:Random()
+                })
+
+                Test:Contains(Test:Runs("getmodules", Test.Target), Blank, "the list of modules")
+            end
+        },
+        {
+            Name = "keeps a module after require",
+            Level = "Strict",
+            Expect = "a module is in the list before and after require",
+            Fix = "Do not filter by load state. getmodules also contains the modules of getloadedmodules",
+            Run = function(Test: any)
+                local Module: any = Scripts.Fresh(Test)
+
+                Test:Contains(Test:Runs("getmodules", Test.Target), Module, "the list before require")
+                GameModules.Need(Test, Module)
+                Test:Contains(Test:Runs("getmodules", Test.Target), Module, "the list after require")
+            end
+        },
+        {
+            Name = "lists each module once",
+            Level = "Strict",
+            Expect = "no module is in the list two times",
+            Fix = "If you join several sources, such as the DataModel and the modules without a parent, keep a set of instance pointers",
+            Run = function(Test: any)
+                local Blank: any = Test:Make("ModuleScript", {
+                    Parent = game:GetService("ReplicatedStorage")
+                })
+
+                local List: any = Test:Runs("getmodules", Test.Target)
+
+                Test:Contains(List, Blank, "the list of modules")
+
+                local Result: any = Scripts.Survey(Test, List, "the list of modules").Repeated
+
+                Test:Equal(Result, nil, "the first module that is in the list again")
+            end
+        }
+    }
+}

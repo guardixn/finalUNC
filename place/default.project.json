@@ -1,0 +1,45 @@
+{
+  "name": "finalUNC",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "FallenPartsDestroyHeight": -200,
+        "Gravity": 196.2,
+        "StreamingEnabled": false
+      },
+      "Cabin": { "$className": "Folder" },
+      "Furniture": { "$className": "Folder" },
+      "Christmas": { "$className": "Folder" },
+      "Outside": { "$className": "Folder" },
+      "Effects": { "$className": "Folder" },
+      "Screens": { "$className": "Folder" },
+      "Bounds": { "$className": "Folder" },
+      "Testbed": { "$className": "Folder" }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "TextChatService": {
+      "$className": "TextChatService",
+      "$properties": { "ChatVersion": "TextChatService" }
+    },
+    "HttpService": {
+      "$className": "HttpService",
+      "$properties": { "HttpEnabled": false }
+    }
+  }
+}

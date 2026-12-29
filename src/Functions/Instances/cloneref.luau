@@ -1,0 +1,210 @@
+local Instances: {[string]: any} = Import("Support/Instances")
+
+return {
+    Name = "cloneref",
+    Category = "Instances",
+    Tier = "Standard",
+    Aliases = {"clonereference", "clone_ref", "clone_reference", "duplicateref", "duplicate_ref"},
+    Purpose = "Makes a second reference to the same Instance that is not equal to the first one",
+    Signature = "cloneref<T>(Object: T & Instance): T",
+    Cases = {
+        {
+            Name = "clone is an Instance that is not equal to the original",
+            Level = "Core",
+            Expect = "the Luau VM names the type Instance, and == between the clone and the original is false",
+            Fix = "Clear the entry of the C++ pointer in the instance cache, then call pushInstance, so that it allocates a new userdata. Do not return the argument",
+            Run = function(Test: any)
+                local Part: any = Test:Make("Part")
+                local Clone: any = Test:Runs("cloneref with a Part", Test.Target, Part)
+
+                Test:Type(Clone, "Instance", "the return value")
+                Test:False(Clone == Part, "clone == original")
+            end
+        },
+        {
+            Name = "clone and original are the same object",
+            Level = "Core",
+            Expect = "a name that you set through one reference is visible through the other one",
+            Fix = "Push the same C++ Instance pointer again. Do not call Instance:Clone(), because that makes a new object",
+            Run = function(Test: any)
+                local Part: any = Test:Make("Part")
+                local Clone: any = Test:Runs("cloneref with a Part", Test.Target, Part)
+                local First: string, Second: string = Test:Random(), Test:Random()
+
+                Test:Type(Clone, "Instance", "the return value")
+                Clone.Name = First
+                Test:Equal(Part.Name, First, "the name of the original after a write through the clone")
+                Part.Name = Second
+                Test:Equal(Clone.Name, Second, "the name of the clone after a write through the original")
+            end
+        },
+        {
+            Name = "each call gives a new reference",
+            Level = "Strict",
+            Expect = "two clones of one Instance are not equal, and a clone of a clone is not equal to its source",
+            Fix = "Allocate a new userdata on each call. Do not keep one clone for each Instance in a table",
+            Run = function(Test: any)
+                local Part: any = Test:Make("Part")
+                local First: any, Second: any = Test.Target(Part), Test.Target(Part)
+                local Third: any = Test.Target(First)
+
+                Test:Type(Third, "Instance", "the clone of the clone")
+                Test:False(First == Second, "first clone == second clone")
+                Test:False(Third == First, "clone of the clone == clone")
+                Test:False(Third == Part, "clone of the clone == original")
+            end
+        },
+        {
+            Name = "lookups still give the original",
+            Level = "Strict",
+            Expect = "FindFirstChild gives the original reference before and after the call",
+            Fix = "Save the cache entry before you clear it, and write it back after pushInstance. If you do not, each game script receives your clone",
+            Run = function(Test: any)
+                local Folder: any, Part: any, Name: string = Instances.Family(Test)
+
+                Test:True(Folder:FindFirstChild(Name) == Part, "lookup == original before the call")
+
+                local Clone: any = Test.Target(Part)
+
+                Test:True(Folder:FindFirstChild(Name) == Part, "lookup == original after the call")
+                Test:False(Folder:FindFirstChild(Name) == Clone, "lookup == clone after the call")
+            end
+        },
+        {
+            Name = "engine reads the clone as the same Instance",
+            Level = "Strict",
+            Expect = "an ObjectValue that gets the clone gives the original reference back",
+            Fix = "The new userdata must hold the C++ pointer with the Instance tag, as pushInstance makes it. A proxy object fails in each engine call",
+            Run = function(Test: any)
+                local Part: any = Test:Make("Part")
+                local Holder: any = Test:Make("ObjectValue")
+
+                Holder.Value = Test.Target(Part)
+                Test:True(Holder.Value == Part, "ObjectValue.Value == original")
+            end
+        },
+        {
+            Name = "children and class are the same",
+            Level = "Strict",
+            Expect = "the clone finds the child of the original, and IsA gives the same result",
+            Fix = "Push the original C++ pointer. A copy of the object has no link to the children of the original",
+            Run = function(Test: any)
+                local Part: any = Test:Make("Part")
+                local Name: string = Test:Random()
+                local Child: any = Test:Make("Folder", {
+                    Name = Name,
+                    Parent = Part
+                })
+                local Clone: any = Test.Target(Part)
+
+                Test:True(Clone:FindFirstChild(Name) == Child, "child from the clone == child of the original")
+                Test:True(Clone:IsA("BasePart"), "IsA(\"BasePart\") through the clone")
+                Test:True(Child.Parent == Part, "Parent of the child == original")
+            end
+        },
+        {
+            Name = "events of the clone fire for the original",
+            Level = "Strict",
+            Expect = "a connection through the clone runs when a property changes through the original",
+            Fix = "Use the same C++ object. Its signals belong to the object and not to the userdata",
+            Run = function(Test: any)
+                local Part: any = Test:Make("Part")
+                local Fired: boolean = false
+                local Signal: RBXScriptSignal = Test.Target(Part):GetPropertyChangedSignal("Transparency")
+                local Connection: RBXScriptConnection = Signal:Connect(function()
+                    Fired = true
+                end)
+
+                Test:Defer(function()
+                    Connection:Disconnect()
+                end)
+                Part.Transparency = 0.5
+                Test:True(Test:Until(function() return Fired end), "the event fired in 3 seconds")
+            end
+        },
+        {
+            Name = "works with a service",
+            Level = "Strict",
+            Expect = "the clone of Players is not equal to Players, and gives the same LocalPlayer",
+            Fix = "Handle services in the same way as other Instances. Do not add a special case that returns the service itself",
+            Run = function(Test: any)
+                local Players: any = game:GetService("Players")
+                local Clone: any = Test:Runs("cloneref with the Players service", Test.Target, Players)
+
+                Test:False(Clone == Players, "clone == Players")
+                Test:True(Clone.LocalPlayer == Players.LocalPlayer, "LocalPlayer of the clone == Players.LocalPlayer")
+            end
+        },
+        {
+            Name = "clone of game works like game",
+            Level = "Strict",
+            Expect = "GetService gives the same service, game.HttpGet can be read, and workspace.Parent is still game",
+            Fix = "In your hooks of __index and __namecall for game, compare the C++ pointer or the class DataModel. A comparison with the userdata of game misses each other reference",
+            Run = function(Test: any)
+                local Clone: any = Test:Runs("cloneref with game", Test.Target, game)
+                local Players: any = Clone:GetService("Players")
+                local HasHttpGet: boolean = pcall(function() return game.HttpGet end)
+
+                Test:False(Clone == game, "clone == game")
+                Test:True(Players == game:GetService("Players"), "Players through the clone == Players through game")
+                Test:True(workspace.Parent == game, "workspace.Parent == game after the call")
+                Test:Equal(pcall(function() return Clone.HttpGet end), HasHttpGet, "the clone has HttpGet, as game has")
+            end
+        },
+        {
+            Name = "ignores extra arguments",
+            Level = "Strict",
+            Expect = "cloneref(Folder, nil, 5, \"x\", {}) gives one clone of the folder, because remote spies pass all arguments of a call",
+            Fix = "Read only argument 1. Do not check lua_gettop for an exact count, and return 1 value",
+            Run = function(Test: any)
+                local Folder: any, Name: string = Test:Make("Folder"), Test:Random()
+                local Results: any = table.pack(Test.Target(Folder, nil, 5, "x", {}))
+
+                Test:Equal(Results.n, 1, "the number of return values")
+                Test:Type(Results[1], "Instance", "the return value")
+                Results[1].Name = Name
+                Test:Equal(Folder.Name, Name, "the name of the folder after a write through the clone")
+            end
+        },
+        {
+            Name = "Destroy through the clone destroys the original",
+            Level = "Strict",
+            Expect = "after clone:Destroy(), the original has no parent and its Parent is locked",
+            Fix = "Give the clone the pointer of the original object. If the original stays alive, the clone is a copy",
+            Run = function(Test: any)
+                local Folder: any, Part: any = Instances.Family(Test)
+
+                Test.Target(Part):Destroy()
+                Test:Equal(Part.Parent, nil, "Parent of the original after Destroy through the clone")
+                Test:Rejects("a write to Parent of the destroyed original", function()
+                    Part.Parent = Folder
+                end)
+            end
+        },
+        {
+            Name = "rejects a value that is not an Instance",
+            Level = "Strict",
+            Expect = "nil, no argument, a number, a string and a table each raise an error",
+            Fix = "Check the userdata tag or typeof before you read the pointer, and call luaL_argerror. A read of lua_touserdata without a check can crash the client",
+            Run = function(Test: any)
+                Test:Rejects("cloneref with no argument", Test.Target)
+                Test:Rejects("cloneref with nil", Test.Target, nil)
+                Test:Rejects("cloneref with a number", Test.Target, 5)
+                Test:Rejects("cloneref with a string", Test.Target, "Part")
+                Test:Rejects("cloneref with a table", Test.Target, {})
+            end
+        },
+        {
+            Name = "rejects other userdata",
+            Level = "Strict",
+            OptIn = "Crash",
+            Expect = "a CFrame, a signal and a newproxy value each raise an error",
+            Fix = "lua_isuserdata is true for each Roblox type. Compare lua_userdatatag, or the metatable, with those of an Instance before you read the pointer",
+            Run = function(Test: any)
+                Test:Rejects("cloneref with a CFrame", Test.Target, CFrame.new())
+                Test:Rejects("cloneref with a signal", Test.Target, game:GetService("RunService").Heartbeat)
+                Test:Rejects("cloneref with a newproxy value", Test.Target, newproxy(true))
+            end
+        }
+    }
+}

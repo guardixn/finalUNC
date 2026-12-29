@@ -1,0 +1,80 @@
+# base64encode
+
+Converts a string of any bytes to standard Base64 text (RFC 4648, section 4). Use it to put binary data into JSON, a text file or a web request.
+
+**Standard** | Encoding | Aliases: `base64_encode`, `base64.encode`, `crypt.base64encode`, `crypt.base64_encode`, `crypt.base64.encode`, `syn.crypt.base64.encode`, `encodebase64`
+
+## Syntax
+
+```luau
+base64encode(Data: string): string
+```
+
+## Parameters
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `Data` | `string` | The bytes to encode. Each length is legal, also 0. |
+
+## Returns
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `Text` | `string` | The Base64 text with `math.ceil(#Data / 3) * 4` characters. |
+
+## Behavior
+
+- The alphabet is `A-Z`, `a-z`, `0-9`, `+` and `/`. The sign `=` fills the last group.
+- The text has one line and no spaces.
+- Zero bytes and bytes above 127 are normal data.
+- An empty string gives an empty string.
+
+> [!NOTE]
+> Base64 is not encryption. In a URL, you must also encode `+`, `/` and `=`.
+
+## Errors
+
+A missing argument and a table raise an error. The effect of a number is not defined.
+
+## Example
+
+```luau
+local Image = "\137PNG\r\n\26\n"
+local Text = base64encode(Image)
+
+print(Text) --> iVBORw0KGgo=
+print(base64decode(Text) == Image) --> true
+```
+
+## Notes for executor developers
+
+Read the data with `luaL_checklstring`, encode exactly that number of bytes, and push the text with its length.
+
+Usual mistakes:
+
+- The encoder adds a line break after 64, 72 or 76 characters. Use `Base64Encoder(sink, false)` in Crypto++, `BIO_FLAGS_BASE64_NO_NL` in OpenSSL, or `CRYPT_STRING_NOCRLF` with `CryptBinaryToStringA`.
+- `strlen` gives the length, so the data ends at the first zero byte.
+- The zero byte at the end of the C string is encoded too.
+- The text uses `-` and `_` from the URL alphabet.
+- A signed `char` is shifted, and each byte above 127 gives wrong characters.
+
+## What finalUNC checks
+
+<!-- checks:start -->
+| Check | Level | Expected result | How to fix a failure |
+| --- | --- | --- | --- |
+| matches the examples of RFC 4648 section 10 | Core | "f", "fo", "foo", "foob", "fooba" and "foobar" give the published text with the = signs | Write 4 characters for each 3 bytes, and fill the last group with = signs. The zero byte at the end of a C string is not data |
+| encodes the bytes after a zero byte (sUNC example) | Core | "DummyString", a zero byte and a byte 2 give RHVtbXlTdHJpbmcAAg== | Read the data with luaL_checklstring and use its length. The text RHVtbXlTdHJpbmc= means that strlen stopped at the zero byte |
+| encodes all 256 byte values (computed vector) | Core | the bytes from 0 to 255 give the correct 344 characters | Shift the bytes as unsigned char. A signed char fills the high bits with 1 for each byte above 127 |
+| encodes random bytes that another decoder can read | Core | a decoder inside finalUNC gets the same bytes back, for each length from 1 to 64 | Calculate the text from the data of this call. Handle the three cases at the end: no =, one = and two = |
+| adds no line breaks (RFC 4648 section 3.1) | Core | 100 bytes give one line of 136 characters | Turn line breaks off: Base64Encoder(sink, false) in Crypto++, BIO_FLAGS_BASE64_NO_NL in OpenSSL, CRYPT_STRING_NOCRLF in CryptBinaryToStringA |
+| uses the standard alphabet with + and / (RFC 4648 section 4) | Strict | the bytes FB EF FF give ++// | Use + for 62 and / for 63. The characters - and _ belong to the URL alphabet in section 5 of the RFC |
+| gives an empty string for an empty string (RFC 4648 section 10) | Strict | no bytes give no characters, without an error | Return an empty string when the length is 0. Do not treat an empty string as a missing argument |
+| encodes one million bytes (computed vector) | Strict | 1000002 bytes give 1333336 correct characters | Allocate (Length + 2) / 3 * 4 bytes for the output. Do not use a buffer of a fixed size |
+| refuses data that is not text | Strict | nil and a table raise an error | Read argument 1 with luaL_checklstring. lua_tolstring gives a null pointer for these types, and the client can crash |
+<!-- checks:end -->
+
+## See also
+
+- [base64decode](base64decode.md) is the reverse
+- [crypt.generatebytes](../Crypt/crypt.generatebytes.md) returns random bytes in this format

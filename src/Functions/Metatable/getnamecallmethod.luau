@@ -1,0 +1,141 @@
+local Metatable: {[string]: any} = Import("Support/Metatable")
+
+return {
+    Name = "getnamecallmethod",
+    Category = "Metatable",
+    Tier = "Standard",
+    Aliases = {"get_namecall_method"},
+    Purpose = "Returns the name of the method that called the __namecall metamethod",
+    Signature = "getnamecallmethod(): string?",
+    Cases = {
+        {
+            Name = "returns the method name",
+            Level = "Core",
+            Expect = "inside a __namecall metamethod the result is the name after the colon, and no hook is needed",
+            Fix = "Push the text from lua_namecallatom(L, nullptr), which reads L->namecall. A name that only your own hook of game's __namecall saves is missing for other userdata",
+            Run = function(Test: any)
+                local Proxy: any = Metatable.NewProxy(function()
+                    return Test.Target()
+                end)
+
+                local Call: any, Name: string = Metatable.NewCall()
+
+                Test:Equal(Call(Proxy), Name, "the return value inside __namecall")
+            end
+        },
+        {
+            Name = "follows each call",
+            Level = "Core",
+            Expect = "two calls with different method names give two different results",
+            Fix = "Read L->namecall at each call. Do not save the first name",
+            Run = function(Test: any)
+                local Proxy: any = Metatable.NewProxy(function()
+                    return Test.Target()
+                end)
+
+                local Call: any, Name: string = Metatable.NewCall()
+
+                Test:Equal(Call(Proxy), Name, "the return value for the first method")
+                Test:Equal(Proxy:Merlin(), "Merlin", "the return value for the second method")
+                Test:Equal(Call(Proxy), Name, "the return value for the first method again")
+            end
+        },
+        {
+            Name = "leaves the arguments alone",
+            Level = "Strict",
+            Expect = "the metamethod receives the object and each argument, and a text argument is not taken as the method name",
+            Fix = "Read the name from L->namecall, not from the stack, and leave the stack of the caller as it is",
+            Run = function(Test: any)
+                local Proxy: any = Metatable.NewProxy(function(...: any)
+                    local Name: any = Test.Target()
+
+                    return Name, ...
+                end)
+                local Call: any, Method: string = Metatable.NewCall()
+                local Results: any = table.pack(Call(Proxy, "WrongName", nil, 3))
+
+                Test:Equal(Results[1], Method, "the return value inside __namecall")
+                Test:Equal(Results.n, 5, "the number of values, which are the name, the object and three arguments")
+                Test:True(rawequal(Results[2], Proxy), "whether the first argument is the object")
+                Test:Equal(Results[3], "WrongName", "the text argument")
+                Test:Equal(Results[4], nil, "the nil argument")
+                Test:Equal(Results[5], 3, "the number argument")
+            end
+        },
+        {
+            Name = "returns nil without a method",
+            Level = "Strict",
+            Expect = "a new thread that never used a colon call gets nil, and there is no error",
+            Fix = "lua_namecallatom returns NULL when L->namecall is empty. Test for NULL and push nil, because luaS_new and strlen crash on NULL",
+            Run = function(Test: any)
+                local Thread: thread = coroutine.create(function()
+                    return pcall(Test.Target)
+                end)
+                local _: boolean, Success: boolean, Result: any = coroutine.resume(Thread)
+
+                Test:Equal(Success or Result, true, "whether the call finished without an error")
+                Test:Equal(Result, nil, "the return value in a new thread")
+            end
+        },
+        {
+            Name = "keeps one name for each thread",
+            Level = "Strict",
+            Expect = "a metamethod that yields still gets its own method name after another thread made a different colon call",
+            Fix = "Use the namecall field of the lua_State that calls you. One C++ global for all threads holds the name of the last call",
+            Run = function(Test: any)
+                local Proxy: any = Metatable.NewProxy(function()
+                    coroutine.yield()
+
+                    return Test.Target()
+                end)
+                local Call: any, Name: string = Metatable.NewCall()
+                local First: thread, Second: thread = coroutine.create(Call), coroutine.create(function()
+                    return Proxy:Merlin()
+                end)
+
+                coroutine.resume(First, Proxy)
+                coroutine.resume(Second)
+
+                Test:Equal(select(2, coroutine.resume(First)), Name, "the return value in the first thread")
+                Test:Equal(select(2, coroutine.resume(Second)), "Merlin", "the return value in the second thread")
+            end
+        },
+        {
+            Name = "works in a function that the metamethod calls",
+            Level = "Strict",
+            Expect = "a helper function and pcall inside the metamethod get the same method name",
+            Fix = "Read the field of the running lua_State. Do not search a fixed stack level for the __namecall function",
+            Run = function(Test: any)
+                local function Helper(): (boolean, any)
+                    return pcall(Test.Target)
+                end
+
+                local Proxy: any = Metatable.NewProxy(function()
+                    local Success: boolean, Name: any = Helper()
+
+                    return Success and Name
+                end)
+
+                local Call: any, Method: string = Metatable.NewCall()
+
+                Test:Equal(Call(Proxy), Method, "the return value in a nested call")
+            end
+        },
+        {
+            Name = "works inside newcclosure",
+            Level = "Strict",
+            Expect = "a __namecall metamethod that newcclosure wrapped gets the method name",
+            Fix = "If the wrapper runs the Luau function in another lua_State, copy the field first with Inner->namecall = L->namecall. Hooks are usually wrapped in this way",
+            Run = function(Test: any)
+                local Wrap: any = Test:Need("newcclosure")
+                local Proxy: any = Metatable.NewProxy(Wrap(function()
+                    return (Test.Target())
+                end))
+
+                local Call: any, Name: string = Metatable.NewCall()
+
+                Test:Equal(Call(Proxy), Name, "the return value inside a wrapped metamethod")
+            end
+        }
+    }
+}

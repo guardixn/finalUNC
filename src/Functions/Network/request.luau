@@ -1,0 +1,481 @@
+local Bytes: {[string]: any} = Import("Support/Bytes")
+local EchoServers: {[string]: any} = Import("Support/EchoServers")
+local Network: {[string]: any} = Import("Support/Network")
+local Values: {[string]: any} = Import("Core/Values")
+
+local MissingPage: {[string]: any} = {
+    Path = "/status/404",
+    Method = "GET",
+    Status = 404
+}
+
+return {
+    Name = "request",
+    Category = "Network",
+    Tier = "Standard",
+    Aliases = {"http_request", "http.request", "syn.request", "httprequest", "httpRequest"},
+    Lane = "Request",
+    Timeout = 120,
+    Purpose = "Sends one HTTP request, waits for the reply and returns it as a table",
+    Signature = "request(Options: {Url: string, Method: string, Headers: {[string]: string}?, Body: string?, Cookies: {[string]: string}?}): {Success: boolean, StatusCode: number, StatusMessage: string, Headers: {[string]: string}, Body: string}",
+    Cases = {
+        {
+            Name = "returns a complete reply table",
+            Level = "Core",
+            Expect = "a table with Success = true, StatusCode = 200, a StatusMessage string, a Body string and the reply headers as strings",
+            Fix = "Fill all five fields before you resume the thread. Push the status with lua_pushinteger, not as text, and put each reply header into the Headers table under its name",
+            Run = function(Test: any)
+                local Reply: any = Network.Live(Test, true).Reply
+                local Kind: any = EchoServers.Header(Reply.Headers, "Content-Type")
+
+                Test:Equal(Reply.Status, 200, "StatusCode")
+                Test:Equal(Reply.Success, true, "Success")
+                Test:Type(Reply.Message, "string", "StatusMessage")
+                Test:Equal(type(Reply.Headers), "table", "the type of Headers")
+
+                for Key: any, Value: any in next, Reply.Headers do
+                    Test:True(
+                        type(Key) == "string" and type(Value) == "string",
+                        "each reply header has a string name and a string value"
+                    )
+                end
+
+                Test:True(
+                    type(Kind) == "string" and string.find(Kind, "json", 1, true) ~= nil,
+                    "Headers has the Content-Type that the server sent"
+                )
+            end
+        },
+        {
+            Name = "sends the query and the headers",
+            Level = "Core",
+            Expect = "the server receives the query of the URL and the header that the script gave",
+            Fix = "Send the URL with its query string, and add each entry of Headers to the request (CURLOPT_HTTPHEADER or WinHttpAddRequestHeaders). Read the value of each entry, not only its name",
+            Run = function(Test: any)
+                local Live: any = Network.Live(Test)
+
+                Test:Equal(type(Live.Reply.Json.args), "table", "the type of the query that the server received")
+                Test:True(
+                    EchoServers.First(Live.Reply.Json.args.probe) == Live.Marker,
+                    "the server received the random query value"
+                )
+                Test:True(
+                    EchoServers.Header(Live.Reply.Json.headers, Live.Header) == Live.Value,
+                    "the server received the random header value"
+                )
+            end
+        },
+        {
+            Name = "receives a file from the web",
+            Level = "Core",
+            Expect = "Body has all 8090 bytes of a picture on the server, which no script can make up",
+            Fix = "Send the request to the server. Push Body with lua_pushlstring and its length, because a picture has zero bytes, and append each part that the write callback gets",
+            Run = Network.CheckPicture
+        },
+        {
+            Name = "sends the body of a POST request",
+            Level = "Core",
+            Expect = "the server receives the method POST and the same UTF-8 text",
+            Fix = "Pass Method to the HTTP library and send Body with its real length. In libcurl, set CURLOPT_POSTFIELDSIZE_LARGE before CURLOPT_COPYPOSTFIELDS",
+            Run = function(Test: any)
+                local Text: string = `{Test:Random()} \208\191\226\156\147`
+                local Reply: any = Network.Fetch(Test, "a POST request with text", {
+                    Path = "/anything",
+                    Method = "POST",
+                    Headers = {
+                        ["Content-Type"] = "text/plain"
+                    },
+                    Body = Text,
+                    Json = true
+                })
+
+                Test:Equal(Reply.Json.method, "POST", "the method that the server received")
+                Bytes.Equal(Test, Network.Payload(Reply.Json.data), Text, "the body that the server received")
+            end
+        },
+        {
+            Name = "returns a 404 as a normal reply",
+            Level = "Core",
+            Expect = "no error, and StatusCode = 404",
+            Fix = "Raise an error only when there is no HTTP reply. An error status is a reply too, and the script reads it from StatusCode",
+            Run = function(Test: any)
+                local Reply: any = Network.Fetch(Test, "a request for a page that does not exist", MissingPage)
+
+                Test:Equal(Reply.Status, 404, "StatusCode")
+            end
+        },
+        {
+            Name = "does not stop the game while it waits",
+            Level = "Core",
+            Expect = "the game runs more frames while the server waits for half a second",
+            Fix = "Do the transfer on a worker thread. Yield the Luau thread with lua_yield, and resume it from the Roblox task scheduler when the reply is complete",
+            Run = function(Test: any)
+                Network.CheckFrames(Test, {
+                    Method = "GET"
+                })
+            end
+        },
+        {
+            Name = "a waiting thread can be cancelled",
+            Level = "Strict",
+            Expect = "task.cancel ends three threads that wait for a reply. They never continue, and the next request gets its own reply",
+            Fix = "Keep a reference to the waiting thread, and check its state before you resume it. If the script cancelled it, drop the reply. Script hubs cancel a slow download after some seconds, and a resume of a dead thread can close the client",
+            Run = function(Test: any)
+                Network.CheckCancel(Test)
+            end
+        },
+        {
+            Name = "runs coroutine.finally of a waiting thread",
+            Level = "Strict",
+            Expect = "a callback from coroutine.finally gets finished and the result of a thread that waited in request",
+            Fix = "Resume the thread through the task scheduler of Roblox. If you call lua_resume yourself, ask lua_hasfinalizers when the thread has ended, then run the function from lua_pushfinalizerfunction",
+            Run = Network.CheckFinally
+        },
+        {
+            Name = "Success is false for a 404",
+            Level = "Strict",
+            Expect = "Success is false when the status is not from 200 to 299",
+            Fix = "Set Success = StatusCode >= 200 and StatusCode < 300, as Real and Volcano document it. The result of the transfer (CURLE_OK) tells only that a reply arrived",
+            Run = function(Test: any)
+                local Reply: any = Network.Fetch(Test, "a request for a page that does not exist", MissingPage)
+
+                Test:Equal(Reply.Success, false, "Success")
+            end
+        },
+        {
+            Name = "StatusMessage is the text of the status",
+            Level = "Strict",
+            Expect = "StatusMessage has OK for 200 and Not Found for 404, in any letter case",
+            Fix = "HTTP/2 sends no reason phrase. When the wire has none, take the text from a table of the standard phrases, such as 404 = Not Found",
+            Run = function(Test: any)
+                local Good: any = Network.Live(Test).Reply
+                local Missing: any = Network.Fetch(Test, "a request for a page that does not exist", {
+                    Host = "https://httpbingo.org",
+                    Path = "/status/404",
+                    Method = "GET",
+                    Status = 404
+                })
+
+                for Text: string, Message: any in {["ok"] = Good.Message, ["not found"] = Missing.Message} do
+                    Test:Type(Message, "string", "StatusMessage")
+
+                    if not string.find(string.lower(Message), Text, 1, true) then
+                        Test:Fail("StatusMessage", `text that contains {Text}`, Test.Describe(Message))
+                    end
+                end
+            end
+        },
+        {
+            Name = "adds a User-Agent header",
+            Level = "Strict",
+            Expect = "the server receives a User-Agent header that is not empty",
+            Fix = "Set a default User-Agent such as ExecutorName/1.0 (CURLOPT_USERAGENT or the first argument of WinHttpOpen). Some servers refuse a request that has none",
+            Run = function(Test: any)
+                local List: any = Network.Live(Test).Reply.Json.headers
+                local Agent: any = EchoServers.Header(List, "User-Agent")
+                local Named: boolean = false
+
+                for Key: any in next, List do
+                    local Name: string = string.lower(tostring(Key))
+
+                    for _, Ending: string in {"fingerprint$", "user%-identifier$", "signature$"} do
+                        Named = Named or string.find(Name, Ending) ~= nil
+                    end
+                end
+
+                if not Named then
+                    Test:Note("no Fingerprint, User-Identifier or Signature header was sent, so servers cannot recognize a user of this executor")
+                end
+
+                Test:True(type(Agent) == "string" and Agent ~= "", "the server received a User-Agent that is not empty")
+            end
+        },
+        {
+            Name = "uses GET when Method is missing",
+            Level = "Strict",
+            Expect = "a table with only Url sends a GET request, or it raises an error, because sUNC and UNC require Method",
+            Fix = "Set the method to GET before you read the options table, and replace it only if the Method field is not nil. Never send another method",
+            Run = function(Test: any)
+                local Url: string = `{Network.Live(Test).Host}/anything`
+                local State: string = EchoServers.Attempt(10, function()
+                    return Test.Target({
+                        Url = Url
+                    })
+                end)
+
+                if State == "raised" then
+                    Test:Note("this executor needs Method. sUNC and UNC declare it as required, but most executors use GET")
+                    Network.Fetch(Test, "a request with Method", {
+                        Path = "/anything",
+                        Method = "GET",
+                        Json = true
+                    })
+                    return
+                end
+
+                local Reply: any = Network.Fetch(Test, "a request without Method", {
+                    Path = "/anything",
+                    Json = true
+                })
+
+                Test:Equal(Reply.Json.method, "GET", "the method that the server received")
+            end
+        },
+        {
+            Name = "supports PUT, PATCH and DELETE",
+            Level = "Strict",
+            Expect = "the server receives each method, and the body of PUT and PATCH",
+            Fix = "Set CURLOPT_CUSTOMREQUEST to the method, and send the body also for PUT and PATCH, not only for POST",
+            Run = function(Test: any)
+                for _, Method: string in {"PUT", "PATCH"} do
+                    local Text: string = `{Method} {Test:Random()}`
+                    local Reply: any = Network.Fetch(Test, `a {Method} request`, {
+                        Path = "/anything",
+                        Method = Method,
+                        Headers = {
+                            ["Content-Type"] = "text/plain"
+                        },
+                        Body = Text,
+                        Json = true
+                    })
+
+                    Test:Equal(Reply.Json.method, Method, "the method that the server received")
+                    Bytes.Equal(Test, Network.Payload(Reply.Json.data), Text, `the body of the {Method} request`)
+                end
+
+                local Reply: any = Network.Fetch(Test, "a DELETE request", {
+                    Path = "/anything",
+                    Method = "DELETE",
+                    Json = true
+                })
+
+                Test:Equal(Reply.Json.method, "DELETE", "the method that the server received")
+            end
+        },
+        {
+            Name = "supports HEAD",
+            Level = "Strict",
+            Expect = "HEAD gives the status 200 with an empty Body",
+            Fix = "Accept the method, because sUNC lists it, and set CURLOPT_NOBODY for it. Without this option the client waits for a body that never comes",
+            Run = function(Test: any)
+                local Head: any = Network.Fetch(Test, "a HEAD request", {
+                    Path = "/get",
+                    Method = "HEAD"
+                })
+
+                Test:Equal(Head.Status, 200, "StatusCode of the HEAD request")
+                Test:Equal(#Head.Body, 0, "the length of Body after a HEAD request")
+            end
+        },
+        {
+            Name = "supports OPTIONS",
+            Level = "Strict",
+            Expect = "OPTIONS gives the list of methods that the server allows",
+            Fix = "Accept the method, because sUNC lists it, and send it with CURLOPT_CUSTOMREQUEST. Do not replace it with GET",
+            Run = function(Test: any)
+                local Options: any = Network.Fetch(Test, "an OPTIONS request", {
+                    Path = "/get",
+                    Method = "OPTIONS"
+                })
+
+                Test:Equal(Options.Status, 200, "StatusCode of the OPTIONS request")
+                Test:True(
+                    EchoServers.Header(Options.Headers, "Access-Control-Allow-Methods") ~= nil,
+                    "the reply to OPTIONS has the header Access-Control-Allow-Methods"
+                )
+            end
+        },
+        {
+            Name = "sends binary and large bodies complete",
+            Level = "Strict",
+            Expect = "all 256 byte values arrive at the server without a change, and 200000 bytes come back complete",
+            Fix = "Read Body with lua_tolstring and give its length to the HTTP library, because a C string ends at the first zero byte. In the write callback, append each part and do not keep only the last one",
+            Run = function(Test: any)
+                local Upload: any = Network.Fetch(Test, "a POST request with 256 different bytes", {
+                    Path = "/anything",
+                    Method = "POST",
+                    Headers = {
+                        ["Content-Type"] = "application/octet-stream"
+                    },
+                    Body = Bytes.All,
+                    Json = true
+                })
+
+                Bytes.Equal(
+                    Test, Network.Payload(Upload.Json.data), Bytes.All,
+                    "the binary body that the server received"
+                )
+
+                local Text: string = string.rep(Test:Random(10), 20000)
+                local Large: any = Network.Fetch(Test, "a POST request with 200000 bytes", {
+                    Path = "/anything",
+                    Method = "POST",
+                    Headers = {
+                        ["Content-Type"] = "text/plain"
+                    },
+                    Body = Text,
+                    Json = true
+                })
+
+                Bytes.Equal(Test, Network.Payload(Large.Json.data), Text, "the large body after both ways")
+            end
+        },
+        {
+            Name = "sends a body without a type as plain data",
+            Level = "Strict",
+            Expect = "a POST request with a Body and no Content-Type header is not sent as a form",
+            Fix = "libcurl adds the type application/x-www-form-urlencoded to each POST body, and the server then reads the text as a form. When the script gives no Content-Type, remove this default with the header line Content-Type: and no value",
+            Run = function(Test: any)
+                local Text: string = Test:Random()
+                local Reply: any = Network.Fetch(Test, "a POST request without a Content-Type header", {
+                    Path = "/anything",
+                    Method = "POST",
+                    Body = Text,
+                    Json = true
+                })
+
+                local Kind: any = EchoServers.Header(Reply.Json.headers, "Content-Type")
+                local Lower: string = type(Kind) == "string" and string.lower(Kind) or ""
+                local IsForm: boolean = string.find(Lower, "x-www-form-urlencoded", 1, true) ~= nil
+
+                Test:False(IsForm, "the server received the type of a web form")
+                Bytes.Equal(
+                    Test, Network.Payload(Reply.Json.data), Text,
+                    "the body that the server received"
+                )
+            end
+        },
+        {
+            Name = "decompresses the reply",
+            Level = "Strict",
+            Expect = "Body has the plain text of a reply that the server sent with gzip",
+            Fix = "Turn on automatic decompression: CURLOPT_ACCEPT_ENCODING with an empty string, or WINHTTP_OPTION_DECOMPRESSION. The raw data starts with the bytes 1F 8B",
+            Run = function(Test: any)
+                local Reply: any = Network.Fetch(Test, "a request for a compressed reply", {
+                    Path = "/gzip",
+                    Method = "GET"
+                })
+
+                Test:Equal(Reply.Status, 200, "StatusCode")
+                Test:False(string.sub(Reply.Body, 1, 2) == "\31\139", "Body is still compressed")
+
+                local Json: any = EchoServers.Decode(Reply.Body)
+
+                Test:True(Json ~= nil and Json.gzipped == true, "Body is the complete JSON text of the service")
+            end
+        },
+        {
+            Name = "follows redirects",
+            Level = "Strict",
+            Expect = "two 302 replies lead to the last page, and a 307 reply sends the same method and body again",
+            Fix = "Turn on redirects (CURLOPT_FOLLOWLOCATION, or keep the WinHTTP default). After a 307 or 308, send the same method and body to the new address. Many download links depend on this",
+            Run = function(Test: any)
+                local Reply: any = Network.Fetch(Test, "a request with two redirects", {
+                    Path = "/redirect/2",
+                    Method = "GET",
+                    Json = true
+                })
+
+                Test:True(
+                    string.find(Reply.Json.url, "/get$") ~= nil,
+                    "the reply comes from the last page of the redirects"
+                )
+
+                local Text: string = Test:Random()
+                local Again: any = Network.Fetch(Test, "a POST request with a 307 redirect", {
+                    Path = "/redirect-to?url=/anything&status_code=307",
+                    Method = "POST",
+                    Headers = {
+                        ["Content-Type"] = "text/plain"
+                    },
+                    Body = Text,
+                    Json = true
+                })
+
+                Test:Equal(Again.Json.method, "POST", "the method after a 307 redirect")
+                Bytes.Equal(Test, Network.Payload(Again.Json.data), Text, "the body after a 307 redirect")
+            end
+        },
+        {
+            Name = "sends the Cookies field",
+            Level = "Strict",
+            Expect = "the server receives each entry of Cookies in the Cookie header",
+            Fix = "Join the entries of the Cookies table as name=value with a semicolon and a space between them, and send them as one Cookie header (CURLOPT_COOKIE)",
+            Run = function(Test: any)
+                local First: string, Second: string = Values.RandomName(), Values.RandomName()
+                local One: string, Two: string = Test:Random(), Test:Random()
+                local Reply: any = Network.Fetch(Test, "a request with cookies", {
+                    Path = "/cookies",
+                    Method = "GET",
+                    Cookies = {
+                        [First] = One,
+                        [Second] = Two
+                    }
+                })
+
+                Test:Equal(Reply.Status, 200, "StatusCode")
+
+                local Json: any = EchoServers.Decode(Reply.Body)
+                local List: any = Json and (Json.cookies or Json)
+
+                Test:True(type(List) == "table", "the reply is the cookie list of the service")
+                Test:True(List[First] == One, "the server received the first cookie")
+                Test:True(List[Second] == Two, "the server received the second cookie")
+            end
+        },
+        {
+            Name = "two requests at the same time get their own replies",
+            Level = "Strict",
+            Expect = "each thread receives the reply to its own request",
+            Fix = "Keep the reply buffer, the headers and the waiting thread in one object for each request. A static buffer or one global waiting thread mixes the replies",
+            Run = function(Test: any)
+                local One: string, Two: string = Test:Random(), Test:Random()
+                local Replies: {any} = Network.FetchAll(Test, "two requests at the same time", {
+                    {Path = `/get?probe={One}`, Method = "GET", Json = true},
+                    {Path = `/get?probe={Two}`, Method = "GET", Json = true}
+                })
+
+                Test:Equal(
+                    EchoServers.First(Replies[1].Json.args.probe), One,
+                    "the marker in the reply to the first thread"
+                )
+                Test:Equal(
+                    EchoServers.First(Replies[2].Json.args.probe), Two,
+                    "the marker in the reply to the second thread"
+                )
+            end
+        },
+        {
+            Name = "a request that cannot work is not a success",
+            Level = "Strict",
+            Expect = "a missing options table raises an error. A host that does not exist gives an error, a text with the reason, or Success = false",
+            Fix = "Check the argument with luaL_checktype(L, 1, LUA_TTABLE). When the transfer fails, raise an error in the waiting thread or return Success = false. Never return Success = true without a status from a server",
+            Run = function(Test: any)
+                Network.Live(Test)
+                Network.MustRaise(Test, "request(nil)", nil)
+
+                local Url: string = `https://{Test:Random()}.invalid/`
+                local State: string, Reply: any = EchoServers.Attempt(30, function()
+                    return Test.Target({
+                        Url = Url,
+                        Method = "GET"
+                    })
+                end)
+
+                Test:Differs(State, "silent", "the state of the call after 30 seconds")
+
+                if State == "raised" then
+                    return
+                end
+
+                if type(Reply) == "string" and Reply ~= "" then
+                    Test:Note("a failed request returns a text. An error is better, because scripts read the fields of a table")
+                    return
+                end
+
+                Test:Equal(type(Reply), "table", "the type of the reply from a host that does not exist")
+                Test:Equal(Reply.Success, false, "Success for a host that does not exist")
+            end
+        }
+    }
+}

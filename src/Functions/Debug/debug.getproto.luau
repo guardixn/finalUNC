@@ -1,0 +1,217 @@
+local Debug: {[string]: any} = Import("Support/Debug")
+local Judge: {[string]: any} = Import("Support/Judge")
+local Values: {[string]: any} = Import("Core/Values")
+
+return {
+    Name = "debug.getproto",
+    Category = "Debug",
+    Tier = "Standard",
+    Aliases = {"getproto"},
+    Purpose = "Returns a function that is defined inside another function",
+    Signature = "debug.getproto(Target: (...any) -> ...any | number, Index: number, Activated: boolean?): any",
+    Cases = {
+        {
+            Name = "returns the inner function at the index",
+            Level = "Core",
+            Expect = "index 1 gives a function or a ProtoProxy",
+            Fix = "Read p[index - 1] of the Proto and return it as an inactive closure or as a proxy userdata",
+            Run = function(Test: any)
+                local Nest: any = Debug.New(Test, "Nest")
+                local Proto: any = Test.Target(Nest, 1)
+
+                Test:OneOf(type(Proto), {"function", "userdata"}, "the type of proto 1")
+                Test:Differs(Proto, Nest, "proto 1")
+            end
+        },
+        {
+            Name = "reads an inner function of the game",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, proto 1 of ten game functions has the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text",
+            Fix = "Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let getconstants accept the value that you return",
+            Run = function(Test: any)
+                local Constants: any = Test:Need("debug.getconstants")
+
+                Judge.CheckInnerText(Test, function(Page: any): any
+                    return Constants(Test.Target(Page, 1))
+                end)
+            end
+        },
+        {
+            Name = "active mode finds the living closure",
+            Level = "Core",
+            Expect = "with true as third argument, the result is a table that contains the closure that the script holds",
+            Fix = "Walk all objects of the garbage collector and collect each Luau closure whose l.p is this Proto. Do not create a new closure",
+            Run = function(Test: any)
+                local function Outer(Seed: any, ...: any): (any, any)
+                    local function First(...: any): any
+                        return Seed
+                    end
+
+                    local function Second(...: any): any
+                        return Seed, First
+                    end
+
+                    return First, Second
+                end
+
+                local First: any, Second: any = Outer(Values.RandomNumber())
+
+                Test:Contains(Test.Target(Outer, 1, true), First, "the active closures of proto 1")
+                Test:Contains(Test.Target(Outer, 2, true), Second, "the active closures of proto 2")
+            end
+        },
+        {
+            Name = "C function raises an error",
+            Level = "Core",
+            Expect = "debug.getproto(math.abs, 1) raises an error",
+            Fix = "Check isC first and raise an error. A C closure has no Proto, so l.p is a wrong pointer",
+            Run = function(Test: any)
+                Test:Rejects("math.abs as target", Test.Target, math.abs, 1)
+            end
+        },
+        {
+            Name = "result has the constants of the inner function",
+            Level = "Strict",
+            Expect = "getconstants of proto 1 has the text of the first inner function, and getconstants of proto 2 does not",
+            Fix = "Keep the order of Proto.p, which is the order in the source. Let getconstants accept the value that getproto returns",
+            Run = function(Test: any)
+                local Constants: any = Test:Need("debug.getconstants")
+                local Nest: any, Words: any = Debug.New(Test, "Nest")
+
+                Test:Contains(Constants(Test.Target(Nest, 1)), Words.First, "the constants of proto 1")
+
+                local Other: any = Constants(Test.Target(Nest, 2))
+
+                Test:Lacks(Other, Words.First, "the constants of proto 2")
+                Test:Lacks(Other, Words.Deep, "the constants of proto 2")
+            end
+        },
+        {
+            Name = "inactive proto does not run",
+            Level = "Strict",
+            Expect = "the result is not the living closure, and a call raises an error or does not give the result of the inner function",
+            Fix = "Return a closure with an empty body or a proxy. A working closure has no valid upvalues, so an assignment to one follows a wrong pointer",
+            Run = function(Test: any)
+                local Shell: any, Words: any = Debug.New(Test, "Shell")
+                local Real: any = Shell()
+                local Proto: any = Test.Target(Shell, 1)
+
+                Test:OneOf(type(Proto), {"function", "userdata"}, "the type of proto 1")
+                Test:False(rawequal(Proto, Real), "the inactive proto is the living closure")
+
+                local Success: boolean, Result: any = pcall(Proto)
+
+                Test:False(Success and Result == Words.Text, "the call ran the inner function")
+            end
+        },
+        {
+            Name = "false is the inactive mode",
+            Level = "Strict",
+            Expect = "with false as third argument, the result is one proto and not a list",
+            Fix = "Read argument 3 with lua_toboolean. Do not test only if the argument is there",
+            Run = function(Test: any)
+                Test:OneOf(
+                    type(Test.Target((Debug.New(Test, "Nest")), 1, false)),
+                    {"function", "userdata"},
+                    "the type of the result"
+                )
+            end
+        },
+        {
+            Name = "active mode finds each closure",
+            Level = "Strict",
+            Expect = "two calls of the outer function give two closures, and the list contains both",
+            Fix = "Do not stop at the first match when you walk the heap",
+            Run = function(Test: any)
+                local Nest: any, Words: any = Debug.New(Test, "Nest")
+                local Red: any, Blue: any = Nest(Words.First), Nest(Words.Deep)
+                local List: any = Test.Target(Nest, 1, true)
+
+                Test:Contains(List, Red, "the active closures")
+                Test:Contains(List, Blue, "the active closures")
+                Test:Equal((Red()), Words.First, "the return value of the first closure")
+                Test:Equal((Blue()), Words.Deep, "the return value of the second closure")
+            end
+        },
+        {
+            Name = "active mode gives only closures of the proto",
+            Level = "Strict",
+            Expect = "each entry is a function with the name of inner function 1, and inner function 2 is not in the list",
+            Fix = "Compare the Proto pointers. Do not compare names, lines or bytecode",
+            Run = function(Test: any)
+                local Nest: any = Debug.New(Test, "Nest")
+                local First: any, Second: any = Nest(Values.RandomNumber())
+                local List: any = Test.Target(Nest, 1, true)
+
+                Test:Contains(List, First, "the active closures")
+                Test:Lacks(List, Second, "the active closures")
+
+                for Key: any, v: any in next, List do
+                    Test:Type(v, "function", `entry {tostring(Key)}`)
+                    Test:Equal(debug.info(v, "n"), debug.info(First, "n"), `the name of entry {tostring(Key)}`)
+                end
+            end
+        },
+        {
+            Name = "index out of range gives no proto",
+            Level = "Strict",
+            Expect = "index 3 of a function with 2 inner functions, and index 0, give nil or an error",
+            Fix = "Subtract 1 and compare with sizep as unsigned numbers. Count only the direct children, not the functions inside them",
+            Run = function(Test: any)
+                local Nest: any = Debug.New(Test, "Nest")
+
+                for _, Index: number in {3, 0} do
+                    Test:GivesNone(`index {Index} of a function with 2 inner functions`, Test.Target, Nest, Index)
+                end
+            end
+        },
+        {
+            Name = "accepts a stack level",
+            Level = "Strict",
+            Expect = "level 1 finds an inner function of the function that makes the call",
+            Fix = "If the argument is a number, take the closure of L->ci - level. Level 0 is your own C function",
+            Run = function(Test: any)
+                local function Current(Seed: any, ...: any): (any, any)
+                    local function Inner(...: any): any
+                        return Seed
+                    end
+
+                    local List: any = Test.Target(1, 1, true)
+
+                    return List, Inner
+                end
+
+                local List: any, Inner: any = Current(Values.RandomNumber())
+
+                Test:Contains(List, Inner, "the active closures of proto 1 at level 1")
+            end
+        },
+        {
+            Name = "ProtoProxy has a stable CodeHash",
+            Level = "Strict",
+            Expect = "if the result is a ProtoProxy with a CodeHash, the hash is a whole number, equal for one proto and different for another",
+            Fix = "Make the hash from the instructions of the Proto. Do not use an address or the index",
+            Run = function(Test: any)
+                local Nest: any = Debug.New(Test, "Nest")
+                local Proto: any = Test.Target(Nest, 1)
+
+                if type(Proto) ~= "userdata" then
+                    Test:Skip("this executor returns functions, and only a ProtoProxy has a CodeHash")
+                end
+
+                local Success: boolean, Hash: any = pcall(function(): any
+                    return Proto.CodeHash
+                end)
+
+                if not Success or Hash == nil then
+                    Test:Skip("the ProtoProxy of this executor has no CodeHash, which only some executors document")
+                end
+
+                Test:Type(Hash, "number", "the CodeHash")
+                Test:Equal(Hash % 1, 0, "the fraction of the CodeHash")
+                Test:Equal(Test.Target(Nest, 1).CodeHash, Hash, "the CodeHash of the same proto")
+                Test:Differs(Test.Target(Nest, 2).CodeHash, Hash, "the CodeHash of the other proto")
+            end
+        }
+    }
+}

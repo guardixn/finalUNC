@@ -1,0 +1,126 @@
+local ModelFiles: {[string]: any} = Import("Support/ModelFiles")
+
+local function Load(Test: any): ({any}, string?)
+    local Name: string = Test:Random(16)
+    local Objects: any, Problem: string? = ModelFiles.Open(Test, ModelFiles.Sample(Name, "text"))
+
+    if Objects then
+        return Objects, Name
+    end
+
+    Objects = ModelFiles.Public(Test)
+
+    if not Objects then
+        Test:Fail("the result for a model file and for a public hat", "a table whose first entry is the loaded Instance", Problem)
+    end
+
+    Test:Note(`a model file from the workspace did not load ({Problem}), so this check used a public hat of Roblox`)
+
+    return Objects, nil
+end
+
+local function NeedAsset(Test: any, Name: string): string
+    local Id: string? = ModelFiles.Asset(Test, ModelFiles.Sample(Name, "snow"))
+
+    if not Id or not ModelFiles.Read(Test, Id) then
+        Test:Skip("this executor does not load a model file from its workspace, and this check needs a model with known content")
+    end
+
+    return Id
+end
+
+return {
+    Name = "game.GetObjects",
+    Category = "Scripts",
+    Tier = "Extended",
+    Aliases = {"getobjects", "GetObjects", "getobjectsasync", "get_objects"},
+    Timeout = 30,
+    Purpose = "Loads a model from a content ID and returns its instances in a table",
+    Signature = "game:GetObjects(Asset: string): {Instance}",
+    Cases = {
+        {
+            Name = "loads a model into a table",
+            Level = "Core",
+            Expect = "entry 1 of the table is the root of the model when the call returns, and each entry is an Instance",
+            Fix = "Load the asset with the identity of a plugin or higher, and wait until it is complete. Return a table, not the Instance itself. Scripts read [1] directly after the call",
+            Run = function(Test: any)
+                local Objects: {any}, Name: string? = Load(Test)
+
+                for Index: number, v: any in Objects do
+                    Test:Type(v, "Instance", `entry {Index} of the table`)
+                end
+
+                if Name then
+                    Test:Equal(Objects[1].Name, Name, "the name of the loaded root")
+                    Test:Equal(Objects[1].ClassName, "Folder", "the class of the loaded root")
+                end
+            end
+        },
+        {
+            Name = "the root has no parent",
+            Level = "Core",
+            Expect = "Parent of the first entry is nil",
+            Fix = "Give the loaded instances to the script and do not put them into the game. The script decides where they go, and its LocalScripts must not start before that",
+            Run = function(Test: any)
+                Test:Equal(Load(Test)[1].Parent, nil, "Parent of the first entry")
+            end
+        },
+        {
+            Name = "loads children and their properties",
+            Level = "Strict",
+            Expect = "a Folder with one StringValue comes back with the StringValue and its text",
+            Fix = "Load the complete file. If you read the file yourself, apply the properties of each Item and set the parents after all instances exist",
+            Run = function(Test: any)
+                local Root: any = ModelFiles.Read(Test, NeedAsset(Test, "Root"))[1]
+                local Child: any = Test:Type(Root:FindFirstChild("Child"), "Instance", "the child of the root")
+
+                Test:Equal(Child.ClassName, "StringValue", "the class of the child")
+                Test:Equal(Child.Value, "snow", "the text of the child")
+            end
+        },
+        {
+            Name = "makes new instances for each call",
+            Level = "Strict",
+            Expect = "two calls with the same address give two different roots with the same name",
+            Fix = "Build the instances again in each call, or clone them. If you keep the first result in a cache, a script that destroys its copy breaks the next script",
+            Run = function(Test: any)
+                local Id: string = NeedAsset(Test, "Root")
+                local First: any, Second: any = ModelFiles.Read(Test, Id)[1], ModelFiles.Read(Test, Id)[1]
+
+                Test:Differs(Second, First, "the second root")
+                Test:Equal(Second.Name, First.Name, "the name of the second root")
+            end
+        },
+        {
+            Name = "works as a method of game",
+            Level = "Strict",
+            Expect = "game:GetObjects(Asset) gives the table, not only a global function",
+            Fix = "Answer the name GetObjects in __index and in __namecall of game, or let the method of the engine run with the identity of a plugin. Most interface libraries use this form",
+            Run = function(Test: any)
+                local Objects: any, Problem: string? = ModelFiles.Method(Test, NeedAsset(Test, "Root"))
+
+                if not Objects then
+                    Test:Fail("game:GetObjects(Asset)", "a table with the loaded Instance", Problem)
+                end
+
+                Test:Equal(Objects[1].Name, "Root", "the name of the loaded root")
+            end
+        },
+        {
+            Name = "getobjects gives the same model",
+            Level = "Strict",
+            Expect = "if the global getobjects exists, getobjects(Asset) loads the same model as the method",
+            Fix = "The global has no self argument, so the address is argument 1. Accept game as an extra first argument for old scripts",
+            Run = function(Test: any)
+                local GetObjects: any = Test:Need("getobjects")
+                local Objects: any, Problem: string? = ModelFiles.Try(Test, GetObjects, NeedAsset(Test, "Root"))
+
+                if not Objects then
+                    Test:Fail("getobjects(Asset)", "a table with the loaded Instance", Problem)
+                end
+
+                Test:Equal(Objects[1].Name, "Root", "the name of the loaded root")
+            end
+        }
+    }
+}

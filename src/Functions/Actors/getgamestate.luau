@@ -1,0 +1,93 @@
+local ActorStates: {[string]: any} = Import("Support/ActorStates")
+local Actors: {[string]: any} = Import("Support/Actors")
+local Proof: {[string]: any} = Import("Support/Proof")
+
+return {
+    Name = "getgamestate",
+    Category = "Actors",
+    Tier = "Extended",
+    Aliases = {"get_game_state"},
+    Purpose = "Returns the state object of the main Luau state, from any state",
+    Signature = "getgamestate(): LuaStateProxy?",
+    Lane = "Actors",
+    Timeout = 25,
+    Cases = Proof.AfterEach(Actors.NeedActor, {
+        {
+            Name = "gives the main state",
+            Level = "Core",
+            Expect = "an object with a number in Id, and with IsActorState exactly false. Lynx documents a thread, which passes too",
+            Fix = "Make a LuaStateProxy for the main game VM of ScriptContext, and set IsActorState to false",
+            Run = function(Test: any)
+                ActorStates.CheckMainState(Test, Test.Target())
+            end
+        },
+        {
+            Name = "is the state that the main code runs in",
+            Level = "Core",
+            Expect = "outside an Actor, the Id is equal to the Id of getluastate()",
+            Fix = "Give both functions one table of states with one Id for each global_State. If the Ids differ, one function makes a new entry or reads another VM, such as the VM of the CoreScripts",
+            Run = function(Test: any)
+                local State: any = ActorStates.StateObject(Test, Test.Target())
+                local Current: any = Test:Need("getluastate")()
+
+                Test:Differs(Current, nil, "the result of getluastate")
+                Test:Equal(State.Id, Current.Id, "the Id of getgamestate, compared with getluastate")
+            end
+        },
+        {
+            Name = "gives the main state in an Actor",
+            Level = "Strict",
+            Expect = "in an Actor, the Id is still the Id of the main state",
+            Fix = "Do not use the state that calls. Store the main global_State once, or get it from ScriptContext, and share the Ids between all states",
+            Run = function(Test: any)
+                local State: any = ActorStates.StateObject(Test, Test.Target())
+                local Report: any = Actors.Run(Test, {
+                    Uses = "getgamestate",
+                    Body = [[local State = Target()
+    Report:SetAttribute("Id", State.Id)
+    Report:SetAttribute("IsActorState", State.IsActorState)]]
+                })
+
+                Test:Equal(Report:GetAttribute("Id"), State.Id, "the Id that the Actor reads")
+                Test:False(Report:GetAttribute("IsActorState"), "the IsActorState that the Actor reads")
+            end
+        },
+        {
+            Name = "GetActors gives a list",
+            Level = "Strict",
+            Expect = "a table with only Actors in it. On Volt it is always empty for the main state",
+            Fix = "Return a new table on each call. A nil for a state without Actors stops each script that loops over the result",
+            Run = function(Test: any)
+                local State: any = ActorStates.StateObject(Test, Test.Target())
+                local List: any = Test:Runs("GetActors on the main state", function()
+                    return State:GetActors()
+                end)
+
+                for Position: any, v: any in Test:Type(List, "table", "the result of GetActors") do
+                    Test:Type(v, "Instance", `entry {tostring(Position)}`)
+                    Test:Equal(v.ClassName, "Actor", `the ClassName of entry {tostring(Position)}`)
+                end
+            end
+        },
+        {
+            Name = "Execute runs source on the main state",
+            Level = "Strict",
+            Expect = "the source runs outside an Actor and gets its argument",
+            Fix = "On the current state, load the source and start it with the scheduler, as loadstring and task.spawn do. Do not send it to the first Actor",
+            Run = function(Test: any)
+                local State: any = ActorStates.StateObject(Test, Test.Target())
+                local Report: any, Source: string = Actors.Prepare(Test, {
+                    Body = [[Report:SetAttribute("Text", (...) == "x")
+    Report:SetAttribute("Moved", CanEnterParallel())]]
+                })
+
+                Test:Runs("Execute on the main state", function()
+                    State:Execute(Source, "x")
+                end)
+                Actors.Finish(Test, Report)
+                Test:True(Report:GetAttribute("Text"), "the argument is equal to \"x\"")
+                Test:False(Report:GetAttribute("Moved"), "task.desynchronize works in the source")
+            end
+        }
+    })
+}

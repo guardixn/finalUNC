@@ -1,0 +1,160 @@
+local Lobby: {[string]: any} = Import("Support/Lobby")
+local Threads: {[string]: any} = Import("Support/Threads")
+local Witness: {[string]: any} = Import("Support/Witness")
+
+return {
+    Name = "getallthreads",
+    Category = "Threads",
+    Tier = "Extended",
+    Aliases = {"get_all_threads"},
+    Purpose = "Returns every Luau thread that is alive in the current Lua state",
+    Signature = "getallthreads(): {thread}",
+    Timeout = 20,
+    Cases = {
+        {
+            Name = "returns only threads",
+            Level = "Core",
+            Expect = "a table that is not empty, and each value in it is a thread",
+            Fix = "Walk the heap with luaM_visitgco and keep only objects with the type LUA_TTHREAD",
+            Run = function(Test: any)
+                local List: any = Test:Type(Test.Target(), "table", "the return value")
+                local Count: number = 0
+
+                for _, v: any in next, List do
+                    Count += 1
+
+                    if type(v) ~= "thread" then
+                        Test:Type(v, "thread", `entry {Count} of the list`)
+                    end
+                end
+
+                Test:True(Count > 0, "the list has an entry")
+            end
+        },
+        {
+            Name = "contains the running thread",
+            Level = "Core",
+            Expect = "the thread that calls the function is in the list",
+            Fix = "Do not skip the thread of the caller (L). It is a heap object like the others",
+            Run = function(Test: any)
+                Test:Contains(Test.Target(), coroutine.running(), "the list of threads")
+            end
+        },
+        {
+            Name = "contains a suspended coroutine",
+            Level = "Core",
+            Expect = "a coroutine that waits in coroutine.yield is in the list, also when the coroutine.create of a game script made it",
+            Fix = "The scheduler of the engine does not know threads from coroutine.create. Walk the garbage collector pages and not a scheduler list, and not a list of the threads that your own functions made",
+            Run = function(Test: any)
+                local Library: any = Witness.Game(Test).coroutine
+                local Thread: thread = Library.create(Library.yield)
+
+                Library.resume(Thread)
+                Test:Defer(function()
+                    Library.close(Thread)
+                end)
+                Test:Contains(Test.Target(), Thread, "the list of threads")
+            end
+        },
+        {
+            Name = "contains a coroutine that never ran",
+            Level = "Strict",
+            Expect = "a coroutine that was created but not started is in the list",
+            Fix = "Do not filter by status or by an empty call stack. Skip only objects that isdead reports",
+            Run = function(Test: any)
+                local Thread: thread = coroutine.create(function(): ()
+                end)
+
+                Test:Contains(Test.Target(), Thread, "the list of threads")
+                Test:Equal(coroutine.status(Thread), "suspended", "the status of the coroutine")
+            end
+        },
+        {
+            Name = "contains threads of the game",
+            Level = "Core",
+            Expect = "the list has the thread that calls the function for a game script, and a thread that waits in the code of a game script",
+            Fix = "Walk the garbage collector pages of the Luau state of the game. Do not return only the threads that the executor started",
+            Run = function(Test: any)
+                local Game: any, Get: any = Witness.Game(Test), Test.Target
+                local Thread: any, List: any = nil, nil
+                local Waiting: number = 0
+
+                Witness.Run(Test, function(): ()
+                    Thread, List = coroutine.running(), Get()
+                end)
+                Test:Contains(List, Thread, "the list of threads for a call on the thread of a game script")
+
+                for _, v: any in next, Get() do
+                    if v ~= Thread and Witness.StartsInGame(Witness.Stack(Game, v)) then
+                        Waiting += 1
+                    end
+                end
+
+                if Waiting == 0 and not Lobby.Exists() then
+                    Test:Unproven("no thread in the list waits in the code of a game script, and this game may have none")
+                end
+
+                Test:True(Waiting > 0, "whether a waiting thread in the list runs the code of a game script")
+            end
+        },
+        {
+            Name = "leaves out other Luau states",
+            Level = "Strict",
+            Expect = "no thread in the list runs the script of an Actor of the lobby, because each Actor has its own state",
+            Fix = "Walk only the pages of L->global. A value from another global_State crashes the client when a script uses it",
+            Run = function(Test: any)
+                local Worker: any = Lobby.Find("Scripts", "Actors.Parallel.Worker")
+
+                if not Worker then
+                    Test:Skip("this game has no Actor whose script finalUNC knows, as in the finalUNC lobby")
+                end
+
+                local Game: any, Name: string = Witness.Game(Test), Worker:GetFullName()
+
+                for _, v: any in next, Test:Type(Test.Target(), "table", "the return value") do
+                    Test:False(
+                        table.find(Witness.Stack(Game, v), Name) ~= nil,
+                        "whether a thread in the list runs the script of an Actor"
+                    )
+                end
+            end
+        },
+        {
+            Name = "has no limit",
+            Level = "Strict",
+            Expect = "500 suspended coroutines are all in the list",
+            Fix = "Use a list that grows, not a buffer of fixed size. Collect the pointers first and push them later, because a push can start the garbage collector during the walk",
+            Run = function(Test: any)
+                local Added: {thread}, Found: {[any]: boolean} = {}, {}
+
+                for _ = 1, 500 do
+                    table.insert(Added, Threads.NewThread(Test))
+                end
+
+                for _, v: any in next, Test:Type(Test.Target(), "table", "the return value") do
+                    Found[v] = true
+                end
+
+                local Count: number = 0
+
+                for _, v: thread in Added do
+                    Count += Found[v] and 1 or 0
+                end
+
+                Test:Equal(Count, 500, "the number of new coroutines in the list")
+            end
+        },
+        {
+            Name = "returns a new table",
+            Level = "Strict",
+            Expect = "a change to one result does not change the next result",
+            Fix = "Make a new table for each call. Do not return a table that the executor uses itself",
+            Run = function(Test: any)
+                local First: any = Test:Type(Test.Target(), "table", "the return value")
+
+                table.clear(First)
+                Test:Contains(Test.Target(), coroutine.running(), "the list from the second call")
+            end
+        }
+    }
+}

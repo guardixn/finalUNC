@@ -1,0 +1,24 @@
+# Local test host (Luau VM and Roblox model). It is for development only.
+/tools/host/
+/tools/check.py
+/tools/oracle.py
+
+# Window preview for development
+/tools/preview/
+/tools/preview.py
+
+# Build output that is not needed
+/tools/.build/
+__pycache__/
+*.pyc
+
+# Roblox Studio writes the name of the computer in its lock file
+*.rbxl.lock
+/place/play.lock.json
+
+# Local editor and system files
+.vscode/
+.claude/
+.DS_Store
+Thumbs.db
+desktop.ini

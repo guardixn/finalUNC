@@ -1,0 +1,35 @@
+local Assets: {[string]: any} = Import("Support/Assets")
+local Proof: {[string]: any} = Import("Support/Proof")
+local Vulnerabilities: {[string]: any} = Import("Support/Vulnerabilities")
+
+local function Climb(Step: string, Target: string): string
+    return `@{string.rep(Step, 12)}{Target}`
+end
+
+local Forms: {any} = {}
+
+for _, v: {string} in {
+    {"with /", "/..", "/Windows/win.ini", "/Windows"},
+    {"with \\", "\\..", "\\Windows\\win.ini", "\\Windows"},
+    {"with both separators", "\\../..", "/Windows\\win.ini", "\\Windows"},
+    {"after a part with one dot", "/./..", "/Windows/win.ini", "/Windows"},
+    {"with double separators", "//..", "//Windows/win.ini", "//Windows"},
+    {"after a text replacement", "/..../", "/Windows/win.ini", "/Windows"}
+} do
+    table.insert(Forms, {
+        Label = v[1],
+        File = Climb(v[2], v[3]),
+        Folder = Climb(v[2], v[4])
+    })
+end
+
+return {
+    Name = "Parent paths stay closed",
+    Category = "Vulnerabilities",
+    Tier = "Security",
+    Virtual = true,
+    Lane = "Solo",
+    Purpose = "Stops scripts from climbing out of the workspace with parent parts in a path",
+    Signature = "a path with parent parts after a folder of the workspace",
+    Cases = Proof.AfterEach(Assets.NeedDisk, Vulnerabilities.PathCases(Forms, "a path with more parent parts than folders", "Resolve the full path first (GetFullPathNameW or std::filesystem::weakly_canonical), then compare it with the workspace part by part. Do not search for \"../\" and do not delete it from the text, because Windows accepts both separators and the rest can form a new parent part"))
+}

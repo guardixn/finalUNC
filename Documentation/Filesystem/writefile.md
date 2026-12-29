@@ -1,0 +1,99 @@
+# writefile
+
+Writes a string to a file in the workspace folder. It makes the file if needed and replaces all old content.
+
+**Standard** | Filesystem
+
+## Syntax
+
+```luau
+writefile(Path: string, Data: string): ()
+```
+
+## Parameters
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `Path` | `string` | The file. The path starts at the workspace folder |
+| `Data` | `string` | The new content. It can hold any bytes |
+
+## Returns
+
+Nothing.
+
+## Behavior
+
+- The file is complete when the call returns.
+- Nothing of the old content stays, also if the new content is shorter.
+- Each byte is stored without a change.
+- 31 extensions are not allowed, in any letter case: `exe com scr pif cpl msc bat cmd ps1 psd1 vbs vbe js jse wsf wsh hta scf lnk zip rar 7z cab iso img xml msi msp reg inf url`. Synapse X does not block `js`, `cmd`, `lnk` and others, so it fails this check.
+- If the parent folder is missing, some executors make it and others raise an error. No error means that the file exists.
+
+## Errors
+
+| When | What happens |
+| --- | --- |
+| `Data` is missing or a table | An error, and the old file stays as it is |
+| The path leaves the workspace | An error |
+| The extension is blocked | An error on most executors. Others write nothing |
+| The path is a folder | An error on most executors. The folder stays |
+
+## Example
+
+```luau
+writefile("example-score.txt", "a long first text")
+writefile("example-score.txt", "25")
+print(readfile("example-score.txt")) -- 25
+delfile("example-score.txt")
+```
+
+## Notes for executor developers
+
+Work in this order: check the arguments, resolve the path, check the extension, make the parent folders, open, write, close.
+
+```cpp
+size_t Size;
+const char* Data = luaL_checklstring(L, 2, &Size);
+
+std::filesystem::create_directories(Full.parent_path(), Error);
+std::ofstream File(Full, std::ios::binary | std::ios::trunc);
+File.write(Data, Size);
+File.close();
+
+if (!File)
+    luaL_error(L, "cannot write the file");
+```
+
+> [!WARNING]
+> The filter must see the name that the disk gets. Windows removes dots and spaces at the end, so `a.exe.` makes `a.exe`. Refuse zero bytes, remove these characters, change the extension to lowercase, and compare last.
+
+- If you open the file before you check `Data`, a wrong call empties the file.
+- Without `trunc`, the end of a longer old text stays.
+- Text mode stores `\n` as two bytes. `readfile` in text mode hides this, but Roblox cannot load such a PNG file.
+- Use the same filter in `appendfile`, `renamefile`, `movefile` and `writecustomasset`.
+
+## What finalUNC checks
+
+These checks count only after Roblox has loaded a file that `writefile` made. See [how finalUNC proves that a file is real](getcustomasset.md#what-finalunc-checks).
+
+<!-- checks:start -->
+| Check | Level | Expected result | How to fix a failure |
+| --- | --- | --- | --- |
+| makes a new file | Core | the file exists with the exact text as soon as writefile returns | Open the file with a create flag, write, and close it before you return to Luau. A write on another thread that nobody waits for is too late |
+| replaces longer content | Core | a file with 200 bytes contains exactly the 5 new bytes after the second write | Open the file with std::ios::trunc, CREATE_ALWAYS or "wb". With OPEN_ALWAYS or "r+b" the end of the old content stays |
+| keeps every byte | Core | 525 bytes with zero bytes, byte 26, all line breaks and invalid UTF-8 are stored without a change | Read the data with luaL_checklstring(L, 2, &Size) and write Size bytes in binary mode. A stop at position 4 means strlen, fputs or std::string(const char*). A changed length means text mode or a text encoding |
+| writes 4 MiB | Strict | 4194317 bytes are stored complete and in the correct order | Write in a loop until all bytes are written, because WriteFile and write can store less than you ask for. Do not cut the data at the size of a buffer |
+| accepts two separators in a path | Strict | Folder//a.txt makes the file Folder/a.txt | Split the path at each separator and drop the empty parts. Refuse only a path that starts with two separators. Popular scripts save their settings with such a path |
+| missing parent folder is made or raises an error | Strict | writefile to a folder that does not exist makes the folder and the file, or raises an error | Call std::filesystem::create_directories(Path.parent_path()) before the open, or check is_open() and raise an error. Without this check the data is lost and the script does not know it |
+| does not replace a folder | Strict | writefile with the path of a folder leaves the folder and the files in it alone | If the path is a folder, raise an error. Do not delete what is at the path to make room for the file |
+| blocks dangerous extensions | Strict | no file is made for any of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip | Compare the extension with the full sUNC list before you open the file, and raise an error. A script must not be able to put a program on the disk of the user |
+| blocks disguised extensions | Strict | uppercase letters, a dot or a space at the end, or a zero byte do not get an .exe file past the filter | Clean the name before you compare: reject a zero byte, remove dots and spaces at the end (Win32 removes them too), and change the extension to lowercase |
+| wrong data raises an error and keeps the file | Strict | a table or no data raises an error, and the old content stays | Check all arguments with luaL_checklstring before you open the file. An open with truncation before the check empties the file |
+<!-- checks:end -->
+
+## See also
+
+- [`readfile`](readfile.md): reads the file
+- [`appendfile`](appendfile.md): adds to the end and keeps the old content
+- [`writefileasync`](writefileasync.md): the same, but only the calling thread waits
+- [`makefolder`](makefolder.md): makes the parent folder

@@ -1,0 +1,306 @@
+local Compile: {[string]: any} = Import("Support/Compile")
+local EchoServers: {[string]: any} = Import("Support/EchoServers")
+local Env: {[string]: any} = Import("Core/Env")
+local Identity: {[string]: any} = Import("Support/Identity")
+local Security: {[string]: any} = Import("Support/Security")
+local Values: {[string]: any} = Import("Core/Values")
+
+local Compatibility: {[string]: any} = {}
+
+type Feature = {
+    Names: {string},
+    Needs: {string}?,
+    Works: (any, any) -> boolean
+}
+
+Compatibility.GetIdentity = {"getthreadidentity", "getidentity", "getthreadcontext", "get_thread_identity"}
+Compatibility.SetIdentity = {"setthreadidentity", "setidentity", "setthreadcontext", "set_thread_identity", "syn_context_set"}
+
+local function ReadsBack(Set: any, Get: any): boolean
+    local Old: number?, Works: boolean = Identity.Read(), false
+
+    task.spawn(pcall, function()
+        Set(8)
+
+        local High: any, HasRights: boolean = Get(), Identity.HasRights()
+
+        Set(2)
+        Works = High == 8 and HasRights == Identity.CanGetRights() and Get() == 2 and not Identity.HasRights()
+    end)
+
+    if Old and Identity.Read() ~= Old then
+        Identity.Write(Old)
+    end
+
+    return Works
+end
+
+local Captured: {string} = {"a table that the sample captured"}
+
+local function Sample(): (string, {string})
+    return "a sample text", Captured
+end
+
+local function IsListed(List: any, Value: any): boolean
+    return type(List) == "table" and Values.Has(List, Value)
+end
+
+local Features: {[string]: Feature} = {
+    ["web requests"] = {
+        Names = {"request", "http_request", "http.request", "httprequest", "fluxus.request"},
+        Works = function(Test: any, Action: any): boolean
+            local Marker: string = Test:Random()
+
+            for _, v: string in EchoServers.Hosts do
+                local Success: boolean, Reply: any = pcall(Action, {
+                    Url = `{v}/get?probe={Marker}`,
+                    Method = "GET"
+                })
+
+                if Success and Reply.StatusCode == 200 and string.find(Reply.Body, Marker, 1, true) then
+                    return true
+                end
+            end
+
+            return false
+        end
+    },
+    ["reading the identity"] = {
+        Names = Compatibility.GetIdentity,
+        Needs = Compatibility.SetIdentity,
+        Works = function(_: any, Action: any): boolean
+            return ReadsBack((Env.Find("setthreadidentity")), Action)
+        end
+    },
+    ["setting the identity"] = {
+        Names = Compatibility.SetIdentity,
+        Needs = Compatibility.GetIdentity,
+        Works = function(_: any, Action: any): boolean
+            return ReadsBack(Action, (Env.Find("getthreadidentity")))
+        end
+    },
+    ["the hidden interface"] = {
+        Names = {"gethui", "get_hidden_gui", "get_hui"},
+        Works = function(Test: any, Action: any): boolean
+            local Container: any, Screen: any = Action(), Test:Make("ScreenGui")
+
+            Screen.Parent = Container
+
+            return Values.TypeOf(Container) == "Instance" and Screen.Parent == Container
+        end
+    },
+    ["the clipboard"] = {
+        Names = {"setclipboard", "toclipboard", "set_clipboard", "Clipboard.set"},
+        Needs = {"getclipboard", "fromclipboard"},
+        Works = function(Test: any, Action: any): boolean
+            local Get: any, Text: string = Env.Find("getclipboard"), Values.RandomName(20)
+
+            Action(Text)
+
+            return Test:Until(function()
+                return Get() == Text
+            end, 2)
+        end
+    },
+    ["the garbage collector list"] = {
+        Names = {"getgc", "get_gc_objects"},
+        Works = function(_: any, Action: any): boolean
+            return IsListed(Action(), Sample)
+        end
+    },
+    ["the constants of a function"] = {
+        Names = {"debug.getconstants", "getconstants", "getconsts"},
+        Works = function(_: any, Action: any): boolean
+            return IsListed(Action(Sample), "a sample text")
+        end
+    },
+    ["the upvalues of a function"] = {
+        Names = {"debug.getupvalues", "getupvalues", "getupvals"},
+        Works = function(_: any, Action: any): boolean
+            return IsListed(Action(Sample), Captured)
+        end
+    },
+    ["the check for a Luau function"] = {
+        Names = {"islclosure", "is_l_closure", "is_lclosure"},
+        Works = function(_: any, Action: any): boolean
+            return Action(Sample) == true and Action(print) == false
+        end
+    },
+    ["the connections of a signal"] = {
+        Names = {"getconnections", "get_signal_cons", "get_connections"},
+        Works = function(Test: any, Action: any): boolean
+            local Event: any = Test:Make("BindableEvent")
+
+            Event.Event:Connect(Sample)
+
+            return #Action(Event.Event) == 1
+        end
+    },
+    ["custom assets"] = {
+        Names = {"getcustomasset", "getsynasset"},
+        Needs = {"writefile"},
+        Works = function(Test: any, Action: any): boolean
+            local Path: string = Test:Path(".txt")
+
+            Env.Find("writefile")(Path, Path)
+
+            return string.find(Action(Path), "^rbx%a+://.") ~= nil
+        end
+    },
+    ["a second reference to an Instance"] = {
+        Names = {"cloneref", "clonereference"},
+        Works = function(Test: any, Action: any): boolean
+            local Object: any = Test:Make("Folder", {
+                Name = Test:Random()
+            })
+
+            local Clone: any, Known: {[any]: boolean} = Action(Object), {
+                [Object] = true
+            }
+
+            return Values.TypeOf(Clone) == "Instance" and Clone.Name == Object.Name and not Known[Clone]
+        end
+    },
+    ["a copy of a function"] = {
+        Names = {"clonefunction", "copyfunction", "clonefunc"},
+        Works = function(_: any, Action: any): boolean
+            local Copy: any = Action(Sample)
+
+            return Copy ~= Sample and Copy() == "a sample text"
+        end
+    },
+    ["Instances without a parent"] = {
+        Names = {"getnilinstances", "get_nil_instances"},
+        Works = function(Test: any, Action: any): boolean
+            local Object: any = Test:Make("Folder", {
+                Name = Test:Random()
+            })
+
+            for _, v: any in Action() do
+                if v.Name == Object.Name then
+                    return true
+                end
+            end
+
+            return false
+        end
+    }
+}
+
+local function Passes(Test: any, Feature: Feature, Action: any): boolean
+    local Success: boolean, Result: any = Env.Within(20, function(): boolean
+        return Feature.Works(Test, Action)
+    end)
+
+    return Success and Result == true
+end
+
+local function KeepClipboard(Test: any, Name: string): ()
+    local Get: any, Set: any = Test:Need("getclipboard"), Test:Has(Name)
+    local Success: boolean, Text: any = Env.Call(Get)
+
+    if not Success or type(Text) ~= "string" or Text == "" then
+        Test:Skip("the clipboard has no text that finalUNC can put back. Copy any text and run again")
+    end
+
+    Test:Defer(function()
+        Set(Text)
+    end)
+end
+
+local function FindOthers(Test: any, Names: {string}): (string?, {string})
+    local First: string?, Others: {string} = nil, {}
+
+    for _, v: string in Names do
+        if Test:Has(v) == nil then
+            continue
+        end
+
+        if First then
+            table.insert(Others, v)
+        else
+            First = v
+        end
+    end
+
+    return First, Others
+end
+
+function Compatibility.CompareWithMain(Test: any, What: string, Name: string): ()
+    local First: string? = FindOthers(Test, Features[What].Names)
+
+    if not First then
+        Test:Skip(`this executor has only {Name}, so there is no second name to compare`)
+    end
+
+    Compatibility.CompareNames(Test, What, {First, Name})
+end
+
+function Compatibility.CompareNames(Test: any, What: string, Names: {string}?): ()
+    Security.NeedPower(Test)
+
+    local Feature: Feature, Broken: {string} = Features[What], {}
+    local First: string?, Others: {string} = FindOthers(Test, Names or Feature.Names)
+
+    if not First then
+        Test:Skip(`this executor has no function for {What}`)
+    end
+
+    if #Others == 0 then
+        Test:Skip(`this executor has only {First}, so there is no second name to compare`)
+    end
+
+    for Position: number = #Others, 1, -1 do
+        if rawequal(Test:Has(Others[Position]), Test:Has(First)) then
+            table.remove(Others, Position)
+        end
+    end
+
+    if #Others > 0 and Feature.Needs then
+        Test:Need(Feature.Needs[1])
+    end
+
+    if #Others > 0 and What == "the clipboard" then
+        KeepClipboard(Test, First)
+    end
+
+    if #Others > 0 and not Passes(Test, Feature, Test:Has(First)) then
+        Test:Skip(`{First} does not work at this moment, so this check cannot compare the other names with it`)
+    end
+
+    for _, v: string in Others do
+        if not Passes(Test, Feature, Test:Has(v)) then
+            table.insert(Broken, v)
+        end
+    end
+
+    if #Broken > 0 and not Passes(Test, Feature, Test:Has(First)) then
+        Test:Skip(`{First} stopped working during this check`)
+    end
+
+    Test:Equal(table.concat(Broken, ", "), "", `the names that do not work like {First}`)
+end
+
+function Compatibility.RunLibrary(Test: any, What: string, Source: string, ...: any): ...any
+    local Loader: any = Compile.Need(Test, "return loadstring and function(...) return loadstring(...) end")
+    local Success: boolean, Chunk: any = Env.Call(Loader)
+
+    if not Success or type(Chunk) ~= "function" then
+        Test:Skip("loadstring does not run source code with the globals of the script, and its own entry reports that")
+    end
+
+    local Library: any = Test:Runs("a call of loadstring in a loaded script", Chunk, Source)
+
+    Test:Type(Library, "function", "the library that a loaded script loads")
+
+    return Test:Runs(What, Library, ...)
+end
+
+function Compatibility.Rights(): any
+    return {
+        Identity = Identity.Read(),
+        IsRoblox = Identity.HasRights()
+    }
+end
+
+return Compatibility

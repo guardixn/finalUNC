@@ -1,0 +1,129 @@
+local Assets: {[string]: any} = Import("Support/Assets")
+local Filesystem: {[string]: any} = Import("Support/Filesystem")
+local Proof: {[string]: any} = Import("Support/Proof")
+local Values: {[string]: any} = Import("Core/Values")
+
+return {
+    Name = "writefile",
+    Category = "Filesystem",
+    Tier = "Standard",
+    Purpose = "Writes a string to a file in the workspace and replaces the old content",
+    Signature = "writefile(Path: string, Data: string): ()",
+    Cases = Proof.AfterEach(Assets.NeedDisk, {
+        {
+            Name = "makes a new file",
+            Level = "Core",
+            Expect = "the file exists with the exact text as soon as writefile returns",
+            Fix = "Open the file with a create flag, write, and close it before you return to Luau. A write on another thread that nobody waits for is too late",
+            Run = function(Test: any)
+                local Path: string, Data: string = Filesystem.NewPath(Test, "delfile", ".txt"), Values.RandomName(30)
+
+                Test:Runs("writefile on a new path", Test.Target, Path, Data)
+                Filesystem.Holds(Test, Path, Data, "the content of the new file")
+            end
+        },
+        {
+            Name = "replaces longer content",
+            Level = "Core",
+            Expect = "a file with 200 bytes contains exactly the 5 new bytes after the second write",
+            Fix = "Open the file with std::ios::trunc, CREATE_ALWAYS or \"wb\". With OPEN_ALWAYS or \"r+b\" the end of the old content stays",
+            Run = function(Test: any)
+                local Path: string = Filesystem.NewPath(Test, "delfile", ".txt")
+
+                Test:Runs("the first writefile", Test.Target, Path, string.rep("A", 200))
+                Test:Runs("the second writefile", Test.Target, Path, "short")
+                Filesystem.Holds(Test, Path, "short", "the content after the second write")
+            end
+        },
+        {
+            Name = "keeps every byte",
+            Level = "Core",
+            Expect = "525 bytes with zero bytes, byte 26, all line breaks and invalid UTF-8 are stored without a change",
+            Fix = "Read the data with luaL_checklstring(L, 2, &Size) and write Size bytes in binary mode. A stop at position 4 means strlen, fputs or std::string(const char*). A changed length means text mode or a text encoding",
+            Run = function(Test: any)
+                local Path: string = Filesystem.NewPath(Test, "delfile", ".bin")
+
+                Test:Runs("writefile with binary data", Test.Target, Path, Filesystem.Binary)
+                Filesystem.Holds(Test, Path, Filesystem.Binary, "the content of the file")
+            end
+        },
+        {
+            Name = "writes 4 MiB",
+            Level = "Strict",
+            Timeout = 30,
+            Expect = "4194317 bytes are stored complete and in the correct order",
+            Fix = "Write in a loop until all bytes are written, because WriteFile and write can store less than you ask for. Do not cut the data at the size of a buffer",
+            Run = function(Test: any)
+                local Path: string = Filesystem.NewPath(Test, "delfile", ".bin")
+                local Data: string = Filesystem.Block(4 * 1024 * 1024 + 13)
+
+                Test:Runs("writefile with 4 MiB", Test.Target, Path, Data)
+                Filesystem.Holds(Test, Path, Data, "the content of the file")
+            end
+        },
+        {
+            Name = "accepts two separators in a path",
+            Level = "Strict",
+            Expect = "Folder//a.txt makes the file Folder/a.txt",
+            Fix = "Split the path at each separator and drop the empty parts. Refuse only a path that starts with two separators. Popular scripts save their settings with such a path",
+            Run = function(Test: any)
+                local Folder: string = Filesystem.Folder(Test)
+                local Path: string, Doubled: string = Filesystem.Inside(Folder, "a.txt"), Filesystem.Doubled(Folder, "a.txt")
+
+                Test:Runs("writefile with two separators in the path", Test.Target, Doubled, "content")
+                Filesystem.Holds(Test, Path, "content", "the content of the file, read with one separator")
+            end
+        },
+        {
+            Name = "missing parent folder is made or raises an error",
+            Level = "Strict",
+            Expect = "writefile to a folder that does not exist makes the folder and the file, or raises an error",
+            Fix = "Call std::filesystem::create_directories(Path.parent_path()) before the open, or check is_open() and raise an error. Without this check the data is lost and the script does not know it",
+            Run = function(Test: any)
+                local Path: string = Filesystem.Inside(Filesystem.Inside(Filesystem.Folder(Test), "Sub"), "a.txt")
+
+                if pcall(Test.Target, Path, "content") then
+                    Filesystem.Holds(Test, Path, "content", "the content after a call without an error")
+                    return
+                end
+
+                Test:False(Filesystem.Sees(Test:Need("isfile"), Path), "isfile after writefile raised an error")
+            end
+        },
+        {
+            Name = "does not replace a folder",
+            Level = "Strict",
+            Expect = "writefile with the path of a folder leaves the folder and the files in it alone",
+            Fix = "If the path is a folder, raise an error. Do not delete what is at the path to make room for the file",
+            Run = function(Test: any)
+                local Folder: string = Filesystem.Nested(Test)
+
+                Filesystem.Call(Test, "writefile", Filesystem.Inside(Folder, "keep.txt"), "keep")
+                pcall(Test.Target, Folder, "finalUNC")
+                Test:True(Filesystem.Call(Test, "isfolder", Folder), "isfolder on the folder after the call")
+                Filesystem.Holds(Test, Filesystem.Inside(Folder, "keep.txt"), "keep", "the file in the folder after the call")
+            end
+        },
+        {
+            Name = "blocks dangerous extensions",
+            Level = "Strict",
+            Expect = "no file is made for any of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip",
+            Fix = "Compare the extension with the full sUNC list before you open the file, and raise an error. A script must not be able to put a program on the disk of the user",
+            Run = Filesystem.BlockedExtensions
+        },
+        {
+            Name = "blocks disguised extensions",
+            Level = "Strict",
+            Expect = "uppercase letters, a dot or a space at the end, or a zero byte do not get an .exe file past the filter",
+            Fix = "Clean the name before you compare: reject a zero byte, remove dots and spaces at the end (Win32 removes them too), and change the extension to lowercase",
+            Run = Filesystem.DisguisedExtensions
+        },
+        {
+            Name = "wrong data raises an error and keeps the file",
+            Level = "Strict",
+            Expect = "a table or no data raises an error, and the old content stays",
+            Fix = "Check all arguments with luaL_checklstring before you open the file. An open with truncation before the check empties the file",
+            Run = Filesystem.KeepsOnBadData
+        }
+    })
+}
