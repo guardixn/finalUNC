@@ -23,8 +23,8 @@ local function Refuse(Test: Test, Texts: { string }): ()
     end
 end
 
-local function IsNull(Test: Test, Value: any): boolean
-    local Check = Test:Has("json.isNull")
+local function IsNull(Test: Test, Value: unknown): boolean
+    local Check: ((Value: unknown) -> unknown)? = Test:Has("json.isNull")
 
     return Value == nil or Check ~= nil and Check(Value) == true
 end

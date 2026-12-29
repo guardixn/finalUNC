@@ -80,7 +80,7 @@ local Definition: Types.Definition = {
                     )
                 end
 
-                local Result = Test:Runs("EncodingService:DecompressBuffer", function()
+                local Result = Test:Runs("EncodingService:DecompressBuffer", function(): string
                     return buffer.tostring(
                         Service:DecompressBuffer(buffer.fromstring(Frame), Enum.CompressionAlgorithm.Zstd)
                     )

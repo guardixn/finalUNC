@@ -3,15 +3,22 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"lz4compress">
 
+type Block = {
+    Text: string,
+    LastLiterals: number,
+    LastMatch: number?,
+}
+
+local LongField: number, ShortestMatch: number = 15, 4
 local Sample: string = "Hello, world! Hello, world! Goodbye, world!"
 
-local function ReadLength(Block: string, Position: number, Length: number): (number?, number)
-    if Length < 15 then
+local function ReadLength(Data: string, Position: number, Length: number): (number?, number)
+    if Length < LongField then
         return Length, Position
     end
 
     while true do
-        local Extra: number? = string.byte(Block, Position)
+        local Extra: number? = string.byte(Data, Position)
 
         if not Extra then
             return nil, Position
@@ -36,54 +43,50 @@ local function JoinBytes(Output: { number }): string
     return table.concat(Pieces)
 end
 
-local function Decompress(Block: string): (string?, number, number?)
-    local Output: { number }, Position: number = {}, 1
-    local LastMatch: number? = nil
-
-    while true do
-        local Token: number? = string.byte(Block, Position)
-
-        if not Token then
-            return nil, 0
-        end
-
-        local Literals: number?, Next: number = ReadLength(Block, Position + 1, bit32.rshift(Token, 4))
-
-        if not Literals or Next + Literals - 1 > #Block then
-            return nil, 0
-        end
-
-        for Current: number = Next, Next + Literals - 1 do
-            table.insert(Output, (string.byte(Block, Current)))
-        end
-
-        Position = Next + Literals
-
-        if Position > #Block then
-            return JoinBytes(Output), Literals, LastMatch
-        end
-
-        local Low: number?, High: number? = string.byte(Block, Position, Position + 1)
-
-        if not Low or not High then
-            return nil, 0
-        end
-
-        local Offset: number = Low + High * 256
-        local Copy: number?, After: number = ReadLength(Block, Position + 2, bit32.band(Token, 15))
-
-        if not Copy or Offset == 0 or Offset > #Output then
-            return nil, 0
-        end
-
-        LastMatch = #Output
-
-        for _ = 1, Copy + 4 do
-            table.insert(Output, Output[#Output - Offset + 1])
-        end
-
-        Position = After
+local function Repeat(Output: { number }, Offset: number, Length: number): ()
+    for _ = 1, Length do
+        table.insert(Output, Output[#Output - Offset + 1])
     end
+end
+
+local function Decompress(Data: string): Block?
+    local Output: { number }, Position: number, LastMatch: number? = {}, 1, nil
+
+    while Position <= #Data do
+        local Token: number = string.byte(Data, Position)
+        local Literals: number?, First: number = ReadLength(Data, Position + 1, bit32.rshift(Token, 4))
+
+        if not Literals or First + Literals - 1 > #Data then
+            return nil
+        end
+
+        for Current: number = First, First + Literals - 1 do
+            table.insert(Output, (string.byte(Data, Current)))
+        end
+
+        Position = First + Literals
+
+        if Position > #Data then
+            return {
+                Text = JoinBytes(Output),
+                LastLiterals = Literals,
+                LastMatch = LastMatch,
+            }
+        end
+
+        local Low: number?, High: number? = string.byte(Data, Position, Position + 1)
+        local Copied: number?, Next: number = ReadLength(Data, Position + 2, bit32.band(Token, 15))
+        local Offset: number = (Low or 0) + (High or 0) * 256
+
+        if not High or not Copied or Offset == 0 or Offset > #Output then
+            return nil
+        end
+
+        LastMatch, Position = #Output, Next
+        Repeat(Output, Offset, Copied + ShortestMatch)
+    end
+
+    return nil
 end
 
 local function Compress(Test: Test, Text: string): string
@@ -92,18 +95,18 @@ local function Compress(Test: Test, Text: string): string
     return Test:Type(Test:Runs(What, Test.Target, Text), "string", `the result of {What}`)
 end
 
-local function CheckBlock(Test: Test, Text: string): ()
-    local Result: string? = Decompress(Compress(Test, Text))
-
-    if not Result then
-        Test:Fail(
-            `the block for {Bytes.Label(Test, Text)}`,
+local function CheckBlock(Test: Test, Text: string): Block
+    local Label: string = Bytes.Label(Test, Text)
+    local Block: Block = Decompress(Compress(Test, Text))
+        or Test:Fail(
+            `the block for {Label}`,
             "a block that follows the LZ4 block format",
             "a block with a wrong length or offset"
         )
-    end
 
-    Bytes.Equal(Test, Result, Text, `the data in the block for {Bytes.Label(Test, Text)}`)
+    Bytes.Equal(Test, Block.Text, Text, `the data in the block for {Label}`)
+
+    return Block
 end
 
 local Definition: Types.Definition = {
@@ -183,27 +186,27 @@ local Definition: Types.Definition = {
             Fix = "Stop the search for matches 12 bytes before the end, and end each match 5 bytes before the end. The fast decoders of liblz4 refuse other blocks",
             Run = function(Test: Test)
                 for _, Text: string in { string.rep("a", 100), string.rep("abcdefgh", 40), Sample } do
-                    local Result: string?, Literals: number, Match: number? = Decompress(Compress(Test, Text))
+                    local Block: Block = CheckBlock(Test, Text)
 
-                    Bytes.Equal(Test, Result, Text, `the data in the block for {Bytes.Label(Test, Text)}`)
-
-                    if not Match then
+                    if not Block.LastMatch then
                         continue
                     end
 
-                    if Literals < 5 then
+                    if Block.LastLiterals < 5 then
                         Test:Fail(
                             "the number of literal bytes at the end of the block",
                             "5 or more",
-                            tostring(Literals)
+                            tostring(Block.LastLiterals)
                         )
                     end
 
-                    if #Text - Match < 12 then
+                    local Distance: number = #Text - Block.LastMatch
+
+                    if Distance < 12 then
                         Test:Fail(
                             "the distance from the last match to the end of the data",
                             "12 bytes or more",
-                            `{#Text - Match} bytes`
+                            `{Distance} bytes`
                         )
                     end
                 end

@@ -2,12 +2,12 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"json.encode">
 
-local function Encode(Test: Test, Value: any, What: string): string
+local function Encode(Test: Test, Value: unknown, What: string): string
     return Test:Type(Test:Runs(`json.encode of {What}`, Test.Target, Value), "string", `the JSON text of {What}`)
 end
 
 local function Read(Test: Test, Text: string, What: string): any
-    local Success: boolean, Value: any = pcall(function()
+    local Success: boolean, Value: any = pcall(function(): any
         return game:GetService("HttpService"):JSONDecode(Text)
     end)
 
@@ -49,7 +49,7 @@ local Definition: Types.Definition = {
             Expect = "HttpService:JSONDecode gives the same nested data back",
             Fix = "Write each key as a text in quotation marks, then a colon and the value. Put commas only between the items",
             Run = function(Test: Test)
-                local Value: any = {
+                local Value = {
                     name = Test:Random(),
                     enabled = false,
                     points = { { x = 1, y = -2.5 }, { x = 3, y = 0 } },
@@ -113,11 +113,11 @@ local Definition: Types.Definition = {
             Expect = "the text has line breaks, and HttpService:JSONDecode gives the same data back",
             Fix = "Use one encoder for both functions, and add only spaces and line breaks between the parts",
             Run = function(Test: Test)
-                local Pretty, Value: any =
-                    Test:Need("json.encodePretty"), {
-                        list = { 1, 2 },
-                        text = "a b",
-                    }
+                local Pretty = Test:Need("json.encodePretty")
+                local Value = {
+                    list = { 1, 2 },
+                    text = "a b",
+                }
                 local Text = Test:Type(
                     Test:Runs("json.encodePretty", Pretty, Value),
                     "string",
@@ -147,7 +147,7 @@ local Definition: Types.Definition = {
             Expect = "the call raises an error, and the game continues",
             Fix = "Count the depth and raise an error at a limit, such as the 4096 levels of Real. Without a limit, the encoder calls itself until the stack is full, and the client closes",
             Run = function(Test: Test)
-                local Loop: { [string]: any } = {}
+                local Loop: { [string]: unknown } = {}
 
                 Loop.self = Loop
                 Test:Rejects("json.encode of a table that contains itself", Test.Target, Loop)

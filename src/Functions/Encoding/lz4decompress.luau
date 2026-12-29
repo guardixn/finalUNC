@@ -3,15 +3,21 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"lz4decompress">
 
+type Damaged = {
+    What: string,
+    Block: string,
+    Size: number,
+}
+
 local Run20: string = "\x1Aa\1\0\x50aaaaa"
 
 local function Check(Test: Test, Block: string, Want: string, What: string): ()
     Bytes.Equal(Test, Test:Runs(`lz4decompress of {What}`, Test.Target, Block, #Want), Want, `the data of {What}`)
 end
 
-local function Refuse(Test: Test, Rows: { { any } }): ()
-    for _, v: { any } in Rows do
-        Test:GivesNone(`lz4decompress of {v[1]}`, Test.Target, v[2], v[3])
+local function Refuse(Test: Test, List: { Damaged }): ()
+    for _, v: Damaged in List do
+        Test:GivesNone(`lz4decompress of {v.What}`, Test.Target, v.Block, v.Size)
     end
 end
 
@@ -186,14 +192,14 @@ local Definition: Types.Definition = {
             Fix = "Check the input position before each read. LZ4_decompress_safe does this and returns a negative number. LZ4_decompress_fast does not",
             Run = function(Test: Test)
                 Refuse(Test, {
-                    { "6 literals with 3 bytes", "\x60abc", 6 },
-                    { "20 literals with 3 bytes", "\xF0\5abc", 20 },
-                    { "a literal length without an end", "\xF0\xFF\xFF\xFF", 2000 },
-                    { "a token without its length byte", "\xF0", 15 },
-                    { "half of an offset", "\x40abcd\4", 64 },
-                    { "a match length without an end", "\x1Fa\1\0\xFF\xFF", 5000 },
-                    { "a block without its last byte", "\x84abcdefgh\8\0\x50vwxy", 64 },
-                    { "a block with one more byte", "\x60debUNX\0", 64 },
+                    { What = "6 literals with 3 bytes", Block = "\x60abc", Size = 6 },
+                    { What = "20 literals with 3 bytes", Block = "\xF0\5abc", Size = 20 },
+                    { What = "a literal length without an end", Block = "\xF0\xFF\xFF\xFF", Size = 2000 },
+                    { What = "a token without its length byte", Block = "\xF0", Size = 15 },
+                    { What = "half of an offset", Block = "\x40abcd\4", Size = 64 },
+                    { What = "a match length without an end", Block = "\x1Fa\1\0\xFF\xFF", Size = 5000 },
+                    { What = "a block without its last byte", Block = "\x84abcdefgh\8\0\x50vwxy", Size = 64 },
+                    { What = "a block with one more byte", Block = "\x60abcdef\0", Size = 64 },
                 })
             end,
         },
@@ -204,8 +210,8 @@ local Definition: Types.Definition = {
             Fix = "Compare the offset with the number of bytes in the output before you copy. Without this check the result has bytes from other memory of the client",
             Run = function(Test: Test)
                 Refuse(Test, {
-                    { "offset 5 after 4 bytes", "\x40abcd\5\0\x80ijklmnop", 64 },
-                    { "offset 1 with no output", "\0\1\0\x50bbbbb", 64 },
+                    { What = "offset 5 after 4 bytes", Block = "\x40abcd\5\0\x80ijklmnop", Size = 64 },
+                    { What = "offset 1 with no output", Block = "\0\1\0\x50bbbbb", Size = 64 },
                 })
             end,
         },
@@ -217,7 +223,7 @@ local Definition: Types.Definition = {
             Fix = "Do not use LZ4_decompress_fast. It trusts the block and reads 64 KiB before the buffer, which can crash the client",
             Run = function(Test: Test)
                 Refuse(Test, {
-                    { "offset 65535 after 1 byte", "\x10a\xFF\xFF\x50bbbbb", 64 },
+                    { What = "offset 65535 after 1 byte", Block = "\x10a\xFF\xFF\x50bbbbb", Size = 64 },
                 })
             end,
         },
@@ -228,8 +234,12 @@ local Definition: Types.Definition = {
             Fix = "Accept only the raw block. If the function guesses the format, some raw blocks are read in the wrong way",
             Run = function(Test: Test)
                 Refuse(Test, {
-                    { "a size and then a block", "\5\0\0\0\x50hello", 64 },
-                    { "an LZ4 frame", "\4\x22M\x18d@\xA7\x0C\0\0\x80hello, world\0\0\0\0\xD7\xFF\xA5O", 64 },
+                    { What = "a size and then a block", Block = "\5\0\0\0\x50hello", Size = 64 },
+                    {
+                        What = "an LZ4 frame",
+                        Block = "\4\x22M\x18d@\xA7\x0C\0\0\x80hello, world\0\0\0\0\xD7\xFF\xA5O",
+                        Size = 64,
+                    },
                 })
             end,
         },

@@ -100,7 +100,7 @@ local Definition: Types.Definition = {
             Fix = "Support all frame header variants of RFC 8878: a content size of 1, 2, 4 or 8 bytes, with or without a window descriptor and a checksum",
             Run = function(Test: Test)
                 local Service, Text: string = Bytes.NeedEncodingService(Test), string.rep(`{Test:Random()} `, 50)
-                local Frame = Test:Runs("EncodingService:CompressBuffer", function()
+                local Frame = Test:Runs("EncodingService:CompressBuffer", function(): string
                     return buffer.tostring(
                         Service:CompressBuffer(buffer.fromstring(Text), Enum.CompressionAlgorithm.Zstd)
                     )
