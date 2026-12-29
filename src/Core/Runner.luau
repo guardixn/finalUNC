@@ -25,6 +25,7 @@ type Details = {
     read Stack: string?,
     read Reason: string?,
     read NeedsLobby: boolean?,
+    read NeedsUser: boolean?,
 }
 
 type Outcome = {
@@ -119,7 +120,8 @@ local function Settle(Result: Types.CaseResult, State: Types.State, Details: Det
     Result.State = State
     Result.What, Result.Expected, Result.Got = Details.What, Details.Expected, Details.Got
     Result.Error, Result.Stack = Details.Error, Details.Stack
-    Result.Reason, Result.NeedsLobby = Details.Reason, Details.NeedsLobby
+    Result.Reason = Details.Reason
+    Result.NeedsLobby, Result.NeedsUser = Details.NeedsLobby, Details.NeedsUser
 end
 
 local function Attempt(Case: Types.Case, Test: Types.Test, Limit: number): Outcome
@@ -168,10 +170,12 @@ local function Judge(Test: Types.Test, Outcome: Outcome, Limit: number): (Types.
     end
 
     if Test.SkipReason then
-        return "Skipped", {
-            Reason = Test.SkipReason,
-            NeedsLobby = Test.NeedsLobby,
-        }
+        return "Skipped",
+            {
+                Reason = Test.SkipReason,
+                NeedsLobby = Test.NeedsLobby,
+                NeedsUser = Test.NeedsUser,
+            }
     end
 
     if not Outcome.HasBegun then
@@ -312,6 +316,7 @@ local function RunCases(
         if Case.OptIn and not IsOn(Options, Case.OptIn) then
             Settle(Result, "Skipped", {
                 Reason = DescribeSwitch(Case.OptIn),
+                NeedsUser = Case.OptIn == "Prompt",
             })
             continue
         end
@@ -364,29 +369,36 @@ local function Grade(Record: Types.Record): ()
         return
     end
 
-    Record.Status = "Partial"
-
     if not CoreRan then
-        Record.Reason = FirstReason(Record)
+        Record.Status, Record.Reason = "Skipped", FirstReason(Record)
 
-        if Record.Failed == 0 then
-            Record.Status = "Skipped"
+        if Record.Failed > 0 then
+            Record.Status = "Partial"
+            Record.Reason = `not in the score, because no core check has a result: {Record.Reason}`
         end
 
         return
     end
 
-    if Record.Failed == 0 then
-        Record.Status = "Working"
-    end
-
+    Record.Status = "Working"
     Record.Credit = Record.Passed / (Record.Passed + Record.Failed)
+
+    if Record.Failed > 0 then
+        Record.Status = "Partial"
+    end
 end
 
-local function SettleAll(Record: Types.Record, Status: Types.Status, State: Types.State, Reason: string): ()
+local function SettleAll(
+    Record: Types.Record,
+    Status: Types.Status,
+    State: Types.State,
+    Reason: string,
+    NeedsUser: boolean?
+): ()
     for _, v: Types.CaseResult in Record.Cases do
         Settle(v, State, {
             Reason = Reason,
+            NeedsUser = NeedsUser,
         })
     end
 
@@ -412,7 +424,7 @@ local function RunDefinition(
     if not Definition.Virtual and Target == nil then
         SettleAll(Record, "Missing", "NotRun", "this executor does not have this function")
     elseif Definition.OptIn and not IsOn(Options, Definition.OptIn) then
-        SettleAll(Record, "Skipped", "Skipped", DescribeSwitch(Definition.OptIn))
+        SettleAll(Record, "Skipped", "Skipped", DescribeSwitch(Definition.OptIn), Definition.OptIn == "Prompt")
         Record.Skipped = #Record.Cases
     elseif not Definition.Virtual and not Definition.IsValue and not Env.IsCallable(Target) then
         SettleAll(Record, "Broken", "NotRun", `expected a function, got {Values.Describe(Target)}`)

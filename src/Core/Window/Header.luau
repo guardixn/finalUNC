@@ -204,7 +204,7 @@ local function ArrangeScore(View: View): ()
 
     for Order: number, v in Score.Facts do
         v.Caption.Visible = Order < FactCount or IsWide
-        v.Caption.Size = UDim2.fromOffset((IsWide and 78 or 62) + (Order == 4 and 14 or 0), 40)
+        v.Caption.Size = UDim2.fromOffset((IsWide and 78 or 62) + (Order == 4 and 18 or 0), 40)
     end
 end
 

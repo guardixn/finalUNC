@@ -23,6 +23,7 @@ local Colors = {
     Violet = Color3.fromRGB(167, 139, 250),
     VioletBack = Color3.fromRGB(43, 38, 64),
     Gray = Color3.fromRGB(139, 144, 152),
+    Dot = Color3.fromRGB(255, 178, 36),
 }
 
 local function NewLook(Color: Color3, Back: Color3, Fill: "Full" | "Half" | "Ring", Letter: string): WindowTypes.Look
@@ -76,7 +77,7 @@ local Ranks: { [Types.Status]: number } = {
 
 local Meanings: { [Types.Status]: string } = {
     Working = "Every check that ran passed.",
-    Partial = "The main behavior works, but an edge case failed.",
+    Partial = "An edge case failed, and no core check did.",
     Broken = "A core check failed, so scripts cannot rely on this function.",
     Missing = "This executor does not have this function.",
     Skipped = "It needs something that this game lacks, or a setting that is off.",

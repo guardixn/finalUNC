@@ -1,3 +1,4 @@
+local Mark = require("@finalUNC/Core/Window/Mark")
 local Theme = require("@finalUNC/Core/Window/Theme")
 local Types = require("@finalUNC/Types")
 local Widgets = require("@finalUNC/Core/Window/Widgets")
@@ -53,7 +54,7 @@ end
 
 local function BuildBar(View: View): ()
     local Info: Types.Info = View.Settings.Info
-    local About: string = `{Info.Version}   {Info.Executor} {Info.ExecutorVersion}   Roblox {Info.Roblox}`
+    local About: string = `{Theme.Title} {Info.Version}   {Info.Executor} {Info.ExecutorVersion}   Roblox {Info.Roblox}`
     local Bar: Frame = Widgets.Box(View.Root, {
         ZIndex = 3,
     })
@@ -85,12 +86,7 @@ local function BuildBar(View: View): ()
 
     Widgets.StackAcross(Brand, 12)
     Widgets.StackAcross(Controls, 2, Enum.HorizontalAlignment.Right)
-    Widgets.Text(Brand, "Strong", Theme.Small, {
-        Text = Theme.Title,
-        AutomaticSize = Enum.AutomaticSize.X,
-        Size = UDim2.fromOffset(0, 24),
-        LayoutOrder = 1,
-    })
+    Mark.New(Brand, 1)
 
     local Brief: TextLabel = Widgets.Text(Brand, "Strong", Theme.Large, {
         AutomaticSize = Enum.AutomaticSize.X,

@@ -10,6 +10,32 @@ local Guide = {}
 
 local Colors = Theme.Colors
 local Small: number = Theme.Small
+local FirstLink: number = 10
+
+local function AddLink(View: View, Parent: Instance, Order: number, Name: string, Address: string): ()
+    local Row: Frame = Widgets.Box(Parent, {
+        LayoutOrder = Order,
+        Size = UDim2.new(1, 0, 0, 30),
+    })
+
+    Widgets.StackAcross(Row, 12)
+    Widgets.Text(Row, "Medium", Small, {
+        Text = Name,
+        Size = UDim2.fromOffset(60, Small),
+    })
+    Widgets.Text(Row, "Body", Small, {
+        Text = Address,
+        TextColor3 = Colors.Muted,
+        LayoutOrder = 1,
+        AutomaticSize = Enum.AutomaticSize.X,
+        Size = UDim2.fromOffset(0, Small),
+    })
+    Widgets.Action(View, Row, 2, "Copy link", false, function(): ()
+        View:Copy(function(): string
+            return `https://{Address}`
+        end, `the {Name} link`)
+    end)
+end
 
 function Guide.Build(View: View, Parent: Frame): ()
     local Object: ScrollingFrame = Widgets.Page(Parent)
@@ -35,7 +61,12 @@ function Guide.Build(View: View, Parent: Frame): ()
 
     local Note: TextLabel = Widgets.Paragraph(Object, "Body", Small, 10, Colors.Muted)
 
-    Widgets.Pad(Note, 0, 0, 14, 0)
+    Widgets.Pad(Note, 0, 0, 14, 14)
+
+    for Position: number, v in Report.Links do
+        AddLink(View, Object, FirstLink + Position, v.Name, v.Address)
+    end
+
     View.Parts.Guide = {
         Object = Object,
         Note = Note,
@@ -44,17 +75,18 @@ end
 
 function Guide.Paint(View: View): ()
     local Parts = View.Parts.Guide
-    local Proof: string = View.Summary and Report.DescribeProof(View.Summary) or ""
-    local Saved: string = View.SavedPath and `\nThe full report is saved in workspace/{Widgets.Line(View.SavedPath)}.`
-        or ""
+    local Lines: { string } = { "The score covers the Standard and Extended functions. Security has its own score" }
 
-    if Proof ~= "" then
-        Proof = `\n{Proof}.`
+    for _, v: string in View.Summary and Report.ProofLines(View.Summary) or {} do
+        table.insert(Lines, v)
+    end
+
+    if View.SavedPath then
+        table.insert(Lines, `The full report is saved in workspace/{Widgets.Line(View.SavedPath)}`)
     end
 
     if Parts then
-        Parts.Note.Text =
-            `The score covers the Standard and Extended functions. Security has its own score.{Proof}{Saved}`
+        Parts.Note.Text = `{table.concat(Lines, ".\n")}.`
     end
 end
 

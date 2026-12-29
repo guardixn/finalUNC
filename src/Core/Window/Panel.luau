@@ -131,26 +131,34 @@ function Panel.Arrange(View: View): ()
     end
 end
 
+local function DescribeNeeds(Count: number, What: string): string
+    if Count == 0 then
+        return ""
+    end
+
+    return `, {Count} {Count == 1 and "needs" or "need"} {What}`
+end
+
 local function DescribePlace(View: View): string
     local List: { Types.Record }, Position: number? = View.Catalog:Failures(View.Selected)
-    local Count: number, Unproven: number = #List, View.Summary and View.Summary.Unproven or 0
+    local Count: number, Summary: Types.Summary? = #List, View.Summary
     local Failures: string = `{Count} {Count == 1 and "failure" or "failures"}`
 
     if View.Mode == "Details" and Position then
         return View.PanelWidth < SmallWidth and `{Position} of {Count}` or `Failure {Position} of {Count}`
     elseif View.Mode ~= "Overview" then
         return Failures
-    elseif not View:IsReady() then
+    elseif not Summary or not View:IsReady() then
         return `{View.Done} of {View.Total} functions tested`
     end
 
     local Text: string = Count == 0 and "no function failed" or Failures
 
-    if Unproven == 0 or View.PanelWidth < ProofWidth then
+    if View.PanelWidth < ProofWidth then
         return Text
     end
 
-    return `{Text}, {Unproven} {Unproven == 1 and "needs" or "need"} the lobby for the full proof`
+    return Text .. DescribeNeeds(Summary.Unproven, "the lobby") .. DescribeNeeds(Summary.Unanswered, "your help")
 end
 
 function Panel.PaintTools(View: View): ()

@@ -1,18 +1,29 @@
 local Types = require("@finalUNC/Types")
 
-local Report = {}
+type Link = {
+    Name: string,
+    Address: string,
+}
+
+local Links: { Link } = {
+    {
+        Name = "Discord",
+        Address = "discord.gg/nvvkcE4dfQ",
+    },
+    {
+        Name = "GitHub",
+        Address = "github.com/sevenv1/finalUNC",
+    },
+}
+
+local Report = {
+    Links = Links,
+}
 
 local Order: { Types.Status } = { "Broken", "Partial", "Missing", "Skipped", "Working" }
 
 local Bad: { Types.Status } = { "Broken", "Partial", "Missing" }
 local LineLimit: number = 110
-
-local Counted: { [Types.Status]: boolean } = {
-    Working = true,
-    Partial = true,
-    Broken = true,
-    Missing = true,
-}
 
 local function Percent(Earned: number, Possible: number): number
     if Possible == 0 then
@@ -26,14 +37,19 @@ local function Seconds(Value: number): string
     return string.format("%.2fs", Value)
 end
 
-local function NeedsLobby(Record: Types.Record): boolean
+local function FindNeeds(Record: Types.Record): (boolean, boolean)
+    local NeedsLobby: boolean, NeedsUser: boolean = false, false
+
     for _, v: Types.CaseResult in Record.Cases do
-        if v.NeedsLobby then
-            return true
-        end
+        NeedsLobby = NeedsLobby or v.NeedsLobby == true
+        NeedsUser = NeedsUser or v.NeedsUser == true
     end
 
-    return false
+    return NeedsLobby, NeedsUser
+end
+
+local function IsCounted(Record: Types.Record): boolean
+    return Record.Credit > 0 or Record.Status == "Broken" or Record.Status == "Missing"
 end
 
 function Report.Summarize(Records: { Types.Record }, Elapsed: number, Problem: string?): Types.Summary
@@ -47,11 +63,14 @@ function Report.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
     }
 
     local ChecksPassed: number, ChecksRun: number = 0, 0
-    local Protections: number, Unproven: number = 0, 0
+    local Protections: number, Unproven: number, Unanswered: number = 0, 0, 0
 
     for _, v: Types.Record in Records do
+        local NeedsLobby: boolean, NeedsUser: boolean = FindNeeds(v)
+
         Protections += v.Tier == "Security" and 1 or 0
-        Unproven += NeedsLobby(v) and 1 or 0
+        Unproven += NeedsLobby and 1 or 0
+        Unanswered += NeedsUser and 1 or 0
 
         if Counts[v.Status] then
             Counts[v.Status] += 1
@@ -60,7 +79,7 @@ function Report.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
         ChecksPassed += v.Passed
         ChecksRun += v.Passed + v.Failed
 
-        if Counted[v.Status] then
+        if IsCounted(v) then
             Earned[v.Tier] = (Earned[v.Tier] or 0) + v.Credit
             Possible[v.Tier] = (Possible[v.Tier] or 0) + 1
         end
@@ -81,6 +100,7 @@ function Report.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
         Protections = Protections,
         ProtectionsTested = Possible.Security or 0,
         Unproven = Unproven,
+        Unanswered = Unanswered,
         Problem = Problem,
         Counts = Counts,
         ChecksPassed = ChecksPassed,
@@ -164,14 +184,28 @@ local function DescribeScore(Summary: Types.Summary): string
         or "Score: none, because no Standard or Extended function was tested"
 end
 
-function Report.DescribeProof(Summary: Types.Summary): string
-    if Summary.Unproven == 0 then
-        return ""
+local function CountNeeds(Count: number): string
+    return Count == 1 and "1 function needs" or `{Count} functions need`
+end
+
+function Report.ProofLines(Summary: Types.Summary): { string }
+    local Lines: { string } = {}
+
+    if Summary.Unproven > 0 then
+        table.insert(
+            Lines,
+            `{CountNeeds(Summary.Unproven)} the finalUNC lobby for the full proof. This does not change the score`
+        )
     end
 
-    local Subject: string = Summary.Unproven == 1 and "1 function needs" or `{Summary.Unproven} functions need`
+    if Summary.Unanswered > 0 then
+        table.insert(
+            Lines,
+            `{CountNeeds(Summary.Unanswered)} your help for the full proof. Set Prompt = true in shared.finalUNC to get a question for each`
+        )
+    end
 
-    return `{Subject} the finalUNC lobby for the full proof. This does not change the score`
+    return Lines
 end
 
 function Report.SummaryLines(Summary: Types.Summary, Info: Types.Info): { string }
@@ -207,8 +241,8 @@ function Report.SummaryLines(Summary: Types.Summary, Info: Types.Info): { string
         `Functions: {Counts.Working} working, {Counts.Partial} partial, {Counts.Broken} broken, {Counts.Missing} missing, {Counts.Skipped} skipped`
     )
 
-    if Summary.Unproven > 0 then
-        table.insert(Lines, `Proof: {Report.DescribeProof(Summary)}`)
+    for _, v: string in Report.ProofLines(Summary) do
+        table.insert(Lines, `Proof: {v}`)
     end
 
     table.insert(Lines, `Time: {Seconds(Summary.Seconds)}, seed {Info.Seed}`)
@@ -307,6 +341,9 @@ function Report.FullText(Records: { Types.Record }, Summary: Types.Summary, Info
             end
         end
     end
+
+    table.insert(Lines, "")
+    table.insert(Lines, `Questions or a wrong result? https://{Links[1].Address} or https://{Links[2].Address}`)
 
     return table.concat(Lines, "\n")
 end
