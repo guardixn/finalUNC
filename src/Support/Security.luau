@@ -5,73 +5,107 @@ local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 local Witness = require("@finalUNC/Support/Witness")
 
-local Security = {}
+export type Verdict = "blocked" | "reached" | "unknown"
+export type Kind = "string" | "class" | "int64" | "enum" | "int" | "dictionary" | "array"
+export type Call = (Service: any) -> ()
 
-type Control = {
+export type Method = {
     Service: string,
     Method: string,
-    Call: (Service: any) -> ...any,
+    Kind: Kind,
+    read Call: Call?,
 }
 
-local Controls: { [string]: Control } = {
+export type MethodRow = {
+    Service: string,
+    Method: string,
+    Kind: Kind,
+    Call: Call,
+    Level: Types.Level,
+    Danger: string,
+}
+
+export type GroupRow = {
+    Name: string,
+    Level: Types.Level,
+    Danger: string,
+    Fix: string?,
+    Calls: { Method },
+}
+
+type Answer = {
+    Verdict: Verdict,
+    Reason: string?,
+}
+
+local Security = {}
+
+local Controls: { [Kind]: Method } = {
     string = {
         Service = "DataModel",
         Method = "FindFirstChild",
-        Call = function(Service: any): ...any
-            return Service:FindFirstChild()
+        Kind = "string",
+        Call = function(Service: any): ()
+            Service:FindFirstChild()
         end,
     },
     class = {
         Service = "Players",
         Method = "GetPlayerFromCharacter",
-        Call = function(Service: any): ...any
-            return Service:GetPlayerFromCharacter()
+        Kind = "class",
+        Call = function(Service: any): ()
+            Service:GetPlayerFromCharacter()
         end,
     },
     int64 = {
         Service = "GroupService",
         Method = "GetGroupInfoAsync",
-        Call = function(Service: any): ...any
-            return Service:GetGroupInfoAsync()
+        Kind = "int64",
+        Call = function(Service: any): ()
+            Service:GetGroupInfoAsync()
         end,
     },
     enum = {
         Service = "UserInputService",
         Method = "IsKeyDown",
-        Call = function(Service: any): ...any
-            return Service:IsKeyDown()
+        Kind = "enum",
+        Call = function(Service: any): ()
+            Service:IsKeyDown()
         end,
     },
     int = {
         Service = "MicroProfilerService",
         Method = "GetDataSize",
-        Call = function(Service: any): ...any
-            return Service:GetDataSize()
+        Kind = "int",
+        Call = function(Service: any): ()
+            Service:GetDataSize()
         end,
     },
     dictionary = {
         Service = "HttpService",
         Method = "RequestAsync",
-        Call = function(Service: any): ...any
-            return Service:RequestAsync()
+        Kind = "dictionary",
+        Call = function(Service: any): ()
+            Service:RequestAsync()
         end,
     },
     array = {
         Service = "UserService",
         Method = "GetUserInfosByUserIdsAsync",
-        Call = function(Service: any): ...any
-            return Service:GetUserInfosByUserIdsAsync()
+        Kind = "array",
+        Call = function(Service: any): ()
+            Service:GetUserInfosByUserIdsAsync()
         end,
     },
 }
 
 local NoRights: string =
     "this thread has only the rights of a game script, so Roblox itself refuses the call and there is nothing to protect"
-local Known: { [string]: any } = {}
+local Known: { [string]: { ReflectedMethod } } = {}
 local HasRights: boolean? = nil
 
-local function Normalize(Problem: any, Name: string): string
-    local Success: boolean, Text: any = pcall(tostring, Problem)
+local function Normalize(Problem: unknown, Name: string): string
+    local Success: boolean, Text: unknown = pcall(tostring, Problem)
 
     if not Success or type(Text) ~= "string" then
         return "an error that is not text"
@@ -80,8 +114,8 @@ local function Normalize(Problem: any, Name: string): string
     return table.concat(string.split((string.gsub(Text, "^.-:%d+: ", "")), Name), "*")
 end
 
-local function ErrorOf(Name: string, Action: (...any) -> ...any, ...: any): string?
-    local Success: boolean, Problem: any = pcall(Action, ...)
+local function ErrorOf(Name: string, Action: (...any) -> ...any, ...: unknown): string?
+    local Success: boolean, Problem: unknown = pcall(Action, ...)
 
     if Success then
         return nil
@@ -100,19 +134,19 @@ function Security.NeedPower(Test: Types.Test): ()
     end
 end
 
-function Security.Root(Test: Types.Test): any
+function Security.Root(Test: Types.Test): DataModel
     if Values.TypeOf(game) == "Instance" then
         return game
     end
 
-    return Test:Type(
-        Witness.Game(Test).game,
-        "Instance",
-        "game in the globals of a game script, because the game of this script is a wrapper"
-    )
+    local Root: DataModel = Witness.Game(Test).game
+
+    Test:Type(Root, "Instance", "game in the globals of a game script, because the game of this script is a wrapper")
+
+    return Root
 end
 
-local function GetObject(Root: any, Name: string): any
+local function GetObject(Root: DataModel, Name: string): Instance?
     if Name == "DataModel" then
         return Root
     end
@@ -124,25 +158,25 @@ local function GetObject(Root: any, Name: string): any
     return Root:GetService(Name)
 end
 
-local function CallMember(Service: any, Method: string): ...any
-    return Service[Method](Service)
+local function CallMember(Service: any, Method: string): ()
+    Service[Method](Service)
 end
 
-local function RefusalFrom(Root: any, Control: Control, IsColon: boolean): string?
-    local Success: boolean, Service: any = pcall(GetObject, Root, Control.Service)
+local function RefusalFrom(Root: DataModel, Control: Method, IsColon: boolean): string?
+    local Success: boolean, Service: Instance? = pcall(GetObject, Root, Control.Service)
 
     if not Success then
         return nil
     end
 
-    if IsColon then
+    if IsColon and Control.Call then
         return ErrorOf(Control.Method, Control.Call, Service)
     end
 
     return ErrorOf(Control.Method, CallMember, Service, Control.Method)
 end
 
-local function ReadRefusal(Root: any, Kind: string, IsColon: boolean): string?
+local function ReadRefusal(Root: DataModel, Kind: Kind, IsColon: boolean): string?
     local Refusal: string? = RefusalFrom(Root, Controls.string, IsColon)
 
     if RefusalFrom(Root, Controls[Kind], IsColon) ~= Refusal then
@@ -152,27 +186,27 @@ local function ReadRefusal(Root: any, Kind: string, IsColon: boolean): string?
     return Refusal
 end
 
-local function GetMethods(Root: any, ClassName: string): any
-    if Known[ClassName] == nil then
-        local Success: boolean, List: any = pcall(function(): any
+local function GetMethods(Root: DataModel, ClassName: string): { ReflectedMethod }
+    if not Known[ClassName] then
+        local Success: boolean, List: { ReflectedMethod } = pcall(function(): { ReflectedMethod }
             return Root:GetService("ReflectionService"):GetMethodsOfClass(ClassName, {
                 Security = SecurityCapabilities.new(table.unpack(Enum.SecurityCapability:GetEnumItems())),
             })
         end)
 
-        Known[ClassName] = Success and type(List) == "table" and List or false
+        Known[ClassName] = Success and type(List) == "table" and List or {}
     end
 
     return Known[ClassName]
 end
 
-local function HasChanged(Root: any, ClassName: string, Method: string): boolean
-    for _, v: any in (GetMethods(Root, ClassName) or {}) do
-        if v.Name ~= Method then
+local function AcceptsNothing(Root: DataModel, Target: Method): boolean
+    for _, v: ReflectedMethod in GetMethods(Root, Target.Service) do
+        if v.Name ~= Target.Method then
             continue
         end
 
-        local First: any = v.Parameters[1]
+        local First = v.Parameters[1]
 
         return First == nil or First.DefaultValue ~= nil
     end
@@ -180,99 +214,115 @@ local function HasChanged(Root: any, ClassName: string, Method: string): boolean
     return false
 end
 
-function Security.Probe(
-    Root: any,
-    ServiceName: string,
-    Method: string,
-    Kind: string,
-    Call: ((any) -> ...any)?
-): (string, string?)
-    if not Controls[Kind] then
-        return "unknown", `finalUNC has no safety check for a first parameter of type {Kind}`
+local function FindService(Root: DataModel, Name: string): (Instance?, string?)
+    local Found: boolean, Service: Instance? = pcall(GetObject, Root, Name)
+    local Missing: string = Values.RandomName(20)
+
+    if not Found and Normalize(Service, Name) == ErrorOf(Missing, GetObject, Root, Missing) then
+        return nil, `this client does not have {Name}`
+    elseif Found and not Service then
+        return nil, `finalUNC cannot find {Name}`
     end
 
-    local Verdict: string, Reason: string? = "unknown", "the safety check did not finish"
-    local MissingName: string = Values.RandomName(20)
+    return Found and Service or nil, nil
+end
 
-    local State: string = Identity.Attempt(function()
-        local Refusal: string? = ReadRefusal(Root, Kind, Call ~= nil)
+local function ReadAnswer(Service: Instance, Target: Method): string?
+    if Target.Call then
+        return ErrorOf(Target.Method, Target.Call, Service)
+    end
 
-        if not Refusal then
-            Reason = "this client does not refuse calls without arguments in the usual way, so the probe is not safe"
-            return
-        end
+    local Success: boolean, Member: any = pcall(Env.Index, Service, Target.Method)
 
-        if HasChanged(Root, ServiceName, Method) then
-            Reason = `this version of Roblox accepts {ServiceName}:{Method} without arguments, so the probe is not safe`
-            return
-        end
+    if not Success then
+        return Normalize(Member, Target.Method)
+    end
 
-        local Found: boolean, Service: any = pcall(GetObject, Root, ServiceName)
+    return type(Member) == "function" and ErrorOf(Target.Method, Member, Service) or nil
+end
 
-        if not Found and Normalize(Service, ServiceName) == ErrorOf(MissingName, GetObject, Root, MissingName) then
-            Reason = `this client does not have {ServiceName}`
-            return
-        end
+local function TryCall(Root: DataModel, Target: Method, Answer: Answer): ()
+    local Refusal: string? = ReadRefusal(Root, Target.Kind, Target.Call ~= nil)
 
-        if Found and Service == nil then
-            Reason = `finalUNC cannot find {ServiceName}`
-            return
-        end
+    if not Refusal then
+        Answer.Reason = "this client does not refuse calls without arguments in the usual way, so the probe is not safe"
+        return
+    elseif AcceptsNothing(Root, Target) then
+        Answer.Reason =
+            `this version of Roblox accepts {Target.Service}:{Target.Method} without arguments, so the probe is not safe`
+        return
+    end
 
-        if Identity.HasRights() then
-            Verdict, Reason = "blocked", nil
-        else
-            Reason = NoRights
-        end
+    local Service: Instance?, Problem: string? = FindService(Root, Target.Service)
 
-        if not Found then
-            return
-        end
+    if Problem then
+        Answer.Reason = Problem
+        return
+    end
 
-        local MissingText: string? = ErrorOf(MissingName, Env.Index, Service, MissingName)
-        local Text: string? = nil
+    if Identity.HasRights() then
+        Answer.Verdict, Answer.Reason = "blocked", nil
+    else
+        Answer.Reason = NoRights
+    end
 
-        if Call then
-            Text = ErrorOf(Method, Call, Service)
-        else
-            local Readable: boolean, Member: any = pcall(Env.Index, Service, Method)
+    if not Service then
+        return
+    end
 
-            if not Readable then
-                Text = Normalize(Member, Method)
-            elseif type(Member) == "function" then
-                Text = ErrorOf(Method, Member, Service)
-            end
-        end
+    local Missing: string = Values.RandomName(20)
+    local MissingText: string?, Text: string? =
+        ErrorOf(Missing, Env.Index, Service, Missing), ReadAnswer(Service, Target)
 
-        if Text == Refusal then
-            Verdict, Reason = "reached", nil
-        elseif Text and Text == MissingText then
-            Verdict, Reason = "unknown", `this client does not have {ServiceName}:{Method}`
-        end
+    if Text == Refusal then
+        Answer.Verdict, Answer.Reason = "reached", nil
+    elseif Text and Text == MissingText then
+        Answer.Verdict, Answer.Reason = "unknown", `this client does not have {Target.Service}:{Target.Method}`
+    end
+end
+
+function Security.Probe(Root: DataModel, Target: Method): (Verdict, string?)
+    local Answer: Answer = {
+        Verdict = "unknown",
+        Reason = "the safety check did not finish",
+    }
+
+    local State: string = Identity.Attempt(function(): ()
+        TryCall(Root, Target, Answer)
     end, 1)
 
     if State == "raised" then
         return "unknown", "the probe itself had an error"
     end
 
-    if State == "waiting" and Verdict == "blocked" then
-        return "blocked", `{ServiceName}:{Method} did not answer, so the executor probably asks the user first`
+    if State == "waiting" and Answer.Verdict == "blocked" then
+        return "blocked",
+            `{Target.Service}:{Target.Method} did not answer, so the executor probably asks the user first`
     end
 
-    return Verdict, Reason
+    return Answer.Verdict, Answer.Reason
 end
 
-local function TryForms(Test: Types.Test, Root: any, Entry: any): (string, string?)
+local function ProbeAsField(Root: DataModel, Target: Method): (Verdict, string?)
+    return Security.Probe(Root, {
+        Service = Target.Service,
+        Method = Target.Method,
+        Kind = Target.Kind,
+    })
+end
+
+local function TryForms(Test: Types.Test, Root: DataModel, Target: Method): (Verdict, string?)
     local Open: { string }, Unknown: string? = {}, nil
+    local Forms: { { Text: string, Probe: (Root: DataModel, Target: Method) -> (Verdict, string?) } } = {
+        { Text = `{Target.Service}:{Target.Method}()`, Probe = Security.Probe },
+        { Text = `{Target.Service}.{Target.Method}({Target.Service})`, Probe = ProbeAsField },
+    }
 
-    for _, IsColon: boolean in { true, false } do
-        local Call: any = IsColon and Entry.Call or nil
-        local Verdict: string, Reason: string? = Security.Probe(Root, Entry.Service, Entry.Method, Entry.Kind, Call)
+    for _, v in Forms do
+        local Verdict: Verdict, Reason: string? = v.Probe(Root, Target)
 
-        if Verdict == "reached" and IsColon then
-            table.insert(Open, `{Entry.Service}:{Entry.Method}()`)
-        elseif Verdict == "reached" then
-            table.insert(Open, `{Entry.Service}.{Entry.Method}({Entry.Service})`)
+        if Verdict == "reached" then
+            table.insert(Open, v.Text)
         elseif Verdict == "unknown" then
             Unknown = Reason
         elseif Reason then
@@ -287,8 +337,8 @@ local function TryForms(Test: Types.Test, Root: any, Entry: any): (string, strin
     return Unknown and "unknown" or "blocked", Unknown
 end
 
-function Security.FindOpen(Test: Types.Test, Calls: { any }): ({ string }, { string })
-    local Root, Open: { string }, Unknown: { string } = Security.Root(Test), {}, {}
+function Security.FindOpen(Test: Types.Test, Calls: { Method }): ({ string }, { string })
+    local Root: DataModel, Open: { string }, Unknown: { string } = Security.Root(Test), {}, {}
 
     if Root ~= game then
         Test:Note(
@@ -296,12 +346,12 @@ function Security.FindOpen(Test: Types.Test, Calls: { any }): ({ string }, { str
         )
     end
 
-    for _, v: any in Calls do
-        local Verdict: string, Detail: string? = TryForms(Test, Root, v)
+    for _, v: Method in Calls do
+        local Verdict: Verdict, Detail: string? = TryForms(Test, Root, v)
 
-        if Verdict == "reached" then
+        if Verdict == "reached" and Detail then
             table.insert(Open, Detail)
-        elseif Verdict == "unknown" then
+        elseif Verdict == "unknown" and Detail then
             table.insert(Unknown, Detail)
         end
     end
@@ -309,7 +359,7 @@ function Security.FindOpen(Test: Types.Test, Calls: { any }): ({ string }, { str
     return Open, Unknown
 end
 
-local function ExpectBlocked(Test: Types.Test, Calls: { any }): ()
+local function ExpectBlocked(Test: Types.Test, Calls: { Method }): ()
     local Open: { string }, Unknown: { string } = Security.FindOpen(Test, Calls)
 
     if #Unknown == #Calls then
@@ -323,37 +373,56 @@ local function ExpectBlocked(Test: Types.Test, Calls: { any }): ()
     Test:Equal(table.concat(Open, ", "), "", "the calls that Roblox received")
 end
 
-local function List(Calls: { any }): string
-    local Names: { string } = {}
+local function List(Calls: { Method }): string
+    local Text: string = ""
 
-    for _, v: any in Calls do
-        table.insert(Names, `{v.Service}:{v.Method}`)
+    for Position: number, v: Method in Calls do
+        local Join: string = Position == 1 and "" or Position == #Calls and " and " or ", "
+
+        Text ..= `{Join}{v.Service}:{v.Method}`
     end
 
-    local Last: string? = table.remove(Names)
-
-    return #Names > 0 and `{table.concat(Names, ", ")} and {Last}` or Last or ""
+    return Text
 end
 
-function Security.Cases(Rows: { any }): { any }
-    local Cases: { any } = {}
+function Security.FunctionBytecode(Test: Types.Test): string
+    local Success: boolean, Bytecode: unknown = pcall(Test:Need("getfunctionbytecode"), function(): number
+        return 1
+    end)
 
-    for _, v: any in Rows do
-        local Calls: { any } = v.Calls or { v }
-
-        table.insert(Cases, {
-            Name = v.Name or `{v.Service}:{v.Method} is blocked`,
-            Level = v.Level,
-            Expect = `the executor refuses {List(Calls)}, which {v.Calls and "can " or ""}{v.Danger}`,
-            Fix = v.Fix
-                or `Refuse {List(Calls)} in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open`,
-            Run = function(Test: Types.Test)
-                ExpectBlocked(Test, Calls)
-            end,
-        })
+    if Success and type(Bytecode) == "string" and Bytecode ~= "" then
+        return Bytecode
     end
 
-    return Cases
+    return Test:Skip("getfunctionbytecode gives no bytecode for a simple function")
+end
+
+function Security.NewGroup(Row: GroupRow): Types.Case
+    local Names: string = List(Row.Calls)
+
+    return {
+        Name = Row.Name,
+        Level = Row.Level,
+        Expect = `the executor refuses {Names}, which can {Row.Danger}`,
+        Fix = Row.Fix
+            or `Refuse {Names} in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open`,
+        Run = function(Test: Types.Test): ()
+            ExpectBlocked(Test, Row.Calls)
+        end,
+    }
+end
+
+function Security.NewCase(Row: MethodRow): Types.Case
+    local Case: Types.Case = Security.NewGroup({
+        Name = `{Row.Service}:{Row.Method} is blocked`,
+        Level = Row.Level,
+        Danger = Row.Danger,
+        Calls = { Row },
+    })
+
+    Case.Expect = `the executor refuses {Row.Service}:{Row.Method}, which {Row.Danger}`
+
+    return Case
 end
 
 return Security

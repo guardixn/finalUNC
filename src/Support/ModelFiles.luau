@@ -1,10 +1,26 @@
+local Compression = require("@finalUNC/Support/Compression")
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
+
+type Load = (Id: string) -> unknown
+export type SaveOptions = ExecutorTypes.SaveInstanceOptions | { [string]: any }
+
+export type SaveSettings = {
+    What: string,
+    Largest: number,
+    Decompile: boolean,
+    IsKnown: boolean?,
+}
+
+export type SavedFile = {
+    HasName: boolean,
+    Content: string,
+}
 
 local ModelFiles = {}
 
-local HeaderSize: number = 32
-local ChunkHeaderSize: number = 16
+local HeaderSize: number, ChunkHeaderSize: number, CountOffset: number = 32, 16, 20
 local ZstandardMagic: string = "\40\181\47\253"
 local PublicHat: string = "rbxassetid://1028606"
 local LoaderNames: { string } = { "getobjects", "GetObjects", "getobjectsasync", "get_objects" }
@@ -42,78 +58,70 @@ function ModelFiles.HasHeader(Content: string): boolean
 end
 
 function ModelFiles.Count(Content: string): number
-    return (string.unpack("<i4", Content, 21))
+    return buffer.readi32(buffer.fromstring(Content), CountOffset)
 end
 
-local function Unpack(Test: Types.Test, Data: string, Size: number): string?
-    local IsZstandard: boolean = string.sub(Data, 1, 4) == ZstandardMagic
-    local Decompress = Test:Find(IsZstandard and "zstddecompress" or "lz4decompress")
-    local Success: boolean, Text: any = pcall(Decompress, Data, not IsZstandard and Size or nil)
+local function Decompress(Data: string, Size: number): string?
+    if string.sub(Data, 1, #ZstandardMagic) == ZstandardMagic then
+        return Compression.FromZstandard(Data)
+    end
 
-    return Success and type(Text) == "string" and #Text == Size and Text or nil
+    return Compression.FromLz4(Data, Size)
 end
 
-local function ReadBinary(Test: Types.Test, Content: string): string?
-    local Parts: { string }, Position: number = {}, HeaderSize + 1
+local function ReadBinary(Content: string): string?
+    local Source: buffer, Parts: { string }, Position: number = buffer.fromstring(Content), {}, HeaderSize
 
-    while Position + ChunkHeaderSize <= #Content do
-        local _, Packed: number, Size: number = string.unpack("<c4I4I4", Content, Position)
-        local Length: number = Packed > 0 and Packed or Size
-        local Start: number = Position + ChunkHeaderSize
-        local Data: string? = string.sub(Content, Start, Start + Length - 1)
+    while Position + ChunkHeaderSize < #Content do
+        local Packed: number, Size: number = buffer.readu32(Source, Position + 4), buffer.readu32(Source, Position + 8)
+        local Start: number, Length: number = Position + ChunkHeaderSize, Packed > 0 and Packed or Size
+        local Data: string = string.sub(Content, Start + 1, Start + Length)
+        local Text: string? = Packed > 0 and Decompress(Data, Size) or Packed == 0 and Data or nil
 
-        if Packed > 0 then
-            Data = Unpack(Test, Data, Size)
-        end
-
-        if not Data then
+        if not Text then
             return nil
         end
 
-        table.insert(Parts, Data)
+        table.insert(Parts, Text)
         Position = Start + Length
     end
 
     return table.concat(Parts, "\n")
 end
 
-local function ReadEntity(Name: string): string?
+local function ReadEntity(Name: string): string
     local Decimal: string?, Hex: string? = string.match(Name, "^#(%d+)$"), string.match(Name, "^#x(%x+)$")
     local Code: number? = Decimal and tonumber(Decimal) or Hex and tonumber(Hex, 16) or nil
 
-    return Entities[Name] or Code and Code < 256 and string.char(Code) or nil
+    return Entities[Name] or Code and Code < 256 and string.char(Code) or `&{Name};`
 end
 
-function ModelFiles.Text(Test: Types.Test, Content: string): string?
+function ModelFiles.Text(Content: string): string?
     if ModelFiles.IsBinary(Content) then
-        return ReadBinary(Test, Content)
+        return ReadBinary(Content)
     end
 
     return (string.gsub(Content, "&(#?%w+);", ReadEntity))
 end
 
-function ModelFiles.NeedText(Test: Types.Test, Content: string): string
-    return ModelFiles.Text(Test, Content)
-        or Test:Skip("the file is compressed, and lz4decompress or zstddecompress of this executor cannot read it")
+function ModelFiles.NeedText(Test: Types.TestBase, Content: string): string
+    return ModelFiles.Text(Content)
+        or Test:Fail("the data in the file", "chunks that LZ4 or Zstandard can unpack", "other data")
 end
 
-function ModelFiles.Holds(Test: Types.Test, Text: string, Words: { string }, Where: string): ()
+function ModelFiles.Holds(Test: Types.TestBase, Text: string, Words: { string }, Where: string): ()
     for _, v: string in Words do
         Test:True(string.find(Text, v, 1, true) ~= nil, `{Where} contains {v}`)
     end
 end
 
-local function IsList(Value: any): boolean
-    return type(Value) == "table" and typeof(rawget(Value, 1)) == "Instance"
-end
-
-local function CallMethod(Id: string): any
+local function CallMethod(Id: string): unknown
     return game:GetObjects(Id)
 end
 
-local function DestroyLater(Test: Types.Test, Objects: { any }): { any }
-    Test:Defer(function()
-        for _, v: any in Objects do
+local function DestroyLater(Test: Types.TestBase, Objects: { Instance }): { Instance }
+    Test:Defer(function(): ()
+        for _, v: Instance in Objects do
             v:Destroy()
         end
     end)
@@ -121,20 +129,23 @@ local function DestroyLater(Test: Types.Test, Objects: { any }): { any }
     return Objects
 end
 
-function ModelFiles.Try(Test: Types.Test, Load: any, Id: string): (any, string?)
+function ModelFiles.Try(Test: Types.TestBase, Load: Load, Id: string): ({ Instance }?, string)
     local Success: boolean, Result: any = pcall(Load, Id)
 
-    if Success and IsList(Result) then
-        return DestroyLater(Test, Result), nil
+    if Success and type(Result) == "table" and typeof(rawget(Result, 1)) == "Instance" then
+        return DestroyLater(Test, Result), ""
     end
 
     return nil, Success and `it returned {Test.Describe(Result)}` or `the error {tostring(Result)}`
 end
 
-function ModelFiles.Read(Test: Types.Test, Id: string): (any, string?)
-    local Objects, Problem: string? = ModelFiles.Try(Test, CallMethod, Id)
+function ModelFiles.Method(Test: Types.TestBase, Id: string): ({ Instance }?, string)
+    return ModelFiles.Try(Test, CallMethod, Id)
+end
 
-    local Load: any = Env.FindFirst(LoaderNames)
+function ModelFiles.Read(Test: Types.TestBase, Id: string): ({ Instance }?, string)
+    local Objects: { Instance }?, Problem: string = ModelFiles.Method(Test, Id)
+    local Load = Env.FindFirst(LoaderNames)
 
     if not Objects and Load then
         Objects = ModelFiles.Try(Test, Load, Id)
@@ -143,14 +154,15 @@ function ModelFiles.Read(Test: Types.Test, Id: string): (any, string?)
     return Objects, Problem
 end
 
-function ModelFiles.Method(Test: Types.Test, Id: string): (any, string?)
-    return ModelFiles.Try(Test, CallMethod, Id)
-end
-
-function ModelFiles.Asset(Test: Types.Test, Content: string): string?
+function ModelFiles.Asset(Test: Types.TestBase, Content: string): string?
     local Write, GetAsset = Test:Find("writefile"), Test:Find("getcustomasset")
     local Path: string = Test:Path(ModelFiles.IsBinary(Content) and ".rbxm" or ".rbxmx")
-    local Success: boolean, Id: any = pcall(function()
+
+    if not Write or not GetAsset then
+        return nil
+    end
+
+    local Success: boolean, Id: any = pcall(function(): string
         Write(Path, Content)
 
         return GetAsset(Path)
@@ -159,7 +171,7 @@ function ModelFiles.Asset(Test: Types.Test, Content: string): string?
     return Success and type(Id) == "string" and Id or nil
 end
 
-function ModelFiles.Open(Test: Types.Test, Content: string): (any, string?)
+function ModelFiles.Open(Test: Types.TestBase, Content: string): ({ Instance }?, string)
     local Id: string? = ModelFiles.Asset(Test, Content)
 
     if not Id then
@@ -169,34 +181,30 @@ function ModelFiles.Open(Test: Types.Test, Content: string): (any, string?)
     return ModelFiles.Read(Test, Id)
 end
 
-function ModelFiles.Public(Test: Types.Test): (any, string?)
-    return ModelFiles.Read(Test, PublicHat)
+function ModelFiles.Public(Test: Types.TestBase): { Instance }?
+    return (ModelFiles.Read(Test, PublicHat))
 end
 
 function ModelFiles.Sample(Name: string, Value: string): string
-    local Text: string = string.gsub(SampleFile, "%u%u%u%u+", {
+    return (string.gsub(SampleFile, "%u%u%u%u+", {
         NAME = Name,
         VALUE = Value,
-    })
-
-    return Text
+    }))
 end
 
-function ModelFiles.NeedOpen(Test: Types.Test, Content: string): { any }
-    local Objects, Problem: string? = ModelFiles.Open(Test, Content)
+function ModelFiles.NeedOpen(Test: Types.TestBase, Content: string): { Instance }
+    local Objects: { Instance }?, Problem: string = ModelFiles.Open(Test, Content)
 
     if Objects then
         return Objects
-    end
-
-    if ModelFiles.Open(Test, ModelFiles.Sample("Control", "text")) then
+    elseif ModelFiles.Open(Test, ModelFiles.Sample("Control", "text")) then
         Test:Fail("the load of the saved file with game:GetObjects", "a table with the saved Instance", Problem)
     end
 
     return Test:Skip("game:GetObjects does not load a file in this executor, see its own result")
 end
 
-local function ReadOptions(Test: Types.Test, Base: string, Decompile: boolean): any
+local function NewOptions(Test: Types.TestBase, Base: string, Decompile: boolean): SaveOptions
     local New = Test:Find("SaveInstanceOptions.new")
 
     if not New then
@@ -216,28 +224,28 @@ local function ReadOptions(Test: Types.Test, Base: string, Decompile: boolean): 
         }
     end
 
-    local Success: boolean, Options: any = pcall(New)
+    local Success: boolean, Options: SaveOptions? = pcall(New)
 
     if not Success or Options == nil then
-        Test:Skip("SaveInstanceOptions.new does not work in this executor, see its own result")
+        return Test:Skip("SaveInstanceOptions.new does not work in this executor, see its own result")
     end
 
-    for Key: string, Value: any in
-        {
-            FileName = Base,
-            FilePath = Base,
-            DecompileScripts = Decompile,
-            CopyToClipboard = false,
-            DisableCompression = true,
-        }
-    do
+    local Fields: { [string]: string | boolean } = {
+        FileName = Base,
+        FilePath = Base,
+        DecompileScripts = Decompile,
+        CopyToClipboard = false,
+        DisableCompression = true,
+    }
+
+    for Key: string, Value: string | boolean in Fields do
         pcall(Env.NewIndex, Options, Key, Value)
     end
 
     return Options
 end
 
-local function ReadFolder(Test: Types.Test, Folder: string): { string }
+local function ReadFolder(Test: Types.TestBase, Folder: string): { string }
     local Success: boolean, Result: any = pcall(Test:Need("listfiles"), Folder)
 
     return Success and type(Result) == "table" and Result or {}
@@ -247,7 +255,7 @@ local function IsModel(Path: string): boolean
     return string.find(string.lower(Path), "%.rbx[ml]?x?$") ~= nil and not string.find(Path, "finalUNC-", 1, true)
 end
 
-local function NeedVisibleFolder(Test: Types.Test): ()
+local function NeedVisibleFolder(Test: Types.TestBase): ()
     local Folder: string = Test:Path()
 
     if not pcall(Test:Need("makefolder"), Folder) then
@@ -265,7 +273,7 @@ local function NeedVisibleFolder(Test: Types.Test): ()
     )
 end
 
-local function ProtectFiles(Test: Types.Test): ()
+local function ProtectFiles(Test: Types.TestBase): ()
     local IsFolder = Test:Need("isfolder")
 
     for _, v: string in ReadFolder(Test, "") do
@@ -275,9 +283,9 @@ local function ProtectFiles(Test: Types.Test): ()
             )
         end
 
-        local Success: boolean, Result: any = pcall(IsFolder, v)
+        local Success: boolean, Result: boolean = pcall(IsFolder, v)
 
-        for _, Inner: string in (Success and Result == true and ReadFolder(Test, v) or {}) do
+        for _, Inner: string in Success and Result == true and ReadFolder(Test, v) or {} do
             if IsModel(Inner) and string.find(Inner, tostring(game.PlaceId), 1, true) then
                 Test:Skip(
                     `the workspace folder has a saved copy of this place, {Inner}. An executor that ignores the file name could overwrite it, so move it to another folder to run this check`
@@ -287,7 +295,7 @@ local function ProtectFiles(Test: Types.Test): ()
     end
 end
 
-local function FindFile(Test: Types.Test, Base: string, Before: { string }): string?
+local function FindFile(Test: Types.TestBase, Base: string, Before: { string }): string?
     local IsFile = Test:Need("isfile")
 
     for _, v: string in Extensions do
@@ -305,22 +313,39 @@ local function FindFile(Test: Types.Test, Base: string, Before: { string }): str
     return nil
 end
 
-local function ReadStable(Test: Types.Test, Path: string, Largest: number): any
-    local ReadFile, Content: any, Stable: number = Test:Need("readfile"), nil, 0
+local function WaitForFile(Test: Types.TestBase, Base: string, Before: { string }): string
+    local Path: string? = nil
+
+    Test:Until(function(): boolean
+        Path = FindFile(Test, Base, Before)
+
+        return Path ~= nil
+    end, 15)
+
+    return Path
+        or Test:Fail(
+            "the new file in the workspace folder",
+            `a new Roblox file with the name {Base}`,
+            "no new Roblox file after 15 seconds"
+        )
+end
+
+local function ReadStable(Test: Types.TestBase, Path: string, Largest: number): string
+    local ReadFile, Content: string?, Repeats: number = Test:Need("readfile"), nil, 0
 
     Test:Until(function(): boolean
         local Success: boolean, Result: any = pcall(ReadFile, Path)
 
-        Stable = Success and Result == Content and Stable + 1 or 0
-        Content = Success and Result
+        Repeats = Success and Result == Content and Repeats + 1 or 0
+        Content = Success and type(Result) == "string" and Result or nil
 
-        return type(Content) == "string" and (#Content > Largest or Stable >= 10 and #Content > HeaderSize)
+        return Content ~= nil and (#Content > Largest or Repeats >= 10 and #Content > HeaderSize)
     end, 15)
 
-    return Content
+    return Test:Type(Content, "string", "the content of the file")
 end
 
-local function RemoveLater(Test: Types.Test, Path: string, Base: string): boolean
+local function RemoveLater(Test: Types.TestBase, Path: string, Base: string): boolean
     local Name: string = string.gsub(Path, "^%.[/\\]", "")
 
     if string.sub(Name, 1, #Base) ~= Base or not Test.IsTemporary(Name) then
@@ -331,14 +356,14 @@ local function RemoveLater(Test: Types.Test, Path: string, Base: string): boolea
         return false
     end
 
-    Test:Defer(function()
+    Test:Defer(function(): ()
         Test.Clear(Name)
     end)
 
     return true
 end
 
-function ModelFiles.Save(Test: Types.Test, Settings: { [string]: any }, Action: (any) -> ()): any
+function ModelFiles.Save(Test: Types.TestBase, Settings: SaveSettings, Save: (Options: SaveOptions) -> ()): SavedFile
     NeedVisibleFolder(Test)
 
     if not Settings.IsKnown then
@@ -346,25 +371,12 @@ function ModelFiles.Save(Test: Types.Test, Settings: { [string]: any }, Action: 
     end
 
     local Base: string, Before: { string } = Test:Path(), ReadFolder(Test, "")
-    local Path: string? = nil
 
-    Test:Runs(Test.Definition.Name, Action, ReadOptions(Test, Base, Settings.Decompile))
-    Test:Until(function(): string?
-        Path = FindFile(Test, Base, Before)
+    Test:Runs(Test.Definition.Name, Save, NewOptions(Test, Base, Settings.Decompile))
 
-        return Path
-    end, 15)
-
-    if not Path then
-        Test:Fail(
-            "the new file in the workspace folder",
-            `a new Roblox file with the name {Base}`,
-            "no new Roblox file after 15 seconds"
-        )
-    end
-
+    local Path: string = WaitForFile(Test, Base, Before)
     local HasName: boolean = RemoveLater(Test, Path, Base)
-    local Content: string = Test:Type(ReadStable(Test, Path, Settings.Largest), "string", "the content of the file")
+    local Content: string = ReadStable(Test, Path, Settings.Largest)
 
     if #Content > Settings.Largest then
         Test:Fail(
@@ -375,7 +387,6 @@ function ModelFiles.Save(Test: Types.Test, Settings: { [string]: any }, Action: 
     end
 
     return {
-        Path = Path,
         HasName = HasName,
         Content = Content,
     }

@@ -1,75 +1,96 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Flight = require("@finalUNC/Core/Flight")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
+
+type Queue = ExecutorTypes.Of<"queueonteleport">
+type Clear = ExecutorTypes.Of<"clearqueueonteleport">
+type File = "First" | "Second" | "Cleared"
+
+export type Results = {
+    Clear: string,
+    Happened: boolean,
+    First: string?,
+    Second: string?,
+    Cleared: string?,
+}
 
 local Teleport = {}
 
 local StatePath: string = "finalUNC/finalUNC-teleport.txt"
 
-local Paths: { [string]: string } = {
+local Paths: { [File]: string } = {
     Cleared = "finalUNC/finalUNC-teleport-cleared.txt",
     First = "finalUNC/finalUNC-teleport-first.txt",
     Second = "finalUNC/finalUNC-teleport-second.txt",
 }
 
-local LongestWaits: { any } = { { "First", 10 }, { "Second", 3 }, { "Cleared", 1 } }
-local Last: any = nil
+local LongestWaits: { [File]: number } = {
+    First = 10,
+    Second = 3,
+    Cleared = 1,
+}
+
+local HasLoaded: boolean, Last: Results? = false, nil
 
 local function ReadText(Path: string): string?
-    local Success: boolean, Text: any = pcall(Env.Resolve("readfile"), Path)
+    local Success: boolean, Text: unknown = pcall(Env.Resolve("readfile"), Path)
 
     return Success and type(Text) == "string" and Text or nil
 end
 
 local function Arrived(Token: string): boolean
-    local Success: boolean, Data: any = pcall(function()
+    local Success: boolean, Data: any = pcall(function(): any
         return game:GetService("TeleportService"):GetLocalPlayerTeleportData()
     end)
 
     return Success and type(Data) == "table" and Data.Token == Token
 end
 
-local function HasRun(Name: string, Token: string): boolean
+local function HasRun(Name: File, Token: string): boolean
     return ReadText(Paths[Name]) == Token
 end
 
-local function Load(Test: Types.Test): any
+local function Load(Test: Types.TestBase): Results?
     local Token: string?, Clear: string?, When: string? = string.match(ReadText(StatePath) or "", "^(%w+) (%l+) (%l+)$")
 
     if not Token or not Clear or not When then
-        return false
+        return nil
     end
 
-    local Result: { [string]: any } = {
+    local HasArrived: boolean = Arrived(Token)
+
+    local function ReadTime(Name: File): string?
+        local Found: boolean = Test:Until(function(): boolean
+            return HasRun(Name, Token)
+        end, HasArrived and LongestWaits[Name] or 0)
+
+        return Found and When or nil
+    end
+
+    local First: string?, Second: string?, Cleared: string? = ReadTime("First"), ReadTime("Second"), ReadTime("Cleared")
+
+    return {
         Clear = Clear,
-        Happened = Arrived(Token),
+        Happened = HasArrived or First ~= nil or Second ~= nil or Cleared ~= nil,
+        First = First,
+        Second = Second,
+        Cleared = Cleared,
     }
-
-    for _, v: { any } in LongestWaits do
-        Test:Until(function()
-            return HasRun(v[1], Token)
-        end, Result.Happened and v[2] or 0)
-    end
-
-    for Name: string in Paths do
-        Result[Name] = HasRun(Name, Token) and When or nil
-        Result.Happened = Result.Happened or Result[Name] ~= nil
-    end
-
-    return Result
 end
 
-local function LoadLast(Test: Types.Test): any
-    if Last == nil then
+local function LoadLast(Test: Types.TestBase): Results?
+    if not HasLoaded then
         Last = Load(Test)
+        HasLoaded = true
     end
 
     return Last
 end
 
-function Teleport.NeedProof(Test: Types.Test): ()
-    local Results = LoadLast(Test)
+function Teleport.NeedProof(Test: Types.TestBase): ()
+    local Results: Results? = LoadLast(Test)
 
     if not Results or Results.First ~= "late" then
         Test:Skip(
@@ -78,20 +99,18 @@ function Teleport.NeedProof(Test: Types.Test): ()
     end
 end
 
-function Teleport.Results(Test: Types.Test): any
+function Teleport.Results(Test: Types.TestBase): Results
     Test:Need("readfile")
     Test:Need("writefile")
-    LoadLast(Test)
 
-    if not Last then
-        Test:Skip("the game rejoins after this run, then run finalUNC again to see the result")
-    end
+    local Results: Results = LoadLast(Test)
+        or Test:Skip("the game rejoins after this run, then run finalUNC again to see the result")
 
-    if not Last.Happened then
+    if not Results.Happened then
         Test:Skip("the last teleport did not reach the game again, so nothing could run after it")
     end
 
-    return Last
+    return Results
 end
 
 function Teleport.NewCode(): string
@@ -99,7 +118,7 @@ function Teleport.NewCode(): string
 end
 
 local function ReadQueue(): { string }?
-    local Success: boolean, List: any = pcall(Env.Resolve("getteleportqueue"))
+    local Success: boolean, List: unknown = pcall(Env.Resolve("getteleportqueue"))
 
     if not Success or type(List) ~= "table" then
         return nil
@@ -107,7 +126,7 @@ local function ReadQueue(): { string }?
 
     local Codes: { string } = {}
 
-    for _, v: any in List do
+    for _, v: unknown in next, List do
         if type(v) ~= "string" then
             return nil
         end
@@ -118,7 +137,7 @@ local function ReadQueue(): { string }?
     return Codes
 end
 
-local function SaveQueue(Queue: any, Clear: any): { string }?
+local function SaveQueue(Queue: Queue?, Clear: Clear?): { string }?
     local Saved: { string }? = ReadQueue()
 
     if not Queue or not Clear or not Saved then
@@ -132,7 +151,7 @@ local function SaveQueue(Queue: any, Clear: any): { string }?
     return table.find(ReadQueue() or {}, Probe) and Saved or nil
 end
 
-local function Refill(Queue: any, Saved: { string }?): ()
+local function Refill(Queue: Queue, Saved: { string }?): ()
     local Left: { string }? = ReadQueue()
 
     if not Saved or not Left or #Left > 0 then
@@ -144,15 +163,15 @@ local function Refill(Queue: any, Saved: { string }?): ()
     end
 end
 
-function Teleport.Keep(Test: Types.Test): boolean
-    local Queue: any, Clear: any = Env.Find("queueonteleport"), Env.Find("clearqueueonteleport")
+function Teleport.Keep(Test: Types.TestBase): boolean
+    local Queue, Clear = Test:Find("queueonteleport"), Test:Find("clearqueueonteleport")
     local Saved: { string }? = SaveQueue(Queue, Clear)
 
-    if not Saved then
+    if not Queue or not Clear or not Saved then
         return false
     end
 
-    Test:Defer(function()
+    Test:Defer(function(): ()
         Clear()
         Refill(Queue, Saved)
     end)
@@ -160,7 +179,7 @@ function Teleport.Keep(Test: Types.Test): boolean
     return true
 end
 
-function Teleport.Protect(Test: Types.Test): ()
+function Teleport.Protect(Test: Types.TestBase): ()
     Test:Need("getteleportqueue")
     Test:Need("queueonteleport")
     Test:Need("clearqueueonteleport")
@@ -172,13 +191,15 @@ function Teleport.Protect(Test: Types.Test): ()
     end
 end
 
-function Teleport.Find(Test: Types.Test, Code: string): number?
-    local List = Test:Runs("getteleportqueue", Test:Need("getteleportqueue"))
+function Teleport.Find(Test: Types.TestBase, Code: string): number?
+    local List = Test:Type(
+        Test:Runs("getteleportqueue", Test:Need("getteleportqueue")),
+        "table",
+        "the result of getteleportqueue"
+    )
 
-    Test:Type(List, "table", "the result of getteleportqueue")
-
-    for Position: any, v: any in List do
-        if type(v) == "string" and string.find(v, Code, 1, true) then
+    for Position: unknown, v: unknown in next, List do
+        if type(Position) == "number" and type(v) == "string" and string.find(v, Code, 1, true) then
             return Position
         end
     end
@@ -213,14 +234,14 @@ local function Fill(Token: string): (string?, string, { string }?)
     local State: string = "none"
 
     if type(Queue) ~= "function" then
-        return "this executor has no queueonteleport, so there was no teleport", State
+        return "this executor has no queueonteleport, so there was no teleport", State, nil
     end
 
     local Success: boolean, Saved: { string }? = true, SaveQueue(Queue, Clear)
 
     if type(Clear) == "function" then
         if not Saved and not IsAllowed() then
-            return "you stopped the teleport, and the queued code was not removed", State
+            return "you stopped the teleport, and the queued code was not removed", State, nil
         end
 
         Success = pcall(Queue, Script(Paths.Cleared, Token))
@@ -230,7 +251,13 @@ local function Fill(Token: string): (string?, string, { string }?)
 
     Success = Success and pcall(Queue, Script(Paths.First, Token)) and pcall(Queue, Script(Paths.Second, Token))
 
-    return not Success and "queueonteleport raised an error, so there was no teleport" or nil, State, Saved
+    local Problem: string? = nil
+
+    if not Success then
+        Problem = "queueonteleport raised an error, so there was no teleport"
+    end
+
+    return Problem, State, Saved
 end
 
 local function Empty(Saved: { string }?): ()
@@ -241,11 +268,13 @@ end
 local function Rejoin(Token: string): string?
     local Service = game:GetService("TeleportService")
     local Problem: string?
-    local Failed: RBXScriptConnection = Service.TeleportInitFailed:Connect(function(_: any, Result: any)
-        Problem = `Roblox refused the teleport: {tostring(Result)}`
-    end)
+    local Failed: RBXScriptConnection = Service.TeleportInitFailed:Connect(
+        function(_: Player, Result: Enum.TeleportResult): ()
+            Problem = `Roblox refused the teleport: {tostring(Result)}`
+        end
+    )
 
-    local Success: boolean = pcall(function()
+    local Success: boolean = pcall(function(): ()
         Service:Teleport(game.PlaceId, game:GetService("Players").LocalPlayer, {
             Token = Token,
         })
@@ -259,7 +288,11 @@ local function Rejoin(Token: string): string?
 
     Failed:Disconnect()
 
-    return not Success and "the call of TeleportService:Teleport raised an error" or Problem
+    if not Success then
+        return "the call of TeleportService:Teleport raised an error"
+    end
+
+    return Problem
 end
 
 function Teleport.Launch(): (boolean, string)
@@ -269,7 +302,7 @@ function Teleport.Launch(): (boolean, string)
         return false, "the teleport checks need writefile, readfile and makefolder"
     end
 
-    if Last == nil then
+    if not HasLoaded then
         return false, "no teleport check was part of this run"
     end
 
@@ -292,7 +325,12 @@ function Teleport.Launch(): (boolean, string)
             `{Token} {State} {(HasRun("First", Token) or HasRun("Second", Token)) and "early" or "late"}`
 
         pcall(Write, StatePath, Text)
-        Problem = ReadText(StatePath) ~= Text and "the file for the result could not be written" or Rejoin(Token)
+
+        if ReadText(StatePath) == Text then
+            Problem = Rejoin(Token)
+        else
+            Problem = "the file for the result could not be written"
+        end
     end
 
     if Problem then

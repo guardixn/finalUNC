@@ -1,40 +1,43 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
 
+type Function = ExecutorTypes.Function
+
 local Metamethods = {}
 
-function Metamethods.NewMetamethod(Label: string): (...any) -> ...any
+local LobbyPart: string = "a script that reports what the hook gave to it"
+
+function Metamethods.NewMetamethod(Label: string): (unknown, unknown) -> string
     local A: any, B: any, C: any, D: any, E: any, F: any = {}, {}, {}, {}, {}, {}
 
-    return function(_: any, Value: any): any
+    return function(_: unknown, Value: unknown): string
         return A and B and C and D and E and F and `{Label}:{tostring(Value)}`
     end
 end
 
-function Metamethods.Hook(Test: Types.Test, Object: any, Metamethod: string, Action: (...any) -> ...any): any
+function Metamethods.Hook(Test: Types.Test, Object: any, Metamethod: string, Action: Function): Function
     local Original = Test:Runs(`hookmetamethod on {Metamethod}`, Test.Target, Object, Metamethod, Action)
 
-    Test:Type(Original, "function", `the return value for {Metamethod}`)
-    Test:Defer(function()
+    Test:Defer(function(): ()
         Test.Target(Object, Metamethod, Original)
     end)
 
-    return Original
+    return Test:Type(Original, "function", `the return value for {Metamethod}`)
 end
 
-local function Trial(Test: Types.Test): ()
+local function TryPrivateObject(Test: Types.Test): ()
     local Object: any = newproxy(true)
 
     getmetatable(Object).__index = Metamethods.NewMetamethod("Original")
 
-    local function Hook(): string
+    local Result = Test:Runs("hookmetamethod on a private object", Test.Target, Object, "__index", function(): string
         return "Hooked"
-    end
+    end)
+    local Original =
+        Test:Type(Result, "function", "the return value for a private object, tested before the hook on game")
 
-    local Original = Test:Runs("hookmetamethod on a private object", Test.Target, Object, "__index", Hook)
-
-    Test:Type(Original, "function", "the return value for a private object, tested before the hook on game")
     Test:Equal(
         Original(Object, "Key"),
         "Original:Key",
@@ -45,33 +48,36 @@ local function Trial(Test: Types.Test): ()
     Test:Equal(Object.Key, "Original:Key", "the restored field of a private object, tested before the hook on game")
 end
 
+local function ForceRestore(Metamethod: string): ()
+    local Read: any, Undo: any = Env.Find("getrawmetatable"), Env.Find("restorefunction")
+
+    pcall(function(): ()
+        Undo(Read(game)[Metamethod])
+    end)
+end
+
 function Metamethods.HookGame(
     Test: Types.Test,
     Metamethod: string,
-    Object: any,
-    Action: (...any) -> ...any,
-    Filter: any
+    Object: Instance?,
+    Action: Function,
+    Filter: ExecutorTypes.Filter?
 ): () -> ()
-    Trial(Test)
+    TryPrivateObject(Test)
 
-    local Original: any, Active: boolean = nil, true
+    local Original: any, IsActive: boolean = nil, true
 
     local function Restore(): ()
-        if not Active then
+        if not IsActive then
             return
         end
 
-        Active = false
+        IsActive = false
 
         if type(Original) == "function" then
             Test.Target(game, Metamethod, Original)
-            return
-        end
-
-        local Read: any, Undo: any = Env.Find("getrawmetatable"), Env.Find("restorefunction")
-
-        if Read and Undo then
-            pcall(Undo, Read(game)[Metamethod])
+        else
+            ForceRestore(Metamethod)
         end
     end
 
@@ -99,9 +105,10 @@ function Metamethods.HookGame(
     return Restore
 end
 
-function Metamethods.SeenInGame(Test: Types.Test, Task: string, Metamethod: string, Action: (...any) -> ...any): boolean
-    local Look, Ask = Lobby.Find("Shared", "Objects.Witness"), Lobby.Find("Shared", "Remotes.Judge")
-    local Invoke: any = Look.Invoke
+function Metamethods.SeenInGame(Test: Types.Test, Task: string, Metamethod: string, Action: Function): boolean
+    local Look = Lobby.NeedFixture(Test, "Shared", "Objects.Witness", LobbyPart)
+    local Ask = Lobby.NeedFixture(Test, "Shared", "Remotes.Judge", LobbyPart)
+    local Invoke = Look.Invoke
     local Restore: () -> () = Metamethods.HookGame(Test, Metamethod, nil, Action)
 
     pcall(Invoke, Look, Task)

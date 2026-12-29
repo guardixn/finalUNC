@@ -1,10 +1,50 @@
 local Env = require("@finalUNC/Core/Env")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Reflection = require("@finalUNC/Support/Reflection")
 local Types = require("@finalUNC/Types")
 
+export type Direction = "Send" | "Receive"
+export type Source = "Hook" | "Signal"
+export type Names = {
+    Add: string,
+    Remove: string,
+    Signals: { string },
+}
+export type Sample = {
+    Errors: { [string]: string },
+    Fields: { [string]: any },
+    Bytes: any,
+    Again: any,
+    Packed: string?,
+    AsArray: { number }?,
+    IsSmall: boolean?,
+    IsNewBuffer: boolean?,
+    Channel: any,
+}
+export type Recorder = {
+    Count: number,
+    Samples: { Sample },
+    Sizes: { { Time: number, Size: number } },
+    Protected: SurfaceAppearance,
+    Callback: (Packet: any) -> (),
+    Do: () -> (),
+    Undo: () -> (),
+    IsActive: boolean,
+    IsClosed: boolean,
+    IsReal: boolean,
+    KeepsLast: boolean,
+    Last: any,
+    Mark: string?,
+    HasMark: boolean?,
+    Rights: { IsCaller: unknown, CanRead: boolean }?,
+    Connection: RBXScriptConnection?,
+    Missing: string?,
+    Problem: string?,
+}
+
 local PacketRecorder = {}
 
-PacketRecorder.Directions = {
+local Directions: { [Direction]: Names } = {
     Send = {
         Add = "raknet.addsendhook",
         Remove = "raknet.removesendhook",
@@ -17,6 +57,8 @@ PacketRecorder.Directions = {
     },
 }
 
+PacketRecorder.Directions = Directions
+
 local PacketFields: { string } = {
     "AsString",
     "AsBuffer",
@@ -27,8 +69,6 @@ local PacketFields: { string } = {
     "OrderingChannel",
     "Transport",
     "Truncated",
-    "SetData",
-    "Block",
 }
 
 local MostSamples: number = 32
@@ -47,70 +87,70 @@ function PacketRecorder.FindHook(Name: string): any
     return nil
 end
 
-local function FindSignal(Direction: string): (any, string?)
-    return Env.FindFirst(PacketRecorder.Directions[Direction].Signals)
+local function FindSignal(Direction: Direction): (any, string?)
+    return Env.FindFirst(Directions[Direction].Signals)
 end
 
 function PacketRecorder.FindSender(): any
-    return PacketRecorder.FindHook(PacketRecorder.Directions.Send.Add) or (FindSignal("Send"))
+    return PacketRecorder.FindHook(Directions.Send.Add) or (FindSignal("Send"))
 end
 
 local function ReadChannel(Packet: any): any
     return Packet:GetChannel()
 end
 
-local function SampleNetPacket(Packet: any): any
+local function ToText(Data: any): any
+    return typeof(Data) == "buffer" and buffer.tostring(Data) or Data
+end
+
+local function SampleNetPacket(Packet: any): Sample
     local First, Second = Packet:GetData(), Packet:GetData()
     local HasChannel: boolean, Channel: any = pcall(ReadChannel, Packet)
 
     return {
-        Bytes = typeof(First) == "buffer" and buffer.tostring(First) or First,
+        Errors = {},
+        Fields = {},
+        Bytes = ToText(First),
+        Again = ToText(Second),
         IsNewBuffer = not rawequal(First, Second),
         Channel = HasChannel and Channel or nil,
-        Errors = {},
     }
 end
 
-local function SampleRakNetPacket(Packet: any): any
-    local Sample: { [string]: any } = {
-        Errors = {},
-    }
+local function SampleRakNetPacket(Packet: any): Sample
+    local Fields: { [string]: any }, Errors: { [string]: string } = {}, {}
 
     for _, Key: string in PacketFields do
         local Success: boolean, Value: any = pcall(Env.Index, Packet, Key)
 
         if Success then
-            Sample[Key] = Value
+            Fields[Key] = Value
         else
-            Sample.Errors[Key] = tostring(Value)
+            Errors[Key] = tostring(Value)
         end
     end
 
-    local HasAgain: boolean, Again: any = pcall(Env.Index, Packet, "AsString")
+    local Bytes: any, IsPacked: boolean = Fields.AsString, typeof(Fields.AsBuffer) == "buffer"
+    local IsSmall: boolean = type(Bytes) == "string" and #Bytes <= LargestArray
+    local Array: any = IsSmall and Env.Read(Packet, "AsArray") or nil
 
-    Sample.Bytes = Sample.AsString
-    Sample.Again = HasAgain and Again or nil
-    Sample.Packed = typeof(Sample.AsBuffer) == "buffer" and buffer.tostring(Sample.AsBuffer) or nil
-    Sample.SetData, Sample.Block = type(Sample.SetData), type(Sample.Block)
+    Fields.SetData, Fields.Block = type(Env.Read(Packet, "SetData")), type(Env.Read(Packet, "Block"))
 
-    if type(Sample.Bytes) == "string" and #Sample.Bytes <= LargestArray then
-        local HasArray: boolean, Array: any = pcall(Env.Index, Packet, "AsArray")
-
-        Sample.IsSmall = true
-        Sample.AsArray = HasArray and type(Array) == "table" and table.clone(Array) or nil
-    end
-
-    return Sample
+    return {
+        Errors = Errors,
+        Fields = Fields,
+        Bytes = Bytes,
+        Again = Env.Read(Packet, "AsString"),
+        Packed = IsPacked and buffer.tostring(Fields.AsBuffer) or nil,
+        AsArray = type(Array) == "table" and table.clone(Array) or nil,
+        IsSmall = IsSmall,
+    }
 end
 
 local function ReadPayload(Packet: any, IsNet: boolean): (string, number)
-    if IsNet then
-        local Data: string = buffer.tostring(Packet:GetData())
+    local Data: string = IsNet and buffer.tostring(Packet:GetData()) or Packet.AsString
 
-        return Data, #Data
-    end
-
-    return Packet.AsString, math.max(#Packet.AsString, tonumber(Packet.Size) or 0)
+    return Data, IsNet and #Data or math.max(#Data, tonumber(Packet.Size) or 0)
 end
 
 local function HasMark(Data: string, Mark: string): boolean
@@ -123,73 +163,84 @@ local function HasMark(Data: string, Mark: string): boolean
     return false
 end
 
-local function NewRecorder(IsNet: boolean): any
-    local TakeSample: (any) -> any = IsNet and SampleNetPacket or SampleRakNetPacket
-    local CheckCaller: any = Env.Find("checkcaller")
-    local Protected = Instance.new("SurfaceAppearance")
-    local Recorder: { [string]: any } = {
+local function TakeSample(Packet: any, IsNet: boolean): Sample
+    local Success: boolean, Sample: any = pcall(IsNet and SampleNetPacket or SampleRakNetPacket, Packet)
+
+    if Success then
+        return Sample
+    end
+
+    return {
+        Errors = {
+            AsString = tostring(Sample),
+        },
+        Fields = {},
+    }
+end
+
+local function LookForMark(Recorder: Recorder, Mark: string, Packet: any, IsNet: boolean): ()
+    local Success: boolean, Data: string, Size: number = pcall(ReadPayload, Packet, IsNet)
+
+    if Success then
+        Recorder.HasMark = HasMark(Data, Mark)
+        table.insert(Recorder.Sizes, {
+            Time = os.clock(),
+            Size = Size,
+        })
+    end
+end
+
+local function ReadRights(Protected: SurfaceAppearance): { IsCaller: unknown, CanRead: boolean }
+    local Success: boolean, IsCaller: unknown = pcall((Env.Find("checkcaller")))
+
+    return {
+        IsCaller = Success and IsCaller,
+        CanRead = Reflection.CanRead(Protected, "ColorMap"),
+    }
+end
+
+local function DoNothing(...: any): () end
+
+local function NewRecorder(IsNet: boolean): Recorder
+    local Recorder: Recorder = {
         Count = 0,
         Samples = {},
         Sizes = {},
+        Protected = Instance.new("SurfaceAppearance"),
+        Callback = DoNothing,
+        Do = DoNothing,
+        Undo = DoNothing,
+        IsActive = false,
+        IsClosed = false,
+        IsReal = false,
+        KeepsLast = false,
     }
 
-    local function LookForMark(Packet: any): ()
-        local Success: boolean, Data: any, Size: any = pcall(ReadPayload, Packet, IsNet)
-
-        if Success then
-            Recorder.HasMark = HasMark(Data, Recorder.Mark)
-            table.insert(Recorder.Sizes, {
-                Time = os.clock(),
-                Size = Size,
-            })
-        end
-    end
-
-    local function ReadRights(): any
-        local Success: boolean, IsCaller: any = pcall(CheckCaller)
-
-        return {
-            IsCaller = Success and IsCaller,
-            CanRead = Reflection.CanRead(Protected, "ColorMap"),
-        }
-    end
-
-    Recorder.Protected = Protected
-    Recorder.Callback = function(Packet: any)
-        if Recorder.Closed then
+    Recorder.Callback = function(Packet: any): ()
+        if Recorder.IsClosed then
             return
         end
+
+        local Mark: string? = Recorder.Mark
 
         Recorder.Count += 1
-        Recorder.Rights = Recorder.Rights or ReadRights()
+        Recorder.Rights = Recorder.Rights or ReadRights(Recorder.Protected)
         Recorder.Last = Recorder.KeepsLast and Packet or nil
 
-        if Recorder.Mark and not Recorder.HasMark then
-            LookForMark(Packet)
+        if Mark and not Recorder.HasMark then
+            LookForMark(Recorder, Mark, Packet, IsNet)
         end
 
-        if #Recorder.Samples >= MostSamples then
-            return
+        if #Recorder.Samples < MostSamples then
+            table.insert(Recorder.Samples, TakeSample(Packet, IsNet))
         end
-
-        local Success: boolean, Sample: any = pcall(TakeSample, Packet)
-
-        if not Success then
-            Sample = {
-                Errors = {
-                    AsString = tostring(Sample),
-                },
-            }
-        end
-
-        table.insert(Recorder.Samples, Sample)
     end
 
     return Recorder
 end
 
-function PacketRecorder.Close(Recorder: any): ()
-    Recorder.Closed = true
+function PacketRecorder.Close(Recorder: Recorder): ()
+    Recorder.IsClosed = true
 
     if Recorder.IsActive then
         Recorder.IsActive = false
@@ -197,36 +248,35 @@ function PacketRecorder.Close(Recorder: any): ()
     end
 end
 
-local function UseSignal(Recorder: any, Signal: any): ()
-    Recorder.Do = function()
-        Recorder.Connection = Signal:Connect(Recorder.Callback)
-
-        if Recorder.Connection == nil then
-            error("Connect returned nil", 0)
-        end
+local function UseSignal(Recorder: Recorder, Signal: any): ()
+    Recorder.Do = function(): ()
+        Recorder.Connection = Signal:Connect(Recorder.Callback) or error("Connect returned nil", 0)
     end
-    Recorder.Undo = function()
-        Recorder.Connection:Disconnect()
+    Recorder.Undo = function(): ()
+        if Recorder.Connection then
+            Recorder.Connection:Disconnect()
+        end
     end
 end
 
-local function UseHooks(Recorder: any, Names: any): ()
-    local Add, Remove = PacketRecorder.FindHook(Names.Add), PacketRecorder.FindHook(Names.Remove)
+local function UseHooks(Recorder: Recorder, Names: Names): ()
+    local Add: ExecutorTypes.Function? = PacketRecorder.FindHook(Names.Add)
+    local Remove: ExecutorTypes.Function? = PacketRecorder.FindHook(Names.Remove)
 
     if Add == nil or Remove == nil then
         Recorder.Missing = Add == nil and Names.Add or Names.Remove
         return
     end
 
-    Recorder.Do = function()
+    Recorder.Do = function(): ()
         Add(Recorder.Callback)
     end
-    Recorder.Undo = function()
+    Recorder.Undo = function(): ()
         Remove(Recorder.Callback)
     end
 end
 
-function PacketRecorder.Open(Test: Types.Test, Direction: string, Source: string): any
+function PacketRecorder.Open(Test: Types.Test, Direction: Direction, Source: Source): Recorder
     local Signal: any, SignalName: string? = nil, nil
 
     if Source == "Signal" then
@@ -238,9 +288,9 @@ function PacketRecorder.Open(Test: Types.Test, Direction: string, Source: string
     if Signal ~= nil then
         UseSignal(Recorder, Signal)
     elseif Source == "Signal" then
-        Recorder.Missing = PacketRecorder.Directions[Direction].Signals[1]
+        Recorder.Missing = Directions[Direction].Signals[1]
     else
-        UseHooks(Recorder, PacketRecorder.Directions[Direction])
+        UseHooks(Recorder, Directions[Direction])
     end
 
     if Recorder.Missing then
@@ -248,11 +298,11 @@ function PacketRecorder.Open(Test: Types.Test, Direction: string, Source: string
     end
 
     Recorder.IsActive = true
-    Test:Defer(function()
+    Test:Defer(function(): ()
         PacketRecorder.Close(Recorder)
     end)
 
-    local Success: boolean, Problem: any = pcall(Recorder.Do)
+    local Success: boolean, Problem: unknown = pcall(Recorder.Do)
 
     Recorder.Problem = not Success and `the error "{tostring(Problem)}"` or nil
 

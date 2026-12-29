@@ -1,3 +1,4 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local GameModules = require("@finalUNC/Support/GameModules")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
@@ -13,7 +14,11 @@ export type Globals = {
     setfenv: (Target: any, Environment: { [any]: any }) -> any,
     require: (Module: ModuleScript) -> any,
     coroutine: typeof(coroutine),
-    debug: typeof(debug),
+    debug: {
+        info: ExecutorTypes.DebugInfo,
+        traceback: (...any) -> string,
+        [string]: any,
+    },
     string: typeof(string),
     table: typeof(table),
     game: DataModel,
@@ -37,6 +42,8 @@ type Call = {
 local Witness = {}
 
 local MostModules: number = 20
+local NativeLine: number = -1
+local FalseNative: string = "a Luau function that calls itself [C]"
 local TextMethods: { string } = { "byte", "format", "packsize", "rep" }
 local FrameMethods: { string } = {
     "restoreRotationType",
@@ -96,6 +103,7 @@ local function IsReal(Candidate: any): boolean
         and Info(1, "f") == IsReal
         and Info(IsReal, "s") == Info(1, "s")
         and Info(Candidate.typeof, "s") == "[C]"
+        and Info(Candidate.typeof, "l") == NativeLine
 end
 
 local function FromCaller(): { any }
@@ -175,9 +183,14 @@ function Witness.Game(Test: Types.TestBase): Globals
 end
 
 function Witness.IsNative(Game: Globals, Function: any): boolean
-    local Info: (any, string) -> ...any = Game.debug.info
+    if Game.type(Function) ~= "function" then
+        return false
+    end
 
-    return Game.type(Function) == "function" and Info(Function, "s") == "[C]"
+    local Info: (any, string) -> (any, any) = Game.debug.info
+    local Source: string, Line: number = Info(Function, "sl")
+
+    return Source == "[C]" and Line == NativeLine
 end
 
 function Witness.Stack(Game: Globals, Thread: thread?): { string }
@@ -185,16 +198,18 @@ function Witness.Stack(Game: Globals, Thread: thread?): { string }
     local Level: number = Thread and 0 or 2
 
     while true do
-        local Source: string? = nil
+        local Source: string?, Line: number? = nil, nil
 
         if Thread then
-            Source = Info(Thread, Level, "s")
+            Source, Line = Info(Thread, Level, "sl")
         else
-            Source = Info(Level, "s")
+            Source, Line = Info(Level, "sl")
         end
 
         if not Source then
             return Sources
+        elseif Source == "[C]" and Line ~= NativeLine then
+            Source = FalseNative
         end
 
         Sources[#Sources + 1] = Source

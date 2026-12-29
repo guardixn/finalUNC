@@ -5,6 +5,17 @@ local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
+type Test = Types.Test
+type Direction = PacketRecorder.Direction
+type Source = PacketRecorder.Source
+type Recorder = PacketRecorder.Recorder
+type Turn = { Start: number, End: number }
+
+export type Observation = {
+    Recorders: { [Direction]: Recorder },
+    IsUnanswered: boolean,
+}
+
 local RakNet = {}
 
 local MarkLength: number = 480
@@ -14,8 +25,8 @@ local LoudTurns: number = 10
 local Marked: string = "a remote that may carry test data, and only such data proves that a packet is real"
 local IsHookQuiet: boolean = false
 
-function RakNet.SourceOf(Test: Types.Test): string
-    for _, Names: any in PacketRecorder.Directions do
+function RakNet.SourceOf(Test: Test): Source
+    for _, Names: PacketRecorder.Names in PacketRecorder.Directions do
         if Test.Definition.Name == Names.Signals[1] then
             return "Signal"
         end
@@ -40,8 +51,8 @@ local function IsEnabled(): boolean?
     return Flag
 end
 
-local function CountOneTime(Test: Types.Test): ()
-    for _, Names: any in PacketRecorder.Directions do
+local function CountOneTime(Test: Test): ()
+    for _, Names: PacketRecorder.Names in PacketRecorder.Directions do
         if not table.find({ Names.Signals[1], Names.Add, Names.Remove }, Test.Definition.Name) then
             continue
         end
@@ -56,7 +67,7 @@ local function CountOneTime(Test: Types.Test): ()
     end
 end
 
-function RakNet.Require(Test: Types.Test): ()
+function RakNet.Require(Test: Test): ()
     CountOneTime(Test)
 
     if game:GetService("RunService"):IsStudio() then
@@ -68,14 +79,14 @@ function RakNet.Require(Test: Types.Test): ()
     end
 end
 
-function RakNet.IsReady(Recorder: any): boolean
+function RakNet.IsReady(Recorder: Recorder): boolean
     if Recorder.Count < 3 then
         return false
     end
 
-    local First: any = Recorder.Samples[1]
+    local First = Recorder.Samples[1]
 
-    for _, v: any in Recorder.Samples do
+    for _, v: PacketRecorder.Sample in Recorder.Samples do
         if type(v.Bytes) ~= "string" or v.Bytes ~= First.Bytes or v.Packed ~= First.Packed then
             return true
         end
@@ -84,7 +95,7 @@ function RakNet.IsReady(Recorder: any): boolean
     return false
 end
 
-local function IsSettled(Recorder: any): boolean
+local function IsSettled(Recorder: Recorder): boolean
     return Recorder.Missing ~= nil or Recorder.Problem ~= nil or RakNet.IsReady(Recorder)
 end
 
@@ -98,20 +109,20 @@ local function NewMark(): string
     return table.concat(Letters)
 end
 
-local function BytesBetween(Recorder: any, First: number, Last: number): number
+local function BytesBetween(Recorder: Recorder, First: number, Last: number): number
     local Sum: number = 0
 
-    for _, v: any in Recorder.Sizes do
+    for _, v: { Time: number, Size: number } in Recorder.Sizes do
         Sum += v.Time >= First and v.Time < Last and v.Size or 0
     end
 
     return Sum
 end
 
-local function IsLouder(Recorder: any, Turns: { any }): boolean
+local function IsLouder(Recorder: Recorder, Turns: { Turn }): boolean
     local Loud: number = 0
 
-    for _, v: any in Turns do
+    for _, v: Turn in Turns do
         local Before: number = BytesBetween(Recorder, 2 * v.Start - v.End, v.Start)
         local During: number = BytesBetween(Recorder, v.Start, v.End)
 
@@ -121,11 +132,11 @@ local function IsLouder(Recorder: any, Turns: { any }): boolean
     return Loud >= LoudTurns
 end
 
-local function IsDecided(Recorder: any): boolean
+local function IsDecided(Recorder: Recorder): boolean
     return Recorder.Missing ~= nil or Recorder.Problem ~= nil or Recorder.Count == 0 or Recorder.HasMark == true
 end
 
-local function RunTurn(Test: Types.Test, Remote: any, Mark: string): any
+local function RunTurn(Test: Test, Remote: RemoteFunction, Mark: string): Turn?
     local Start: number, Answers: number = os.clock(), 0
 
     for _ = 1, CallsPerTurn do
@@ -147,22 +158,23 @@ local function RunTurn(Test: Types.Test, Remote: any, Mark: string): any
     } or nil
 end
 
-local function AskServer(Test: Types.Test, All: any): ()
-    local Remote, Turns: { any } = Lobby.Find("Shared", "Remotes.Ask"), {}
+local function AskServer(Test: Test, All: Observation): ()
+    local Remote = Lobby.NeedFixture(Test, "Shared", "Remotes.Ask", "a server that returns test data")
+    local Send, Receive, Turns: { Turn } = All.Recorders.Send, All.Recorders.Receive, {}
 
     Test:Type(Remote, "Instance", "the RemoteFunction Ask of the lobby")
 
     for _ = 1, MostTurns do
-        if IsDecided(All.Send) and IsDecided(All.Receive) then
+        if IsDecided(Send) and IsDecided(Receive) then
             break
         end
 
         local Mark: string = NewMark()
 
-        All.Send.Mark, All.Receive.Mark = Mark, Mark
+        Send.Mark, Receive.Mark = Mark, Mark
         task.wait(Values.RandomNumber(10, 30) / 100)
 
-        local Turn = RunTurn(Test, Remote, Mark)
+        local Turn: Turn? = RunTurn(Test, Remote, Mark)
 
         if not Turn then
             All.IsUnanswered = true
@@ -172,54 +184,56 @@ local function AskServer(Test: Types.Test, All: any): ()
         table.insert(Turns, Turn)
     end
 
-    for Direction: string in PacketRecorder.Directions do
-        All[Direction].IsReal = All[Direction].HasMark or IsLouder(All[Direction], Turns)
+    for _, v: Recorder in { Send, Receive } do
+        v.IsReal = v.HasMark or IsLouder(v, Turns)
     end
 end
 
-local function Observe(Test: Types.Test, Source: string): any
+local function Observe(Test: Test, Source: Source): Observation
     local WasQuiet: boolean = Source == "Signal" and IsHookQuiet
     local Started: number, ReceiveLimit: number = os.clock(), Lobby.Exists() and 2.5 or 4
-    local All: { [string]: any } = {
-        Send = PacketRecorder.Open(Test, "Send", Source),
-        Receive = PacketRecorder.Open(Test, "Receive", Source),
+    local Send, Receive = PacketRecorder.Open(Test, "Send", Source), PacketRecorder.Open(Test, "Receive", Source)
+    local All: Observation = {
+        Recorders = {
+            Send = Send,
+            Receive = Receive,
+        },
+        IsUnanswered = false,
     }
 
     Test:Until(function()
-        if not IsSettled(All.Send) then
+        if not IsSettled(Send) then
             return false
         end
 
-        return IsSettled(All.Receive) or All.Receive.Count == 0 and os.clock() - Started >= ReceiveLimit
+        return IsSettled(Receive) or Receive.Count == 0 and os.clock() - Started >= ReceiveLimit
     end, WasQuiet and 2 or 8)
 
     if Lobby.Exists() then
         AskServer(Test, All)
     end
 
-    for Direction: string in PacketRecorder.Directions do
-        PacketRecorder.Close(All[Direction])
-    end
-
-    IsHookQuiet = Source == "Hook" and All.Send.Count + All.Receive.Count == 0
+    PacketRecorder.Close(Send)
+    PacketRecorder.Close(Receive)
+    IsHookQuiet = Source == "Hook" and Send.Count + Receive.Count == 0
 
     return All
 end
 
-local Observations: { [string]: (any) -> any } = {
-    Hook = Proof.Shared(function(Test: Types.Test): any
+local Observations: { [Source]: (Test: Test) -> Observation } = {
+    Hook = Proof.Shared(function(Test: Test): Observation
         return Observe(Test, "Hook")
     end),
-    Signal = Proof.Shared(function(Test: Types.Test): any
+    Signal = Proof.Shared(function(Test: Test): Observation
         return Observe(Test, "Signal")
     end),
 }
 
-function RakNet.Observe(Test: Types.Test, Source: string): any
-    return Observations[Source](Test)
+local function RecorderOf(Test: Test, Source: Source, Direction: Direction): Recorder
+    return Observations[Source](Test).Recorders[Direction]
 end
 
-local function CheckOpen(Test: Types.Test, Direction: string, Recorder: any): any
+local function CheckOpen(Test: Test, Direction: Direction, Recorder: Recorder): Recorder
     local Add: string = PacketRecorder.Directions[Direction].Add
 
     if Recorder.Missing then
@@ -241,14 +255,18 @@ local function CheckOpen(Test: Types.Test, Direction: string, Recorder: any): an
     return Test:Fail("a call with a valid callback", "no error", Recorder.Problem)
 end
 
-function RakNet.Listen(Test: Types.Test, Direction: string): any
+function RakNet.Listen(Test: Test, Direction: Direction): Recorder
     return CheckOpen(Test, Direction, PacketRecorder.Open(Test, Direction, RakNet.SourceOf(Test)))
 end
 
-function RakNet.Traffic(Test: Types.Test, Direction: string): any
+function RakNet.HasHookTraffic(Test: Test, Direction: Direction): boolean
+    return RakNet.IsReady(RecorderOf(Test, "Hook", Direction))
+end
+
+function RakNet.Traffic(Test: Test, Direction: Direction): Recorder
     RakNet.Require(Test)
 
-    local Recorder = CheckOpen(Test, Direction, RakNet.Observe(Test, RakNet.SourceOf(Test))[Direction])
+    local Recorder = CheckOpen(Test, Direction, RecorderOf(Test, RakNet.SourceOf(Test), Direction))
 
     if not RakNet.IsReady(Recorder) then
         Test:Skip("there were not enough packets for this check. Turn the packet library on, or join an online game")
@@ -257,8 +275,8 @@ function RakNet.Traffic(Test: Types.Test, Direction: string): any
     return Recorder
 end
 
-local function CheckAgainstHooks(Test: Types.Test, Direction: string, Recorder: any): ()
-    local Hook, Add: string = RakNet.Observe(Test, "Hook")[Direction], PacketRecorder.Directions[Direction].Add
+local function CheckAgainstHooks(Test: Test, Direction: Direction, Recorder: Recorder): ()
+    local Hook, Add: string = RecorderOf(Test, "Hook", Direction), PacketRecorder.Directions[Direction].Add
 
     if RakNet.IsReady(Hook) then
         Test:Fail("the packets of the signal", `3 or more, because a callback of {Add} gets them`, `{Recorder.Count}`)
@@ -269,17 +287,17 @@ local function CheckAgainstHooks(Test: Types.Test, Direction: string, Recorder: 
     end
 end
 
-function RakNet.AddWrongCallback(Test: Types.Test, Direction: string, Value: any): ()
+function RakNet.AddWrongCallback(Test: Test, Direction: Direction, Value: unknown): ()
     Test.Target(Value)
     pcall(PacketRecorder.FindHook(PacketRecorder.Directions[Direction].Remove), Value)
 end
 
-function RakNet.CheckTraffic(Test: Types.Test, Direction: string): ()
+function RakNet.CheckTraffic(Test: Test, Direction: Direction): ()
     RakNet.Require(Test)
 
-    local Source: string = RakNet.SourceOf(Test)
-    local All = RakNet.Observe(Test, Source)
-    local Recorder = CheckOpen(Test, Direction, All[Direction])
+    local Source: Source = RakNet.SourceOf(Test)
+    local All: Observation = Observations[Source](Test)
+    local Recorder = CheckOpen(Test, Direction, All.Recorders[Direction])
 
     if RakNet.IsReady(Recorder) then
         Test:True(true, "the packets that arrived")
@@ -302,7 +320,7 @@ function RakNet.CheckTraffic(Test: Types.Test, Direction: string): ()
         Test:Fail(What, "packets, because the library says that it is on", "no packet")
     end
 
-    if Direction == "Send" and All.Receive.Count > 0 then
+    if Direction == "Send" and All.Recorders.Receive.Count > 0 then
         Test:Fail(What, "packets, because packets of the server arrive at the same time", "no packet")
     end
 
@@ -319,11 +337,11 @@ function RakNet.CheckTraffic(Test: Types.Test, Direction: string): ()
     Test:Skip("no packet was seen. Turn the packet library on, or join an online game")
 end
 
-function RakNet.CheckRemote(Test: Types.Test, Direction: string): ()
+function RakNet.CheckRemote(Test: Test, Direction: Direction): ()
     RakNet.Require(Test)
 
-    local All = RakNet.Observe(Test, RakNet.SourceOf(Test))
-    local Recorder = CheckOpen(Test, Direction, All[Direction])
+    local All: Observation = Observations[RakNet.SourceOf(Test)](Test)
+    local Recorder = CheckOpen(Test, Direction, All.Recorders[Direction])
 
     Lobby.Need(Test, Marked)
 
@@ -336,8 +354,8 @@ function RakNet.CheckRemote(Test: Types.Test, Direction: string): ()
     Test:True(Recorder.IsReal, "the packets have the random bytes that a RemoteFunction carried just now")
 end
 
-local function DirectionsOf(Test: Types.Test): { string }
-    for Direction: string, Names: any in PacketRecorder.Directions do
+local function DirectionsOf(Test: Test): { Direction }
+    for Direction: Direction, Names: PacketRecorder.Names in PacketRecorder.Directions do
         if table.find({ Names.Signals[1], Names.Add, Names.Remove }, Test.Definition.Name) then
             return { Direction }
         end
@@ -346,14 +364,14 @@ local function DirectionsOf(Test: Types.Test): { string }
     return { "Send", "Receive" }
 end
 
-function RakNet.NeedPackets(Test: Types.Test): ()
+function RakNet.NeedPackets(Test: Test): ()
     Lobby.Need(Test, Marked)
 
-    local Sources: { string } = #DirectionsOf(Test) == 1 and { RakNet.SourceOf(Test) } or { "Hook", "Signal" }
+    local Sources: { Source } = #DirectionsOf(Test) == 1 and { RakNet.SourceOf(Test) } or { "Hook", "Signal" }
 
-    for _, Source: string in Sources do
-        for _, Direction: string in DirectionsOf(Test) do
-            if RakNet.Observe(Test, Source)[Direction].IsReal then
+    for _, Source: Source in Sources do
+        for _, Direction: Direction in DirectionsOf(Test) do
+            if RecorderOf(Test, Source, Direction).IsReal then
                 return
             end
         end
