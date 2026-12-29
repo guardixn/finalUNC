@@ -60,15 +60,15 @@ print(Environment == getsenv(Module)) --> true
 
 ## What finalUNC checks
 
-The result must be the table that a function of the module really uses. The checks need a ModuleScript that the game already loaded and that returned a Luau function or a table with one. Without it they are skipped, because an error or `nil` then proves nothing.
+The result must be the table that a function of the module really uses. The checks need a ModuleScript that the game already loaded and that returned a Luau function or a table with one. Without it they are skipped, because an error or `nil` then proves nothing. finalUNC also asks for a copy of a module that nobody loaded. If the function calls `require`, it gives a table there, and the check fails.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | gives the environment of a loaded module | Core | the result is the environment of the functions of the module, and its script global is the module. In the finalUNC lobby it has a global that the code of the module set | Return the env field of the closures of the module, or the gt field of the thread that ran it. Do not build a new table and do not return the globals of the caller |
+| gives nothing for a module that was never required | Core | a new ModuleScript and a copy of a game module have no environment, so the call raises an error or returns nil. The code of the module does not run | Only look for an existing environment. Do not require the module to get one, and do not make a table for a module that did not run |
 | gives each module its own environment | Strict | two modules give two tables, and each table has its own script global | Use the Instance pointer of the module as the key of the search. A cached last result or the first module that is found gives the wrong table |
 | agrees with getsenv | Strict | getsenv gives the same table for the same module | Let both functions use the same search. A module has exactly one environment |
-| gives nothing for a module that was never required | Strict | a new ModuleScript has no environment, so the call raises an error or returns nil | Only look for an existing environment. Do not make a table for a module that did not run |
 | runs no foreign code while it searches | Strict | the search does not call metamethods of environments that it passes | Read the script field of each candidate with lua_rawgetfield, and compare it only if it is an Instance. lua_getfield calls the __index function of a custom environment |
 <!-- checks:end -->
 

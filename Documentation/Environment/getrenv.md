@@ -62,7 +62,7 @@ getrenv()._G.FromExecutor = nil
 
 ## What finalUNC checks
 
-One check writes a new global, and a game script must see it. In the finalUNC lobby the value comes from the server, and the server asks a running game script what it reads.
+One check writes a new global. A game script and the loaded modules must see it, and it must not be in the own table of one script. In the finalUNC lobby the value comes from the server, and the server asks a running game script what it reads.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
@@ -70,7 +70,7 @@ One check writes a new global, and a game script must see it. In the finalUNC lo
 | gives the game globals | Core | game and workspace in the table are the real ones | Return the globals table of the main Luau state: global_State.mainthread->gt. A view with __index and __newindex to that table is fine too |
 | is not the executor table | Core | the table is a different table from the result of getgenv | Do not push LUA_GLOBALSINDEX of the executor thread, because that is an environment of the executor. Read gt from the main thread of the game state |
 | has the Roblox globals | Core | the table has the globals that each Roblox script can use, such as Enum, task and require | Do not build the table by hand. The engine already has a complete one: the gt field of the main thread |
-| a new value reaches game scripts | Core | a value that is written to the table is a global in the scripts of the game | Return the real table that the script threads have as __index. A copy looks correct but changes nothing for the game. If the write itself fails, clear the readonly flag of the table |
+| a new value reaches game scripts | Core | a value that is written to the table is a global in all scripts of the game, and it is not in the own table of one script | Return the real table that the script threads have as __index. A copy, or the environment of one script, looks correct but changes nothing for the others. If the write itself fails, clear the readonly flag of the table |
 | a new value reaches executor code | Strict | a value that is written to the table is a global in executor scripts too | Set __index of the executor table to the game table. A copy of the game globals at the start misses each later change |
 | has _G and shared of the game | Strict | _G and shared are the same tables that a game script has | Do not put new _G and shared tables into the game globals. Put the tables of the executor into the getgenv table instead |
 | keeps the executor _G apart | Strict | _G in the table is not the _G of the executor | Set new _G and shared tables in the getgenv table. If executor scripts inherit _G from the game, each game script can read what they store there |
