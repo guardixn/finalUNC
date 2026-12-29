@@ -72,13 +72,13 @@ print(Fire.Heat) --> 20
 
 ## What finalUNC checks
 
-finalUNC writes a random number to a hidden property that has no visible twin and clones the object. `Clone` copies the value inside the engine, so only a real write gives the number for the clone.
+finalUNC writes random numbers to a hidden property of three objects and clones them. The property has no visible twin, and `Clone` copies the value inside the engine, so only a real write gives each clone its number. A clone must look like a new object in everything that a script can read, so an attribute is not a place for the value.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | writes a hidden property | Core | Fire.Size shows the value that was written to Fire.size_xml | Call the setter of the property descriptor on the Instance. A table that only gethiddenproperty reads does not change the object |
-| writes into the object itself | Core | a random number in a hidden property is also in a clone of the object | Call the setter of the property descriptor on the Instance. Clone copies the value inside the engine, so a table that only gethiddenproperty reads has no value for the clone |
+| writes into the object itself | Core | random numbers in a hidden property of three objects are also in a clone of each one. Nothing else in a clone may hold the number, such as an attribute | Call the setter of the property descriptor on the Instance. Clone copies the value inside the engine, so a table that only gethiddenproperty reads has no value for the clone |
 | returns true for a hidden property | Strict | the result is exactly true for Fire.size_xml | Return the inverted scriptable flag of the property descriptor after the write |
 | writes a normal property | Core | Part.Transparency changes to the new value | Accept scriptable properties too. Call the setter of the descriptor in both cases, without a check of the scriptable flag |
 | returns false for a normal property | Strict | the result is exactly false for Part.Transparency | The result says whether the property was hidden, not whether the write worked. Do not return true for each successful write |

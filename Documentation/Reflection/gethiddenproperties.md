@@ -65,13 +65,13 @@ print(Hidden.Size) --> nil
 
 ## What finalUNC checks
 
-finalUNC writes a random number to a hidden property that has no visible twin and clones the object. `Clone` copies the value inside the engine, so only a real read gives the number for the clone.
+finalUNC writes random numbers to a hidden property of three objects and clones them. The property has no visible twin, and `Clone` copies the value inside the engine, so only a real read gives the number of each clone. A clone must look like a new object in everything that a script can read, so an attribute is not a place for the value.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | returns names and current values | Core | size_xml and heat_xml of a Fire are keys with the current size and heat. A list with these names is also accepted | Fill a table with Result[Name] = Value. Most executors document this format. Do not store pairs of the value and the boolean of gethiddenproperty |
-| reads the values from the object itself | Core | sethiddenproperty writes a random number to a hidden property, and the result for a clone of the object has this number | Call the getter of each property descriptor on the Instance. Clone copies the value inside the engine, so a list of known names with their visible twins, such as Size for size_xml, does not find it |
+| reads the values from the object itself | Core | sethiddenproperty writes random numbers to a hidden property of three objects, and the result for a clone of each one has its number. Nothing else in a clone may hold the number, such as an attribute | Call the getter of each property descriptor on the Instance. Clone copies the value inside the engine, so a list of known names with their visible twins, such as Size for size_xml, does not find it |
 | leaves out normal properties | Core | Size, Heat and Name of a Fire are not in the result, but size_xml is | Add a property only if the scriptable flag of its descriptor is off. The function getproperties returns the normal ones |
 | handles a class with inherited properties | Strict | a Part gives size (from BasePart) and shape (from Part), and there is no error | Walk through the class descriptor and all its parent classes. Skip a property that has no getter or no Luau type, and continue with the next one |
 | keeps values that are false | Strict | NeedsPivotMigration of a new Model is in the result with the value false | Test whether the read worked, not whether the value is true. Code such as if Value then loses each false |

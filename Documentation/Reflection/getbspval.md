@@ -62,13 +62,13 @@ Use the code of `gethiddenproperty` for the read. Then return the bytes, or Base
 
 ## What finalUNC checks
 
-finalUNC writes random bytes to a `BinaryStringValue` with `sethiddenproperty` and clones the object. `Clone` copies the bytes inside the engine, so only a real read gives them for the clone.
+finalUNC writes random bytes to three `BinaryStringValue` objects with `sethiddenproperty` and clones them. `Clone` copies the bytes inside the engine, so only a real read gives those of each clone. A clone must look like a new object in everything that a script can read, so an attribute is not a place for the bytes.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | returns the whole value | Core | AttributesSerialize gives a string with all bytes, as raw bytes or as base64 text | Use lua_pushlstring with the real length. lua_pushstring stops at the first zero byte, and byte 2 of this value is zero |
-| reads the bytes from the object itself | Core | sethiddenproperty writes random bytes to a BinaryStringValue, and a clone of it gives these bytes, raw or as base64 text | Call the getter of the property descriptor on the Instance. Clone copies the value inside the engine, so a table with the values that sethiddenproperty got has no value for the clone |
+| reads the bytes from the object itself | Core | sethiddenproperty writes random bytes to three BinaryStringValues, and a clone of each one gives its bytes, raw or as base64 text. Nothing else in a clone may hold them, such as an attribute | Call the getter of the property descriptor on the Instance. Clone copies the value inside the engine, so a table with the values that sethiddenproperty got has no value for the clone |
 | follows a change | Core | the result changes after an attribute gets a different number | Call the getter of the property descriptor at each call. Do not save the bytes |
 <!-- checks:end -->
 

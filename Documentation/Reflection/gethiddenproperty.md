@@ -75,13 +75,13 @@ Check argument 1 for the type `Object` too. `typeof` gives `Object` for an `Edit
 
 ## What finalUNC checks
 
-finalUNC writes a random number to a hidden property that has no visible twin and clones the object. `Clone` copies the value inside the engine, so only a real read gives the number for the clone.
+finalUNC writes random numbers to a hidden property of three objects and clones them. The property has no visible twin, and `Clone` copies the value inside the engine, so only a real read gives the number of each clone. A clone must look like a new object in everything that a script can read, so an attribute is not a place for the value.
 
 <!-- checks:start -->
 | Check | Level | Expected result | How to fix a failure |
 | --- | --- | --- | --- |
 | reads a hidden property | Core | Fire.size_xml gives the current size, and it follows a change of Fire.Size | Call the getter of the property descriptor on the Instance. A default value from an API dump is wrong after the first change |
-| reads the value from the object itself | Core | sethiddenproperty writes a random number to a hidden property, and a clone of the object gives this number too | Call the getter of the property descriptor on the Instance. Clone copies the value inside the engine, so a table with the values that sethiddenproperty got, or a list of visible twins such as Size for size_xml, has no value for the clone |
+| reads the value from the object itself | Core | sethiddenproperty writes random numbers to a hidden property of three objects, and a clone of each one gives its number. Nothing else in a clone may hold the number, such as an attribute | Call the getter of the property descriptor on the Instance. Clone copies the value inside the engine, so a table with the values that sethiddenproperty got, or a list of visible twins such as Size for size_xml, has no value for the clone |
 | second result is true for a hidden property | Strict | result 2 is exactly true for Fire.size_xml | Return two values. The second one is the inverted scriptable flag of the property descriptor |
 | reads a normal property | Core | Fire.Heat gives its value, although a script can index it | Accept scriptable properties too. Scripts call this function for each property and do not check first which kind it is |
 | gives the same value as an index | Strict | 20 random properties with a number, a text or a boolean give the value that Object[Property] gives | Find each property through its descriptor and convert the value as a normal index does. A list of known properties always misses some |
