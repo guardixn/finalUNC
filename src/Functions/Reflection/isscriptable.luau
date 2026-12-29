@@ -44,7 +44,7 @@ local Definition: Types.Definition = {
             Expect = "for the properties of three random classes, the result is the same as in ReflectionService, which lists what a script can read",
             Fix = "Read the scriptable flag from the property descriptor. A list of known properties always misses some, and an index with pcall is wrong for a property that needs a higher identity",
             Run = function(Test: Test)
-                for _, v: any in Reflection.RandomMembers(Test) do
+                for _, v: Reflection.Member in Reflection.RandomMembers(Test) do
                     Test:Equal(
                         Test:Runs(`the call for {v.Label}`, Test.Target, v.Object, v.Name),
                         v.IsScriptable,
@@ -59,7 +59,7 @@ local Definition: Types.Definition = {
             Expect = "a name that is not a property gives nil, or the call raises an error",
             Fix = "When the descriptor lookup finds nothing, push nil. The value false says that the property exists but is not scriptable",
             Run = function(Test: Test)
-                local Success: boolean, Result: any = pcall(Test.Target, Test:Make("Fire"), Test:Random())
+                local Success: boolean, Result: unknown = pcall(Test.Target, Test:Make("Fire"), Test:Random())
 
                 Test:Equal(Success and Result ~= nil, false, "whether the call returned a value")
             end,
@@ -125,7 +125,7 @@ local Definition: Types.Definition = {
                     Parent = Folder,
                 })
 
-                local Success: boolean, Result: any = pcall(Test.Target, Folder, Name)
+                local Success: boolean, Result: unknown = pcall(Test.Target, Folder, Name)
 
                 Test:False(Success and Result == true, "whether the call returned true for the name of a child")
             end,
@@ -140,7 +140,7 @@ local Definition: Types.Definition = {
                 local Fire = Test:Make("Fire")
 
                 Reflection.Hide(Test, Fire, "heat_xml")
-                Test:Defer(function()
+                Test:Defer(function(): ()
                     Reflection.Restore(Set, Fire, "heat_xml", false)
                 end)
 

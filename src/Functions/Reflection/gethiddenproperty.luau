@@ -1,5 +1,5 @@
+local Env = require("@finalUNC/Core/Env")
 local Identity = require("@finalUNC/Support/Identity")
-local Instances = require("@finalUNC/Support/Instances")
 local Reflection = require("@finalUNC/Support/Reflection")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
@@ -37,17 +37,22 @@ local Definition: Types.Definition = {
         {
             Name = "reads the value from the object itself",
             Level = "Core",
-            Expect = "sethiddenproperty writes a random number to a hidden property, and a clone of the object gives this number too",
+            Expect = "sethiddenproperty writes random numbers to a hidden property of three objects, and a clone of each one gives its number. Nothing else in a clone may hold the number, such as an attribute",
             Fix = "Call the getter of the property descriptor on the Instance. Clone copies the value inside the engine, so a table with the values that sethiddenproperty got, or a list of visible twins such as Size for size_xml, has no value for the clone",
             Run = function(Test: Test)
-                local Set = Reflection.NeedWriter(Test)
-                local Object, Name: string, Value: number = Reflection.NewHiddenNumber(Test)
+                local Hidden = Reflection.HiddenNumbers()
 
-                Test:Runs(`sethiddenproperty for {Name}`, Set, Object, Name, Value)
-                Test:Equal(
-                    Test:Runs(`the call for {Name}`, Test.Target, Instances.Clone(Test, Object), Name),
-                    Value,
-                    `result 1 for {Object.ClassName}.{Name} of a clone`
+                Reflection.CheckClones(
+                    Test,
+                    Reflection.NeedWriter(Test),
+                    Hidden,
+                    function(Copy: Instance, Value: number): ()
+                        Test:Equal(
+                            Test:Runs(`the call for {Hidden.Name}`, Test.Target, Copy, Hidden.Name),
+                            Value,
+                            `result 1 for {Hidden.ClassName}.{Hidden.Name} of a clone`
+                        )
+                    end
                 )
             end,
         },
@@ -85,7 +90,7 @@ local Definition: Types.Definition = {
             Expect = "20 random properties with a number, a text or a boolean give the value that Object[Property] gives",
             Fix = "Find each property through its descriptor and convert the value as a normal index does. A list of known properties always misses some",
             Run = function(Test: Test)
-                local Types: { [string]: boolean } = {
+                local Comparable: { [string]: boolean } = {
                     bool = true,
                     double = true,
                     float = true,
@@ -94,8 +99,8 @@ local Definition: Types.Definition = {
                 }
                 local Count: number = 0
 
-                for _, v: any in Reflection.RandomMembers(Test) do
-                    if not v.IsScriptable or not Types[v.Type] or Count == 20 then
+                for _, v: Reflection.Member in Reflection.RandomMembers(Test) do
+                    if not v.IsScriptable or not Comparable[v.Type] or Count == 20 then
                         continue
                     end
 
@@ -103,7 +108,7 @@ local Definition: Types.Definition = {
                     Reflection.Guard(Test, v.Object, v.Name)
                     Test:Equal(
                         Test:Runs(`the call for {v.Label}`, Test.Target, v.Object, v.Name),
-                        v.Object[v.Name],
+                        Env.Index(v.Object, v.Name),
                         `result 1 for {v.Label}`
                     )
                 end
@@ -312,7 +317,7 @@ local Definition: Types.Definition = {
                 })
 
                 for _, Name: string in { Test:Random(), Child.Name } do
-                    local Success: boolean, Value: any, Hidden: any = pcall(Test.Target, Folder, Name)
+                    local Success: boolean, Value: unknown, Hidden: unknown = pcall(Test.Target, Folder, Name)
 
                     Test:False(
                         Success and Value ~= nil,

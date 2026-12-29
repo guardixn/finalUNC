@@ -1,5 +1,4 @@
 local Identity = require("@finalUNC/Support/Identity")
-local Instances = require("@finalUNC/Support/Instances")
 local Reflection = require("@finalUNC/Support/Reflection")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
@@ -31,28 +30,18 @@ local Definition: Types.Definition = {
         {
             Name = "writes into the object itself",
             Level = "Core",
-            Expect = "a random number in a hidden property is also in a clone of the object",
+            Expect = "random numbers in a hidden property of three objects are also in a clone of each one. Nothing else in a clone may hold the number, such as an attribute",
             Fix = "Call the setter of the property descriptor on the Instance. Clone copies the value inside the engine, so a table that only gethiddenproperty reads has no value for the clone",
             Run = function(Test: Test)
-                local Get, Fire =
-                    Test:Need("gethiddenproperty"), Test:Make("Fire", {
-                        Size = Values.RandomNumber(6, 20),
-                    })
-                local Object, Name: string, Value: number = Reflection.NewHiddenNumber(Test)
-                local Success: boolean, Size: any = pcall(Get, Fire, "size_xml")
+                local Hidden, Get = Reflection.HiddenNumbers(), Reflection.NeedReader(Test)
 
-                if not Success or Size ~= Fire.Size then
-                    Test:Skip(
-                        "gethiddenproperty does not read a property, so this check cannot look at the result. See its own result"
+                Reflection.CheckClones(Test, Test.Target, Hidden, function(Copy: Instance, Value: number): ()
+                    Test:Equal(
+                        (Get(Copy, Hidden.Name)),
+                        Value,
+                        `{Hidden.ClassName}.{Hidden.Name} of a clone, from gethiddenproperty`
                     )
-                end
-
-                Test:Runs(`the call for {Name}`, Test.Target, Object, Name, Value)
-                Test:Equal(
-                    (Get(Instances.Clone(Test, Object), Name)),
-                    Value,
-                    `{Object.ClassName}.{Name} of a clone, from gethiddenproperty`
-                )
+                end)
             end,
         },
         {
@@ -246,7 +235,7 @@ local Definition: Types.Definition = {
             Expect = "a name that is not a property gives nil, false or no value, or the call raises an error",
             Fix = "Test the result of the descriptor lookup before you use it. The value true says that a hidden property was written",
             Run = function(Test: Test)
-                local Success: boolean, Result: any = pcall(Test.Target, Test:Make("Fire"), Test:Random(), 1)
+                local Success: boolean, Result: unknown = pcall(Test.Target, Test:Make("Fire"), Test:Random(), 1)
 
                 Test:False(Success and Result == true, "whether the call returned true")
             end,

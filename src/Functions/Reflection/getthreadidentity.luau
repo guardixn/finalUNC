@@ -34,8 +34,8 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Set = Test:Need("setthreadidentity")
                 local Order: { number } = Values.Shuffle({ 2, 3, 8 })
-                local Numbers: { any } = Identity.Apart(Test, function()
-                    local List: { any } = {}
+                local Numbers: { number } = Identity.Apart(Test, function(): { number }
+                    local List: { number } = {}
 
                     for Position: number, v: number in Order do
                         Set(v)
@@ -66,11 +66,11 @@ local Definition: Types.Definition = {
                 local Set = Test:Need("setthreadidentity")
                 local Before = Test:Type(Test.Target(), "number", "the return value before the other thread starts")
                 local Other: number = Before == 2 and 3 or 2
-                local After: any
+                local After: number? = nil
 
-                Identity.Apart(Test, function()
+                Identity.Apart(Test, function(): ()
                     Set(Other)
-                end, function()
+                end, function(): ()
                     After = Test.Target()
                 end)
 
@@ -84,7 +84,7 @@ local Definition: Types.Definition = {
             Fix = "Keep the identity in the data of the thread, because the scheduler loads it again each time that it resumes the thread",
             Run = function(Test: Test)
                 local Set = Test:Need("setthreadidentity")
-                local Before, After = Identity.Apart(Test, function()
+                local Before: number, After: number = Identity.Apart(Test, function(): (number, number)
                     Set(2)
 
                     local First = Test.Target()

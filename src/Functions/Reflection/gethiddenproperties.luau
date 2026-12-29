@@ -1,4 +1,3 @@
-local Instances = require("@finalUNC/Support/Instances")
 local Reflection = require("@finalUNC/Support/Reflection")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
@@ -38,14 +37,19 @@ local Definition: Types.Definition = {
         {
             Name = "reads the values from the object itself",
             Level = "Core",
-            Expect = "sethiddenproperty writes a random number to a hidden property, and the result for a clone of the object has this number",
+            Expect = "sethiddenproperty writes random numbers to a hidden property of three objects, and the result for a clone of each one has its number. Nothing else in a clone may hold the number, such as an attribute",
             Fix = "Call the getter of each property descriptor on the Instance. Clone copies the value inside the engine, so a list of known names with their visible twins, such as Size for size_xml, does not find it",
             Run = function(Test: Test)
-                local Set = Reflection.NeedWriter(Test)
-                local Object, Name: string, Value: number = Reflection.NewHiddenNumber(Test)
+                local Hidden = Reflection.HiddenNumbers()
 
-                Test:Runs(`sethiddenproperty for {Name}`, Set, Object, Name, Value)
-                Reflection.CheckProperty(Test, Reflection.ReadAll(Test, Instances.Clone(Test, Object)), Name, Value)
+                Reflection.CheckClones(
+                    Test,
+                    Reflection.NeedWriter(Test),
+                    Hidden,
+                    function(Copy: Instance, Value: number): ()
+                        Reflection.CheckProperty(Test, Reflection.ReadAll(Test, Copy), Hidden.Name, Value)
+                    end
+                )
             end,
         },
         {

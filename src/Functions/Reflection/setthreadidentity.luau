@@ -5,25 +5,30 @@ local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"setthreadidentity">
 
+type Member = {
+    Object: Instance,
+    Name: string,
+}
+
 local function NewProbe(Test: Test): () -> (string, string)
     local Surface, Folder = Test:Make("SurfaceAppearance"), Test:Make("Folder")
-    local Members: { any } = {
-        { Surface, "ColorMap" },
-        { Surface, "TexturePack" },
-        { Folder, "DataCost" },
+    local Members: { Member } = {
+        { Object = Surface, Name = "ColorMap" },
+        { Object = Surface, Name = "TexturePack" },
+        { Object = Folder, Name = "DataCost" },
     }
 
     return function(): (string, string)
         local Open: { string }, Closed: { string } = {}, {}
 
-        for _, v: any in Members do
-            local Success: boolean, Problem: any = pcall(Env.Index, v[1], v[2])
+        for _, v: Member in Members do
+            local Success: boolean, Problem: unknown = pcall(Env.Index, v.Object, v.Name)
             local Text: string = tostring(Problem)
 
             if Success then
-                table.insert(Open, v[2])
+                table.insert(Open, v.Name)
             elseif not string.find(Text, "not a valid member") and not string.find(Text, "not scriptable") then
-                table.insert(Closed, v[2])
+                table.insert(Closed, v.Name)
             end
         end
 
@@ -64,8 +69,8 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Get = Test:Need("getthreadidentity")
                 local Order: { number } = Values.Shuffle({ 2, 3, 8 })
-                local Numbers: { any } = Identity.Apart(Test, function()
-                    local List: { any } = {}
+                local Numbers: { number } = Identity.Apart(Test, function(): { number }
+                    local List: { number } = {}
 
                     for Position: number, v: number in Order do
                         Test:Runs(`setthreadidentity({v})`, Test.Target, v)
@@ -145,12 +150,12 @@ local Definition: Types.Definition = {
                 local Get = Test:Need("getthreadidentity")
                 local Before = Get()
                 local Other: number = Before == 2 and 3 or 2
-                local Inside: any, After: any
+                local Inside: number?, After: number? = nil, nil
 
-                Identity.Apart(Test, function()
+                Identity.Apart(Test, function(): ()
                     Test.Target(Other)
                     Inside = Get()
-                end, function()
+                end, function(): ()
                     After = Get()
                 end)
 
@@ -182,9 +187,9 @@ local Definition: Types.Definition = {
             Fix = "Give each new thread its own copy of the identity. task.defer runs the child later, when the parent waits, so a shared record changes the parent at a moment that no script expects",
             Run = function(Test: Test)
                 local Get = Test:Need("getthreadidentity")
-                local Child: any, Parent: any = nil, nil
+                local Child: number?, Parent: number? = nil, nil
 
-                Identity.Apart(Test, function()
+                Identity.Apart(Test, function(): ()
                     Test.Target(3)
                     task.defer(function()
                         pcall(Test.Target, 2)
@@ -263,12 +268,12 @@ local Definition: Types.Definition = {
             Fix = "Store the number that you received. Do not replace it with the nearest number that has the same access",
             Run = function(Test: Test)
                 local Get = Test:Need("getthreadidentity")
-                local Numbers: { any } = Identity.Apart(Test, function()
-                    local List: { any } = {}
+                local Numbers: { number } = Identity.Apart(Test, function(): { number }
+                    local List: { number } = {}
 
                     for Number = 1, 8 do
                         Test.Target(Number)
-                        table.insert(List, (Get()))
+                        table.insert(List, Get())
                     end
 
                     return List
@@ -286,7 +291,7 @@ local Definition: Types.Definition = {
                 local Get = Test:Need("getthreadidentity")
                 local Number = Identity.Apart(Test, function()
                     Test.Target(3)
-                    pcall(Test.Target, {})
+                    Test:Try(Test.Target, {})
 
                     return Get()
                 end)

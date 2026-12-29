@@ -6,6 +6,18 @@ local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"setscriptable">
 
+local function IsTurnedOff(Test: Test, Object: Object, Name: string): boolean
+    local Ask = Test:Find("isscriptable")
+
+    if not Ask then
+        return false
+    end
+
+    local Success: boolean, State: boolean? = pcall(Ask, Object, Name)
+
+    return Success and not State
+end
+
 local Definition: Types.Definition = {
     Name = "setscriptable",
     Category = "Reflection",
@@ -79,12 +91,9 @@ local Definition: Types.Definition = {
                 Test:Runs("the call with false", Test.Target, Smoke, "RiseVelocity", false)
 
                 if Reflection.CanRead(Smoke, "RiseVelocity") then
-                    local Ask = Test:Find("isscriptable")
-                    local Success: boolean, State: any = pcall(Ask, Smoke, "RiseVelocity")
-
-                    Test:False(
-                        not Success or State,
-                        "whether RiseVelocity is still scriptable after the call with false"
+                    Test:True(
+                        IsTurnedOff(Test, Smoke, "RiseVelocity"),
+                        "whether isscriptable says that RiseVelocity is off after the call with false"
                     )
                     Test:Note("an index of RiseVelocity still works. Only isscriptable shows the change here")
                 end
@@ -141,7 +150,7 @@ local Definition: Types.Definition = {
             Expect = "a name that is not a property gives false or nil, or the call raises an error",
             Fix = "Test the result of the descriptor lookup before you use it. A missing property has no old state, so true is wrong",
             Run = function(Test: Test)
-                local Success: boolean, Result: any = pcall(Test.Target, Test:Make("Fire"), Test:Random(), true)
+                local Success: boolean, Result: unknown = pcall(Test.Target, Test:Make("Fire"), Test:Random(), true)
 
                 Test:False(Success and Result == true, "whether the call returned true")
             end,
