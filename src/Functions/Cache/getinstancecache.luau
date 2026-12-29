@@ -12,14 +12,18 @@ local Definition: Types.Definition = {
     Signature = "getinstancecache(): {[any]: Instance}",
     Cases = {
         {
-            Name = "has a new Instance as a value",
+            Name = "gets each new Instance",
             Level = "Core",
-            Expect = "the table has a copy that Instance:Clone() just made, as the same reference",
-            Fix = "Push the table that the registry holds under the light userdata key of pushInstance",
+            Expect = "a copy that Instance:Clone() makes after the call is a value of the same table, as the same reference",
+            Fix = "Push the table that the registry holds under the light userdata key of pushInstance. The engine writes each new reference to it, so a copy of the table or a list of your own misses it",
             Run = function(Test: Test)
-                local Copy = Instances.Clone(Test, Test:Make("Part"))
+                local Cache = Test:Runs("getinstancecache", Test.Target)
 
-                Test:Contains(Test:Runs("getinstancecache", Test.Target), Copy, "the table")
+                Test:Contains(
+                    Cache,
+                    Instances.Clone(Test, Test:Make("Part")),
+                    "the table from before the copy was made"
+                )
             end,
         },
         {

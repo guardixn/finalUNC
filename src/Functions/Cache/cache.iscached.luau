@@ -73,7 +73,10 @@ local Definition: Types.Definition = {
                 local Folder, Child, Name: string = Instances.Family(Test)
 
                 Invalidate(Child)
-                Test:True(Test.Target(Folder:FindFirstChild(Name)), "the result for the new reference")
+
+                local New = Test:Type(Folder:FindFirstChild(Name), "Instance", "the lookup after cache.invalidate")
+
+                Test:True(Test.Target(New), "the result for the new reference")
             end,
         },
         {

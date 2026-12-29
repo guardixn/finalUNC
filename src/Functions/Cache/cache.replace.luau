@@ -3,7 +3,7 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"cache.replace">
 
-local function NewPair(Test: Test): (any, any, any, string)
+local function NewPair(Test: Test): (Folder, Part, Fire, string)
     local Folder, Old, Name: string = Instances.Family(Test)
     local New = Test:Make("Fire")
 
@@ -33,7 +33,7 @@ local Definition: Types.Definition = {
                 Test:True(Folder:FindFirstChild(Name) == Old, "lookup == part before the call")
                 Test:Runs("cache.replace with a Part and a Fire", Test.Target, Old, New)
                 Test:True(Folder:FindFirstChild(Name) == New, "lookup == replacement after the call")
-                Test:False(Old == New, "part == replacement")
+                Test:False(Folder:FindFirstChild(Name) == Old, "lookup == part after the call")
             end,
         },
         {
