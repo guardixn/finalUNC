@@ -1,36 +1,44 @@
-type Context = {
-    OnUpdate: (Function: (DeltaTime: number, Time: number) -> ()) -> (),
-    Folder: (Name: string) -> Instance
+--!strict
+local Types = require(script.Parent.Core.Types)
+
+type Sound = {
+    Player: AudioPlayer,
+    Volume: number,
+    Windy: boolean
 }
 
+local Rate: number = 10
 local FadeTime: number = 4
 
-local function Start(Context: Context): ()
-    local Loops: {[AudioPlayer]: number} = {}
-    local Winds: {[AudioPlayer]: boolean} = {}
+local function Load(Folder: Instance): ({Sound}, {AudioPlayer})
+    local Sounds: {Sound} = {}
     local Creaks: {AudioPlayer} = {}
-
-    for _, v: Instance in Context.Folder("Effects"):WaitForChild("Sound"):GetChildren() do
-        local Player: AudioPlayer = v:WaitForChild("Player")
+    for _, v: Instance in Folder:GetChildren() do
+        local Player: AudioPlayer = v:WaitForChild("Player") :: AudioPlayer
         if not Player.Looping then
             table.insert(Creaks, Player)
             continue
         end
 
-        Loops[Player] = Player.Volume
-        Winds[Player] = v.Name:find("Wind") ~= nil
+        table.insert(Sounds, {Player = Player, Volume = Player.Volume, Windy = v.Name:find("Wind") ~= nil})
         Player.Volume = 0
         Player:Play()
     end
 
+    return Sounds, Creaks
+end
+
+local function Start(Context: Types.Context): ()
+    local Sounds: {Sound}, Creaks: {AudioPlayer} = Load(Context.Folder("Effects"):WaitForChild("Sound"))
     local NextCreak: number, Fade: number = 20, 0
-    Context.OnUpdate(function(DeltaTime: number)
+
+    Context.Every("Ambience", Rate, function(DeltaTime: number)
         local Speed: number = workspace.GlobalWind.Magnitude
         Fade = math.min(Fade + DeltaTime / FadeTime, 1)
 
-        for Player: AudioPlayer, Volume: number in Loops do
-            local Target: number = Volume * Fade * (Winds[Player] and 0.45 + Speed * 0.12 or 1)
-            Player.Volume += (Target - Player.Volume) * math.min(DeltaTime * 1.5, 1)
+        for _, v: Sound in Sounds do
+            local Target: number = v.Volume * Fade * (v.Windy and 0.45 + Speed * 0.12 or 1)
+            v.Player.Volume += (Target - v.Player.Volume) * math.min(DeltaTime * 1.5, 1)
         end
 
         NextCreak -= DeltaTime * (1 + Speed * 0.12)
