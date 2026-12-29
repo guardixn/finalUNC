@@ -1,11 +1,12 @@
-type Song = {
+--!strict
+export type Song = {
     Id: number,
     Title: string,
     Artist: string,
     Length: number,
     Volume: number
 }
-type Station = {
+export type Station = {
     Name: string,
     Number: string,
     Dial: number,
@@ -15,7 +16,7 @@ type Station = {
     Songs: {Song},
     Talks: {string}
 }
-type Item = {
+export type Item = {
     Start: number,
     Length: number,
     Song: Song?,
