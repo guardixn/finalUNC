@@ -71727,6 +71727,7 @@ end
 	do -- src/Core/Window/Frame.luau
 		local function __modImpl()
 			local Mark = __DARKLUA_BUNDLE_MODULES.fy()
+			local Report = __DARKLUA_BUNDLE_MODULES.fp()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
@@ -71791,7 +71792,7 @@ end
 				local Controls = Widgets.Box(Bar, {
 					AnchorPoint = Vector2.new(1, 0),
 					Position = UDim2.new(1, -8, 0, 0),
-					Size = UDim2.new(0, 136, 0, Frame.BarHeight),
+					Size = UDim2.new(0, 208, 0, Frame.BarHeight),
 				})
 
 				local function NewControl(Name, Order, Action)
@@ -71827,6 +71828,11 @@ end
 					TextColor3 = Colors.Muted,
 					LayoutOrder = 3,
 				})
+				local Discord = NewControl("Discord", 0, function()
+					View:Copy(function()
+						return `https://{Report.Links[1].Address}`
+					end, `the Discord link {Report.Links[1].Address}`)
+				end)
 				local Grid = NewControl("Grid", 1, function()
 					View:ShowOverview()
 				end)
@@ -71840,6 +71846,8 @@ end
 					View:Destroy()
 				end)
 
+				Discord.Text = Report.Links[1].Name
+				Discord.Size = UDim2.fromOffset(68, 28)
 				DrawGrid(Grid)
 				DrawCross(Close)
 				View.Parts.Bar = {
@@ -71847,6 +71855,7 @@ end
 					Brand = Brand,
 					Brief = Brief,
 					About = AboutLabel,
+					Discord = Discord,
 					Grid = Grid,
 					Help = Help,
 					MinimizeStroke = DrawMinimize(Minimize),
@@ -72026,6 +72035,8 @@ end
 				local Bar, Grip = View.Parts.Bar, View.Parts.Grip
 				local Width = View.IsMinimized and math.min(View.Width, Frame.MiniWidth) or View.Width
 				local HasActions = View.IsCompact and not View.IsNarrow and not View.IsMinimized
+				local HasDiscord = not View.IsCompact and not View.IsMinimized
+				local Reserved = HasActions and 454 or HasDiscord and 234 or 164
 
 				Frame.Anchor(View)
 
@@ -72038,14 +72049,9 @@ end
 				end
 
 				Widgets.Place(Bar.Object, 0, 0, Width, Frame.BarHeight)
-				Widgets.Place(
-					Bar.Brand,
-					View.IsCompact and 14 or 20,
-					0,
-					Width - (HasActions and 454 or 164),
-					Frame.BarHeight
-				)
-				Bar.About.Visible = not View.IsCompact and not View.IsMinimized
+				Widgets.Place(Bar.Brand, View.IsCompact and 14 or 20, 0, Width - Reserved, Frame.BarHeight)
+				Bar.About.Visible = HasDiscord
+				Bar.Discord.Visible = HasDiscord
 				Bar.Brief.Visible = View.IsCompact or View.IsMinimized
 				Bar.Grid.Visible = View.IsCompact and not View.IsMinimized
 				Bar.Help.Visible = not View.IsMinimized
