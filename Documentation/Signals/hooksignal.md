@@ -2,7 +2,7 @@
 
 Puts your function between a signal and its connections. It sees each call first and decides if the connected function runs.
 
-**Extended** | Signals | Alias: `hook_signal`
+**Optional** | Signals | Alias: `hook_signal`
 
 ## Syntax
 

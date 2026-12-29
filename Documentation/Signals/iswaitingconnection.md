@@ -2,7 +2,7 @@
 
 Tells if a connection belongs to a thread that waits in `Signal:Wait()`. Such a connection has no function that you could read or hook.
 
-**Extended** | Signals | Alias: `is_waiting_connection`
+**Optional** | Signals | Alias: `is_waiting_connection`
 
 ## Syntax
 

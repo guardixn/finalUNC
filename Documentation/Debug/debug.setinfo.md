@@ -2,7 +2,7 @@
 
 Changes the debug facts of a Luau function: its name, its source and the line of its definition. A script uses it to make its own functions look like other ones in a traceback.
 
-**Extended** | Debug | Also: `setinfo`
+**Optional** | Debug | Also: `setinfo`
 
 ## Syntax
 

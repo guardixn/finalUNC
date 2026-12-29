@@ -2,7 +2,7 @@
 
 Does the work of `writefile`, but only the calling thread waits. Use it for large files, so the game does not freeze.
 
-**Extended** | Filesystem
+**Optional** | Filesystem
 
 ## Syntax
 

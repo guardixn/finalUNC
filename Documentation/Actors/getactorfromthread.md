@@ -2,7 +2,7 @@
 
 Returns the Actor that a thread runs in, or `nil` for a thread of the main state. A hook can use it to find out which Actor made a call.
 
-**Extended** | Actors | Aliases: `get_actor_from_thread`, `getthreadactor`, `get_thread_actor`, `getactorfromstate`, `actor.getactorfromthread`
+**Optional** | Actors | Aliases: `get_actor_from_thread`, `getthreadactor`, `get_thread_actor`, `getactorfromstate`, `actor.getactorfromthread`
 
 ## Syntax
 

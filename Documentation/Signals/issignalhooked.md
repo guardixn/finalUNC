@@ -2,7 +2,7 @@
 
 Tells if [hooksignal](hooksignal.md) has a hook on a signal.
 
-**Extended** | Signals | Alias: `is_signal_hooked`
+**Optional** | Signals | Alias: `is_signal_hooked`
 
 ## Syntax
 

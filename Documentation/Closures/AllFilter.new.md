@@ -2,7 +2,7 @@
 
 Makes a call filter that matches when every filter in a list matches. It is the usual way to describe one exact call.
 
-**Extended** | Closures
+**Optional** | Closures
 
 ## Syntax
 

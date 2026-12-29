@@ -2,7 +2,7 @@
 
 Puts back the original code of a nested function that `hookproto` changed.
 
-**Extended** | Closures | Also named `restore_proto`
+**Optional** | Closures | Also named `restore_proto`
 
 ## Syntax
 

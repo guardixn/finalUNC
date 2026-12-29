@@ -2,7 +2,7 @@
 
 Gives a file in the workspace folder another name.
 
-**Extended** | Filesystem
+**Optional** | Filesystem
 
 ## Syntax
 

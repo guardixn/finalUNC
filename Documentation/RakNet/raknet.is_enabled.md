@@ -2,7 +2,7 @@
 
 Tells if the packet library is turned on. Many executors turn it off by default, so ask before you use a hook.
 
-**Extended** | RakNet | Aliases: `RakNet.is_enabled`, `raknet.enabled`, `RakNet.enabled`, `raknet.isenabled`, `net.is_available`
+**Optional** | RakNet | Aliases: `RakNet.is_enabled`, `raknet.enabled`, `RakNet.enabled`, `raknet.isenabled`, `net.is_available`
 
 ## Syntax
 

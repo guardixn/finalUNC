@@ -2,7 +2,7 @@
 
 Converts a Luau value to JSON text. Use it to save settings or to build the body of a web request. Unlike `HttpService:JSONEncode`, it can tell an empty list from an empty object.
 
-**Extended** | Encoding | Aliases: `json.stringify`
+**Optional** | Encoding | Aliases: `json.stringify`
 
 > [!NOTE]
 > Real documents this library, and Kawaii has the same names. All other executors leave it out, and `HttpService` does most of the work there.

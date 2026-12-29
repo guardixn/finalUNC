@@ -2,7 +2,7 @@
 
 Makes a call filter that matches when at least one filter in a list matches. Use it when one hook handles several methods or values.
 
-**Extended** | Closures
+**Optional** | Closures
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Returns the function that a script gave to `Connect`. The field `Function` of the [Connection object](Connection.md) has the same value.
 
-**Extended** | Signals | Alias: `get_connection_function`
+**Optional** | Signals | Alias: `get_connection_function`
 
 ## Syntax
 

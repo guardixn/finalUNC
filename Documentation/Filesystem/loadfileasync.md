@@ -2,7 +2,7 @@
 
 Does the work of `loadfile`, but only the calling thread waits while the file is read.
 
-**Extended** | Filesystem
+**Optional** | Filesystem
 
 ## Syntax
 

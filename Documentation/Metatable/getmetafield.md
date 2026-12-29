@@ -2,7 +2,7 @@
 
 Reads one field of a metatable, such as `__index`, without giving you the whole metatable. Use it when you want a single metamethod of a locked object.
 
-**Extended** | Metatable
+**Optional** | Metatable
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Makes a call filter that matches when a call has an exact number of arguments. Use it to tell two forms of one function apart.
 
-**Extended** | Closures
+**Optional** | Closures
 
 ## Syntax
 

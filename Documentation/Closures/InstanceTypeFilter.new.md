@@ -2,7 +2,7 @@
 
 Makes a call filter that matches when one argument is an Instance of a given class. Use it to hook a method for one kind of object, such as `FireServer` of a `RemoteEvent`.
 
-**Extended** | Closures
+**Optional** | Closures
 
 ## Syntax
 

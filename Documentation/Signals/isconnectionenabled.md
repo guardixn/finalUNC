@@ -2,7 +2,7 @@
 
 Tells if a connection gets events. The field `Enabled` of the [Connection object](Connection.md) has the same answer.
 
-**Extended** | Signals | Alias: `is_connection_enabled`
+**Optional** | Signals | Alias: `is_connection_enabled`
 
 ## Syntax
 

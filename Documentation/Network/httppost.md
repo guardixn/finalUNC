@@ -2,7 +2,7 @@
 
 Sends a POST request like [game.HttpPost](game.HttpPost.md), but as a global function.
 
-**Extended** | Network | Aliases: `HttpPost`, `http_post`
+**Optional** | Network | Aliases: `HttpPost`, `http_post`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Velocity, Madium and Wave have it, with two different argument lists.

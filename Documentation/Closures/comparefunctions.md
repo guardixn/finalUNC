@@ -2,7 +2,7 @@
 
 Compares two functions. Executors use two different rules, so read the docs of yours before you compare copies.
 
-**Extended** | Closures | Also named `comparefunction`
+**Optional** | Closures | Also named `comparefunction`
 
 ## Syntax
 

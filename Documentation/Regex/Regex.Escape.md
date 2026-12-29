@@ -2,7 +2,7 @@
 
 Puts a backslash before each character that has a special meaning in a regular expression. Use it to put plain text, such as the input of a user, into a pattern for [Regex.new](Regex.new.md).
 
-**Extended** | Regex | Aliases: `Regex.escape`
+**Optional** | Regex | Aliases: `Regex.escape`
 
 > [!NOTE]
 > UNC and sUNC do not describe this library. Potassium, Saiko and Orion have this function.

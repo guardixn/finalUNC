@@ -2,7 +2,7 @@
 
 Shows the window of the system to open files and returns all files that the user chose. It is [`openfiledialog`](openfiledialog.md) for more than one file.
 
-**Extended** | Filesystem
+**Optional** | Filesystem
 
 ## Syntax
 

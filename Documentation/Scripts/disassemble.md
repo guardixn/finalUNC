@@ -2,7 +2,7 @@
 
 Lists the bytecode instructions of a Luau function as text. It shows what a function really does when a decompiler is not exact enough.
 
-**Extended** | Scripts
+**Optional** | Scripts
 
 ## Syntax
 

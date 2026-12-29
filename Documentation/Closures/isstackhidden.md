@@ -2,7 +2,7 @@
 
 Tells whether `setstackhidden` hides a function from the call stack.
 
-**Extended** | Closures | Also named `ishiddenstack`
+**Optional** | Closures | Also named `ishiddenstack`
 
 ## Syntax
 

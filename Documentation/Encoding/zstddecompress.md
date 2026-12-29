@@ -2,7 +2,7 @@
 
 Restores the data of one Zstandard frame (RFC 8878). The frame can come from [zstdcompress](zstdcompress.md), from Roblox or from another program.
 
-**Extended** | Encoding | Aliases: `crypt.zstddecompress`, `crypt.zstd.decompress`
+**Optional** | Encoding | Aliases: `crypt.zstddecompress`, `crypt.zstd.decompress`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Volt, Lynx, Madium, Opiumware and Solara document it.

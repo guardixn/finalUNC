@@ -2,7 +2,7 @@
 
 Protects a function, so that `hookfunction` cannot replace it. Scripts use it for their own checks, which another script should not be able to turn off.
 
-**Extended** | Closures
+**Optional** | Closures
 
 ## Syntax
 

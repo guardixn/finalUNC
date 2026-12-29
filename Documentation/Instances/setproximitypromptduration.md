@@ -2,7 +2,7 @@
 
 Changes how many seconds a player must hold the key of a `ProximityPrompt`. With 0, the first key press triggers it. A write to `Prompt.HoldDuration` does the same in each executor.
 
-**Extended** | Instances | Alias: `set_proximity_prompt_duration`
+**Optional** | Instances | Alias: `set_proximity_prompt_duration`
 
 ## Syntax
 

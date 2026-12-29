@@ -2,7 +2,7 @@
 
 Moves a file to another path in the workspace folder.
 
-**Extended** | Filesystem
+**Optional** | Filesystem
 
 ## Syntax
 

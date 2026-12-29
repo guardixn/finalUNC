@@ -2,7 +2,7 @@
 
 Removes the hook that [hooksignal](hooksignal.md) put on a signal, so the connections work as before.
 
-**Extended** | Signals | Aliases: `restore_signal`, `unhooksignal`
+**Optional** | Signals | Aliases: `restore_signal`, `unhooksignal`
 
 ## Syntax
 

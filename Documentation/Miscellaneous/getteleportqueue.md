@@ -2,7 +2,7 @@
 
 Returns the code that waits for the next teleport. A script can look for its own code first, so that it does not queue it two times.
 
-**Extended** | Miscellaneous
+**Optional** | Miscellaneous
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Wave and Opiumware have it.

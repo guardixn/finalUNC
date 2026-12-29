@@ -2,7 +2,7 @@
 
 Returns one handle for each Actor state. Give a handle to [runonthread](../Threads/runonthread.md) to run code in a state, also when its Actor is gone.
 
-**Extended** | Actors | Aliases: `get_actor_threads`, `actor.getactorthreads`
+**Optional** | Actors | Aliases: `get_actor_threads`, `actor.getactorthreads`
 
 ## Syntax
 

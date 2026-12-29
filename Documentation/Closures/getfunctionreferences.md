@@ -2,7 +2,7 @@
 
 Returns every living table, function and thread that holds a function. Use it to find out who can call a function.
 
-**Extended** | Closures | Also named `get_function_references`
+**Optional** | Closures | Also named `get_function_references`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Tells whether a function has a hook from `oth.hook`. Use it when a script turns its hooks on and off and must not install one twice.
 
-**Extended** | Threads | Also named `oth.ishooked`
+**Optional** | Threads | Also named `oth.ishooked`
 
 ## Syntax
 

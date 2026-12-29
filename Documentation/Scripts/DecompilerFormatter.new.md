@@ -2,7 +2,7 @@
 
 Makes an object with format settings for the text of `decompile`. Use it to share one format between several `DecompilerOptions` objects.
 
-**Extended** | Scripts
+**Optional** | Scripts
 
 ## Syntax
 

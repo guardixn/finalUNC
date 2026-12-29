@@ -2,7 +2,7 @@
 
 Fires a signal through the engine, so engine connections and CoreScript connections run too. Use it when [firesignal](firesignal.md) is not enough because C++ code listens to the event.
 
-**Extended** | Signals | Alias: `c_fire_signal`
+**Optional** | Signals | Alias: `c_fire_signal`
 
 ## Syntax
 

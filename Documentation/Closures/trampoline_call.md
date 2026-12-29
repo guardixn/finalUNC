@@ -2,7 +2,7 @@
 
 Calls a function with a call stack and a thread context that you choose. Use it for functions of the game that check who calls them.
 
-**Extended** | Closures | Also named `trampolinecall`
+**Optional** | Closures | Also named `trampolinecall`
 
 ## Syntax
 

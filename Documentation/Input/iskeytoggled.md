@@ -2,7 +2,7 @@
 
 Tells whether a lock key is on: Caps Lock, Num Lock or Scroll Lock. A script needs it when it turns key presses into text.
 
-**Extended** | Input
+**Optional** | Input
 
 ## Syntax
 

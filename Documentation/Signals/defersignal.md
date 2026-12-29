@@ -2,7 +2,7 @@
 
 Runs all Luau functions that are connected to a signal, but not at once. They start after the current thread yields or ends, as with `task.defer`.
 
-**Extended** | Signals | Alias: `defer_signal`
+**Optional** | Signals | Alias: `defer_signal`
 
 ## Syntax
 

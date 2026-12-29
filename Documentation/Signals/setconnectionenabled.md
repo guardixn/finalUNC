@@ -2,7 +2,7 @@
 
 Turns a connection off or on. `Disable()` and `Enable()` of the [Connection object](Connection.md) do the same.
 
-**Extended** | Signals | Alias: `set_connection_enabled`
+**Optional** | Signals | Alias: `set_connection_enabled`
 
 ## Syntax
 

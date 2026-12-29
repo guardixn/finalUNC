@@ -2,7 +2,7 @@
 
 Shows the window of the system to choose a folder and returns the folder that the user chose.
 
-**Extended** | Filesystem
+**Optional** | Filesystem
 
 ## Syntax
 

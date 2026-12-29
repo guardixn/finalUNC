@@ -2,7 +2,7 @@
 
 Tells whether a key is down now. Scripts use it in a loop, for example to act for as long as the user holds a hotkey.
 
-**Extended** | Input
+**Optional** | Input
 
 ## Syntax
 

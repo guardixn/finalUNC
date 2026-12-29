@@ -2,7 +2,7 @@
 
 Returns the text on the clipboard of the computer. Scripts use it to import settings that the user copied.
 
-**Extended** | Miscellaneous | Aliases: `fromclipboard`, `get_clipboard`
+**Optional** | Miscellaneous | Aliases: `fromclipboard`, `get_clipboard`
 
 > [!WARNING]
 > The text is private. It can be a password. Do not save it or send it. Many executors leave this function out for this reason.

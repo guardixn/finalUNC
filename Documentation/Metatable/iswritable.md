@@ -2,7 +2,7 @@
 
 Says whether a table can be changed. It is the opposite of `isreadonly`, and it exists so that a condition reads better.
 
-**Extended** | Metatable | Also: `iswriteable`
+**Optional** | Metatable | Also: `iswriteable`
 
 ## Syntax
 

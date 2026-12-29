@@ -2,7 +2,7 @@
 
 Makes an options object for `saveinstance` and `saveplace`. Executors with this object usually refuse a plain table.
 
-**Extended** | Scripts
+**Optional** | Scripts
 
 ## Syntax
 

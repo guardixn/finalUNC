@@ -2,7 +2,7 @@
 
 Shows the window of the system to open a file and returns the file that the user chose. It is the only way for a script to get a file from outside of the workspace, because the user decides.
 
-**Extended** | Filesystem
+**Optional** | Filesystem
 
 ## Syntax
 

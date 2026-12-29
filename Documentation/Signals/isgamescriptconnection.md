@@ -2,7 +2,7 @@
 
 Tells if a script of the game made a connection, and not a CoreScript of Roblox. Use it to leave the connections of Roblox alone.
 
-**Extended** | Signals | Alias: `is_game_script_connection`
+**Optional** | Signals | Alias: `is_game_script_connection`
 
 ## Syntax
 

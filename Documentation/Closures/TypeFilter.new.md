@@ -2,7 +2,7 @@
 
 Makes a call filter that matches when one argument has a given type. Use it when a function accepts several types and your hook needs only one of them.
 
-**Extended** | Closures
+**Optional** | Closures
 
 ## Syntax
 

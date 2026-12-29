@@ -2,7 +2,7 @@
 
 Returns all hidden properties of an Instance with their current values. It is the quick way to see what the engine stores in an object that you do not know.
 
-**Extended** | Reflection
+**Optional** | Reflection
 
 ## Syntax
 

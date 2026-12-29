@@ -2,7 +2,7 @@
 
 Returns the physics simulation radius of the local player. The client can simulate loose parts inside this radius.
 
-**Extended** | Instances | Alias: `get_simulation_radius`
+**Optional** | Instances | Alias: `get_simulation_radius`
 
 ## Syntax
 

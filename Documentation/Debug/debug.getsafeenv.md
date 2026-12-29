@@ -2,7 +2,7 @@
 
 Tells if an environment table has the `safeenv` flag. While the flag is on, Luau may use saved values of globals and does not look them up again.
 
-**Extended** | Debug | Also: `debug.issafeenv`, `debug.isuntouched`, `isuntouched`
+**Optional** | Debug | Also: `debug.issafeenv`, `debug.isuntouched`, `isuntouched`
 
 ## Syntax
 

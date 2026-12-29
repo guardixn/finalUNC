@@ -2,7 +2,7 @@
 
 Changes the name of a function, as `debug.info` and tracebacks show it. It does one part of `debug.setinfo`.
 
-**Extended** | Debug | Also: `setname`, `set_name`
+**Optional** | Debug | Also: `setname`, `set_name`
 
 ## Syntax
 

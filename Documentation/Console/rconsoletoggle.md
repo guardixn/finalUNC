@@ -2,7 +2,7 @@
 
 Hides a visible console window and shows a hidden one. It suits a key bind that opens and closes the console.
 
-**Extended** | Console | Alias: `consoletoggle`
+**Optional** | Console | Alias: `consoletoggle`
 
 ## Syntax
 

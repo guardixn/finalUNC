@@ -2,7 +2,7 @@
 
 Makes a call filter that matches when a method with a given name is called. It is the usual filter for a hook on `__namecall`, which otherwise runs for every method call of the game.
 
-**Extended** | Closures
+**Optional** | Closures
 
 ## Syntax
 

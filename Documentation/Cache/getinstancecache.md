@@ -2,7 +2,7 @@
 
 Returns the table that the engine uses as the instance cache. Use it to watch the cache itself. For a list of Instances, use [getinstances](../Instances/getinstances.md).
 
-**Extended** | Cache | Aliases: `get_instance_cache`, `getinstancelist`
+**Optional** | Cache | Aliases: `get_instance_cache`, `getinstancelist`
 
 ## Syntax
 

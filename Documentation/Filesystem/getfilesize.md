@@ -2,7 +2,7 @@
 
 Returns the size of a file in bytes without reading the file.
 
-**Extended** | Filesystem
+**Optional** | Filesystem
 
 ## Syntax
 

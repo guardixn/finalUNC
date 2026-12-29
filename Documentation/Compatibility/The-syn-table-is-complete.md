@@ -2,7 +2,7 @@
 
 `syn` is the library table of Synapse X. Many scripts still look for it, and they trust it as soon as it is there. An executor can leave it out, but a table with half of the functions breaks more scripts than no table.
 
-**Extended** | Compatibility | no global function
+**Optional** | Compatibility | no global function
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Returns one [Connection](Connection.md) object of a signal by its position. Potassium, Saiko and Athena have it.
 
-**Extended** | Signals | Alias: `get_connection`
+**Optional** | Signals | Alias: `get_connection`
 
 ## Syntax
 

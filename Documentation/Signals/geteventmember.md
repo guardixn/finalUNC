@@ -2,7 +2,7 @@
 
 Returns the signal of any event of an Instance by its name, also of a protected or hidden event.
 
-**Extended** | Signals | Alias: `get_event_member`
+**Optional** | Signals | Alias: `get_event_member`
 
 ## Syntax
 

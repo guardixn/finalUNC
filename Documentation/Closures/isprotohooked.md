@@ -2,7 +2,7 @@
 
 Tells whether `hookproto` replaced the code of a nested function. Check it before a second `hookproto`, because some executors refuse to hook a proto twice.
 
-**Extended** | Closures | Also named `is_proto_hooked`
+**Optional** | Closures | Also named `is_proto_hooked`
 
 ## Syntax
 

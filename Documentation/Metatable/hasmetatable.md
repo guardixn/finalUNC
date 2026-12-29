@@ -2,7 +2,7 @@
 
 Says whether a value has a metatable, also when that metatable is locked. With the normal `getmetatable`, a lock of `false` looks like no metatable at all.
 
-**Extended** | Metatable
+**Optional** | Metatable
 
 ## Syntax
 

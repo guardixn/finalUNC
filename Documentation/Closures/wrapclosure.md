@@ -2,7 +2,7 @@
 
 Wraps a function in a new function of the same type. A C function gets a C wrapper, and a Luau function gets a Luau wrapper, so the script does not have to choose between `newcclosure` and `newlclosure`.
 
-**Extended** | Closures | Also named `wrap_closure`
+**Optional** | Closures | Also named `wrap_closure`
 
 ## Syntax
 

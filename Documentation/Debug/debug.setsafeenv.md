@@ -2,7 +2,7 @@
 
 Turns the `safeenv` flag of an environment table on or off. With the flag off, Luau looks up each global again, so a script sees changes of globals at once.
 
-**Extended** | Debug | Also: `debug.setuntouched`, `setuntouched`
+**Optional** | Debug | Also: `debug.setuntouched`, `setuntouched`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Makes a message box with your own button texts and tells the script which one the user clicked. This library is rare, and we found no public documentation of an executor for it. Use [messagebox](messagebox.md) for scripts that must run everywhere.
 
-**Extended** | Interface
+**Optional** | Interface
 
 ## Syntax
 

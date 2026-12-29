@@ -2,7 +2,7 @@
 
 A table of functions for 32-bit integers. Scripts from LuaJIT and Synapse X call `bit.bxor` and `bit.band`. In new scripts, use `bit32`, which is a part of Luau.
 
-**Extended** | Miscellaneous
+**Optional** | Miscellaneous
 
 > [!NOTE]
 > Volt has this library behind the setting "Bit Library", which is off by default. If finalUNC reports it as missing there, turn the setting on.

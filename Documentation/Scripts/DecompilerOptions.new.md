@@ -2,7 +2,7 @@
 
 Makes an options object for `decompile`. It starts with the settings of the user, so you change only the fields that you need.
 
-**Extended** | Scripts
+**Optional** | Scripts
 
 ## Syntax
 
