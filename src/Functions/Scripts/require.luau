@@ -1,7 +1,10 @@
-local Scripts: {[string]: any} = Import("Support/Scripts")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Scripts = require("@finalUNC/Support/Scripts")
+local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
 
-return {
+type Test = Types.TestOf<"require">
+
+local Definition: Types.Definition = {
     Name = "require",
     Category = "Scripts",
     Tier = "Extended",
@@ -13,120 +16,129 @@ return {
             Level = "Core",
             Expect = "a ModuleScript of the game runs on the executor thread and gives its table",
             Fix = "The engine refuses game modules on a thread with the identity of a RobloxScript. Set the identity to 2 for the call, then restore it",
-            Run = function(Test: any)
-                local Result: any = Test:Runs("require on a game module", Test.Target, Scripts.Fresh(Test))
+            Run = function(Test: Test)
+                local Result = Test:Runs("require on a game module", Test.Target, Scripts.Fresh(Test))
 
                 Test:Type(Result, "table", "the value of the module")
-            end
+            end,
         },
         {
             Name = "gives the value of the module",
             Level = "Core",
             Expect = "a module that is a plain table gives this table with each number, text and boolean",
             Fix = "Return the value that the engine keeps for the module. If fields are missing, the module ran with a wrong environment or its error was hidden",
-            Run = function(Test: any)
-                local Module: any = Scripts.Module("Config")
+            Run = function(Test: Test)
+                local Module = Scripts.Module("Config")
 
                 if not Module then
                     Test:Skip("only the finalUNC lobby has a module with a known value")
                 end
 
                 local _, Want: any = Scripts.Data(Test)
-                local Result: any = Test:Runs("require on the module Config", Test.Target, Module)
+                local Result = Test:Runs("require on the module Config", Test.Target, Module)
 
                 Test:Same(Result, Want, "the value of the module Config")
-            end
+            end,
         },
         {
             Name = "gives the same value again",
             Level = "Core",
             Expect = "a second call gives the same table, because the module runs only once",
             Fix = "Call the require of the engine, which has a cache. Do not run the bytecode again for each call",
-            Run = function(Test: any)
-                local Module: any = Scripts.Fresh(Test)
-                local Result: any = Test:Runs("the first require", Test.Target, Module)
-                local First: any = Test:Type(Result, "table", "the first value")
+            Run = function(Test: Test)
+                local Module = Scripts.Fresh(Test)
+                local Result = Test:Runs("the first require", Test.Target, Module)
+                local First = Test:Type(Result, "table", "the first value")
 
                 Test:Equal(Test:Runs("the second require", Test.Target, Module), First, "the second value")
-            end
+            end,
         },
         {
             Name = "keeps two copies apart",
             Level = "Core",
             Expect = "two copies of one module give two tables with the same fields",
             Fix = "Use the ModuleScript instance as the key of the cache, not its name, its path or its bytecode",
-            Run = function(Test: any)
-                local Result: any = Test:Runs("require on the first copy", Test.Target, Scripts.Fresh(Test))
-                local First: any = Test:Type(Result, "table", "the first value")
-                local Second: any = Test:Runs("require on the second copy", Test.Target, Scripts.Fresh(Test))
+            Run = function(Test: Test)
+                local Result = Test:Runs("require on the first copy", Test.Target, Scripts.Fresh(Test))
+                local First = Test:Type(Result, "table", "the first value")
+                local Second = Test:Runs("require on the second copy", Test.Target, Scripts.Fresh(Test))
 
                 Scripts.Compare(Test, Second, First, "the second value")
                 Test:Differs(Second, First, "the second value")
-            end
+            end,
         },
         {
             Name = "shares the value between threads",
             Level = "Strict",
             Expect = "a new thread gets the same table as the first thread",
             Fix = "Keep one cache for the Luau state. Do not keep a cache for each thread or each environment",
-            Run = function(Test: any)
-                local Module: any = Scripts.Fresh(Test)
-                local Result: any = Test:Runs("the first require", Test.Target, Module)
-                local First: any = Test:Type(Result, "table", "the first value")
+            Run = function(Test: Test)
+                local Module = Scripts.Fresh(Test)
+                local Result = Test:Runs("the first require", Test.Target, Module)
+                local First = Test:Type(Result, "table", "the first value")
                 local Results: any = nil
 
                 task.spawn(function()
                     Results = table.pack(pcall(Test.Target, Module))
                 end)
-                Test:True(Test:Until(function(): any
-                    return Results
-                end), "require returned on the new thread")
+                Test:True(
+                    Test:Until(function(): any
+                        return Results
+                    end),
+                    "require returned on the new thread"
+                )
                 Test:True(Results[1], "require worked on the new thread")
                 Test:Equal(Results[2], First, "the value on the new thread")
-            end
+            end,
         },
         {
             Name = "shares the value with the game",
             Level = "Strict",
             Expect = "the executor and a game script get the same table for one module, so each sees the changes of the other",
             Fix = "Use the module cache of the game state. A copy that only the executor sees makes every change to a game module useless",
-            Run = function(Test: any)
-                local Module: any, Other: any = Scripts.Fresh(Test), nil
-                local Result: any = Test:Runs("require on a game module", Test.Target, Module)
-                local Require: any = Witness.Game(Test).require
+            Run = function(Test: Test)
+                local Module, Other: any = Scripts.Fresh(Test), nil
+                local Result = Test:Runs("require on a game module", Test.Target, Module)
+                local Require = Witness.Game(Test).require
 
                 Witness.Run(Test, function(): ()
                     Other = Require(Module)
                 end)
-                Test:Equal(Other, Test:Type(Result, "table", "the value of the module"), "the value that a game script gets")
-            end
+                Test:Equal(
+                    Other,
+                    Test:Type(Result, "table", "the value of the module"),
+                    "the value that a game script gets"
+                )
+            end,
         },
         {
             Name = "keeps the identity of the caller",
             Level = "Strict",
             Expect = "the thread identity is the same before and after the call, also when the call raises an error",
             Fix = "Restore the identity on each exit: after the result, after an error and after a yield",
-            Run = function(Test: any)
-                local GetIdentity: any = Test:Need("getthreadidentity")
-                local Before: any = GetIdentity()
+            Run = function(Test: Test)
+                local GetIdentity = Test:Need("getthreadidentity")
+                local Before = GetIdentity()
 
                 Test:Runs("require on a game module", Test.Target, Scripts.Fresh(Test))
                 Test:Equal(GetIdentity(), Before, "the identity after the call")
                 pcall(Test.Target, Test:Make("Folder"))
                 Test:Equal(GetIdentity(), Before, "the identity after an error")
-            end
+            end,
         },
         {
             Name = "rejects values that are not modules",
             Level = "Strict",
             Expect = "a Folder, a LocalScript and nil raise an error",
             Fix = "Accept only a ModuleScript. Give all other values to the require of the engine, which raises the error",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:Rejects("require(Folder)", Test.Target, Test:Make("Folder"))
                 Test:Rejects("require(LocalScript)", Test.Target, Test:Make("LocalScript"))
                 Test:Rejects("require(nil)", Test.Target, nil)
                 Scripts.NeedModule(Test)
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

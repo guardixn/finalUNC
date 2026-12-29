@@ -1,8 +1,11 @@
-local GameModules: {[string]: any} = Import("Support/GameModules")
-local Lobby: {[string]: any} = Import("Support/Lobby")
-local Scripts: {[string]: any} = Import("Support/Scripts")
+local GameModules = require("@finalUNC/Support/GameModules")
+local Lobby = require("@finalUNC/Support/Lobby")
+local Scripts = require("@finalUNC/Support/Scripts")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"getloadedmodules">
+
+local Definition: Types.Definition = {
     Name = "getloadedmodules",
     Category = "Scripts",
     Tier = "Standard",
@@ -14,21 +17,21 @@ return {
             Level = "Core",
             Expect = "a module is not in the list before require, and it is in the list after require",
             Fix = "Read the load state that the engine keeps for each ModuleScript. If your require does not use the engine module cache, fix that first",
-            Run = function(Test: any)
-                local Module: any = Scripts.Fresh(Test)
+            Run = function(Test: Test)
+                local Module = Scripts.Fresh(Test)
 
                 Test:Lacks(Test:Runs("getloadedmodules", Test.Target), Module, "the list before require")
                 GameModules.Need(Test, Module)
                 Test:Contains(Test:Runs("getloadedmodules", Test.Target), Module, "the list after require")
-            end
+            end,
         },
         {
             Name = "the list follows a require of the game",
             Level = "Core",
             Expect = "a new module is not in the list before a game script requires it, and it is in the list after that",
             Fix = "Read the load state that the engine keeps for each ModuleScript in the Luau state of the game. A list of the require calls of the executor does not have this module",
-            Run = function(Test: any)
-                local Module: any = Scripts.Fresh(Test)
+            Run = function(Test: Test)
+                local Module = Scripts.Fresh(Test)
 
                 Test:Lacks(Test:Runs("getloadedmodules", Test.Target), Module, "the list before the require")
 
@@ -37,86 +40,86 @@ return {
                 end
 
                 Test:Contains(Test:Runs("getloadedmodules", Test.Target), Module, "the list after the require")
-            end
+            end,
         },
         {
             Name = "lists only ModuleScripts",
             Level = "Core",
             Expect = "the list has entries, and each entry is a ModuleScript",
             Fix = "Return the ModuleScript instances, not the values that they return, and leave out LocalScripts",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 GameModules.Need(Test, Scripts.Fresh(Test))
 
-                local Result: any = Test:Runs("getloadedmodules", Test.Target)
-                local Survey: any = Scripts.Survey(Test, Result, "the list of loaded modules")
+                local Result = Test:Runs("getloadedmodules", Test.Target)
+                local Survey = Scripts.Survey(Test, Result, "the list of loaded modules")
 
                 Test:True(Survey.Count > 0, "the list has an entry after require")
                 Test:Equal(Survey.Strange or Survey.Other, nil, "the first entry that is not a ModuleScript")
-            end
+            end,
         },
         {
             Name = "tells two copies apart",
             Level = "Strict",
             Expect = "if two modules have the same code and only one was required, only that one is in the list",
             Fix = "Compare instances. Do not find modules by name, by bytecode or by a shared proto",
-            Run = function(Test: any)
-                local First: any, Second: any = Scripts.Fresh(Test), Scripts.Fresh(Test)
+            Run = function(Test: Test)
+                local First, Second = Scripts.Fresh(Test), Scripts.Fresh(Test)
 
                 GameModules.Need(Test, First)
 
-                local List: any = Test:Runs("getloadedmodules", Test.Target)
+                local List = Test:Runs("getloadedmodules", Test.Target)
 
                 Test:Contains(List, First, "the list of loaded modules")
                 Test:Lacks(List, Second, "the list of loaded modules")
-            end
+            end,
         },
         {
             Name = "does not search the script global of functions",
             Level = "Strict",
             Expect = "a module that nobody required is not in the list, although a function has it as its script global",
             Fix = "Do not scan the garbage collector for functions whose environment has a ModuleScript in script. Read the load state that the engine keeps for each module",
-            Run = function(Test: any)
-                local First: any, Second: any = Scripts.Fresh(Test), Scripts.Fresh(Test)
+            Run = function(Test: Test)
+                local First, Second = Scripts.Fresh(Test), Scripts.Fresh(Test)
                 local Decoy: any = setfenv(function() end, {
-                    script = Second
+                    script = Second,
                 })
 
                 GameModules.Need(Test, First)
 
-                local List: any = Test:Runs("getloadedmodules", Test.Target)
+                local List = Test:Runs("getloadedmodules", Test.Target)
 
                 Test:Contains(List, First, "the list of loaded modules")
                 Test:Lacks(List, getfenv(Decoy).script, "the list of loaded modules")
-            end
+            end,
         },
         {
             Name = "lists a module once",
             Level = "Strict",
             Expect = "a module that was required two times has one entry",
             Fix = "Add one entry for each ModuleScript, not one for each require call or for each closure of the module",
-            Run = function(Test: any)
-                local Module: any = Scripts.Fresh(Test)
+            Run = function(Test: Test)
+                local Module = Scripts.Fresh(Test)
 
                 GameModules.Need(Test, Module)
                 GameModules.Need(Test, Module)
 
-                local List: any = Test:Runs("getloadedmodules", Test.Target)
+                local List = Test:Runs("getloadedmodules", Test.Target)
 
                 Test:Contains(List, Module, "the list of loaded modules")
 
-                local Result: any = Scripts.Survey(Test, List, "the list of loaded modules").Repeated
+                local Result = Scripts.Survey(Test, List, "the list of loaded modules").Repeated
 
                 Test:Equal(Result, nil, "the first module that is in the list again")
-            end
+            end,
         },
         {
             Name = "lists modules that the game loaded",
             Level = "Strict",
             Expect = "a module that a script of the game required is in the list. In the finalUNC lobby it is one without a parent",
             Fix = "Do not track only the require calls of the executor, and do not search only the descendants of game. Read the load state of all modules in the game state",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local function IsListed(Module: any): boolean
-                    local List: any = Test:Runs("getloadedmodules", Test.Target)
+                    local List = Test:Runs("getloadedmodules", Test.Target)
 
                     return table.find(Test:Type(List, "table", "the list of loaded modules"), Module) ~= nil
                 end
@@ -127,55 +130,57 @@ return {
                 end
 
                 Test:True(Scripts.LoadedByGame(Test, IsListed), "the list contains a module that the game loaded")
-            end
+            end,
         },
         {
             Name = "leaves out a module of the game that nobody required",
             Level = "Strict",
             Expect = "a game module whose code never ran is not in the list, next to a game module that ran",
             Fix = "Filter by the load state, not by the place in the game. Do not return the list of getmodules",
-            Run = function(Test: any)
-                local Unused: any = Scripts.Module("NotLoaded")
+            Run = function(Test: Test)
+                local Unused = Scripts.Module("NotLoaded")
 
                 if not Unused or Unused:GetAttribute("Ran") then
                     Test:Skip("only the finalUNC lobby has a module that shows if it ran")
                 end
 
-                local List: any = Test:Runs("getloadedmodules", Test.Target)
+                local List = Test:Runs("getloadedmodules", Test.Target)
 
                 Test:Contains(List, Scripts.Module("Loaded"), "the list of loaded modules")
                 Test:Lacks(List, Unused, "the list of loaded modules")
-            end
+            end,
         },
         {
             Name = "leaves out a module that raised an error",
             Level = "Strict",
             Expect = "a module whose code stopped with an error is not in the list",
             Fix = "The engine has two states for a module that ended: with a value and with an error. Add a module only for the first one",
-            Run = function(Test: any)
-                local Failed: any = Scripts.FailInGame(Test)
+            Run = function(Test: Test)
+                local Failed = Scripts.FailInGame(Test)
 
                 Test:Lacks(Test:Runs("getloadedmodules", Test.Target), Failed, "the list of loaded modules")
-            end
+            end,
         },
         {
             Name = "gives a new table for each call",
             Level = "Strict",
             Expect = "a caller that clears its list does not change the next list",
             Fix = "Build a new table in each call. Do not keep the table in an upvalue or in the registry",
-            Run = function(Test: any)
-                local Module: any = Scripts.Fresh(Test)
+            Run = function(Test: Test)
+                local Module = Scripts.Fresh(Test)
 
                 GameModules.Need(Test, Module)
 
-                local First: any = Test:Type(Test:Runs("getloadedmodules", Test.Target), "table", "the first list")
+                local First = Test:Type(Test:Runs("getloadedmodules", Test.Target), "table", "the first list")
 
                 if not table.isfrozen(First) then
                     table.clear(First)
                 end
 
                 Test:Contains(Test.Target(), Module, "the second list")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition

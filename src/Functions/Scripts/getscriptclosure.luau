@@ -1,16 +1,19 @@
-local Environment: {[string]: any} = Import("Support/Environment")
-local GameModules: {[string]: any} = Import("Support/GameModules")
-local Scripts: {[string]: any} = Import("Support/Scripts")
-local Witness: {[string]: any} = Import("Support/Witness")
+local Environment = require("@finalUNC/Support/Environment")
+local GameModules = require("@finalUNC/Support/GameModules")
+local Scripts = require("@finalUNC/Support/Scripts")
+local Types = require("@finalUNC/Types")
+local Witness = require("@finalUNC/Support/Witness")
 
-local function Read(Test: any, Script: any, What: string): any
+type Test = Types.TestOf<"getscriptclosure">
+
+local function Read(Test: Test, Script: any, What: string): any
     return Test:Type(Test:Runs(`getscriptclosure on {What}`, Test.Target, Script), "function", `the closure of {What}`)
 end
 
-local function ReadTexts(Test: any, Closure: any): string
-    local GetConstants: any = Test:Need("debug.getconstants")
-    local Functions: {any} = Scripts.Functions(Test:Runs("the function from getscriptclosure", Closure))
-    local Texts: {string} = {}
+local function ReadTexts(Test: Test, Closure: any): string
+    local GetConstants = Test:Need("debug.getconstants")
+    local Functions: { any } = Scripts.Functions(Test:Runs("the function from getscriptclosure", Closure))
+    local Texts: { string } = {}
 
     table.insert(Functions, Closure)
 
@@ -29,11 +32,11 @@ local function ReadTexts(Test: any, Closure: any): string
     return table.concat(Texts, "\n")
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "getscriptclosure",
     Category = "Scripts",
     Tier = "Standard",
-    Aliases = {"getscriptfunction"},
+    Aliases = { "getscriptfunction" },
     Purpose = "Makes a new Luau function from the bytecode of a script, without running it",
     Signature = "getscriptclosure(Script: BaseScript | ModuleScript): ((...any) -> ...any)?",
     Cases = {
@@ -42,94 +45,94 @@ return {
             Level = "Core",
             Expect = "a module gives a function that is a Luau closure, not a C closure",
             Fix = "Give the bytecode of the engine to luau_load and return the closure that it pushes. Do not wrap it in newcclosure",
-            Run = function(Test: any)
-                local Closure: any = Read(Test, Scripts.Fresh(Test), "a module")
+            Run = function(Test: Test)
+                local Closure = Read(Test, Scripts.Fresh(Test), "a module")
 
                 Test:Differs(debug.info(Closure, "s"), "[C]", "the source of the closure")
-            end
+            end,
         },
         {
             Name = "the function returns what the module returns",
             Level = "Core",
             Expect = "a call of the function gives a table with the same content as require gives",
             Fix = "Load the bytecode with the opcode encoding and the version of the client VM, and set an environment that reaches the game globals",
-            Run = function(Test: any)
-                local Module: any, Want: any = Scripts.Data(Test)
-                local Result: any = Test:Runs("the function from getscriptclosure", Read(Test, Module, "a module"))
+            Run = function(Test: Test)
+                local Module, Want = Scripts.Data(Test)
+                local Result = Test:Runs("the function from getscriptclosure", Read(Test, Module, "a module"))
 
                 Test:Same(Result, Want, "the value of the function")
-            end
+            end,
         },
         {
             Name = "the function does not use require",
             Level = "Core",
             Expect = "a call of the function runs the code again, so its table is not the table that require gives",
             Fix = "Do not return a function that calls require. Load the bytecode of the script into a new closure",
-            Run = function(Test: any)
-                local Module: any = Scripts.Fresh(Test)
-                local Cached: any = GameModules.Need(Test, Module)
-                local Closure: any = Read(Test, Module, "a module")
-                local Result: any = Test:Runs("the first call of the function", Closure)
-                local First: any = Test:Type(Result, "table", "the first value")
+            Run = function(Test: Test)
+                local Module = Scripts.Fresh(Test)
+                local Cached = GameModules.Need(Test, Module)
+                local Closure = Read(Test, Module, "a module")
+                local Result = Test:Runs("the first call of the function", Closure)
+                local First = Test:Type(Result, "table", "the first value")
 
                 Test:Differs(First, Cached, "the first value")
                 Test:Differs(Test:Runs("the second call of the function", Closure), First, "the second value")
-            end
+            end,
         },
         {
             Name = "the function has the constants of the script",
             Level = "Core",
             Expect = "debug.getconstants shows a text that only the code of the module has, in the function or in a function that it returns. In the finalUNC lobby these are ten words in an order that only the server knows",
             Fix = "Return the main closure of the bytecode, not a wrapper around it. Tools read the constants of scripts through this function",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Scripts.CheckCode(Test, function(Module: any): string
                     return ReadTexts(Test, Read(Test, Module, "a game module"))
                 end)
-            end
+            end,
         },
         {
             Name = "accepts a LocalScript",
             Level = "Core",
             Expect = "a LocalScript with code gives a function",
             Fix = "The bytecode field has another offset in LocalScript than in ModuleScript. Select the offset by the class of the script",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Read(Test, Scripts.Client(Test), "a LocalScript")
-            end
+            end,
         },
         {
             Name = "makes a new function for each call",
             Level = "Strict",
             Expect = "two calls on one script give two different functions",
             Fix = "Call luau_load each time. Do not cache the closure, and do not search the live closure in the garbage collector",
-            Run = function(Test: any)
-                local Module: any = Scripts.Fresh(Test)
-                local First: any = Read(Test, Module, "a module")
+            Run = function(Test: Test)
+                local Module = Scripts.Fresh(Test)
+                local First = Read(Test, Module, "a module")
 
                 Test:Differs(Read(Test, Module, "the same module"), First, "the second function")
-            end
+            end,
         },
         {
             Name = "sets the script global",
             Level = "Strict",
             Expect = "in the environment of the function, script is the script from argument 1",
             Fix = "Make a new environment table for the closure and set its script field. A module that uses script.Parent fails without it",
-            Run = function(Test: any)
-                local First: any, Second: any = Scripts.Fresh(Test), Scripts.Fresh(Test)
-                local A: any, B: any = Read(Test, First, "the first module"), Read(Test, Second, "the second module")
+            Run = function(Test: Test)
+                local First, Second = Scripts.Fresh(Test), Scripts.Fresh(Test)
+                local A, B = Read(Test, First, "the first module"), Read(Test, Second, "the second module")
 
                 Test:Equal(getfenv(A).script, First, "script in the first environment")
                 Test:Equal(getfenv(B).script, Second, "script in the second environment")
-            end
+            end,
         },
         {
             Name = "gives each function its own globals",
             Level = "Strict",
             Expect = "a global that one function sets is not visible in the function of another script",
             Fix = "Do not use the global table of the executor or of the game as the environment. Make a new table whose __index is the global table of the game",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 local Name: string = Test:Random(16)
-                local A: any = Read(Test, Scripts.Fresh(Test), "the first module")
-                local B: any = Read(Test, Scripts.Fresh(Test), "the second module")
+                local A = Read(Test, Scripts.Fresh(Test), "the first module")
+                local B = Read(Test, Scripts.Fresh(Test), "the second module")
 
                 Test:Defer(function()
                     getfenv(A)[Name] = nil
@@ -137,52 +140,54 @@ return {
                 getfenv(A)[Name] = 1
                 Test:Equal(getfenv(B)[Name], nil, "the global in the second environment")
                 Test:Type(getfenv(B).workspace, "Instance", "the global workspace in the second environment")
-            end
+            end,
         },
         {
             Name = "leaves the globals of the running script alone",
             Level = "Strict",
             Expect = "the environment of the function is not the environment of the module that the game loaded",
             Fix = "Do not reuse the environment that getsenv gives for the script. The new function runs the code again, and each global that it sets would change the running script",
-            Run = function(Test: any)
-                local Loaded: any = Environment.Modules(Test, 1)[1]
-                local Running: any = Witness.Game(Test).getfenv(Loaded.Function)
-                local Closure: any = Read(Test, Loaded.Module, "a loaded module")
+            Run = function(Test: Test)
+                local Loaded = Environment.Modules(Test, 1)[1]
+                local Running = Witness.Game(Test).getfenv(Loaded.Function)
+                local Closure = Read(Test, Loaded.Module, "a loaded module")
 
                 Test:Differs(getfenv(Closure), Running, "the environment of the function")
-            end
+            end,
         },
         {
             Name = "does not run the script",
             Level = "Strict",
             Expect = "a module is not loaded after the call",
             Fix = "Load the bytecode, but do not call the closure and do not call require",
-            Run = function(Test: any)
-                local Loaded: any, Module: any = Test:Need("getloadedmodules"), Scripts.Fresh(Test)
+            Run = function(Test: Test)
+                local Loaded, Module = Test:Need("getloadedmodules"), Scripts.Fresh(Test)
 
                 Read(Test, Module, "a module")
                 Test:Lacks(Test:Runs("getloadedmodules", Loaded), Module, "the list of loaded modules after the call")
-            end
+            end,
         },
         {
             Name = "a script without code gives no function",
             Level = "Strict",
             Expect = "a new LocalScript and a new ModuleScript give nil. An error is also accepted",
             Fix = "If the script has no bytecode, return nil. Do not return an empty function, because the caller thinks that it is the script",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Scripts.GivesNone(Test, "a LocalScript without code", Test:Make("LocalScript"))
                 Scripts.GivesNone(Test, "a ModuleScript without code", Test:Make("ModuleScript"))
-            end
+            end,
         },
         {
             Name = "rejects values that are not scripts",
             Level = "Strict",
             Expect = "nil raises an error, and a Folder gives an error or nil",
             Fix = "Check that argument 1 is an Instance of a script class before you read its bytecode field",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:Rejects("getscriptclosure(nil)", Test.Target, nil)
                 Scripts.GivesNone(Test, "a Folder", Test:Make("Folder"))
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
