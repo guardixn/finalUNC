@@ -1,17 +1,20 @@
-local Env: {[string]: any} = Import("Core/Env")
-local Identity: {[string]: any} = Import("Support/Identity")
-local Values: {[string]: any} = Import("Core/Values")
+local Env = require("@finalUNC/Core/Env")
+local Identity = require("@finalUNC/Support/Identity")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-local function NewProbe(Test: any): () -> (string, string)
-    local Surface: any, Folder: any = Test:Make("SurfaceAppearance"), Test:Make("Folder")
-    local Members: {any} = {
-        {Surface, "ColorMap"},
-        {Surface, "TexturePack"},
-        {Folder, "DataCost"}
+type Test = Types.TestOf<"setthreadidentity">
+
+local function NewProbe(Test: Test): () -> (string, string)
+    local Surface, Folder = Test:Make("SurfaceAppearance"), Test:Make("Folder")
+    local Members: { any } = {
+        { Surface, "ColorMap" },
+        { Surface, "TexturePack" },
+        { Folder, "DataCost" },
     }
 
     return function(): (string, string)
-        local Open: {string}, Closed: {string} = {}, {}
+        local Open: { string }, Closed: { string } = {}, {}
 
         for _, v: any in Members do
             local Success: boolean, Problem: any = pcall(Env.Index, v[1], v[2])
@@ -28,20 +31,27 @@ local function NewProbe(Test: any): () -> (string, string)
     end
 end
 
-local function CheckLow(Test: any, Open: string, When: string): ()
+local function CheckLow(Test: Test, Open: string, When: string): ()
     Test:Equal(Open, "", `the protected properties that the thread can read {When}`)
 end
 
-local function CheckHigh(Test: any, Open: string, Closed: string, When: string): ()
+local function CheckHigh(Test: Test, Open: string, Closed: string, When: string): ()
     Test:Equal(Closed, "", `the protected properties that the thread cannot read {When}`)
     Test:Differs(Open, "", `the protected properties that the thread can read {When}`)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "setthreadidentity",
     Category = "Reflection",
     Tier = "Standard",
-    Aliases = {"setidentity", "setthreadcontext", "set_thread_identity", "set_thread_context", "setthreadcaps", "syn_context_set"},
+    Aliases = {
+        "setidentity",
+        "setthreadcontext",
+        "set_thread_identity",
+        "set_thread_context",
+        "setthreadcaps",
+        "syn_context_set",
+    },
     Lane = "Solo",
     Purpose = "Sets the identity of the running thread and the capabilities that belong to it",
     Signature = "setthreadidentity(Identity: number): ()",
@@ -51,11 +61,11 @@ return {
             Level = "Core",
             Expect = "getthreadidentity returns the number that was set, for 2, 3 and 8 in a random order",
             Fix = "Write the number to the identity field in the engine data of the running lua_State, which getthreadidentity reads",
-            Run = function(Test: any)
-                local Get: any = Test:Need("getthreadidentity")
-                local Order: {number} = Values.Shuffle({2, 3, 8})
-                local Numbers: {any} = Identity.Apart(Test, function()
-                    local List: {any} = {}
+            Run = function(Test: Test)
+                local Get = Test:Need("getthreadidentity")
+                local Order: { number } = Values.Shuffle({ 2, 3, 8 })
+                local Numbers: { any } = Identity.Apart(Test, function()
+                    local List: { any } = {}
 
                     for Position: number, v: number in Order do
                         Test:Runs(`setthreadidentity({v})`, Test.Target, v)
@@ -66,15 +76,15 @@ return {
                 end)
 
                 Test:Same(Numbers, Order, `the results of getthreadidentity after {table.concat(Order, ", ")} were set`)
-            end
+            end,
         },
         {
             Name = "identity 2 removes access",
             Level = "Core",
             Expect = "ColorMap, TexturePack and DataCost cannot be read at identity 2, on the line after the call",
             Fix = "Also write the capability mask that belongs to the identity, for the thread and for the security context that is active now. The number alone changes nothing in the engine",
-            Run = function(Test: any)
-                local Probe: any = NewProbe(Test)
+            Run = function(Test: Test)
+                local Probe = NewProbe(Test)
                 local Open: string = Identity.Apart(Test, function()
                     Test:Runs("setthreadidentity(2)", Test.Target, 2)
 
@@ -82,15 +92,15 @@ return {
                 end)
 
                 CheckLow(Test, Open, "at identity 2")
-            end
+            end,
         },
         {
             Name = "identity 8 gives access",
             Level = "Core",
             Expect = "ColorMap, TexturePack and DataCost can be read at identity 8, on the line after the call",
             Fix = "Take the capability mask for identity 8 from the engine's own table of identities, and write it to the thread and to the active security context",
-            Run = function(Test: any)
-                local Probe: any = NewProbe(Test)
+            Run = function(Test: Test)
+                local Probe = NewProbe(Test)
                 local Open: string, Closed: string = Identity.Apart(Test, function()
                     Test:Runs("setthreadidentity(8)", Test.Target, 8)
 
@@ -98,15 +108,15 @@ return {
                 end)
 
                 CheckHigh(Test, Open, Closed, "at identity 8")
-            end
+            end,
         },
         {
             Name = "goes down and up again",
             Level = "Core",
             Expect = "one thread loses access at 2, gets it back at 8 and loses it again at 2",
             Fix = "Replace the whole capability mask at each call. A mask that is only combined with OR never loses access, and one that is only combined with AND never gets it back",
-            Run = function(Test: any)
-                local Probe: any = NewProbe(Test)
+            Run = function(Test: Test)
+                local Probe = NewProbe(Test)
                 local First: string, Second: string, Closed: string, Third: string = Identity.Apart(Test, function()
                     Test.Target(2)
 
@@ -124,16 +134,16 @@ return {
                 CheckLow(Test, First, "after the first call with 2")
                 CheckHigh(Test, Second, Closed, "after the call with 8")
                 CheckLow(Test, Third, "after the second call with 2")
-            end
+            end,
         },
         {
             Name = "changes only the running thread",
             Level = "Core",
             Expect = "the number of this thread stays the same when another thread sets a different one",
             Fix = "Write to the data of the lua_State that calls you. A C++ global, or the main thread of the VM, changes every script",
-            Run = function(Test: any)
-                local Get: any = Test:Need("getthreadidentity")
-                local Before: any = Get()
+            Run = function(Test: Test)
+                local Get = Test:Need("getthreadidentity")
+                local Before = Get()
                 local Other: number = Before == 2 and 3 or 2
                 local Inside: any, After: any
 
@@ -146,15 +156,15 @@ return {
 
                 Test:Equal(Inside, Other, "the number inside the other thread")
                 Test:Equal(After, Before, "the number of this thread after the other thread finished")
-            end
+            end,
         },
         {
             Name = "a finished thread does not take access away",
             Level = "Strict",
             Expect = "a thread at identity 8 keeps its access after it started a thread that set identity 2",
             Fix = "Change the active security context only for the current resume. The scheduler must restore the context of the parent when the child stops",
-            Run = function(Test: any)
-                local Probe: any = NewProbe(Test)
+            Run = function(Test: Test)
+                local Probe = NewProbe(Test)
                 local Open: string, Closed: string = Identity.Apart(Test, function()
                     Test.Target(8)
                     task.spawn(pcall, Test.Target, 2)
@@ -163,15 +173,15 @@ return {
                 end)
 
                 CheckHigh(Test, Open, Closed, "after another thread set identity 2")
-            end
+            end,
         },
         {
             Name = "a deferred thread does not change its parent",
             Level = "Strict",
             Expect = "a thread at identity 3 still has 3 after a thread from its task.defer set 2",
             Fix = "Give each new thread its own copy of the identity. task.defer runs the child later, when the parent waits, so a shared record changes the parent at a moment that no script expects",
-            Run = function(Test: any)
-                local Get: any = Test:Need("getthreadidentity")
+            Run = function(Test: Test)
+                local Get = Test:Need("getthreadidentity")
                 local Child: any, Parent: any = nil, nil
 
                 Identity.Apart(Test, function()
@@ -188,15 +198,15 @@ return {
 
                 Test:Equal(Child, 2, "the number in the deferred thread")
                 Test:Equal(Parent, 3, "the number of the parent after the deferred thread finished")
-            end
+            end,
         },
         {
             Name = "keeps the access after a wait",
             Level = "Strict",
             Expect = "a thread at identity 2 still has no access after task.wait(), and a thread at identity 8 still has it",
             Fix = "Write the mask to the data of the thread too. The scheduler loads it at each resume, so a change of the active context alone is lost after a yield",
-            Run = function(Test: any)
-                local Probe: any = NewProbe(Test)
+            Run = function(Test: Test)
+                local Probe = NewProbe(Test)
                 local Low: string = Identity.Apart(Test, function()
                     Test.Target(2)
                     task.wait()
@@ -212,15 +222,15 @@ return {
 
                 CheckLow(Test, Low, "at identity 2 after a wait")
                 CheckHigh(Test, Open, Closed, "at identity 8 after a wait")
-            end
+            end,
         },
         {
             Name = "two waiting threads do not mix",
             Level = "Strict",
             Expect = "a thread at 2 and a thread at 8 wait at the same time, and each one has its own access after the wait",
             Fix = "Keep one mask for each thread. A shared mask gives the thread that runs first the access of the thread that called last",
-            Run = function(Test: any)
-                local Probe: any = NewProbe(Test)
+            Run = function(Test: Test)
+                local Probe = NewProbe(Test)
                 local Low: string?, Open: string?, Closed: string? = nil, nil, nil
 
                 Identity.Apart(Test, function()
@@ -244,17 +254,17 @@ return {
 
                 CheckLow(Test, Low or "no result", "at identity 2 while another thread is at 8")
                 CheckHigh(Test, Open or "", Closed or "no result", "at identity 8 while another thread is at 2")
-            end
+            end,
         },
         {
             Name = "keeps each number from 1 to 8",
             Level = "Strict",
             Expect = "getthreadidentity returns exactly the number that was set, for 1 to 8",
             Fix = "Store the number that you received. Do not replace it with the nearest number that has the same access",
-            Run = function(Test: any)
-                local Get: any = Test:Need("getthreadidentity")
-                local Numbers: {any} = Identity.Apart(Test, function()
-                    local List: {any} = {}
+            Run = function(Test: Test)
+                local Get = Test:Need("getthreadidentity")
+                local Numbers: { any } = Identity.Apart(Test, function()
+                    local List: { any } = {}
 
                     for Number = 1, 8 do
                         Test.Target(Number)
@@ -264,17 +274,17 @@ return {
                     return List
                 end)
 
-                Test:Same(Numbers, {1, 2, 3, 4, 5, 6, 7, 8}, "the results of getthreadidentity")
-            end
+                Test:Same(Numbers, { 1, 2, 3, 4, 5, 6, 7, 8 }, "the results of getthreadidentity")
+            end,
         },
         {
             Name = "a wrong argument changes nothing",
             Level = "Strict",
             Expect = "a call with a table raises an error or does nothing, and the identity stays 3",
             Fix = "Read the argument with luaL_checkinteger. lua_tointeger gives 0 for a table, and identity 0 removes the access of the thread",
-            Run = function(Test: any)
-                local Get: any = Test:Need("getthreadidentity")
-                local Number: any = Identity.Apart(Test, function()
+            Run = function(Test: Test)
+                local Get = Test:Need("getthreadidentity")
+                local Number = Identity.Apart(Test, function()
                     Test.Target(3)
                     pcall(Test.Target, {})
 
@@ -282,7 +292,9 @@ return {
                 end)
 
                 Test:Equal(Number, 3, "the result of getthreadidentity after a call with a table")
-            end
-        }
-    }
+            end,
+        },
+    },
 }
+
+return Definition
