@@ -1,14 +1,14 @@
 local ActorStates = require("@finalUNC/Support/ActorStates")
 local Actors = require("@finalUNC/Support/Actors")
-local Env = require("@finalUNC/Core/Env")
+local GameModules = require("@finalUNC/Support/GameModules")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getluastate">
 
-local function CheckActorThread(Test: Test, State: thread, Actor: any): ()
-    local GetActor: any = Env.Find("getactorfromthread")
+local function CheckActorThread(Test: Test, State: thread, Actor: Actor): ()
+    local GetActor = Test:Find("getactorfromthread")
 
     Test:Differs(State, coroutine.running(), "the thread of the Actor, compared with the current thread")
 
@@ -17,11 +17,10 @@ local function CheckActorThread(Test: Test, State: thread, Actor: any): ()
     end
 end
 
-local function ScriptOutsideActors(): any
-    local Player = game:GetService("Players").LocalPlayer
-    local Folder: any = Player and Player:FindFirstChildOfClass("PlayerScripts")
+local function ScriptOutsideActors(): LocalScript?
+    local Folder: PlayerScripts? = GameModules.PlayerScripts()
 
-    for _, v: any in (Folder and Folder:GetDescendants() or {}) do
+    for _, v: Instance in Folder and Folder:GetDescendants() or {} do
         if v:IsA("LocalScript") and v.Enabled and not v:GetActor() then
             return v
         end
@@ -30,14 +29,14 @@ local function ScriptOutsideActors(): any
     return nil
 end
 
-local function StateOfScript(Test: Test, Script: any): any
+local function IdOfScript(Test: Test, Script: LuaSourceContainer): number
     local State = Test.Target(Script)
 
     if State == nil and not Lobby.Exists() then
-        Test:Skip("getluastate gives nil for the script, and only the finalUNC lobby has a script that surely runs")
+        Test:Unproven("getluastate gives nil for the script, and only the finalUNC lobby has a script that surely runs")
     end
 
-    return ActorStates.StateObject(Test, State)
+    return ActorStates.IdOf(Test, State, `the state of the script {Script.Name}`)
 end
 
 local Definition: Types.Definition = {
@@ -56,7 +55,7 @@ local Definition: Types.Definition = {
             Expect = "an object with a number in Id, and with IsActorState exactly false. Lynx documents the current thread, which passes too",
             Fix = "Make a LuaStateProxy for the global_State of the calling thread. Put a stable number in Id and a boolean in IsActorState",
             Run = function(Test: Test)
-                local State = Test.Target()
+                local State: unknown = Test.Target()
 
                 ActorStates.CheckMainState(Test, State)
 
@@ -72,18 +71,18 @@ local Definition: Types.Definition = {
             Fix = "When argument 1 is an Actor, get its state from ScriptContext. Do not ignore the argument and return the current state",
             Run = function(Test: Test)
                 local Actor = Actors.Hold(Test).Actor
-                local State = Test.Target(Actor)
-
-                Test:Differs(State, nil, "the state of an Actor that runs code")
+                local State: any = Test.Target(Actor)
 
                 if type(State) == "thread" then
                     CheckActorThread(Test, State, Actor)
                     return
                 end
 
+                local Id: number = ActorStates.IdOf(Test, State, "the state of the Actor")
+                local MainId: number = ActorStates.IdOf(Test, Test.Target(), "the main state")
+
                 Test:True(State.IsActorState, "IsActorState of the state of the Actor")
-                Test:Type(State.Id, "number", "the Id of the state of the Actor")
-                Test:Differs(State.Id, Test.Target().Id, "the Id of the Actor state, not the one of the main state")
+                Test:Differs(Id, MainId, "the Id of the Actor state, not the one of the main state")
             end,
         },
         {
@@ -92,15 +91,12 @@ local Definition: Types.Definition = {
             Expect = "a LocalScript that runs outside an Actor has the same Id as the main state",
             Fix = "When argument 1 is a script, ask the engine for the state of that script. Do not refuse a script and do not look only through the Actor states",
             Run = function(Test: Test)
-                local Script = Lobby.Find("Scripts", "Waiting") or ScriptOutsideActors()
+                local Script: LocalScript = Lobby.Find("Scripts", "Waiting")
+                    or ScriptOutsideActors()
+                    or Test:Skip("this game has no LocalScript in PlayerScripts")
+                local MainId: number = ActorStates.IdOf(Test, Test.Target(), "the main state")
 
-                if not Script then
-                    Test:Skip("this game has no LocalScript in PlayerScripts")
-                end
-
-                local State = StateOfScript(Test, Script)
-
-                Test:Equal(State.Id, Test.Target().Id, `the Id for the script {Script.Name}`)
+                Test:Equal(IdOfScript(Test, Script), MainId, `the Id for the script {Script.Name}`)
             end,
         },
         {
@@ -110,17 +106,12 @@ local Definition: Types.Definition = {
             Fix = "Look for an Actor above the script with Instance:GetActor, and return the state of that Actor",
             Run = function(Test: Test)
                 local Actor = Actors.InLobby("Parallel") or Actors.HoldNew(Test).Actor
-                local Script = Actor:FindFirstChildWhichIsA("LocalScript", true)
+                local Script: LocalScript = Actor:FindFirstChildWhichIsA("LocalScript", true)
+                    or Test:Skip("the active Actor has no LocalScript in it")
+                local Id: number = IdOfScript(Test, Script)
+                local ActorId: number = ActorStates.IdOf(Test, Test.Target(Actor), "the state of the Actor")
 
-                if not Script then
-                    Test:Skip("the active Actor has no LocalScript in it")
-                end
-
-                local State = StateOfScript(Test, Script)
-                local Other = Test.Target(Actor)
-
-                Test:Differs(Other, nil, "the state of the Actor")
-                Test:Equal(State.Id, Other.Id, "the Id for the script, compared with the Id for its Actor")
+                Test:Equal(Id, ActorId, "the Id for the script, compared with the Id for its Actor")
             end,
         },
         {
@@ -129,9 +120,10 @@ local Definition: Types.Definition = {
             Expect = "two calls give the same Id for the same state",
             Fix = "Make the Id once for each global_State and store it. The address or a counter of the proxy object gives a new Id for each call",
             Run = function(Test: Test)
-                local State = ActorStates.StateObject(Test, Test.Target())
+                local First: number = ActorStates.IdOf(Test, Test.Target(), "the main state")
+                local Second: number = ActorStates.IdOf(Test, Test.Target(), "the main state")
 
-                Test:Equal(Test.Target().Id, State.Id, "the Id of the main state in two calls")
+                Test:Equal(Second, First, "the Id of the main state in two calls")
             end,
         },
         {
@@ -148,10 +140,9 @@ local Definition: Types.Definition = {
                     Body = [[Report:SetAttribute("Id", Target().Id)]],
                 })
                 local Report = Actors.Finish(Test, Session.Report)
-                local State = Test.Target(Session.Actor)
+                local Id: number = ActorStates.IdOf(Test, Test.Target(Session.Actor), "the state of the Actor")
 
-                Test:Differs(State, nil, "the state of an Actor that runs code")
-                Test:Equal(Report:GetAttribute("Id"), State.Id, "the Id that the Actor reads for its own state")
+                Test:Equal(Report:GetAttribute("Id"), Id, "the Id that the Actor reads for its own state")
             end,
         },
         {

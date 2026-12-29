@@ -1,4 +1,5 @@
 local Actors = require("@finalUNC/Support/Actors")
+local Env = require("@finalUNC/Core/Env")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
@@ -21,11 +22,11 @@ local Definition: Types.Definition = {
             Expect = "a table. Each entry is an Actor, a thread or a userdata, because executors differ",
             Fix = "Return a new table on each call, also when nothing is deleted. A nil in place of an empty table stops each script that loops over the result",
             Run = function(Test: Test)
-                for _, v: any in Test:Type(Test.Target(), "table", "the return value") do
+                for _, v: unknown in Test:Type(Test.Target(), "table", "the return value") do
                     Test:OneOf(type(v), { "thread", "userdata" }, "the type of an entry")
 
                     if typeof(v) == "Instance" then
-                        Test:Equal(v.ClassName, "Actor", "the ClassName of an entry")
+                        Test:Equal(Env.Read(v, "ClassName"), "Actor", "the ClassName of an entry")
                     end
                 end
             end,

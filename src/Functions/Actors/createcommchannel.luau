@@ -5,13 +5,13 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"createcommchannel">
 
-local function CountEach(Received: { any }): { [any]: number }
-    local Counts: { [any]: number } = {}
+local function CountEach(Received: { CommChannels.Message }): { [unknown]: number }
+    local Counts: { [unknown]: number } = {}
 
-    for _, v: any in Received do
-        if v[1] ~= nil then
-            Counts[v[1]] = (Counts[v[1]] or 0) + 1
-        end
+    for _, v: CommChannels.Message in Received do
+        local Text: unknown = v[1] or "a message without a value"
+
+        Counts[Text] = (Counts[Text] or 0) + 1
     end
 
     return Counts
@@ -54,20 +54,11 @@ local Definition: Types.Definition = {
             Expect = "a listener on the main state gets the string, the number and the boolean that the Actor fired",
             Fix = "Keep the shared pointer of the channel object in a C++ map that all states can read. In the state of the sender, push the object again. In the state of the listener, push each value again before you call it",
             Run = function(Test: Test)
-                Test:Need("getcommchannel")
-
-                local Id, Received: { any } = CommChannels.Open(Test)
                 local Token: string = Test:Random()
-
-                Actors.Run(Test, {
-                    Channel = Id,
-                    Body = [[Channel:Fire(Report:GetAttribute("Token"), 12.5, true)]],
-                    Values = {
-                        Token = Token,
-                    },
+                local Body: string = [[Channel:Fire(Report:GetAttribute("Token"), 12.5, true)]]
+                local Message = CommChannels.SendFromActor(Test, Body, {
+                    Token = Token,
                 })
-
-                local Message = CommChannels.Receive(Test, Received, 1)
 
                 Test:Equal(Message[1], Token, "the first value")
                 Test:Equal(Message[2], 12.5, "the second value")
@@ -82,8 +73,8 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Test:Need("getcommchannel")
 
-                local First, FirstReceived: { any } = CommChannels.Open(Test)
-                local Second, SecondReceived: { any } = CommChannels.Open(Test)
+                local First, FirstReceived = CommChannels.Open(Test)
+                local Second, SecondReceived = CommChannels.Open(Test)
 
                 Actors.Run(Test, {
                     Channel = First,
@@ -180,7 +171,7 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Test:Need("getcommchannel")
 
-                local Id, Received: { any } = CommChannels.Open(Test)
+                local Id, Received = CommChannels.Open(Test)
                 local Report = Actors.Run(Test, {
                     Channel = Id,
                     Body = [[Report:SetAttribute("Type", typeof(Channel))
@@ -207,7 +198,7 @@ local Definition: Types.Definition = {
                 Test:Need("getcommchannel")
 
                 local Moved: boolean? = nil
-                local Id, Received: { any } = CommChannels.Open(Test, function()
+                local Id, Received = CommChannels.Open(Test, function(): ()
                     Moved = pcall(task.desynchronize)
                     pcall(task.synchronize)
                 end)

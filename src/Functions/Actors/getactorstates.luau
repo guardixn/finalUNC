@@ -1,5 +1,6 @@
 local ActorStates = require("@finalUNC/Support/ActorStates")
 local Actors = require("@finalUNC/Support/Actors")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
@@ -35,7 +36,7 @@ local Definition: Types.Definition = {
 
                 local HasMain: boolean = false
 
-                for Position: number, v: any in ActorStates.States(Test) do
+                for Position: number, v: ExecutorTypes.LuaStateProxy in ActorStates.States(Test) do
                     Test:Type(v.Id, "number", `the Id of entry {Position}`)
 
                     if v.IsActorState == false and not HasMain then
@@ -59,17 +60,17 @@ local Definition: Types.Definition = {
             Expect = "no two entries have the same Id, and no Actor state has the Id of getgamestate()",
             Fix = "Give each global_State one number when you see it first. A constant, or a counter for each VM, gives two states the same Id",
             Run = function(Test: Test)
-                local Main = ActorStates.StateObject(Test, Test:Need("getgamestate")())
-                local Seen: { [any]: boolean } = {}
+                local MainId: number = ActorStates.IdOf(Test, Test:Need("getgamestate")(), "the main state")
+                local Seen: { [number]: boolean } = {}
 
                 Actors.HoldNew(Test)
 
-                for Position: number, v: any in ActorStates.States(Test) do
+                for Position: number, v: ExecutorTypes.LuaStateProxy in ActorStates.States(Test) do
                     Test:Equal(Seen[v.Id], nil, `an earlier entry with the Id of entry {Position}`)
                     Seen[v.Id] = true
 
                     if v.IsActorState then
-                        Test:Differs(v.Id, Main.Id, `the Id of entry {Position}`)
+                        Test:Differs(v.Id, MainId, `the Id of entry {Position}`)
                     end
                 end
             end,
@@ -97,13 +98,8 @@ local Definition: Types.Definition = {
             Expect = "in the finalUNC lobby, both Actors that run scripts of the game belong to a state in the list",
             Fix = "Read the states from ScriptContext. If you record a state only when your own runonactor uses it, the list has no state that the game made",
             Run = function(Test: Test)
-                local First, Second = Actors.InLobby("Parallel"), Actors.InLobby("Messages")
-
-                if not First or not Second then
-                    Test:Skip("only the finalUNC lobby has Actors that surely run scripts of the game")
-                end
-
-                local States: { any } = ActorStates.States(Test)
+                local First, Second = Actors.NeedInLobby(Test, "Parallel"), Actors.NeedInLobby(Test, "Messages")
+                local States = ActorStates.States(Test)
 
                 Test:True(ActorStates.HasActor(States, First), "one of the states has the Actor Parallel")
                 Test:True(ActorStates.HasActor(States, Second), "one of the states has the Actor Messages")

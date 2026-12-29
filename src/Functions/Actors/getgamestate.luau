@@ -30,11 +30,10 @@ local Definition: Types.Definition = {
             Expect = "outside an Actor, the Id is equal to the Id of getluastate()",
             Fix = "Give both functions one table of states with one Id for each global_State. If the Ids differ, one function makes a new entry or reads another VM, such as the VM of the CoreScripts",
             Run = function(Test: Test)
-                local State = ActorStates.StateObject(Test, Test.Target())
-                local Current = Test:Need("getluastate")()
+                local Id: number = ActorStates.IdOf(Test, Test.Target(), "the result of getgamestate")
+                local Current: number = ActorStates.IdOf(Test, Test:Need("getluastate")(), "the result of getluastate")
 
-                Test:Differs(Current, nil, "the result of getluastate")
-                Test:Equal(State.Id, Current.Id, "the Id of getgamestate, compared with getluastate")
+                Test:Equal(Id, Current, "the Id of getgamestate, compared with getluastate")
             end,
         },
         {
@@ -43,7 +42,7 @@ local Definition: Types.Definition = {
             Expect = "in an Actor, the Id is still the Id of the main state",
             Fix = "Do not use the state that calls. Store the main global_State once, or get it from ScriptContext, and share the Ids between all states",
             Run = function(Test: Test)
-                local State = ActorStates.StateObject(Test, Test.Target())
+                local Id: number = ActorStates.IdOf(Test, Test.Target(), "the main state")
                 local Report = Actors.Run(Test, {
                     Uses = "getgamestate",
                     Body = [[local State = Target()
@@ -51,7 +50,7 @@ local Definition: Types.Definition = {
     Report:SetAttribute("IsActorState", State.IsActorState)]],
                 })
 
-                Test:Equal(Report:GetAttribute("Id"), State.Id, "the Id that the Actor reads")
+                Test:Equal(Report:GetAttribute("Id"), Id, "the Id that the Actor reads")
                 Test:False(Report:GetAttribute("IsActorState"), "the IsActorState that the Actor reads")
             end,
         },
@@ -66,9 +65,10 @@ local Definition: Types.Definition = {
                     return State:GetActors()
                 end)
 
-                for Position: any, v: any in Test:Type(List, "table", "the result of GetActors") do
-                    Test:Type(v, "Instance", `entry {tostring(Position)}`)
-                    Test:Equal(v.ClassName, "Actor", `the ClassName of entry {tostring(Position)}`)
+                for Position: number, v: unknown in Test:Type(List, "table", "the result of GetActors") do
+                    local Entry = Test:Type(v, "Instance", `entry {Position}`)
+
+                    Test:Equal(Entry.ClassName, "Actor", `the ClassName of entry {Position}`)
                 end
             end,
         },

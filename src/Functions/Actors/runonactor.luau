@@ -1,4 +1,5 @@
 local Actors = require("@finalUNC/Support/Actors")
+local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
@@ -30,7 +31,7 @@ local Definition: Types.Definition = {
     Signature = "runonactor(Target: Actor, Source: string, ...: any): ()",
     Lane = "Actors",
     Timeout = 25,
-    Cases = {
+    Cases = Proof.AfterEach(Actors.NeedActor, {
         {
             Name = "runs the source",
             Level = "Core",
@@ -149,7 +150,7 @@ local Definition: Types.Definition = {
             Expect = "the Actor gets all fields, also in nested tables, and a change to its copy does not change the original",
             Fix = "Make a new table on the target state with lua_newtable and copy each key and value with the same function that copies arguments, so nested tables work. A shared table pointer belongs to the collector of one VM and crashes the other one",
             Run = function(Test: Test)
-                local Original: any = {
+                local Original = {
                     Name = "outer",
                     Inner = {
                         Name = "inner",
@@ -306,11 +307,7 @@ local Definition: Types.Definition = {
             Expect = "in the finalUNC lobby, a hook in the Actor sees false when the script of the Actor sets an attribute",
             Fix = "Decide by the thread that calls. If you treat each thread of an Actor VM as your own, a hook in the Actor ignores the calls of the game",
             Run = function(Test: Test)
-                local Actor = Actors.InLobby("Messages")
-
-                if not Actor then
-                    Test:Skip("only the finalUNC lobby has an Actor whose script answers a message")
-                end
+                local Actor = Actors.NeedInLobby(Test, "Messages")
 
                 Actors.Hold(Test)
 
@@ -396,7 +393,7 @@ local Definition: Types.Definition = {
                 Test:Equal(Report:GetAttribute("Good"), 60, "the number of arguments at the correct position")
             end,
         },
-    },
+    }),
 }
 
 return Definition

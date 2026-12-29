@@ -4,13 +4,13 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getactors">
 
-local function Find(Test: Test, Wanted: { any }): any
-    local List: any = nil
+local function Find(Test: Test, Wanted: { Actor }): { any }
+    local List: { any } = {}
 
-    Test:Until(function()
+    Test:Until(function(): boolean
         List = Test:Type(Test.Target(), "table", "the return value")
 
-        for _, v: any in Wanted do
+        for _, v: Actor in Wanted do
             if not table.find(List, v) then
                 return false
             end
@@ -19,7 +19,7 @@ local function Find(Test: Test, Wanted: { any }): any
         return true
     end, 3)
 
-    for _, v: any in Wanted do
+    for _, v: Actor in Wanted do
         Test:Contains(List, v, "the list while the Actor runs code")
     end
 
@@ -51,13 +51,7 @@ local Definition: Types.Definition = {
             Expect = "in the finalUNC lobby, both Actors that run scripts of the game are in the list",
             Fix = "Take the list from ScriptContext. A list with only the Actors that your own runonactor used misses the ones that the game started, and a script needs exactly those",
             Run = function(Test: Test)
-                local First, Second = Actors.InLobby("Parallel"), Actors.InLobby("Messages")
-
-                if not First or not Second then
-                    Test:Skip("only the finalUNC lobby has Actors that surely run scripts of the game")
-                end
-
-                Find(Test, { First, Second })
+                Find(Test, { Actors.NeedInLobby(Test, "Parallel"), Actors.NeedInLobby(Test, "Messages") })
             end,
         },
         {
@@ -66,11 +60,11 @@ local Definition: Types.Definition = {
             Expect = "each Instance in the list has the class Actor. Lynx adds a thread for a state whose Actor is gone, which passes too",
             Fix = "Read the weak Actor pointer of each state, lock it, and push it with pushInstance. Do not return the thread or a raw pointer, and skip a state whose Actor is gone",
             Run = function(Test: Test)
-                for Position: any, v: any in Find(Test, { Actors.HoldNew(Test).Actor }) do
-                    Test:OneOf(typeof(v), { "Instance", "thread" }, `the type of entry {tostring(Position)}`)
+                for Position: number, v: any in Find(Test, { Actors.HoldNew(Test).Actor }) do
+                    Test:OneOf(typeof(v), { "Instance", "thread" }, `the type of entry {Position}`)
 
                     if typeof(v) == "Instance" then
-                        Test:Equal(v.ClassName, "Actor", `the ClassName of entry {tostring(Position)}`)
+                        Test:Equal(v.ClassName, "Actor", `the ClassName of entry {Position}`)
                     end
                 end
             end,
@@ -82,8 +76,8 @@ local Definition: Types.Definition = {
             Fix = "Push the same Instance that the game has. If you make your own object for the entry, it has the correct name but the class check in runonactor refuses it",
             Run = function(Test: Test)
                 local Actor = Actors.HoldNew(Test).Actor
-                local List = Find(Test, { Actor })
-                local Entry: any = List[table.find(List, Actor)]
+                local List: { any } = Find(Test, { Actor })
+                local Entry: Actor = List[table.find(List, Actor) or 1]
                 local Report = Actors.Finish(
                     Test,
                     Actors.Again(Test, Entry, {

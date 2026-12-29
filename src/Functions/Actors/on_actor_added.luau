@@ -1,14 +1,17 @@
 local ActorStates = require("@finalUNC/Support/ActorStates")
 local Actors = require("@finalUNC/Support/Actors")
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"on_actor_added">
 
-local function ListenTo(Target: any): ((...any) -> ()) -> any
-    return function(Listener: (...any) -> ()): any
-        if type(Target) == "function" then
-            return Target(Listener)
+local function ListenTo(Target: any): (Listener: ExecutorTypes.Function) -> any
+    local Take: ExecutorTypes.Function? = type(Target) == "function" and Target or nil
+
+    return function(Listener: ExecutorTypes.Function): any
+        if Take then
+            return Take(Listener)
         end
 
         return Target.Event:Connect(Listener)
@@ -34,14 +37,12 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 local Connection = Test:Runs("a new listener", ListenTo(Test.Target), function() end)
 
-                if type(Test.Target) == "function" then
-                    return
+                if type(Test.Target) ~= "function" then
+                    Test:Differs(Connection, nil, "the result of Connect")
+                    Test:Runs("Disconnect on the connection", function(): ()
+                        Connection:Disconnect()
+                    end)
                 end
-
-                Test:Differs(Connection, nil, "the result of Connect")
-                Test:Runs("Disconnect on the connection", function()
-                    Connection:Disconnect()
-                end)
             end,
         },
         {
