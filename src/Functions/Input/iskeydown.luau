@@ -1,4 +1,7 @@
-local InputCases: {[string]: any} = Import("Support/InputCases")
+local InputCases = require("@finalUNC/Support/InputCases")
+local Types = require("@finalUNC/Types")
+
+type Test = Types.TestOf<"iskeydown">
 
 local Key: any = InputCases.Buttons.key
 local F13: number, F24: number = 0x7C, 0x87
@@ -15,7 +18,7 @@ local FollowKey: (any) -> () = InputCases.OnButton(Key, function(Session: any)
     )
 end)
 
-return {
+local Definition: Types.Definition = {
     Name = "iskeydown",
     Category = "Input",
     Tier = "Extended",
@@ -29,10 +32,10 @@ return {
             Level = "Core",
             Expect = "iskeydown(0x7C) gives false for the F13 key that is up, and true while keypress holds it down",
             Fix = "Read the state in each call from GetAsyncKeyState with & 0x8000, or from the key events of the Roblox window. Read the argument as a virtual-key code and push the result with lua_pushboolean",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Test:False(Test.Target(F13), "iskeydown for the F13 key that is up")
                 FollowKey(Test)
-            end
+            end,
         },
         {
             Name = "false again after the release",
@@ -46,7 +49,7 @@ return {
                     return not Session:IsDown(Key.Name)
                 end, 1)
 
-                local First: any, Second: any = Session.Test.Target(F13), Session.Test.Target(F13)
+                local First, Second = Session.Test.Target(F13), Session.Test.Target(F13)
 
                 Session:Check(
                     First == Second,
@@ -62,7 +65,7 @@ return {
                     "false",
                     "another result for 1 second"
                 )
-            end)
+            end),
         },
         {
             Name = "sees only the key that you ask for",
@@ -72,14 +75,16 @@ return {
             Run = InputCases.OnButton(Key, function(Session: any)
                 InputCases.PressFirst(Session, Key)
                 Session:Check(Session.Test.Target(F24) == false, "iskeydown for F24 while F13 is down", "false", "true")
-            end)
+            end),
         },
         {
             Name = "a code that does not exist is never down",
             Level = "Strict",
             Expect = "the codes 0 and 256 give false or an error",
             Fix = "Accept 1 to 255 and refuse the rest. A code above 255 reads past the end of a table with 256 key states",
-            Run = InputCases.RefusesBadCodes
-        }
-    }
+            Run = InputCases.RefusesBadCodes,
+        },
+    },
 }
+
+return Definition

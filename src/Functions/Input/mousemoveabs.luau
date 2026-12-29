@@ -1,11 +1,14 @@
-local Input: {[string]: any} = Import("Support/Input")
+local Input = require("@finalUNC/Support/Input")
+local Types = require("@finalUNC/Types")
+
+type Test = Types.TestOf<"mousemoveabs">
 
 local function IsRelative(Session: any, Target: any, Start: any): boolean
     Session:RestoreCursor(Start)
 
     for _ = 1, 2 do
-        local Before: any = Session:Location()
-        local Offset: any = Session:Move("mousemoveabs", Target, 20, 20) - Before
+        local Before = Session:Location()
+        local Offset = Session:Move("mousemoveabs", Target, 20, 20) - Before
 
         if Offset.X <= 3 or Offset.Y <= 3 then
             return false
@@ -16,10 +19,10 @@ local function IsRelative(Session: any, Target: any, Start: any): boolean
 end
 
 local function IsInCorner(Session: any, Target: any, Center: any): boolean
-    for _, v: number in {60, -60} do
+    for _, v: number in { 60, -60 } do
         Session.Moves = 0
 
-        local Place: any = Session:Move("mousemoveabs", Target, Center.X + v, Center.Y + v)
+        local Place = Session:Move("mousemoveabs", Target, Center.X + v, Center.Y + v)
 
         if Session.Moves == 0 or Place.X >= 40 or Place.Y >= 40 then
             return false
@@ -29,9 +32,9 @@ local function IsInCorner(Session: any, Target: any, Center: any): boolean
     return true
 end
 
-local Share: any = Input.Shared("Move", {}, function(Session: any): any
-    local Test: any, Start: any, Size: any = Session.Test, Session:Location(), workspace.CurrentCamera.ViewportSize
-    local Center: any = Vector2.new(math.round(Size.X / 2), math.round(Size.Y / 2))
+local Share = Input.Shared("Move", {}, function(Session: any): any
+    local Test: Test, Start, Size = Session.Test, Session:Location(), workspace.CurrentCamera.ViewportSize
+    local Center = Vector2.new(math.round(Size.X / 2), math.round(Size.Y / 2))
 
     if Size.X < 400 or Size.Y < 300 then
         Test:Skip("the Roblox window is too small for this check, so make it larger")
@@ -41,7 +44,7 @@ local Share: any = Input.Shared("Move", {}, function(Session: any): any
         return Session:Move("mousemoveabs", Test.Target, Center.X + X, Center.Y + Y)
     end
 
-    local First: any = Go(-60, -40)
+    local First = Go(-60, -40)
 
     if (Session.Moves > 0 or First ~= Start) and (Session.Moves == 0 or not Session:IsInside(40)) then
         Session:Check(
@@ -63,7 +66,7 @@ local Share: any = Input.Shared("Move", {}, function(Session: any): any
         Right = Go(0, -40) - First,
         Both = Go(60, 40) - First,
         Back = Go(-60, -40) - First,
-        Down = Go(-60, 20) - First
+        Down = Go(-60, 20) - First,
     }
 end)
 
@@ -82,7 +85,7 @@ local function CheckAxis(Name: string, Along: string, Across: string, What: stri
     end)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "mousemoveabs",
     Category = "Input",
     Tier = "Standard",
@@ -103,7 +106,7 @@ return {
                     "the distance between two targets",
                     "about 120 pixels to the right and 80 pixels down",
                     Describe(Offset)
-            end)
+            end),
         },
         {
             Name = "the start position does not matter",
@@ -119,21 +122,21 @@ return {
                     "the second visit of the same target",
                     "the same position as the first visit",
                     `a position {math.round(Offsets.Back.Magnitude)} pixels away`
-            end)
+            end),
         },
         {
             Name = "X is horizontal",
             Level = "Strict",
             Expect = "a larger X moves the cursor only to the right",
             Fix = "Read argument 1 as X and argument 2 as Y. X counts from the left edge",
-            Run = CheckAxis("Right", "X", "Y", "the movement for a larger X")
+            Run = CheckAxis("Right", "X", "Y", "the movement for a larger X"),
         },
         {
             Name = "Y is vertical",
             Level = "Strict",
             Expect = "a larger Y moves the cursor only down",
             Fix = "Read argument 2 as Y. Y counts from the top edge and grows downward, as in Windows and in Roblox interfaces",
-            Run = CheckAxis("Down", "Y", "X", "the movement for a larger Y")
+            Run = CheckAxis("Down", "Y", "X", "the movement for a larger Y"),
         },
         {
             Name = "one unit is about one pixel",
@@ -147,7 +150,9 @@ return {
                     "the distance for 120 units",
                     "between 60 and 360 pixels to the right",
                     Describe(Offsets.Both)
-            end)
-        }
-    }
+            end),
+        },
+    },
 }
+
+return Definition

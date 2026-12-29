@@ -1,6 +1,9 @@
-local InputCases: {[string]: any} = Import("Support/InputCases")
+local InputCases = require("@finalUNC/Support/InputCases")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"mouse2press">
+
+local Definition: Types.Definition = {
     Name = "mouse2press",
     Category = "Input",
     Tier = "Standard",
@@ -8,5 +11,7 @@ return {
     Timeout = 25,
     Purpose = "Holds the right mouse button down",
     Signature = "mouse2press(): ()",
-    Cases = InputCases.PressCases("mouse2")
+    Cases = InputCases.PressCases("mouse2"),
 }
+
+return Definition

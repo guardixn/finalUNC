@@ -1,19 +1,22 @@
-local Input: {[string]: any} = Import("Support/Input")
+local Input = require("@finalUNC/Support/Input")
+local Types = require("@finalUNC/Types")
 
-local Steps: {any} = {
-    {"Right", 40, 0},
-    {"Down", 0, 40},
-    {"Left", -40, 0},
-    {"Up", 0, -40},
-    {"Away", -80, -60},
-    {"RightAgain", 40, 0},
-    {"Short", 10, 0},
-    {"Zero", 0, 0}
+type Test = Types.TestOf<"mousemoverel">
+
+local Steps: { any } = {
+    { "Right", 40, 0 },
+    { "Down", 0, 40 },
+    { "Left", -40, 0 },
+    { "Up", 0, -40 },
+    { "Away", -80, -60 },
+    { "RightAgain", 40, 0 },
+    { "Short", 10, 0 },
+    { "Zero", 0, 0 },
 }
 
-local Share: any = Input.Shared("Move", {}, function(Session: any): any
-    local Test: any, Offsets: {[string]: any} = Session.Test, {}
-    local Center: any, Absolute: any = workspace.CurrentCamera.ViewportSize / 2, Test:Find("mousemoveabs")
+local Share = Input.Shared("Move", {}, function(Session: any): any
+    local Test: Test, Offsets: { [string]: any } = Session.Test, {}
+    local Center, Absolute = workspace.CurrentCamera.ViewportSize / 2, Test:Find("mousemoveabs")
 
     if Absolute and (Session:Location() - Center).Magnitude > 100 then
         Session:Move("mousemoveabs", Absolute, math.round(Center.X), math.round(Center.Y))
@@ -24,7 +27,7 @@ local Share: any = Input.Shared("Move", {}, function(Session: any): any
     end
 
     for _, v: any in Steps do
-        local Start: any = Session:Location()
+        local Start = Session:Location()
 
         Offsets[v[1]] = Session:Move("mousemoverel", Test.Target, v[2], v[3]) - Start
     end
@@ -48,7 +51,7 @@ local function CheckDirections(Along: string, Across: string, Forward: string, B
     end)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "mousemoverel",
     Category = "Input",
     Tier = "Standard",
@@ -62,14 +65,14 @@ return {
             Level = "Core",
             Expect = "a positive X moves the cursor to the right, and a negative X moves it to the left",
             Fix = "Put argument 1 in dx of MOUSEINPUT as a signed number and use only the MOUSEEVENTF_MOVE flag",
-            Run = CheckDirections("X", "Y", "Right", "Left")
+            Run = CheckDirections("X", "Y", "Right", "Left"),
         },
         {
             Name = "Y moves down and up",
             Level = "Core",
             Expect = "a positive Y moves the cursor down, and a negative Y moves it up",
             Fix = "Put argument 2 in dy of MOUSEINPUT as a signed number. Positive is down on Windows, so do not change the sign",
-            Run = CheckDirections("Y", "X", "Down", "Up")
+            Run = CheckDirections("Y", "X", "Down", "Up"),
         },
         {
             Name = "a larger offset moves farther",
@@ -83,7 +86,7 @@ return {
                     "the distance for 40 units",
                     `more than the {math.round(Short)} pixels for 10 units`,
                     `{math.round(Long)} pixels`
-            end)
+            end),
         },
         {
             Name = "zero does not move the cursor",
@@ -94,7 +97,7 @@ return {
                 local Text: string = `{math.round(Offsets.Zero.Magnitude)} pixels`
 
                 return Offsets.Zero.Magnitude <= 1.5, "the movement for 0, 0", "no movement", Text, Text
-            end)
+            end),
         },
         {
             Name = "the start position does not matter",
@@ -108,7 +111,9 @@ return {
                     "the second movement by 40, 0",
                     `about {Describe(First)}`,
                     Describe(Second)
-            end)
-        }
-    }
+            end),
+        },
+    },
 }
+
+return Definition

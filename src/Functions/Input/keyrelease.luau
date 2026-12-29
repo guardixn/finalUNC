@@ -1,6 +1,9 @@
-local InputCases: {[string]: any} = Import("Support/InputCases")
+local InputCases = require("@finalUNC/Support/InputCases")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"keyrelease">
+
+local Definition: Types.Definition = {
     Name = "keyrelease",
     Category = "Input",
     Tier = "Extended",
@@ -8,5 +11,7 @@ return {
     Timeout = 25,
     Purpose = "Lets a key go that keypress holds down",
     Signature = "keyrelease(KeyCode: number): ()",
-    Cases = InputCases.ReleaseCases("key")
+    Cases = InputCases.ReleaseCases("key"),
 }
+
+return Definition

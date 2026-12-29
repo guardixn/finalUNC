@@ -1,4 +1,7 @@
-local Input: {[string]: any} = Import("Support/Input")
+local Input = require("@finalUNC/Support/Input")
+local Types = require("@finalUNC/Types")
+
+type Test = Types.TestOf<"mousescroll">
 
 local function TurnBack(Session: any): ()
     local Turns: number = Session:Count("Turned", "MouseWheel")
@@ -15,10 +18,10 @@ end
 
 local function Turn(Session: any, Amount: number): any
     local Turns: number, First: number = Session:Count("Turned", "MouseWheel"), #Session.Events + 1
-    local Result: {[string]: any} = {
+    local Result: { [string]: any } = {
         Total = 0,
         Up = 0,
-        Down = 0
+        Down = 0,
     }
 
     Session:Send("mousescroll", Session.Test.Target, Amount)
@@ -42,7 +45,7 @@ local function Turn(Session: any, Amount: number): any
     return Result
 end
 
-local Share: any = Input.Shared("Mouse", {}, function(Session: any): any
+local Share = Input.Shared("Mouse", {}, function(Session: any): any
     if not Session.Turned then
         Session.Own.MouseWheel, Session.Turned = true, 0
         Session.Test:Defer(function()
@@ -53,7 +56,7 @@ local Share: any = Input.Shared("Mouse", {}, function(Session: any): any
     return {
         Up = Turn(Session, 120),
         Down = Turn(Session, -120),
-        Far = Turn(Session, 240)
+        Far = Turn(Session, 240),
     }
 end)
 
@@ -72,7 +75,7 @@ local function CheckDirection(Name: string, Amount: number): (any) -> ()
     end)
 end
 
-return {
+local Definition: Types.Definition = {
     Name = "mousescroll",
     Category = "Input",
     Tier = "Standard",
@@ -86,14 +89,14 @@ return {
             Level = "Core",
             Expect = "InputChanged fires for MouseWheel, and Position.Z is positive",
             Fix = "Send MOUSEEVENTF_WHEEL with SendInput and put the argument in mouseData. MOUSEEVENTF_HWHEEL is the horizontal wheel, which Roblox does not report here",
-            Run = CheckDirection("Up", 120)
+            Run = CheckDirection("Up", 120),
         },
         {
             Name = "a negative number scrolls down",
             Level = "Core",
             Expect = "InputChanged fires for MouseWheel, and Position.Z is negative",
             Fix = "Convert the number to int32 first, then store it in the DWORD mouseData. A direct conversion of a negative number to an unsigned type loses the sign",
-            Run = CheckDirection("Down", -120)
+            Run = CheckDirection("Down", -120),
         },
         {
             Name = "scrolls in only one direction",
@@ -107,7 +110,7 @@ return {
                     "the wheel events of one scroll up and one scroll down",
                     "events only in the correct direction",
                     `{Right} correct and {Wrong} wrong events`
-            end)
+            end),
         },
         {
             Name = "a larger number does not scroll less",
@@ -121,7 +124,9 @@ return {
                     "the wheel movement for 240",
                     "at least the movement for 120, and more than zero",
                     string.format("%.3g for 240 and %.3g for 120", Large, Small)
-            end)
-        }
-    }
+            end),
+        },
+    },
 }
+
+return Definition

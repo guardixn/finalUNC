@@ -1,4 +1,7 @@
-local InputCases: {[string]: any} = Import("Support/InputCases")
+local InputCases = require("@finalUNC/Support/InputCases")
+local Types = require("@finalUNC/Types")
+
+type Test = Types.TestOf<"iskeytoggled">
 
 local Key: any = InputCases.Buttons.toggle
 local CapsLock: number, NumLock: number, ScrollLock: number = 0x14, 0x90, 0x91
@@ -23,8 +26,8 @@ local function RestoreLock(Session: any): ()
 end
 
 local FollowLock: (any) -> () = InputCases.OnButton(Key, function(Session: any)
-    local Test: any = Session.Test
-    local Before: any = Test.Target(ScrollLock)
+    local Test: Test = Session.Test
+    local Before = Test.Target(ScrollLock)
 
     if not Session.Restores then
         Session.Restores = true
@@ -55,7 +58,7 @@ local FollowLock: (any) -> () = InputCases.OnButton(Key, function(Session: any)
     end
 end)
 
-return {
+local Definition: Types.Definition = {
     Name = "iskeytoggled",
     Category = "Input",
     Tier = "Extended",
@@ -69,20 +72,22 @@ return {
             Level = "Core",
             Expect = "Caps Lock, Num Lock and Scroll Lock each give true or false. The result for Scroll Lock changes after one press, stays the same in the next call, and changes back after a second press",
             Fix = "Test the low bit of GetKeyState with & 1 and push the result with lua_pushboolean. The low bit of GetAsyncKeyState only says that the key was pressed since the last call, and the high bit is the key that is down now",
-            Run = function(Test: any)
-                for _, v: number in {CapsLock, NumLock, ScrollLock} do
+            Run = function(Test: Test)
+                for _, v: number in { CapsLock, NumLock, ScrollLock } do
                     Test:Type(Test.Target(v), "boolean", string.format("iskeytoggled(0x%X)", v))
                 end
 
                 FollowLock(Test)
-            end
+            end,
         },
         {
             Name = "a code that does not exist is never on",
             Level = "Strict",
             Expect = "the codes 0 and 256 give false or an error",
             Fix = "Accept 1 to 255 and refuse the rest. A code above 255 reads past the end of a table with 256 key states",
-            Run = InputCases.RefusesBadCodes
-        }
-    }
+            Run = InputCases.RefusesBadCodes,
+        },
+    },
 }
+
+return Definition
