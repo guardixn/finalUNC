@@ -1,13 +1,16 @@
-local Console: {[string]: any} = Import("Support/Console")
-local Proof: {[string]: any} = Import("Support/Proof")
-local Question: {[string]: any} = Import("Support/Question")
-local Values: {[string]: any} = Import("Core/Values")
+local Console = require("@finalUNC/Support/Console")
+local Proof = require("@finalUNC/Support/Proof")
+local Question = require("@finalUNC/Support/Question")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-return {
+type Test = Types.TestOf<"rconsolesettitle">
+
+local Definition: Types.Definition = {
     Name = "rconsolesettitle",
     Category = "Console",
     Tier = "Standard",
-    Aliases = {"rconsolename", "consolesettitle", "consolename"},
+    Aliases = { "rconsolename", "consolesettitle", "consolename" },
     Purpose = "Changes the title of the console window of the executor",
     Signature = "rconsolesettitle(Title: string): ()",
     Lane = "Solo",
@@ -22,24 +25,29 @@ return {
             Timeout = 80,
             Expect = "you choose the title of the console window. It was set before rconsolecreate",
             Fix = "Set the saved title after AllocConsole. Use the console window from GetConsoleWindow, not the window of Roblox",
-            Run = function(Test: any)
-                local Window: any, Title: string = Console.New(Test), Question.NewCode()
+            Run = function(Test: Test)
+                local Window, Title: string = Console.New(Test), Question.NewCode()
 
                 Window:Close()
                 Test:Runs("rconsolesettitle", Test.Target, Title)
                 Window:Open()
                 Window:Use("rconsoleclear")
 
-                Question.Read(Test, "Which code is the title of the console window of your executor?", Title, "the title that you read")
+                Question.Read(
+                    Test,
+                    "Which code is the title of the console window of your executor?",
+                    Title,
+                    "the title that you read"
+                )
                 Question.Remember(Test.Target, true)
-            end
+            end,
         },
         {
             Name = "works while the console is closed",
             Level = "Core",
             Expect = "the call raises no error and returns nothing before the console exists",
             Fix = "Save the title in your module and apply it after AllocConsole. SetConsoleTitle fails without a console, and then the title is lost",
-            Run = function(Test: any)
+            Run = function(Test: Test)
                 Console.New(Test):Close()
 
                 Test:Equal(
@@ -47,15 +55,15 @@ return {
                     nil,
                     "the return value"
                 )
-            end
+            end,
         },
         {
             Name = "works while the console is open",
             Level = "Core",
             Expect = "the call raises no error, returns nothing, and the console stays open",
             Fix = "Call SetConsoleTitleW on the open console and return 0. Do not create the window again to show a new title",
-            Run = function(Test: any)
-                local Window: any = Console.New(Test)
+            Run = function(Test: Test)
+                local Window = Console.New(Test)
 
                 Window:Open()
                 Test:Equal(
@@ -65,7 +73,9 @@ return {
                 )
 
                 Window:StaysOpen("rconsolesettitle")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

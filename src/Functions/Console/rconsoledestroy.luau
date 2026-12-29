@@ -1,13 +1,16 @@
-local Console: {[string]: any} = Import("Support/Console")
-local Proof: {[string]: any} = Import("Support/Proof")
-local Question: {[string]: any} = Import("Support/Question")
-local Values: {[string]: any} = Import("Core/Values")
+local Console = require("@finalUNC/Support/Console")
+local Proof = require("@finalUNC/Support/Proof")
+local Question = require("@finalUNC/Support/Question")
+local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Core/Values")
 
-return {
+type Test = Types.TestOf<"rconsoledestroy">
+
+local Definition: Types.Definition = {
     Name = "rconsoledestroy",
     Category = "Console",
     Tier = "Standard",
-    Aliases = {"consoledestroy", "rconsoleclose"},
+    Aliases = { "consoledestroy", "rconsoleclose" },
     Purpose = "Closes the console window of the executor",
     Signature = "rconsoledestroy(): ()",
     Lane = "Solo",
@@ -21,71 +24,73 @@ return {
             Timeout = 160,
             Expect = "you see the console window before the call, and you do not see it after the call",
             Fix = "Hide the window before FreeConsole. If another process shares the console, the window stays open after FreeConsole",
-            Run = function(Test: any)
-                local Window: any = Console.New(Test)
+            Run = function(Test: Test)
+                local Window = Console.New(Test)
 
                 Window:NeedReadable()
                 Test:Runs("rconsoledestroy", Test.Target)
                 Window:SeesWindow(false, "rconsoledestroy")
 
                 Question.Remember(Test.Target, true)
-            end
+            end,
         },
         {
             Name = "closes the console window",
             Level = "Core",
             Expect = "rconsolehidden changes from false to true after the call",
             Fix = "Hide the window with ShowWindow(GetConsoleWindow(), SW_HIDE), or call FreeConsole. FreeConsole alone keeps the window open if another process shares it",
-            Run = function(Test: any)
-                local Window: any = Console.New(Test)
+            Run = function(Test: Test)
+                local Window = Console.New(Test)
 
                 Window:Open()
                 Test:Runs("rconsoledestroy", Test.Target)
                 Window:ExpectHidden(true, "rconsoledestroy")
-            end
+            end,
         },
         {
             Name = "closes a console that was opened again",
             Level = "Core",
             Expect = "the second rconsoledestroy also closes the window",
             Fix = "Get the window handle with GetConsoleWindow in each call. A handle from the first console is invalid after AllocConsole makes a new one",
-            Run = function(Test: any)
-                local Window: any = Console.New(Test)
+            Run = function(Test: Test)
+                local Window = Console.New(Test)
 
                 for Turn: number = 1, 2 do
                     Window:Open()
                     Test:Runs(`rconsoledestroy number {Turn}`, Test.Target)
                     Window:ExpectHidden(true, `rconsoledestroy number {Turn}`)
                 end
-            end
+            end,
         },
         {
             Name = "rconsoleprint works after it",
             Level = "Strict",
             Expect = "rconsoleprint raises no error while the console is closed again",
             Fix = "Close the CONOUT$ stream before FreeConsole and set the handle to null. A print to the old handle fails or crashes",
-            Run = function(Test: any)
-                local Print: any = Test:Need("rconsoleprint")
-                local Window: any = Console.New(Test)
+            Run = function(Test: Test)
+                local Print = Test:Need("rconsoleprint")
+                local Window = Console.New(Test)
 
                 Window:Open()
                 Test:Runs("rconsoledestroy", Test.Target)
                 Window:ExpectHidden(true, "rconsoledestroy")
 
                 Test:Runs("rconsoleprint after rconsoledestroy", Print, `{Values.RandomName()}\n`)
-            end
+            end,
         },
         {
             Name = "returns nothing",
             Level = "Strict",
             Expect = "the call gives no value back",
             Fix = "Return 0 from the C function. Do not push the BOOL of FreeConsole or ShowWindow",
-            Run = function(Test: any)
-                local Window: any = Console.New(Test)
+            Run = function(Test: Test)
+                local Window = Console.New(Test)
 
                 Window:Open()
                 Test:Equal(Test:Runs("rconsoledestroy", Test.Target), nil, "the return value")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition

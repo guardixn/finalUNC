@@ -1,11 +1,14 @@
-local Console: {[string]: any} = Import("Support/Console")
-local Proof: {[string]: any} = Import("Support/Proof")
+local Console = require("@finalUNC/Support/Console")
+local Proof = require("@finalUNC/Support/Proof")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"rconsoleprint">
+
+local Definition: Types.Definition = {
     Name = "rconsoleprint",
     Category = "Console",
     Tier = "Standard",
-    Aliases = {"consoleprint", "rconsolewrite", "consolewrite"},
+    Aliases = { "consoleprint", "rconsolewrite", "consolewrite" },
     Purpose = "Writes text to the console window of the executor",
     Signature = "rconsoleprint(Text: string): ()",
     Lane = "Solo",
@@ -20,28 +23,30 @@ return {
             Timeout = 80,
             Expect = "the text is in the console window, and you choose the code that it contains",
             Fix = "After AllocConsole, open CONOUT$ again for stdout, or use WriteConsole with a fresh handle. An old handle writes to nowhere",
-            Run = Console.PrintAsk
+            Run = Console.PrintAsk,
         },
         {
             Name = "works while the console is closed",
             Level = "Core",
             Expect = "the call raises no error, returns nothing, and the script continues",
             Fix = "Keep the text in a buffer while there is no window, and write it when the console opens. WriteConsole without a console fails, and that must not become a Luau error",
-            Run = Console.PrintClosed
+            Run = Console.PrintClosed,
         },
         {
             Name = "works while the console is open",
             Level = "Core",
             Expect = "the call raises no error, returns nothing, and the console stays open",
             Fix = "Write with WriteConsoleW and the length of the text, then return 0 from the C function. Never pass the text to printf as the format",
-            Run = Console.PrintOpen
+            Run = Console.PrintOpen,
         },
         {
             Name = "accepts an empty string",
             Level = "Strict",
             Expect = "the call raises no error for an empty string and returns nothing",
             Fix = "Skip the write when the length is 0. A read of the last character of an empty string is out of bounds",
-            Run = Console.PrintEmpty
-        }
-    })
+            Run = Console.PrintEmpty,
+        },
+    }),
 }
+
+return Definition

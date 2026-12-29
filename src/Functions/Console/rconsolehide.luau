@@ -1,12 +1,15 @@
-local Console: {[string]: any} = Import("Support/Console")
-local Proof: {[string]: any} = Import("Support/Proof")
-local Question: {[string]: any} = Import("Support/Question")
+local Console = require("@finalUNC/Support/Console")
+local Proof = require("@finalUNC/Support/Proof")
+local Question = require("@finalUNC/Support/Question")
+local Types = require("@finalUNC/Types")
 
-return {
+type Test = Types.TestOf<"rconsolehide">
+
+local Definition: Types.Definition = {
     Name = "rconsolehide",
     Category = "Console",
     Tier = "Extended",
-    Aliases = {"consolehide"},
+    Aliases = { "consolehide" },
     Purpose = "Hides the console window and keeps its text",
     Signature = "rconsolehide(): ()",
     Lane = "Solo",
@@ -20,36 +23,36 @@ return {
             Timeout = 160,
             Expect = "you see the console window before the call, and you do not see it after the call",
             Fix = "Call ShowWindow with SW_HIDE. A smaller or a minimized window is not hidden",
-            Run = function(Test: any)
-                local Window: any = Console.New(Test)
+            Run = function(Test: Test)
+                local Window = Console.New(Test)
 
                 Window:NeedReadable()
                 Test:Runs("rconsolehide", Test.Target)
                 Window:SeesWindow(false, "rconsolehide")
 
                 Question.Remember(Test.Target, true)
-            end
+            end,
         },
         {
             Name = "hides the console window",
             Level = "Core",
             Expect = "rconsolehidden changes from false to true after the call",
             Fix = "Call ShowWindow with SW_HIDE on the window from GetConsoleWindow",
-            Run = function(Test: any)
-                local Window: any = Console.New(Test)
+            Run = function(Test: Test)
+                local Window = Console.New(Test)
 
                 Window:Open()
                 Test:Runs("rconsolehide", Test.Target)
                 Window:ExpectHidden(true, "rconsolehide")
-            end
+            end,
         },
         {
             Name = "rconsoleshow brings it back",
             Level = "Core",
             Expect = "rconsolehidden is false again after rconsolehide and then rconsoleshow",
             Fix = "Keep the console attached while it is hidden. In rconsoleshow, call ShowWindow with SW_SHOW on the same window",
-            Run = function(Test: any)
-                local Show: any, Window: any = Test:Need("rconsolecreate"), Console.New(Test)
+            Run = function(Test: Test)
+                local Show, Window = Test:Need("rconsolecreate"), Console.New(Test)
 
                 Window:Open()
                 Test:Runs("rconsolehide", Test.Target)
@@ -57,15 +60,15 @@ return {
 
                 Test:Runs("rconsoleshow", Show)
                 Window:ExpectHidden(false, "rconsoleshow")
-            end
+            end,
         },
         {
             Name = "a second call keeps it hidden",
             Level = "Strict",
             Expect = "two calls in a row raise no error, and the console is still hidden",
             Fix = "Do not share the code of rconsoletoggle. SW_HIDE on a hidden window changes nothing, so no state of your own is needed",
-            Run = function(Test: any)
-                local Window: any = Console.New(Test)
+            Run = function(Test: Test)
+                local Window = Console.New(Test)
 
                 Window:Open()
                 Test:Runs("the first rconsolehide", Test.Target)
@@ -74,7 +77,7 @@ return {
                 Test:Equal(Test:Runs("the second rconsolehide", Test.Target), nil, "the return value")
                 task.wait()
                 Window:ExpectHidden(true, "the second call")
-            end
+            end,
         },
         {
             Name = "the text is still there",
@@ -83,8 +86,8 @@ return {
             Timeout = 160,
             Expect = "a code from before rconsolehide is in the console after rconsoleshow, and you choose it",
             Fix = "Only hide the window. FreeConsole deletes the screen buffer, and rconsoleshow then opens an empty console",
-            Run = function(Test: any)
-                local Show: any, Window: any = Test:Need("rconsolecreate"), Console.New(Test)
+            Run = function(Test: Test)
+                local Show, Window = Test:Need("rconsolecreate"), Console.New(Test)
                 local Code: string = Question.NewCode()
 
                 Window:NeedReadable()
@@ -93,7 +96,9 @@ return {
                 task.wait(0.5)
                 Test:Runs("rconsoleshow", Show)
                 Window:ReadCode(Code, "the code that you read in the console")
-            end
-        }
-    })
+            end,
+        },
+    }),
 }
+
+return Definition
