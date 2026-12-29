@@ -1,3 +1,4 @@
+local Env = require("@finalUNC/Core/Env")
 local Theme = require("@finalUNC/Core/Window/Theme")
 local Types = require("@finalUNC/Types")
 local WindowTypes = require("@finalUNC/Core/Window/Types")
@@ -15,6 +16,7 @@ local Widgets = {}
 
 local Colors = Theme.Colors
 local TextLimit: number = 4000
+local IconSize: number = 18
 
 local WidthGroups: { WidthGroup } = {
     { Width = 3.4, Letters = "!',.:;I`ijl" },
@@ -249,11 +251,46 @@ function Widgets.Action(
     return Object
 end
 
+local function MeasureIcon(): number
+    local Params: GetTextBoundsParams = Instance.new("GetTextBoundsParams")
+
+    Params.Text, Params.Size, Params.Width = "circle-x", IconSize, 1000
+    Params.Font = Theme.Fonts.Icon :: Font
+
+    return game:GetService("TextService"):GetTextBoundsAsync(Params).X
+end
+
+-- The icon font belongs to Roblox and its place can change. Without it an icon name is a long word, so the window draws dots
+function Widgets.FindIcons(): ()
+    local Success: boolean, Width: unknown = Env.Within(1, MeasureIcon)
+
+    if not Success or type(Width) ~= "number" or Width <= 0 or Width > IconSize * 1.5 then
+        Theme.Fonts.Icon, Theme.Fonts.IconLine = nil, nil
+    end
+end
+
+function Widgets.HasIcons(): boolean
+    return Theme.Fonts.Icon ~= nil
+end
+
+function Widgets.UseIcon(Object: TextButton, Icon: string, Size: number): ()
+    if Widgets.HasIcons() then
+        Object.Text, Object.TextSize = Icon, Size
+        Widgets.SetFont(Object, "Icon")
+    end
+end
+
 function Widgets.NewIcon(Parent: Instance): WindowTypes.Icon
-    local Object: TextLabel = Widgets.Text(Parent, "Strong", 13, {
+    if Widgets.HasIcons() then
+        return {
+            Object = Widgets.Text(Parent, "Icon", IconSize, {
+                TextXAlignment = Enum.TextXAlignment.Center,
+            }),
+        }
+    end
+
+    local Object: TextLabel = Widgets.Text(Parent, "Strong", IconSize, {
         BackgroundColor3 = Colors.Green,
-        TextColor3 = Colors.Base,
-        TextXAlignment = Enum.TextXAlignment.Center,
     })
 
     Widgets.Round(Object, 7)
@@ -264,16 +301,14 @@ function Widgets.NewIcon(Parent: Instance): WindowTypes.Icon
     }
 end
 
-function Widgets.DrawIcon(Icon: WindowTypes.Icon, State: WindowTypes.LookName, X: number, Y: number): ()
-    local Look: WindowTypes.Look = Theme.Looks[State] or Theme.Looks.Waiting
+local function DrawDot(Icon: WindowTypes.Icon, Ring: UIStroke, Look: WindowTypes.Look, X: number, Y: number): ()
     local IsSolid: boolean = Look.Fill == "Full"
     local Inset: number, Size: number = IsSolid and 0 or 2, IsSolid and 14 or 10
 
-    Icon.Object.Text = Look.Letter
     Icon.Object.BackgroundColor3 = Look.Color
     Icon.Object.BackgroundTransparency = Look.Fill == "Ring" and 1 or 0
-    Icon.Ring.Enabled = not IsSolid
-    Icon.Ring.Color = Look.Color
+    Ring.Enabled = not IsSolid
+    Ring.Color = Look.Color
     Widgets.Place(Icon.Object, X + Inset, Y + Inset, Size, Size)
 
     if Icon.Half then
@@ -288,6 +323,21 @@ function Widgets.DrawIcon(Icon: WindowTypes.Icon, State: WindowTypes.LookName, X
             }),
         })
     end
+end
+
+function Widgets.DrawIcon(Icon: WindowTypes.Icon, State: WindowTypes.LookName, X: number, Y: number): ()
+    local Look: WindowTypes.Look = Theme.Looks[State] or Theme.Looks.Waiting
+    local Weight: Weight = Look.Fill == "Ring" and "IconLine" or "Icon"
+
+    if Icon.Ring then
+        DrawDot(Icon, Icon.Ring, Look, X, Y)
+        return
+    end
+
+    Icon.Object.Text = Look.Icon
+    Icon.Object.TextColor3 = Look.Color
+    Widgets.SetFont(Icon.Object, Weight)
+    Widgets.Place(Icon.Object, X - 2, Y - 2, IconSize, IconSize)
 end
 
 function Widgets.NewSign(Parent: Instance): { Frame }

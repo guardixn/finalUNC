@@ -3,7 +3,7 @@ local Types = require("@finalUNC/Types")
 export type Filter = "All" | "Failed" | "Broken" | "Partial" | "Missing" | "Skipped" | "Working"
 export type Page = "List" | "Panel"
 export type Mode = "Overview" | "Details" | "Guide"
-export type Weight = "Body" | "Medium" | "Strong" | "Code"
+export type Weight = "Body" | "Medium" | "Strong" | "Code" | "Icon" | "IconLine"
 export type LookName = Types.Status | Types.State | "Notice"
 export type Properties = { [string]: any }
 
@@ -11,12 +11,12 @@ export type Look = {
     Color: Color3,
     Back: Color3,
     Fill: "Full" | "Half" | "Ring",
-    Letter: string,
+    Icon: string,
 }
 
 export type Icon = {
     Object: TextLabel,
-    Ring: UIStroke,
+    Ring: UIStroke?,
     Half: UIGradient?,
 }
 
@@ -147,7 +147,8 @@ export type Parts = {
         Discord: TextButton,
         Grid: TextButton,
         Help: TextButton,
-        MinimizeStroke: Frame,
+        Minimize: TextButton,
+        MinimizeStroke: Frame?,
     }?,
     Toast: TextLabel?,
     Grip: TextButton?,

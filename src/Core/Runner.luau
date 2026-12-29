@@ -406,6 +406,19 @@ local function SettleAll(
     Record.Reason = Reason
 end
 
+local function SettleMissing(Record: Types.Record): ()
+    if Record.Tier == "Optional" then
+        SettleAll(
+            Record,
+            "Skipped",
+            "NotRun",
+            "this function is optional and this executor does not have it. That does not change the score"
+        )
+    else
+        SettleAll(Record, "Missing", "NotRun", "this executor does not have this function")
+    end
+end
+
 local function RunDefinition(
     Definition: Types.Definition,
     Record: Types.Record,
@@ -422,7 +435,7 @@ local function RunDefinition(
     end
 
     if not Definition.Virtual and Target == nil then
-        SettleAll(Record, "Missing", "NotRun", "this executor does not have this function")
+        SettleMissing(Record)
     elseif Definition.OptIn and not IsOn(Options, Definition.OptIn) then
         SettleAll(Record, "Skipped", "Skipped", DescribeSwitch(Definition.OptIn), Definition.OptIn == "Prompt")
         Record.Skipped = #Record.Cases

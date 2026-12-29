@@ -63,6 +63,7 @@ function Report.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
     }
 
     local ChecksPassed: number, ChecksRun: number = 0, 0
+    local OptionalWorking: number = 0
     local Protections: number, Unproven: number, Unanswered: number = 0, 0, 0
 
     for _, v: Types.Record in Records do
@@ -82,6 +83,7 @@ function Report.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
         if IsCounted(v) then
             Earned[v.Tier] = (Earned[v.Tier] or 0) + v.Credit
             Possible[v.Tier] = (Possible[v.Tier] or 0) + 1
+            OptionalWorking += v.Tier == "Optional" and v.Status == "Working" and 1 or 0
         end
     end
 
@@ -99,6 +101,8 @@ function Report.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
         HasSecurity = (Possible.Security or 0) > 0,
         Protections = Protections,
         ProtectionsTested = Possible.Security or 0,
+        OptionalFound = Possible.Optional or 0,
+        OptionalWorking = OptionalWorking,
         Unproven = Unproven,
         Unanswered = Unanswered,
         Problem = Problem,
@@ -226,6 +230,10 @@ function Report.SummaryLines(Summary: Types.Summary, Info: Types.Info): { string
         table.insert(Lines, `  Extended: {Summary.ExtendedScore}%`)
     end
 
+    if Summary.OptionalFound > 0 then
+        table.insert(Lines, `  Optional: {Summary.OptionalWorking} of {Summary.OptionalFound} work (not in the score)`)
+    end
+
     if Summary.Protections > 0 then
         local Score: string = Summary.HasSecurity and `{Summary.SecurityScore}%` or "none"
 
@@ -330,7 +338,7 @@ function Report.FullText(Records: { Types.Record }, Summary: Types.Summary, Info
 
             if not Started then
                 table.insert(Lines, "")
-                table.insert(Lines, `==== {string.upper(Status)} ====`)
+                table.insert(Lines, `----- {Status} -----`)
                 Started = true
             end
 

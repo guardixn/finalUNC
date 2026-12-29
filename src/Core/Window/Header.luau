@@ -15,7 +15,8 @@ local Header = {}
 
 local Colors = Theme.Colors
 local Small: number, Body: number = Theme.Small, Theme.Body
-local FactCount: number = 5
+local FactCount: number = 6
+local FactRoom: { number } = { 0, 0, 0, 1080, 0, 900 }
 
 local function BuildScore(View: View, Parent: Frame): ()
     local Object: Frame = Widgets.Box(Parent, {
@@ -203,8 +204,8 @@ local function ArrangeScore(View: View): ()
     Score.Note.Visible = IsWide
 
     for Order: number, v in Score.Facts do
-        v.Caption.Visible = Order < FactCount or IsWide
-        v.Caption.Size = UDim2.fromOffset((IsWide and 78 or 62) + (Order == 4 and 18 or 0), 40)
+        v.Caption.Visible = View.Width >= FactRoom[Order]
+        v.Caption.Size = UDim2.fromOffset((IsWide and 78 or 62) + (Order == 5 and 18 or 0), 40)
     end
 end
 
@@ -317,6 +318,7 @@ local function ReadFacts(View: View): { Fact }
         NewFact("Standard", Summary.HasStandard and `{Summary.StandardScore}%` or "-"),
         NewFact("Extended", Summary.HasExtended and `{Summary.ExtendedScore}%` or "-"),
         NewFact("Security", Summary.HasSecurity and `{Summary.SecurityScore}%` or "-"),
+        NewFact("Optional", Summary.OptionalFound > 0 and `{Summary.OptionalWorking}/{Summary.OptionalFound}` or "-"),
         NewFact("Checks", `{Summary.ChecksPassed}/{Summary.ChecksRun}`),
         NewFact("Time", string.format("%.1f s", Summary.Seconds)),
     }

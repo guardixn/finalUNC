@@ -45,7 +45,11 @@ local function DrawCross(Parent: Instance): ()
     end
 end
 
-local function DrawMinimize(Parent: Instance): Frame
+local function DrawMinimize(Parent: Instance): Frame?
+    if Widgets.HasIcons() then
+        return nil
+    end
+
     NewStroke(Parent, {})
 
     return NewStroke(Parent, {
@@ -69,7 +73,7 @@ local function BuildBar(View: View): ()
         Size = UDim2.new(0, 208, 0, Frame.BarHeight),
     })
 
-    local function NewControl(Name: string, Order: number, Action: () -> ()): TextButton
+    local function NewControl(Name: string, Order: number, Icon: string, Size: number, Action: () -> ()): TextButton
         local Object: TextButton = Widgets.Button(View, Controls, {
             Name = Name,
             Text = Name == "Help" and "?" or "",
@@ -82,6 +86,10 @@ local function BuildBar(View: View): ()
 
         Widgets.Round(Object, 6)
         Widgets.Hover(View, Object, Colors.Base, Colors.Raise)
+
+        if Icon ~= "" then
+            Widgets.UseIcon(Object, Icon, Size)
+        end
 
         return Object
     end
@@ -102,28 +110,32 @@ local function BuildBar(View: View): ()
         TextColor3 = Colors.Muted,
         LayoutOrder = 3,
     })
-    local Discord: TextButton = NewControl("Discord", 0, function(): ()
+    local Discord: TextButton = NewControl("Discord", 0, "", 0, function(): ()
         View:Copy(function(): string
             return `https://{Report.Links[1].Address}`
         end, `the Discord link {Report.Links[1].Address}`)
     end)
-    local Grid: TextButton = NewControl("Grid", 1, function(): ()
+    local Grid: TextButton = NewControl("Grid", 1, "four-squares-grid", 18, function(): ()
         View:ShowOverview()
     end)
-    local Help: TextButton = NewControl("Help", 2, function(): ()
+    local Help: TextButton = NewControl("Help", 2, "circle-question", 18, function(): ()
         View:ShowGuide()
     end)
-    local Minimize: TextButton = NewControl("Minimize", 3, function(): ()
+    local Minimize: TextButton = NewControl("Minimize", 3, "minus", 22, function(): ()
         View:Toggle()
     end)
-    local Close: TextButton = NewControl("Close", 4, function(): ()
+    local Close: TextButton = NewControl("Close", 4, "x-small", 24, function(): ()
         View:Destroy()
     end)
 
     Discord.Text = Report.Links[1].Name
     Discord.Size = UDim2.fromOffset(68, 28)
-    DrawGrid(Grid)
-    DrawCross(Close)
+
+    if not Widgets.HasIcons() then
+        DrawGrid(Grid)
+        DrawCross(Close)
+    end
+
     View.Parts.Bar = {
         Object = Bar,
         Brand = Brand,
@@ -132,6 +144,7 @@ local function BuildBar(View: View): ()
         Discord = Discord,
         Grid = Grid,
         Help = Help,
+        Minimize = Minimize,
         MinimizeStroke = DrawMinimize(Minimize),
     }
     View:Listen(Bar.InputBegan, function(Input: InputObject): ()
@@ -333,7 +346,12 @@ function Frame.Arrange(View: View): ()
     Bar.Brief.Visible = View.IsCompact or View.IsMinimized
     Bar.Grid.Visible = View.IsCompact and not View.IsMinimized
     Bar.Help.Visible = not View.IsMinimized
-    Bar.MinimizeStroke.Visible = View.IsMinimized
+
+    if Bar.MinimizeStroke then
+        Bar.MinimizeStroke.Visible = View.IsMinimized
+    else
+        Bar.Minimize.Text = View.IsMinimized and "plus-small" or "minus"
+    end
 end
 
 function Frame.Grab(View: View, Input: InputObject, Mode: "Move" | "Resize"): ()

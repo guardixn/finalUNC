@@ -1,7 +1,7 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 
 export type Level = "Core" | "Strict"
-export type Tier = "Standard" | "Extended" | "Security" | "Custom"
+export type Tier = "Standard" | "Extended" | "Optional" | "Security" | "Custom"
 export type Switch = "Crash" | "Teleport" | "Prompt"
 
 export type Category =
@@ -303,6 +303,8 @@ export type Summary = {
     HasSecurity: boolean,
     Protections: number,
     ProtectionsTested: number,
+    OptionalFound: number,
+    OptionalWorking: number,
     Unproven: number,
     Unanswered: number,
     Problem: string?,

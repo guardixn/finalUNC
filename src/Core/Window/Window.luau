@@ -7,6 +7,7 @@ local Overview = require("@finalUNC/Core/Window/Overview")
 local Panel = require("@finalUNC/Core/Window/Panel")
 local Theme = require("@finalUNC/Core/Window/Theme")
 local Types = require("@finalUNC/Types")
+local Widgets = require("@finalUNC/Core/Window/Widgets")
 local WindowTypes = require("@finalUNC/Core/Window/Types")
 
 type Group = WindowTypes.Group
@@ -84,6 +85,7 @@ function Window.New(Settings: WindowTypes.Settings): View
     local Homes: { Instance } = FindHomes()
 
     RemoveOld(Homes)
+    Widgets.FindIcons()
 
     local Gui: ScreenGui, Root: Frame, Halo: Frame = Frame.NewRoot()
     local Fields: WindowTypes.ViewFields = {

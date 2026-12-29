@@ -33,7 +33,7 @@ GROUPS = [(name, re.findall(r'"([^"]+)"', categories)) for name, categories in
           re.findall(r'Name = "([^"]+)",\s+Categories = \{([^}]+)\}', (SRC / "Core/Categories.luau").read_text(encoding="utf-8"))]
 CATEGORIES = [category for _, categories in GROUPS for category in categories]
 
-TIERS = ("Standard", "Extended", "Security")
+TIERS = ("Standard", "Extended", "Optional", "Security")
 LEVELS = ("Core", "Strict")
 SWITCHES = (None, "Crash", "Teleport", "Prompt")
 FIELDS = {"Name", "Category", "Tier", "Purpose", "Signature", "Aliases", "Lane", "Timeout", "OptIn", "Virtual",
@@ -236,7 +236,7 @@ def check_definition(meta, path):
     if path.stem != page_of(meta).stem:
         yield f"the file must be named {page_of(meta).stem}.luau"
     if meta.get("Tier") not in TIERS:
-        yield "Tier must be Standard, Extended or Security"
+        yield "Tier must be Standard, Extended, Optional or Security"
     if meta.get("OptIn") not in SWITCHES:
         yield "OptIn must be Crash, Teleport or Prompt"
     if set(meta) - FIELDS:
@@ -275,6 +275,8 @@ def check_page(meta):
     for section in SECURITY_PAGE if meta.get("Tier") == "Security" else FUNCTION_PAGE:
         if f"## {section}" not in text:
             yield f"{where} has no '## {section}' section"
+    if f"**{meta.get('Tier')}** | {meta['Category']}" not in text:
+        yield f"{where} has no line '**{meta.get('Tier')}** | {meta['Category']}'"
     if START not in text or END not in text:
         yield f"{where} has no checks markers"
 
@@ -368,7 +370,8 @@ A page is wrong or not clear? Open an [issue](https://github.com/sevenv1/finalUN
 | Tier | Meaning |
 | --- | --- |
 | Standard | sUNC or UNC documents it |
-| Extended | Only some executors have it, or no standard describes it |
+| Extended | No standard describes it, but at least half of the executors that we compared have it |
+| Optional | Fewer executors have it. finalUNC tests it when it is there, and it never changes the score |
 | Security | A protection of the user, with its own score |
 
 ## Find a page

@@ -75,7 +75,9 @@ end
 
 function Guide.Paint(View: View): ()
     local Parts = View.Parts.Guide
-    local Lines: { string } = { "The score covers the Standard and Extended functions. Security has its own score" }
+    local Lines: { string } = {
+        "The score covers the Standard and Extended functions. Optional functions never change it. Security has its own score",
+    }
 
     for _, v: string in View.Summary and Report.ProofLines(View.Summary) or {} do
         table.insert(Lines, v)

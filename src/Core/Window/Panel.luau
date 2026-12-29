@@ -54,6 +54,17 @@ local function BuildTools(View: View, Parent: Frame): ()
 
     Widgets.Pad(Heading, 4, 0, 0, 0)
     Widgets.Pad(Where, 4, 0, 0, 0)
+
+    local Previous: TextButton = Widgets.Action(View, Left, 4, "<", false, function(): ()
+        View:Jump(-1)
+    end)
+    local Next: TextButton = Widgets.Action(View, Left, 5, ">", false, function(): ()
+        View:Jump(1)
+    end)
+
+    Previous.Name, Next.Name = "Previous", "Next"
+    Widgets.UseIcon(Previous, "chevron-small-left", 20)
+    Widgets.UseIcon(Next, "chevron-small-right", 20)
     View.Parts.Tools = {
         Back = Widgets.Action(View, Left, 1, "Back", false, function(): ()
             View:ShowList()
@@ -62,12 +73,8 @@ local function BuildTools(View: View, Parent: Frame): ()
             View:ShowOverview()
         end),
         Heading = Heading,
-        Previous = Widgets.Action(View, Left, 4, "<", false, function(): ()
-            View:Jump(-1)
-        end),
-        Next = Widgets.Action(View, Left, 5, ">", false, function(): ()
-            View:Jump(1)
-        end),
+        Previous = Previous,
+        Next = Next,
         Where = Where,
         CopyOne = Widgets.Action(View, Right, 1, "Copy", false, function(): ()
             View:CopySelected()

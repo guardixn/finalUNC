@@ -26,41 +26,46 @@ local Colors = {
     Dot = Color3.fromRGB(255, 178, 36),
 }
 
-local function NewLook(Color: Color3, Back: Color3, Fill: "Full" | "Half" | "Ring", Letter: string): WindowTypes.Look
+local function NewLook(Color: Color3, Back: Color3, Fill: "Full" | "Half" | "Ring", Icon: string): WindowTypes.Look
     return {
         Color = Color,
         Back = Back,
         Fill = Fill,
-        Letter = Letter,
+        Icon = Icon,
     }
 end
 
 local Looks: { [WindowTypes.LookName]: WindowTypes.Look } = {
-    Working = NewLook(Colors.Green, Colors.GreenBack, "Full", ""),
-    Partial = NewLook(Colors.Amber, Colors.AmberBack, "Half", ""),
-    Broken = NewLook(Colors.Red, Colors.RedBack, "Full", "X"),
-    Missing = NewLook(Colors.Violet, Colors.VioletBack, "Ring", ""),
-    Skipped = NewLook(Colors.Gray, Colors.Raise, "Full", "-"),
-    Running = NewLook(Colors.AccentText, Colors.AccentBack, "Half", ""),
-    Waiting = NewLook(Colors.Scroll, Colors.Raise, "Ring", ""),
-    Notice = NewLook(Colors.Amber, Colors.AmberBack, "Full", "!"),
+    Working = NewLook(Colors.Green, Colors.GreenBack, "Full", "circle-check"),
+    Partial = NewLook(Colors.Amber, Colors.AmberBack, "Half", "triangle-exclamation"),
+    Broken = NewLook(Colors.Red, Colors.RedBack, "Full", "circle-x"),
+    Missing = NewLook(Colors.Violet, Colors.VioletBack, "Ring", "circle-question"),
+    Skipped = NewLook(Colors.Gray, Colors.Raise, "Full", "circle-minus"),
+    Running = NewLook(Colors.AccentText, Colors.AccentBack, "Half", "circle-three-dots-horizontal"),
+    Waiting = NewLook(Colors.Scroll, Colors.Raise, "Ring", "circle"),
+    Notice = NewLook(Colors.Amber, Colors.AmberBack, "Full", "triangle-exclamation"),
 }
 
 Looks.Passed, Looks.Failed, Looks.NotRun = Looks.Working, Looks.Broken, Looks.Missing
 
-local function NewFont(Family: string, Weight: Enum.FontWeight): Font?
+local function NewFont(Path: string, Weight: Enum.FontWeight): Font?
     local Success: boolean, Result: Font = pcall(function(): Font
-        return Font.new(`rbxasset://fonts/families/{Family}.json`, Weight)
+        return Font.new(`rbxasset://{Path}.json`, Weight)
     end)
 
     return Success and Result or nil
 end
 
+local Sans: string, Mono: string = "fonts/families/BuilderSans", "fonts/families/BuilderMono"
+local Icons: string = "LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons"
+
 local Fonts: { [WindowTypes.Weight]: Font? } = {
-    Body = NewFont("BuilderSans", Enum.FontWeight.Regular),
-    Medium = NewFont("BuilderSans", Enum.FontWeight.Medium),
-    Strong = NewFont("BuilderSans", Enum.FontWeight.Bold),
-    Code = NewFont("BuilderMono", Enum.FontWeight.Regular),
+    Body = NewFont(Sans, Enum.FontWeight.Regular),
+    Medium = NewFont(Sans, Enum.FontWeight.Medium),
+    Strong = NewFont(Sans, Enum.FontWeight.Bold),
+    Code = NewFont(Mono, Enum.FontWeight.Regular),
+    Icon = NewFont(Icons, Enum.FontWeight.Bold),
+    IconLine = NewFont(Icons, Enum.FontWeight.Regular),
 }
 
 local Statuses: { Types.Status } = { "Working", "Partial", "Broken", "Missing", "Skipped" }
@@ -80,7 +85,7 @@ local Meanings: { [Types.Status]: string } = {
     Partial = "An edge case failed, and no core check did.",
     Broken = "A core check failed, so scripts cannot rely on this function.",
     Missing = "This executor does not have this function.",
-    Skipped = "It needs something that this game lacks, or a setting that is off.",
+    Skipped = "It is optional and not here, or this game or a setting does not allow the check.",
 }
 
 local Filters: { [WindowTypes.Filter]: { [Types.Status]: boolean } } = {
