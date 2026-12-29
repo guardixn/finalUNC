@@ -22,6 +22,8 @@ DOCS = ROOT / "Documentation"
 OUT = ROOT / "finalUNC.luau"
 WORK = ROOT / "tools/.build"
 LINES = WORK / "lines.txt"
+# Builds that run at the same time write to different files. Windows gives only multiples of 4
+SLOT = os.getpid() // 4 % 16
 TYPES = WORK / "globalTypes.d.luau"
 TYPES_URL = "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau"
 STORES = (Path.home() / ".rokit/tool-storage", Path.home() / ".aftman/tool-storage")
@@ -137,7 +139,7 @@ def bundle():
 
     darklua keeps the lines of each file, and its log names the files in the order of the bundle.
     """
-    target = WORK / f"bundle-{os.getpid() % 8}.luau"
+    target = WORK / f"bundle-{SLOT}.luau"
     done = run("darklua", "process", "-vv", "src/init.luau", target)
     files = [Path(name).as_posix() for name in re.findall(r"processed `(.+?)` into bundle", done.stdout + done.stderr)]
     if done.returncode:
@@ -178,7 +180,7 @@ def pretty(lines, sources):
 
 def luau(lines, sources):
     """Runs a program in plain Luau. An error names the line of the source file."""
-    path = WORK / f"program-{os.getpid() % 8}.luau"
+    path = WORK / f"program-{SLOT}.luau"
     write(path, "\n".join(lines))
     done = run("luau", path)
     if done.returncode == 0:

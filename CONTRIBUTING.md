@@ -135,7 +135,7 @@ Each case has these fields, and can have its own `Timeout` and `OptIn`:
 | Field | Meaning |
 | --- | --- |
 | `Name` | What the check proves, in a few words. |
-| `Level` | `Core`: the function is not usable without this, so a failure marks it as Broken. `Strict`: an edge case, so a failure marks it as Partial. |
+| `Level` | `Core`: the function is not usable without this, so a failure marks it as Broken. `Strict`: an edge case, so a failure marks it as Partial. A function is in the score only if a Core check has a result. |
 | `Expect` | The correct result in one plain sentence. |
 | `Fix` | What the executor developer must change. Name the Luau structure, the Roblox API or the usual mistake. |
 | `Run` | The check. It gets the `Test` object. |
@@ -183,7 +183,7 @@ Each case has these fields, and can have its own `Timeout` and `OptIn`:
 
 ## Proof from the game side
 
-A script can imitate an executor. It puts wrappers in plain Luau around `game`, `typeof`, `debug.info` and all other globals, and each question that a check asks goes to these wrappers. Before this section existed, such a script had a score of 93 percent.
+A script can imitate an executor. It puts wrappers in plain Luau around `game`, `typeof`, `debug.info` and all other globals, and each question that a check asks goes to these wrappers.
 
 The rule: **a Core check must fail for a wrapper in plain Luau.** So do not ask the executor if its function works. Ask somebody that it does not control:
 
@@ -197,8 +197,8 @@ The rule: **a Core check must fail for a wrapper in plain Luau.** So do not ask 
 | Function | Use |
 | --- | --- |
 | `Witness.Game(Test)` | The globals of a game script: `Game.typeof`, `Game.debug.info`, `Game.setmetatable`, `Game.string` and all others. They are the functions of Roblox, not those of the executor. |
-| `Witness.IsNative(Game, Function)` | True for a real C function, such as the result of `newcclosure` |
-| `Witness.Stack(Game, Thread?)` | The source of each function on the stack, the nearest one first. Without a thread it reads the stack of the caller. A wrapper in plain Luau shows itself here. |
+| `Witness.IsNative(Game, Function)` | True for a real C function, such as the result of `newcclosure`. It reads the line too, because `loadstring(Code, "=[C]")` makes a Luau function with the source `[C]`. This does not prove what the function does: `coroutine.wrap` gives a C function to everybody. |
+| `Witness.Stack(Game, Thread?)` | The source of each function on the stack, the nearest one first. `[C]` is always a real C function. Without a thread it reads the stack of the caller. A wrapper in plain Luau shows itself here. |
 | `Witness.StartsInGame(Stack)`, `Witness.IsGameSource(Source)` | True if the thread belongs to a game script, and if this source is one |
 | `Witness.Run(Test, Function, ...)` | A game script calls the function and returns its results. Outside of the lobby the default camera script does it, so the function must not wait there. |
 | `Witness.Index(Test, Object, Key)` | A game script reads a member. Only the lobby has it. |
@@ -215,7 +215,9 @@ The rule: **a Core check must fail for a wrapper in plain Luau.** So do not ask 
 | `Judge.CheckGameText(Test, Read)`, `Judge.CheckInnerText(Test, Read)` | `Read` gets a function of the game and gives its constants or its bytecode. They must have a text that only the game knows. Works in most games. |
 | `Judge.NeedDefault(Test, Module, Parent, Name)` | A function of a default Roblox module, such as `BaseOcclusion.new`. Use it for the proof outside of the lobby. |
 
-If a proof is not possible in this game, these functions skip the check with `Test:Unproven`. In the lobby a proof is always possible, so a wrong answer there fails the check.
+If a proof is not possible in this game, these functions skip the check with `Test:Unproven`. In the lobby a proof is always possible, so a wrong answer there fails the check. A second function that is missing is no reason to skip a proof there: a fake leaves out the function that would expose it.
+
+The judge also asks the server about a wrong value and about a change that nobody made. The answer must be `false`, so a hook that always says `true` fails.
 
 ### One proof for many checks
 
@@ -237,15 +239,15 @@ Cases = Proof.AfterEach(Assets.NeedDisk, {
 | `Proof.Once(FindDoubt)` | Makes a proof that runs one time for all functions. `FindDoubt` returns nil, or a text that says what is not proven. |
 | `Proof.Shared(Perform)` | The same for any result: one slow try, and many checks read what it found |
 
-These proofs exist: `Actors.NeedActor` (the code runs in a real Actor), `Assets.NeedDisk` (the files are on the disk), `RakNet.NeedPackets` (a packet had the data of a remote), `Hooks.Need` (hookfunction changes a function for the VM), `Threads.ProveOthHook`, `Protos.Prove`, `DrawnShapes.NeedProof`, `Console.NeedText` and `Console.NeedWindow`.
+These proofs exist: `Actors.NeedActor` (the code runs in a real Actor), `Assets.NeedDisk` (the files are on the disk), `Network.NewWebProof()` (a picture came from the web), `FastFlags.NeedEngine` (Roblox shows the value of a flag), `RakNet.NeedPackets` (a packet had the data of a remote), `Hooks.Prove` (hookfunction changes a function for the VM), `Threads.ProveOthHook`, `Protos.Prove`, `DrawnShapes.NeedProof`, `Console.NeedText` and `Console.NeedWindow`.
 
-If no script can see the effect, only the user can. Then a check with `OptIn = "Prompt"` asks a question with `require("@finalUNC/Support/Question")` and saves the answer with `Question.Remember(Test.Target, true)`. The other checks use `Proof.AfterEach(Question.NeedUser(Reason), Cases)`, or `Question.NeedUserOrNative(Reason)` if a C function is proof enough.
+If no script can see the effect, only the user can. Then a check with `OptIn = "Prompt"` asks a question with `require("@finalUNC/Support/Question")` and saves the answer with `Question.Remember(Test.Target, true)`. The other checks use `Proof.AfterEach(Question.NeedUser(Reason), Cases)`: they always run, a failure counts, and a pass counts only after the user answered. If the user saw another function than `Test.Target`, call `Question.NeedAnswer(Test, Function, Reason)` in your own proof. The report counts these functions in one line.
 
 A bad check. The executor made both functions, so a Luau table between them is enough to pass:
 
 ```lua
 Run = function(Test: Test)
-    local List: any = {}
+    local List: { string } = {}
 
     Test.Target(List, true)
     Test:True(Test:Need("isreadonly")(List), "isreadonly after setreadonly")
@@ -256,7 +258,7 @@ A good check. The game reads the flag, and the VM refuses the write:
 
 ```lua
 Run = function(Test: Test)
-    local Game: any, List: any = Witness.Game(Test), {}
+    local Game, List: { string } = Witness.Game(Test), {}
 
     Test.Target(List, true)
     Test:True(Game.table.isfrozen(List), "table.isfrozen of a game script after setreadonly")
@@ -292,6 +294,7 @@ A helper that more than one function needs is in `src/Support`. The files of one
 | `Identity` | Reads and changes the identity of a thread, and tells which rights it has |
 | `Memory` | Waits until the garbage collector ran |
 | `Bytes` | Hex, Base64, random bytes, and a comparison that names the first wrong byte |
+| `Compression` | Unpacks LZ4 and Zstandard data without the functions of the executor |
 | `Assets` | Proves with images and sounds that Roblox can load a file. `Assets.NeedDisk` is the proof for all files |
 
 **For one category**
@@ -366,6 +369,7 @@ How a check runs:
 12. Do not wait for a fixed time when `Test:Until` works. If several checks need the same slow action, do it one time with `Proof.Shared` or `Input.Shared`.
 13. Each case runs in its own thread. The identity of that thread ends with it. `Test:Defer` actions run in the thread of the runner.
 14. A check must work on the first run and on each later run in the same session.
+15. Leave nothing behind. A thread that you start ends with the check: cancel it with `Test:Defer`. An error in a thread or in a listener is red text in the console of the user, so catch it with `pcall`. If the check needs such an error, its text says that finalUNC made it.
 
 ## Style
 
@@ -395,7 +399,7 @@ All files are in strict mode, see [`src/.luaurc`](src/.luaurc). `python tools/bu
 2. Never hide an error with `any` or with a `::` cast. An error often shows a real mistake, such as a value that can be nil.
 3. Parameters and results always have a type. A local has one when it starts empty, such as `local Names: { string } = {}`.
 4. `any` is right for a value that only the executor knows, such as the result of `Test:Has`. Use `unknown` for a value that you only compare or show.
-5. A new function needs its type in `Functions` in `src/ExecutorTypes.luau`. Take it from the `Signature`. The names there are the only ones that `Test:Need` and `Test:Find` accept, so a typing mistake in a name is an error.
+5. A new function needs its type in `Functions` in `src/ExecutorTypes.luau`. Take it from the `Signature`. The names there are the only ones that `Test:Need` and `Test:Find` accept, so a typing mistake in a name is an error. `Test:Make` and `Test:Type` know the common names, and take any other string too: then you get an `Instance` or `unknown`.
 6. For one of these types alone, write `ExecutorTypes.Of<"hookfunction">`.
 
 Some errors have a known reason:
@@ -448,4 +452,4 @@ A security page has `## What this protects`, `## Behavior`, `## Notes for execut
 | `Categories.luau` | The categories and their groups, for the window and the documentation |
 | `Window/` | The window. `Window.luau` holds its state, and the other files draw its parts |
 
-`Runner`, `Check`, `Env`, `Session` and `Settings` never give a definition, a job, a result or a `Test` object to a global function, because an executor can replace each of them. They use syntax (`List[#List + 1] = Value`, not `table.insert`), and `pcall` and `xpcall` only get a function without arguments. A check counts only when its code ran to the end, whatever `xpcall` says. `python tools/preview.py core` tests all of this.
+`Runner`, `Check`, `Env`, `Session` and `Settings` never give a definition, a job, a result or a `Test` object to a global function, because an executor can replace each of them. They use syntax (`List[#List + 1] = Value`, not `table.insert`), and `pcall` and `xpcall` only get a function without arguments. A check counts only when its code ran to the end, whatever `xpcall` says.

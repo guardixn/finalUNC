@@ -1,8 +1,13 @@
-# finalUNC
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/github/readme-dark.svg">
+    <img alt="finalUNC, the final UNC test" src="assets/brand/github/readme-light.svg" width="640">
+  </picture>
+</h1>
 
 A test for Roblox script executors. It runs each function that an executor adds, compares the result with the correct one, and shows what is wrong and how to fix it.
 
-**320 functions and protections, 2359 checks**, open source and readable.
+**320 functions and protections, 2373 checks**, open source and readable.
 
 [Run it](#run-it) | [Read the result](#read-the-result) | [Settings](#settings) | [Documentation](Documentation/README.md) | [Add a check](CONTRIBUTING.md) | [Discord](https://discord.gg/nvvkcE4dfQ)
 
@@ -35,7 +40,7 @@ It works in every game. The [finalUNC lobby](#the-lobby) gives the most exact re
 | Status | Meaning |
 | --- | --- |
 | **Working** | Every check that ran passed. |
-| **Partial** | The main behavior works, but an edge case failed. |
+| **Partial** | An edge case failed, and no core check did. |
 | **Broken** | A core check failed. Scripts cannot rely on this function. |
 | **Missing** | The executor does not have this function. |
 | **Skipped** | The game, the device or a setting does not allow the check. It does not change the score. |
@@ -45,15 +50,16 @@ It works in every game. The [finalUNC lobby](#the-lobby) gives the most exact re
 
 <br>
 
-The score is the average of all Standard and Extended functions. A working function counts fully. A partial function counts by the share of its checks that passed. A broken or missing function counts as zero, because no script can rely on it. If the main checks could not run and an edge case fails, the function is partial and also counts as zero.
+The score is the average of all Standard and Extended functions. A working function counts fully. A partial function counts by the share of its checks that passed. A broken or missing function counts as zero, because no script can rely on it. A function is not in the score if none of its core checks has a result, even when an edge case fails.
 
 - **Standard**: sUNC or UNC documents the function.
 - **Extended**: only some executors have it, or no standard describes it.
 - **Security**: protections of the user, with a separate score. A protection counts only when there is something to protect. For example, a script without the right to spend Robux needs no block for it. The report says how many protections it could test.
 
-Two lines can appear in the report:
+These lines can appear in the report:
 
 - **Proof: 12 functions need the finalUNC lobby for the full proof.** The checks look at a result from the side of the game, and this game has no script that helps. The score does not change.
+- **Proof: 28 functions need your help for the full proof.** No script can see a drawing, a console window or a message box. The checks run, and a wrong result is a failure, but a pass counts only after you answered a question with the setting `Prompt`.
 - **Score: none, because the runner failed its own test.** finalUNC tests itself before each run. Something changed how `pcall`, `xpcall`, `task.spawn` or another basic function works, so no result would be right. Join the game again and run only finalUNC.
 
 </details>
@@ -78,7 +84,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main
 | `Extra` | `{}` | Adds your own checks |
 | `Debug` | `false` | Tests one function at a time, to find the one that crashes or freezes the game |
 | `Crash` | `false` | Also runs checks that can crash a weak executor |
-| `Prompt` | `false` | Also runs checks that open a window and wait for your click or text. `printconsole`, `rconsoleprint`, `rconsoleinfo`, `rconsolewarn`, `rconsoleerr`, `rconsoleclear`, `rconsolesettitle`, `rconsoletop` and `MessageBox.new` get a result only with it, because no script can see their effect |
+| `Prompt` | `false` | Also asks you what you see, or opens a window and waits for your click or text. The functions for drawings, dialogs, message boxes and the text of the console get a result only with it |
 | `Teleport` | `false` | Also tests the teleport queue. The game rejoins after the run. Run finalUNC again to see the result |
 | `Seed` | `0` | The number behind all random names, values and orders. 0 takes a new one. The report shows it, so you can repeat a run |
 | `Save` | `true` | Saves the full report in `workspace/finalUNC/` |
