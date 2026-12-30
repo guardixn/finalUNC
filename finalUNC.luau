@@ -26779,6 +26779,25 @@ end
 						end,
 					},
 					{
+						Name = "leaves out a script that finished",
+						Level = "Strict",
+						Expect = "in the finalUNC lobby, a LocalScript whose code ended is not in the list, although a connection of it still lives. A module that returned is not in the list either",
+						Fix = "A connection keeps the thread of its script in memory after the code ended. Skip each thread whose coroutine status is dead",
+						Run = function(Test)
+							local Finished = Lobby.NeedFixture(
+								Test,
+								"Scripts",
+								"Connected",
+								"a script that ended while its connection lives"
+							)
+							local Module = Lobby.NeedFixture(Test, "Shared", "Modules.Loaded", "a module that returned")
+							local List = Test:Runs("getrunningscripts", Test.Target)
+
+							Test:Lacks(List, Finished, "the list of running scripts, for the LocalScript Connected")
+							Test:Lacks(List, Module, "the list of running scripts, for the ModuleScript Loaded")
+						end,
+					},
+					{
 						Name = "leaves out a script of an Actor",
 						Level = "Strict",
 						Expect = "in the finalUNC lobby, a LocalScript that runs in the Luau state of an Actor is not in the list",

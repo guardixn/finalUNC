@@ -1,6 +1,6 @@
 # getrunningscripts
 
-Returns the scripts that run now. A script that waits, for example in `task.wait`, counts as running.
+Returns the scripts that run now. A script that waits, for example in `task.wait`, counts as running. A script whose code ended does not.
 
 **Standard** | [Scripts](../README.md#scripts)
 
@@ -32,13 +32,13 @@ print(table.find(getrunningscripts(), Instance.new("LocalScript")) ~= nil) -- fa
 - A script that sets its global `script` to nil stays in the list.
 - Instances of the class `CoreScript` are not in the list.
 - Scripts in an `Actor` with its own Luau state are not in the list of the main state.
-- Executors differ for a script that ended but still has connections, and for a module that returned. finalUNC does not check these two.
+- A script that finished is not in the list, also when its connections still live. The same goes for a module that returned.
 
 ## How to build it
 
 1. Walk the threads of the global state of the caller.
 2. Read the weak script reference in the data behind `lua_State.userdata`, and lock it.
-3. Skip dead threads and the class `CoreScript`.
+3. Skip each thread whose status is `dead`, and the class `CoreScript`. A connection keeps the thread of a finished script in memory, so the thread alone proves nothing.
 4. Collect the scripts in a set, because one script can own many threads.
 
 > [!WARNING]
@@ -49,7 +49,7 @@ print(table.find(getrunningscripts(), Instance.new("LocalScript")) ~= nil) -- fa
 
 ## What finalUNC checks
 
-The finalUNC lobby has an enabled script whose code ended, without a thread and without a connection. A function that only looks at `Enabled` and at the parent lists it, and one that reads the threads does not. Outside of the finalUNC lobby, a passed check of this function does not count.
+The finalUNC lobby has an enabled script whose code ended, without a thread and without a connection, and another one whose connection still lives. A function that only looks at `Enabled` and at the parent lists it, and one that reads the threads does not. Outside of the finalUNC lobby, a passed check of this function does not count.
 
 <!-- checks:start -->
 Run only these checks:
@@ -101,7 +101,7 @@ shared.finalUNC = {Only = {"getrunningscripts"}}
 
 </details>
 
-**Edge cases (5)**
+**Edge cases (6)**
 
 <details>
 <summary>lists a running script without a parent</summary>
@@ -109,6 +109,14 @@ shared.finalUNC = {Only = {"getrunningscripts"}}
 **Expected:** a LocalScript that lost its parent while its thread waits is still in the list
 
 **How to fix:** Start from the threads and not from the descendants of game. A script keeps running after its parent becomes nil
+
+</details>
+<details>
+<summary>leaves out a script that finished</summary>
+
+**Expected:** in the finalUNC lobby, a LocalScript whose code ended is not in the list, although a connection of it still lives. A module that returned is not in the list either
+
+**How to fix:** A connection keeps the thread of its script in memory after the code ended. Skip each thread whose coroutine status is dead
 
 </details>
 <details>
