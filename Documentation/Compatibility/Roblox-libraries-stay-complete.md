@@ -2,7 +2,7 @@
 
 Executors add functions to `debug` and other libraries. The functions of Roblox in the same tables must stay, because scripts use them for errors, profiling and copies.
 
-**Extended** | Compatibility | no global function
+**Extended** | [Compatibility](../README.md#compatibility) | no global function
 
 ## Syntax
 
@@ -13,6 +13,21 @@ debug.profilebegin(Label: string): ()
 debug.profileend(): ()
 debug.setmemorycategory(Tag: string): string
 debug.resetmemorycategory(): ()
+```
+
+## Example
+
+```luau
+local function Load()
+    error("the file is damaged", 0)
+end
+
+local Success, Result = xpcall(Load, function(Problem)
+    return `{Problem}\n{debug.traceback()}`
+end)
+
+print(Success) --> false
+print(string.find(Result, "the file is damaged") ~= nil) --> true
 ```
 
 ## Parameters
@@ -34,26 +49,7 @@ The results are those of Roblox. An executor does not change them.
 - Each function in `bit32`, `buffer`, `coroutine`, `debug`, `math`, `os`, `string`, `table`, `task`, `utf8` and `vector` of the game is in the same library of the executor. finalUNC reads the libraries of the game in the globals of a game script.
 - The executor can add functions and can replace a function with its own version. Only a missing function is a failure.
 
-## Errors
-
-None, for these calls.
-
-## Example
-
-```luau
-local function Load()
-    error("the file is damaged", 0)
-end
-
-local Success, Result = xpcall(Load, function(Problem)
-    return `{Problem}\n{debug.traceback()}`
-end)
-
-print(Success) --> false
-print(string.find(Result, "the file is damaged") ~= nil) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 1. When the executor starts, copy each library with `table.clone`.
 2. Add your own functions to the copy.
@@ -67,10 +63,33 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| the debug library keeps the Roblox functions | Core | traceback, info, profilebegin, profileend, setmemorycategory and resetmemorycategory work in a script of the executor | Copy each entry of the debug table of the game first, then add getupvalue and your other functions to the copy. A new empty table loses the functions of Roblox |
-| no library lost a function | Strict | each other function in a library of the game is also in the same library of the executor | Make your copy of a library with table.clone when the executor starts, and do not keep a fixed list of names. Roblox adds functions with new versions of Luau |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Roblox libraries stay complete"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>the debug library keeps the Roblox functions</summary>
+
+**Expected:** traceback, info, profilebegin, profileend, setmemorycategory and resetmemorycategory work in a script of the executor
+
+**How to fix:** Copy each entry of the debug table of the game first, then add getupvalue and your other functions to the copy. A new empty table loses the functions of Roblox
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>no library lost a function</summary>
+
+**Expected:** each other function in a library of the game is also in the same library of the executor
+
+**How to fix:** Make your copy of a library with table.clone when the executor starts, and do not keep a fixed list of names. Roblox adds functions with new versions of Luau
+
+</details>
 <!-- checks:end -->
 
 ## See also

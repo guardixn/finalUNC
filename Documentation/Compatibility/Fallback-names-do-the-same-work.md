@@ -2,7 +2,7 @@
 
 Old scripts know a function under an old name, and new scripts try several names in a row. Each name that the executor has must do the work of the main name.
 
-**Extended** | Compatibility | no global function
+**Extended** | [Compatibility](../README.md#compatibility) | no global function
 
 ## Syntax
 
@@ -10,9 +10,17 @@ Old scripts know a function under an old name, and new scripts try several names
 local Request = (syn and syn.request) or (http and http.request) or http_request or request
 ```
 
-## Parameters
+## Example
 
-This entry tests how functions work together, so it has no parameters of its own.
+```luau
+local Request = (syn and syn.request) or (http and http.request) or http_request or request
+local Reply = Request({
+    Url = "https://httpbin.org/get",
+    Method = "GET"
+})
+
+print(Reply.StatusCode) --> 200
+```
 
 ## Returns
 
@@ -48,19 +56,7 @@ The first name that exists. A script never tests if this function works, so a br
 
 A name that raises an error for a normal call fails its check.
 
-## Example
-
-```luau
-local Request = (syn and syn.request) or (http and http.request) or http_request or request
-local Reply = Request({
-    Url = "https://httpbin.org/get",
-    Method = "GET"
-})
-
-print(Reply.StatusCode) --> 200
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Make each closure once.
 2. Store the same closure under all its names, in the globals and in the libraries.
@@ -72,22 +68,129 @@ print(Reply.StatusCode) --> 200
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| each name for web requests works | Core | each name that the executor has for web requests does the same work as the main name | Register one request function under each name. A script takes the first name that exists and never tries the next one |
-| each name for the hidden interface works | Core | each name that the executor has for the hidden interface does the same work as the main name | Let each name return the container of gethui. A name that returns nil makes the window of the script invisible |
-| each name for setting the identity works | Core | each name that the executor has for setting the identity does the same work as the main name | Register setthreadidentity under each name. An old name that does nothing leaves the script without the rights that it asked for |
-| each name for reading the identity works | Strict | each name that the executor has for reading the identity does the same work as the main name | Register getthreadidentity under each name. A script that reads a wrong number restores a wrong identity later |
-| each name for the clipboard works | Strict | each name that the executor has for the clipboard does the same work as the main name | Register setclipboard under each name, so the text goes to the clipboard of Windows each time |
-| each name for the garbage collector list works | Strict | each name that the executor has for the garbage collector list does the same work as the main name | Register getgc under each name, with the same default for the argument that includes tables |
-| each name for the constants of a function works | Strict | each name that the executor has for the constants of a function does the same work as the main name | Put the same closure in the debug library and in the globals. Do not keep an older version for one of them |
-| each name for the upvalues of a function works | Strict | each name that the executor has for the upvalues of a function does the same work as the main name | Put the same closure in the debug library and in the globals, so both read the upvalues of a Luau function in the same order |
-| each name for the check for a Luau function works | Strict | each name that the executor has for the check for a Luau function does the same work as the main name | Register islclosure under each name. Check that you did not register iscclosure by mistake, because it gives the opposite result |
-| each name for the connections of a signal works | Strict | each name that the executor has for the connections of a signal does the same work as the main name | Register getconnections under each name, so scripts get the same connection objects from each of them |
-| each name for custom assets works | Strict | each name that the executor has for custom assets does the same work as the main name | Register getcustomasset also as getsynasset. Both take a path in the workspace and return a content link |
-| each name for a second reference to an Instance works | Strict | each name that the executor has for a second reference to an Instance does the same work as the main name | Register cloneref under each name. Do not return the argument itself, because scripts use the new reference to stay out of the instance cache |
-| each name for a copy of a function works | Strict | each name that the executor has for a copy of a function does the same work as the main name | Register clonefunction under each name. A name that returns the original function gives the script no protection from later hooks |
-| each name for Instances without a parent works | Strict | each name that the executor has for Instances without a parent does the same work as the main name | Register getnilinstances under each name, so each call makes a new list of the Instances that exist now |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Fallback names do the same work"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>each name for web requests works</summary>
+
+**Expected:** each name that the executor has for web requests does the same work as the main name
+
+**How to fix:** Register one request function under each name. A script takes the first name that exists and never tries the next one
+
+</details>
+<details>
+<summary>each name for the hidden interface works</summary>
+
+**Expected:** each name that the executor has for the hidden interface does the same work as the main name
+
+**How to fix:** Let each name return the container of gethui. A name that returns nil makes the window of the script invisible
+
+</details>
+<details>
+<summary>each name for setting the identity works</summary>
+
+**Expected:** each name that the executor has for setting the identity does the same work as the main name
+
+**How to fix:** Register setthreadidentity under each name. An old name that does nothing leaves the script without the rights that it asked for
+
+</details>
+
+**Edge cases (11)**
+
+<details>
+<summary>each name for reading the identity works</summary>
+
+**Expected:** each name that the executor has for reading the identity does the same work as the main name
+
+**How to fix:** Register getthreadidentity under each name. A script that reads a wrong number restores a wrong identity later
+
+</details>
+<details>
+<summary>each name for the clipboard works</summary>
+
+**Expected:** each name that the executor has for the clipboard does the same work as the main name
+
+**How to fix:** Register setclipboard under each name, so the text goes to the clipboard of Windows each time
+
+</details>
+<details>
+<summary>each name for the garbage collector list works</summary>
+
+**Expected:** each name that the executor has for the garbage collector list does the same work as the main name
+
+**How to fix:** Register getgc under each name, with the same default for the argument that includes tables
+
+</details>
+<details>
+<summary>each name for the constants of a function works</summary>
+
+**Expected:** each name that the executor has for the constants of a function does the same work as the main name
+
+**How to fix:** Put the same closure in the debug library and in the globals. Do not keep an older version for one of them
+
+</details>
+<details>
+<summary>each name for the upvalues of a function works</summary>
+
+**Expected:** each name that the executor has for the upvalues of a function does the same work as the main name
+
+**How to fix:** Put the same closure in the debug library and in the globals, so both read the upvalues of a Luau function in the same order
+
+</details>
+<details>
+<summary>each name for the check for a Luau function works</summary>
+
+**Expected:** each name that the executor has for the check for a Luau function does the same work as the main name
+
+**How to fix:** Register islclosure under each name. Check that you did not register iscclosure by mistake, because it gives the opposite result
+
+</details>
+<details>
+<summary>each name for the connections of a signal works</summary>
+
+**Expected:** each name that the executor has for the connections of a signal does the same work as the main name
+
+**How to fix:** Register getconnections under each name, so scripts get the same connection objects from each of them
+
+</details>
+<details>
+<summary>each name for custom assets works</summary>
+
+**Expected:** each name that the executor has for custom assets does the same work as the main name
+
+**How to fix:** Register getcustomasset also as getsynasset. Both take a path in the workspace and return a content link
+
+</details>
+<details>
+<summary>each name for a second reference to an Instance works</summary>
+
+**Expected:** each name that the executor has for a second reference to an Instance does the same work as the main name
+
+**How to fix:** Register cloneref under each name. Do not return the argument itself, because scripts use the new reference to stay out of the instance cache
+
+</details>
+<details>
+<summary>each name for a copy of a function works</summary>
+
+**Expected:** each name that the executor has for a copy of a function does the same work as the main name
+
+**How to fix:** Register clonefunction under each name. A name that returns the original function gives the script no protection from later hooks
+
+</details>
+<details>
+<summary>each name for Instances without a parent works</summary>
+
+**Expected:** each name that the executor has for Instances without a parent does the same work as the main name
+
+**How to fix:** Register getnilinstances under each name, so each call makes a new list of the Instances that exist now
+
+</details>
 <!-- checks:end -->
 
 ## See also

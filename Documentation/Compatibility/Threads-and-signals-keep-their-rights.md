@@ -2,7 +2,7 @@
 
 Code of a script often starts later, in a new thread or for an event. It must have the same identity and the same access to Roblox methods as the script that made it.
 
-**Extended** | Compatibility | no global function
+**Extended** | [Compatibility](../README.md#compatibility) | no global function
 
 ## Syntax
 
@@ -10,6 +10,23 @@ Code of a script often starts later, in a new thread or for an event. It must ha
 task.spawn(Function)
 Signal:Connect(Function)
 Bindable.OnInvoke = Function
+```
+
+## Example
+
+```luau
+local Bindable = Instance.new("BindableFunction")
+
+Bindable.OnInvoke = function()
+    return getthreadidentity()
+end
+
+local Own = getthreadidentity()
+
+task.spawn(function()
+    setthreadidentity(2)
+    print(Bindable:Invoke() == Own) --> true
+end)
 ```
 
 ## Parameters
@@ -42,24 +59,7 @@ Nothing is returned. The rights of the running thread are the result: the number
 
 None. If the script itself has no special rights and no identity function, the checks are skipped.
 
-## Example
-
-```luau
-local Bindable = Instance.new("BindableFunction")
-
-Bindable.OnInvoke = function()
-    return getthreadidentity()
-end
-
-local Own = getthreadidentity()
-
-task.spawn(function()
-    setthreadidentity(2)
-    print(Bindable:Invoke() == Own) --> true
-end)
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Set the identity and the capabilities on the script thread before its first line runs. Connections keep the rights of the moment when they are made.
 2. Let new threads copy both from their parent, in the `userthread` callback of Luau.
@@ -73,13 +73,57 @@ end)
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| new threads have the rights of the script | Core | the identity and the access to Roblox methods are the same in task.spawn, task.defer, task.delay and coroutine.wrap | Copy the identity and the capabilities from the parent thread in the userthread callback of Luau. A new lua_State without them gets the rights of a game script |
-| event functions have the rights of the script | Core | the identity and the access to Roblox methods are the same in Connect, Once, after Wait and in a function that Roblox calls on each frame | Roblox starts each event function in a new thread from the thread that connected it. Set the identity and the capabilities on your script thread before it runs its first line, not after it |
-| an event function keeps its rights after a wait | Strict | the identity and the access to Roblox methods are still the same after task.wait in an event function | Keep the identity in the data of the thread and set the capabilities each time the thread continues. A global value belongs to the thread that ran last |
-| a callback keeps its rights when a game script calls it | Strict | OnInvoke and a connected function have the rights of the script that made them, also if the caller has only identity 2 | Take the rights from the thread that set the callback, not from the thread that calls Invoke or Fire. Remote spies call their own BindableFunction from the thread of the game and need this |
-| coroutine.finally works after a wait in an executor function | Strict | the function from coroutine.finally gets finished and the result of a thread that waited in readfileasync or request | Continue the thread with the task scheduler of Roblox, which calls the function by itself. If you call lua_resume yourself, ask lua_hasfinalizers when the thread ends, and run the function that lua_pushfinalizerfunction gives |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Threads and signals keep their rights"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>new threads have the rights of the script</summary>
+
+**Expected:** the identity and the access to Roblox methods are the same in task.spawn, task.defer, task.delay and coroutine.wrap
+
+**How to fix:** Copy the identity and the capabilities from the parent thread in the userthread callback of Luau. A new lua\_State without them gets the rights of a game script
+
+</details>
+<details>
+<summary>event functions have the rights of the script</summary>
+
+**Expected:** the identity and the access to Roblox methods are the same in Connect, Once, after Wait and in a function that Roblox calls on each frame
+
+**How to fix:** Roblox starts each event function in a new thread from the thread that connected it. Set the identity and the capabilities on your script thread before it runs its first line, not after it
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>an event function keeps its rights after a wait</summary>
+
+**Expected:** the identity and the access to Roblox methods are still the same after task.wait in an event function
+
+**How to fix:** Keep the identity in the data of the thread and set the capabilities each time the thread continues. A global value belongs to the thread that ran last
+
+</details>
+<details>
+<summary>a callback keeps its rights when a game script calls it</summary>
+
+**Expected:** OnInvoke and a connected function have the rights of the script that made them, also if the caller has only identity 2
+
+**How to fix:** Take the rights from the thread that set the callback, not from the thread that calls Invoke or Fire. Remote spies call their own BindableFunction from the thread of the game and need this
+
+</details>
+<details>
+<summary>coroutine.finally works after a wait in an executor function</summary>
+
+**Expected:** the function from coroutine.finally gets finished and the result of a thread that waited in readfileasync or request
+
+**How to fix:** Continue the thread with the task scheduler of Roblox, which calls the function by itself. If you call lua\_resume yourself, ask lua\_hasfinalizers when the thread ends, and run the function that lua\_pushfinalizerfunction gives
+
+</details>
 <!-- checks:end -->
 
 ## See also
