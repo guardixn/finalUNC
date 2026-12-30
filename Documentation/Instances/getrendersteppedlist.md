@@ -2,7 +2,7 @@
 
 Lists the functions that scripts bound with `RunService:BindToRenderStep`. Roblox itself has no way to read them.
 
-**Extended** | Instances | Aliases: `get_render_stepped_list`, `get_renderstepped_list`
+**Extended** | [Instances](../README.md#instances) | Also named `get_render_stepped_list`, `get_renderstepped_list`
 
 ## Syntax
 
@@ -10,9 +10,24 @@ Lists the functions that scripts bound with `RunService:BindToRenderStep`. Roblo
 getrendersteppedlist(): {{Name: string, Priority: number, Function: ((number) -> ())?, Thread: thread?}}
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+local RunService = game:GetService("RunService")
+
+local function Update(DeltaTime)
+end
+
+RunService:BindToRenderStep("MyUpdate", 321, Update)
+
+for _, Binding in getrendersteppedlist() do
+    if Binding.Function == Update then
+        print(Binding.Name, Binding.Priority) --> MyUpdate 321
+    end
+end
+
+RunService:UnbindFromRenderStep("MyUpdate")
+```
 
 ## Returns
 
@@ -35,30 +50,7 @@ None.
 - A connection from `RunService.RenderStepped:Connect` is not a binding. Use [getconnections](../Signals/getconnections.md) for it.
 - The order is not defined.
 
-## Errors
-
-None.
-
-## Example
-
-```luau
-local RunService = game:GetService("RunService")
-
-local function Update(DeltaTime)
-end
-
-RunService:BindToRenderStep("MyUpdate", 321, Update)
-
-for _, Binding in getrendersteppedlist() do
-    if Binding.Function == Update then
-        print(Binding.Name, Binding.Priority) --> MyUpdate 321
-    end
-end
-
-RunService:UnbindFromRenderStep("MyUpdate")
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Find the map of bindings in `RunService`. It goes from a priority to a list of items with a name and a function reference.
 2. Walk it on each call and make one table for each item.
@@ -77,14 +69,65 @@ A function that nobody bound must not be in the list, so a list of all functions
 In the finalUNC lobby, a game script has a binding from before your executor started. The list must have it too.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| finds a new binding | Core | the list has an entry whose Function is the function that was bound, and no entry for a function that nobody bound | Read the map of render step bindings in RunService and push the stored function with lua_getref. The connections of RenderStepped are a different list, and so are the functions of the garbage collector |
-| entry has the name and the priority | Strict | Name is the name of the binding, and Priority is its number, for two bindings | Push the name string and the priority of each binding. The priority is a number and not an EnumItem |
-| finds the binding of a game script | Core | in the lobby, the list has TestbedRender with the function Render of the script Input | Read the bindings of the engine. A hook on BindToRenderStep misses each binding from before your executor started |
-| entry goes away after the unbind | Strict | the entry is not in a new list after UnbindFromRenderStep | Read the engine map on each call. Do not hook BindToRenderStep to fill a list of your own |
-| leaves out connections of RenderStepped | Strict | a function from RenderStepped:Connect is not in the list, although a bound function is | Do not return getconnections(RunService.RenderStepped). List only the bindings of BindToRenderStep |
-| Thread is a thread or nil | Strict | the field Thread of the entry is a thread, or it is not there | Push the thread that owns the binding with lua_pushthread, or leave the field out. Do not push a number or a light userdata |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getrendersteppedlist"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>finds a new binding</summary>
+
+**Expected:** the list has an entry whose Function is the function that was bound, and no entry for a function that nobody bound
+
+**How to fix:** Read the map of render step bindings in RunService and push the stored function with lua\_getref. The connections of RenderStepped are a different list, and so are the functions of the garbage collector
+
+</details>
+<details>
+<summary>finds the binding of a game script</summary>
+
+**Expected:** in the lobby, the list has TestbedRender with the function Render of the script Input
+
+**How to fix:** Read the bindings of the engine. A hook on BindToRenderStep misses each binding from before your executor started
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>entry has the name and the priority</summary>
+
+**Expected:** Name is the name of the binding, and Priority is its number, for two bindings
+
+**How to fix:** Push the name string and the priority of each binding. The priority is a number and not an EnumItem
+
+</details>
+<details>
+<summary>entry goes away after the unbind</summary>
+
+**Expected:** the entry is not in a new list after UnbindFromRenderStep
+
+**How to fix:** Read the engine map on each call. Do not hook BindToRenderStep to fill a list of your own
+
+</details>
+<details>
+<summary>leaves out connections of RenderStepped</summary>
+
+**Expected:** a function from RenderStepped:Connect is not in the list, although a bound function is
+
+**How to fix:** Do not return getconnections(RunService.RenderStepped). List only the bindings of BindToRenderStep
+
+</details>
+<details>
+<summary>Thread is a thread or nil</summary>
+
+**Expected:** the field Thread of the entry is a thread, or it is not there
+
+**How to fix:** Push the thread that owns the binding with lua\_pushthread, or leave the field out. Do not push a number or a light userdata
+
+</details>
 <!-- checks:end -->
 
 ## See also

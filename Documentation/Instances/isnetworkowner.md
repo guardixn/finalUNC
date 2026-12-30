@@ -2,12 +2,28 @@
 
 Tells if your client simulates the physics of a part. If it does, the position and the velocity that you write go to the server and to the other players.
 
-**Extended** | Instances | Alias: `is_network_owner`
+**Extended** | [Instances](../README.md#instances) | Also named `is_network_owner`
 
 ## Syntax
 
 ```luau
 isnetworkowner(Part: BasePart): boolean
+```
+
+## Example
+
+```luau
+local Character = game:GetService("Players").LocalPlayer.Character
+local Root = Character:WaitForChild("HumanoidRootPart")
+
+print(isnetworkowner(Root)) --> true
+
+for _, Part in workspace:GetDescendants() do
+    if Part:IsA("BasePart") and Part.Anchored then
+        print(isnetworkowner(Part)) --> false
+        break
+    end
+end
 ```
 
 ## Parameters
@@ -36,23 +52,7 @@ isnetworkowner(Part: BasePart): boolean
 | --- | --- |
 | `Part` is not a `BasePart` | An error |
 
-## Example
-
-```luau
-local Character = game:GetService("Players").LocalPlayer.Character
-local Root = Character:WaitForChild("HumanoidRootPart")
-
-print(isnetworkowner(Root)) --> true
-
-for _, Part in workspace:GetDescendants() do
-    if Part:IsA("BasePart") and Part.Anchored then
-        print(isnetworkowner(Part)) --> false
-        break
-    end
-end
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Check the class of the argument, then get the physics primitive of the part.
 2. Read the address of its owner. The hidden property `NetworkOwnerV3` shows the same value. For a part that is joined to others, ask its `AssemblyRootPart`, because one owner simulates the whole assembly.
@@ -71,13 +71,57 @@ Common mistakes:
 finalUNC reads parts and does not change them. The lobby has an anchored part and a loose part that turns, and the server owns both.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| own character gives true | Core | exactly true for the HumanoidRootPart of the local player | Compare the network owner address in the part primitive with the address of the local player. Do not call Part:GetNetworkOwner(), because it works only on the server |
-| anchored part gives false | Core | exactly false for at least one anchored part of the map, because the server owns all anchored parts | Do not use ReceiveAge == 0 alone, because it is also 0 for each anchored part. Read the owner, or test Anchored first |
-| loose part of another owner gives false | Strict | exactly false for the Rotor of the lobby or for the character of another player, because both move and come from the network | Compare the owner with the local player. A part that is not anchored can belong to another player, so Anchored alone is not enough |
-| rejects a value that is not a BasePart | Strict | nil, a string and a table each raise an error | Check the userdata tag of argument 1 before you read the pointer, and call luaL_argerror |
-| rejects an Instance of a wrong class | Strict | a Folder in place of the part raises an error | Check IsA("BasePart") before you read the primitive. A Folder has no primitive, so the pointer that you read is garbage |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"isnetworkowner"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>own character gives true</summary>
+
+**Expected:** exactly true for the HumanoidRootPart of the local player
+
+**How to fix:** Compare the network owner address in the part primitive with the address of the local player. Do not call Part:GetNetworkOwner(), because it works only on the server
+
+</details>
+<details>
+<summary>anchored part gives false</summary>
+
+**Expected:** exactly false for at least one anchored part of the map, because the server owns all anchored parts
+
+**How to fix:** Do not use ReceiveAge == 0 alone, because it is also 0 for each anchored part. Read the owner, or test Anchored first
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>loose part of another owner gives false</summary>
+
+**Expected:** exactly false for the Rotor of the lobby or for the character of another player, because both move and come from the network
+
+**How to fix:** Compare the owner with the local player. A part that is not anchored can belong to another player, so Anchored alone is not enough
+
+</details>
+<details>
+<summary>rejects a value that is not a BasePart</summary>
+
+**Expected:** nil, a string and a table each raise an error
+
+**How to fix:** Check the userdata tag of argument 1 before you read the pointer, and call luaL\_argerror
+
+</details>
+<details>
+<summary>rejects an Instance of a wrong class</summary>
+
+**Expected:** a Folder in place of the part raises an error
+
+**How to fix:** Check IsA("BasePart") before you read the primitive. A Folder has no primitive, so the pointer that you read is garbage
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,7 +2,7 @@
 
 Returns the physics simulation radius of the local player. The client can simulate loose parts inside this radius.
 
-**Optional** | Instances | Alias: `get_simulation_radius`
+**Optional** | [Instances](../README.md#instances) | Also named `get_simulation_radius`
 
 ## Syntax
 
@@ -10,9 +10,13 @@ Returns the physics simulation radius of the local player. The client can simula
 getsimulationradius(): number
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+local Radius = getsimulationradius()
+
+print(typeof(Radius), Radius >= 0) --> number true
+```
 
 ## Returns
 
@@ -29,19 +33,7 @@ None.
 > [!TIP]
 > The radius does not say who owns a part. Use [isnetworkowner](isnetworkowner.md) for that.
 
-## Errors
-
-None.
-
-## Example
-
-```luau
-local Radius = getsimulationradius()
-
-print(typeof(Radius), Radius >= 0) --> number true
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Get `Players.LocalPlayer`.
 2. Read the float member `SimulationRadius` through its property descriptor.
@@ -57,10 +49,33 @@ Common mistakes:
 finalUNC writes a random number to `Player.SimulationRadius`, calls the function and writes the old number back. If its thread cannot use this property, the main check is skipped.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| gives the radius of the engine | Core | a random number that this check wrote to the property Player.SimulationRadius just before the call. A thread with the capability LocalUser can do that | Read the float member SimulationRadius of the local Player on each call. Do not return the last number that setsimulationradius got, and do not return MaximumSimulationRadius |
-| is never negative | Strict | a number that is 0 or more, and not NaN | Push the member as a float with lua_pushnumber. A cast to an integer can give a negative number for math.huge |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getsimulationradius"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>gives the radius of the engine</summary>
+
+**Expected:** a random number that this check wrote to the property Player.SimulationRadius just before the call. A thread with the capability LocalUser can do that
+
+**How to fix:** Read the float member SimulationRadius of the local Player on each call. Do not return the last number that setsimulationradius got, and do not return MaximumSimulationRadius
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>is never negative</summary>
+
+**Expected:** a number that is 0 or more, and not NaN
+
+**How to fix:** Push the member as a float with lua\_pushnumber. A cast to an integer can give a negative number for math.huge
+
+</details>
 <!-- checks:end -->
 
 ## See also

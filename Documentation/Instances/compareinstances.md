@@ -2,12 +2,23 @@
 
 Tells if two references point to the same Instance. Use it when one of them comes from [cloneref](cloneref.md), because `==` is false for a clone.
 
-**Standard** | Instances | Alias: `compare_instances`
+**Standard** | [Instances](../README.md#instances) | Also named `compare_instances`
 
 ## Syntax
 
 ```luau
 compareinstances(First: Instance, Second: Instance): boolean
+```
+
+## Example
+
+```luau
+local Part = Instance.new("Part")
+local Clone = cloneref(Part)
+
+print(Part == Clone) --> false
+print(compareinstances(Part, Clone)) --> true
+print(compareinstances(Part, Instance.new("Part"))) --> false
 ```
 
 ## Parameters
@@ -35,18 +46,7 @@ compareinstances(First: Instance, Second: Instance): boolean
 | --- | --- |
 | One of the arguments is not an Instance | An error or `false`, but never `true`, not even for two equal strings |
 
-## Example
-
-```luau
-local Part = Instance.new("Part")
-local Clone = cloneref(Part)
-
-print(Part == Clone) --> false
-print(compareinstances(Part, Clone)) --> true
-print(compareinstances(Part, Instance.new("Part"))) --> false
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Check that both arguments are Instances.
 2. Read the C++ pointer at the start of each userdata.
@@ -63,15 +63,73 @@ Common mistakes:
 A comparison with `==` is right until there are two references to one Instance. finalUNC gets the second one from [cloneref](cloneref.md) or [cache.invalidate](../Cache/cache.invalidate.md). If both do not work, the main checks are skipped.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| original and clone give true | Core | an Instance and its cloneref give exactly true, in both argument orders | Do not use == or lua_rawequal, because they compare the userdata. Read the C++ pointer that is stored in each userdata, compare the pointers, and return the result with lua_pushboolean |
-| two equal-looking Instances give false | Core | two different parts with the same name and the same properties give exactly false, also when one of them is a clone | Compare the object pointers. Do not compare Name, ClassName, GetFullName or property values, and do not return true because one argument is a clone |
-| two clones give true | Strict | two clones of one part give true, although no argument is the original | Compare only the two pointers. Do not look up one argument in a list of your clones |
-| same reference gives true | Strict | an Instance compared with itself gives exactly true | Do not treat equal arguments as an error. The two pointers are equal, so the result is true |
-| old and new reference give true after cache.invalidate | Strict | a reference from before cache.invalidate and a new lookup give true | Do not search the instance cache for the answer. The old reference is not in the cache any more, but its pointer is still correct |
-| values that are not Instances are never equal Instances | Strict | an error or false, also when both arguments are the same string or table | Check that both arguments are Instances before you compare. Raise an argument error if one is not |
-| other userdata is never an equal Instance | Strict | an error or false for a CFrame and for a signal, compared with themselves | lua_isuserdata is true for each Roblox type. Compare lua_userdatatag, or the metatable, with those of an Instance first |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"compareinstances"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>original and clone give true</summary>
+
+**Expected:** an Instance and its cloneref give exactly true, in both argument orders
+
+**How to fix:** Do not use == or lua\_rawequal, because they compare the userdata. Read the C++ pointer that is stored in each userdata, compare the pointers, and return the result with lua\_pushboolean
+
+</details>
+<details>
+<summary>two equal-looking Instances give false</summary>
+
+**Expected:** two different parts with the same name and the same properties give exactly false, also when one of them is a clone
+
+**How to fix:** Compare the object pointers. Do not compare Name, ClassName, GetFullName or property values, and do not return true because one argument is a clone
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>two clones give true</summary>
+
+**Expected:** two clones of one part give true, although no argument is the original
+
+**How to fix:** Compare only the two pointers. Do not look up one argument in a list of your clones
+
+</details>
+<details>
+<summary>same reference gives true</summary>
+
+**Expected:** an Instance compared with itself gives exactly true
+
+**How to fix:** Do not treat equal arguments as an error. The two pointers are equal, so the result is true
+
+</details>
+<details>
+<summary>old and new reference give true after cache.invalidate</summary>
+
+**Expected:** a reference from before cache.invalidate and a new lookup give true
+
+**How to fix:** Do not search the instance cache for the answer. The old reference is not in the cache any more, but its pointer is still correct
+
+</details>
+<details>
+<summary>values that are not Instances are never equal Instances</summary>
+
+**Expected:** an error or false, also when both arguments are the same string or table
+
+**How to fix:** Check that both arguments are Instances before you compare. Raise an argument error if one is not
+
+</details>
+<details>
+<summary>other userdata is never an equal Instance</summary>
+
+**Expected:** an error or false for a CFrame and for a signal, compared with themselves
+
+**How to fix:** lua\_isuserdata is true for each Roblox type. Compare lua\_userdatatag, or the metatable, with those of an Instance first
+
+</details>
 <!-- checks:end -->
 
 ## See also

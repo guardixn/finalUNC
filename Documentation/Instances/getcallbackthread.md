@@ -2,12 +2,25 @@
 
 Returns the thread that owns the function of a callback property, such as `OnInvoke`. With it you can find the script behind a callback.
 
-**Optional** | Instances | Alias: `get_callback_thread`
+**Optional** | [Instances](../README.md#instances) | Also named `get_callback_thread`
 
 ## Syntax
 
 ```luau
 getcallbackthread(Object: Instance, Property: string): thread?
+```
+
+## Example
+
+```luau
+local Bindable = Instance.new("BindableFunction")
+
+print(getcallbackthread(Bindable, "OnInvoke")) --> nil
+
+Bindable.OnInvoke = function()
+end
+
+print(typeof(getcallbackthread(Bindable, "OnInvoke"))) --> thread
 ```
 
 ## Parameters
@@ -36,20 +49,7 @@ getcallbackthread(Object: Instance, Property: string): thread?
 | `Object` is not an Instance | An error |
 | `Property` does not exist | Lynx raises an error |
 
-## Example
-
-```luau
-local Bindable = Instance.new("BindableFunction")
-
-print(getcallbackthread(Bindable, "OnInvoke")) --> nil
-
-Bindable.OnInvoke = function()
-end
-
-print(typeof(getcallbackthread(Bindable, "OnInvoke"))) --> thread
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Find the callback slot of the object, as in [getcallbackvalue](getcallbackvalue.md).
 2. If the slot is empty, push nil.
@@ -68,12 +68,49 @@ finalUNC makes eight objects and gives a callback to four of them, picked at ran
 In the finalUNC lobby, the thread must also run the script of the game that assigned the callback.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns the thread of a callback | Core | four of eight BindableFunctions, picked at random, have a function in OnInvoke. Each of them gives a thread that is not the thread that asks, each other one gives nil, and no function runs | The callback slot of the object holds a reference to the function and one to its thread. Push the second one with lua_getref. If the slot is empty, call lua_pushnil and return 1. Do not return the calling thread or the newest thread as a default |
-| follows a new assignment | Strict | a thread for RemoteFunction.OnClientInvoke, and nil after the RemoteFunction lost its callback | Read the slot on each call, at the offset in the callback descriptor of the class. Do not keep the first result |
-| returns the thread of a game script | Core | in the lobby, a thread that runs a script of the game for the BindableFunction Caller, and nil for Unset | Push the thread that assigned the callback, also when a script of the game did it. A new thread from lua_newthread has no stack, so it tells a script nothing |
-| rejects a value that is not an Instance | Strict | nil, a table and a string as the object each raise an error | Check the Instance tag of argument 1 before you read its pointer, and call luaL_argerror |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getcallbackthread"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>returns the thread of a callback</summary>
+
+**Expected:** four of eight BindableFunctions, picked at random, have a function in OnInvoke. Each of them gives a thread that is not the thread that asks, each other one gives nil, and no function runs
+
+**How to fix:** The callback slot of the object holds a reference to the function and one to its thread. Push the second one with lua\_getref. If the slot is empty, call lua\_pushnil and return 1. Do not return the calling thread or the newest thread as a default
+
+</details>
+<details>
+<summary>returns the thread of a game script</summary>
+
+**Expected:** in the lobby, a thread that runs a script of the game for the BindableFunction Caller, and nil for Unset
+
+**How to fix:** Push the thread that assigned the callback, also when a script of the game did it. A new thread from lua\_newthread has no stack, so it tells a script nothing
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>follows a new assignment</summary>
+
+**Expected:** a thread for RemoteFunction.OnClientInvoke, and nil after the RemoteFunction lost its callback
+
+**How to fix:** Read the slot on each call, at the offset in the callback descriptor of the class. Do not keep the first result
+
+</details>
+<details>
+<summary>rejects a value that is not an Instance</summary>
+
+**Expected:** nil, a table and a string as the object each raise an error
+
+**How to fix:** Check the Instance tag of argument 1 before you read its pointer, and call luaL\_argerror
+
+</details>
 <!-- checks:end -->
 
 ## See also

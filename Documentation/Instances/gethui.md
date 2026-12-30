@@ -2,7 +2,7 @@
 
 Returns a container for your GUI objects that is not in `PlayerGui`, so game scripts do not find your GUI there.
 
-**Standard** | Instances | Aliases: `get_hidden_gui`, `gethiddengui`, `gethiddenui`, `get_hidden_ui`, `get_hui`
+**Standard** | [Instances](../README.md#instances) | Also named `get_hidden_gui`, `gethiddengui`, `gethiddenui`, `get_hidden_ui`, `get_hui`
 
 ## Syntax
 
@@ -10,9 +10,16 @@ Returns a container for your GUI objects that is not in `PlayerGui`, so game scr
 gethui(): BasePlayerGui | Folder
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "MyWindow"
+Gui.Parent = gethui()
+
+print(gethui():FindFirstChild("MyWindow") == Gui) --> true
+Gui:Destroy()
+```
 
 ## Returns
 
@@ -35,18 +42,7 @@ None.
 | --- | --- |
 | The container is not ready | Real and Lynx return nil. Wait and try again |
 
-## Example
-
-```luau
-local Gui = Instance.new("ScreenGui")
-Gui.Name = "MyWindow"
-Gui.Parent = gethui()
-
-print(gethui():FindFirstChild("MyWindow") == Gui) --> true
-Gui:Destroy()
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Before the first user script runs, make a `Folder` and set its `Parent` to `CoreGui`.
 2. Keep it with `lua_ref`.
@@ -64,12 +60,49 @@ Common mistakes:
 finalUNC puts an image of one pixel into the container and waits until `ImageLabel.IsLoaded` is true. Roblox loads an image only when it draws the label.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| holds a ScreenGui | Core | a ScreenGui can have the container as its Parent, and FindFirstChild finds it there | Give user threads an identity that can write to the container, and return an object that can have children. If CoreGui is not ready, wait for it. Do not return nil |
-| shows a GUI on the screen | Core | Roblox draws a ScreenGui in the container, so ImageLabel.IsLoaded of an image in it becomes true | Put the container into CoreGui, or use a hidden BasePlayerGui. Roblox does not draw a GUI in a Folder without a parent or in a storage service |
-| container is not in PlayerGui | Core | a ScreenGui in the container is not a descendant of PlayerGui | Put the container into CoreGui, or use a hidden BasePlayerGui. Each game script can read PlayerGui |
-| each call gives the same container | Strict | a ScreenGui that you add through the first result is found through the second result | Make the container one time and keep it with lua_ref. Do not make a new Folder on each call |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"gethui"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>holds a ScreenGui</summary>
+
+**Expected:** a ScreenGui can have the container as its Parent, and FindFirstChild finds it there
+
+**How to fix:** Give user threads an identity that can write to the container, and return an object that can have children. If CoreGui is not ready, wait for it. Do not return nil
+
+</details>
+<details>
+<summary>shows a GUI on the screen</summary>
+
+**Expected:** Roblox draws a ScreenGui in the container, so ImageLabel.IsLoaded of an image in it becomes true
+
+**How to fix:** Put the container into CoreGui, or use a hidden BasePlayerGui. Roblox does not draw a GUI in a Folder without a parent or in a storage service
+
+</details>
+<details>
+<summary>container is not in PlayerGui</summary>
+
+**Expected:** a ScreenGui in the container is not a descendant of PlayerGui
+
+**How to fix:** Put the container into CoreGui, or use a hidden BasePlayerGui. Each game script can read PlayerGui
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>each call gives the same container</summary>
+
+**Expected:** a ScreenGui that you add through the first result is found through the second result
+
+**How to fix:** Make the container one time and keep it with lua\_ref. Do not make a new Folder on each call
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,12 +2,22 @@
 
 Asks for a new physics simulation radius for the local player. Older scripts call it on each frame to own more loose parts. Some executors keep only the name, so that these scripts do not stop with an error.
 
-**Extended** | Instances | Alias: `set_simulation_radius`
+**Extended** | [Instances](../README.md#instances) | Also named `set_simulation_radius`
 
 ## Syntax
 
 ```luau
 setsimulationradius(Radius: number, MaxRadius: number?): ()
+```
+
+## Example
+
+```luau
+setsimulationradius(500, 1000)
+
+if getsimulationradius then
+    print(getsimulationradius()) -- 500 in Potassium, the old radius in Volt
+end
 ```
 
 ## Parameters
@@ -16,10 +26,6 @@ setsimulationradius(Radius: number, MaxRadius: number?): ()
 | --- | --- | --- |
 | `Radius` | `number` | The new radius in studs. Many scripts pass `math.huge` |
 | `MaxRadius` | `number?` | The new maximum, in executors that support it. Lynx sets the maximum to `Radius` when this is a number |
-
-## Returns
-
-Nothing.
 
 ## Behavior
 
@@ -40,17 +46,7 @@ Nothing.
 | --- | --- |
 | `Radius` is not a number | Not defined. Volt, Athena and Saiko ignore it |
 
-## Example
-
-```luau
-setsimulationradius(500, 1000)
-
-if getsimulationradius then
-    print(getsimulationradius()) -- 500 in Potassium, the old radius in Volt
-end
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Read argument 1 with `luaL_checknumber` and argument 2 with `luaL_optnumber`.
 2. Write `SimulationRadius`, and `MaximumSimulationRadius` if argument 2 is there, through the property descriptors of the local player.
@@ -69,10 +65,30 @@ finalUNC asks for a random radius and reads `Player.SimulationRadius` right afte
 If the radius did not change, or if the thread of finalUNC cannot read it, all checks are skipped. An empty function is a valid result, because the docs of three executors describe it, but it does nothing that a check can prove. finalUNC restores the old value.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| accepts one radius and two radii | Core | (500) and (500, 1000) raise no error and return nothing. A pass counts only if a random radius is in Player.SimulationRadius right after a call | Read argument 1 with luaL_checknumber and argument 2 with luaL_optnumber. Write the members SimulationRadius and MaximumSimulationRadius of the local Player |
-| accepts math.huge | Core | math.huge raises no error, because many scripts pass it in each frame, and the radius is not negative after it | Keep the value a float. A cast of infinity to an integer is undefined in C++ and can give a negative radius |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"setsimulationradius"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>accepts one radius and two radii</summary>
+
+**Expected:** (500) and (500, 1000) raise no error and return nothing. A pass counts only if a random radius is in Player.SimulationRadius right after a call
+
+**How to fix:** Read argument 1 with luaL\_checknumber and argument 2 with luaL\_optnumber. Write the members SimulationRadius and MaximumSimulationRadius of the local Player
+
+</details>
+<details>
+<summary>accepts math.huge</summary>
+
+**Expected:** math.huge raises no error, because many scripts pass it in each frame, and the radius is not negative after it
+
+**How to fix:** Keep the value a float. A cast of infinity to an integer is undefined in C++ and can give a negative radius
+
+</details>
 <!-- checks:end -->
 
 ## See also
