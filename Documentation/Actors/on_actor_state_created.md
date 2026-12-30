@@ -2,12 +2,20 @@
 
 A signal that fires when a new Actor state appears, and passes its Actor. Use it to install hooks in an Actor early. Volt, Saiko, Athena, Lynx and Synapse X V3 document it.
 
-**Optional** | Actors | Alias: `syn.on_actor_state_created`
+**Optional** | [Actors](../README.md#actors) | Also named `syn.on_actor_state_created`
 
 ## Syntax
 
 ```luau
 on_actor_state_created: Signal<Actor>
+```
+
+## Example
+
+```luau
+on_actor_state_created:Connect(function(Actor)
+    runonactor(Actor, [[print("ready")]]) --> ready
+end)
 ```
 
 ## Parameters
@@ -33,15 +41,7 @@ A function that you connect gets:
 
 The docs name no error. Give `Connect` a function.
 
-## Example
-
-```luau
-on_actor_state_created:Connect(function(Actor)
-    runonactor(Actor, [[print("ready")]]) --> ready
-end)
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Hook the place where `ScriptContext` makes the state. Then you can fire before the first script. A list that you compare in each frame is easier, but late.
 2. Fire for a new `global_State`. An event for each Actor is [on_actor_added](on_actor_added.md).
@@ -54,10 +54,30 @@ The checks start code in a new Actor and look at the value that arrives. If the 
 These checks count only if [runonactor](runonactor.md#what-finalunc-checks) reaches a real Actor. If it does not, they are skipped.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| accepts a listener | Core | on_actor_state_created:Connect accepts a function | Put a signal object with Connect in the global. A BindableEvent has no Connect, so if you use one, give its Event |
-| passes the Actor | Core | the signal fires for an Actor that gets a new Luau state, and the first value is an Instance of the class Actor | Fire the signal for each new global_State. Push the Actor with pushInstance in the state of the listener. Do not pass the thread, the state object or a raw pointer |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"on_actor_state_created"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>accepts a listener</summary>
+
+**Expected:** on\_actor\_state\_created:Connect accepts a function
+
+**How to fix:** Put a signal object with Connect in the global. A BindableEvent has no Connect, so if you use one, give its Event
+
+</details>
+<details>
+<summary>passes the Actor</summary>
+
+**Expected:** the signal fires for an Actor that gets a new Luau state, and the first value is an Instance of the class Actor
+
+**How to fix:** Fire the signal for each new global\_State. Push the Actor with pushInstance in the state of the listener. Do not pass the thread, the state object or a raw pointer
+
+</details>
 <!-- checks:end -->
 
 ## See also

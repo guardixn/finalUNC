@@ -2,12 +2,20 @@
 
 A `BindableEvent` that fires for each new Actor when its Luau state is ready. Connect to it to run setup code in each Actor that the game adds. Volt and Madium have this form.
 
-**Optional** | Actors
+**Optional** | [Actors](../README.md#actors)
 
 ## Syntax
 
 ```luau
 on_actor_added: BindableEvent
+```
+
+## Example
+
+```luau
+on_actor_added.Event:Connect(function(Actor)
+    runonactor(Actor, [[print("ready:", getcurrentactor())]]) --> ready: Actor
+end)
 ```
 
 ## Parameters
@@ -33,15 +41,7 @@ A function that you connect to `Event` gets:
 
 `Connect` raises an error if the argument is not a function.
 
-## Example
-
-```luau
-on_actor_added.Event:Connect(function(Actor)
-    runonactor(Actor, [[print("ready:", getcurrentactor())]]) --> ready: Actor
-end)
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Make the `BindableEvent` when the executor starts, and hold a reference to it.
 2. Register your functions in the new state first, then fire. Callbacks usually call `runonactor` at once.
@@ -56,10 +56,30 @@ In Studio with Roblox 0.751, a new Actor with a script gets its own state until 
 These checks count only if [runonactor](runonactor.md#what-finalunc-checks) reaches a real Actor. If it does not, they are skipped.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| accepts a listener | Core | on_actor_added.Event:Connect accepts a function. A function that takes the listener passes too, as Volcano documents it | Make one BindableEvent when the executor starts, keep a reference to it, and put the BindableEvent itself in the global, not its Event |
-| passes the Actor | Core | the event fires for an Actor that gets a new Luau state, and the first value is an Instance of the class Actor | Fire the event for each new state, after your functions are in it. Push the Actor with pushInstance in the state of the listener. Do not pass the thread, the name or a raw pointer |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"on_actor_added"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>accepts a listener</summary>
+
+**Expected:** on\_actor\_added.Event:Connect accepts a function. A function that takes the listener passes too, as Volcano documents it
+
+**How to fix:** Make one BindableEvent when the executor starts, keep a reference to it, and put the BindableEvent itself in the global, not its Event
+
+</details>
+<details>
+<summary>passes the Actor</summary>
+
+**Expected:** the event fires for an Actor that gets a new Luau state, and the first value is an Instance of the class Actor
+
+**How to fix:** Fire the event for each new state, after your functions are in it. Push the Actor with pushInstance in the state of the listener. Do not pass the thread, the name or a raw pointer
+
+</details>
 <!-- checks:end -->
 
 ## See also

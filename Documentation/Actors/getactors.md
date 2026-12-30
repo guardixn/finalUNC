@@ -2,7 +2,7 @@
 
 Returns the Actors that have a Luau state, which means that a script ran in them. It is the usual first step before [runonactor](runonactor.md).
 
-**Extended** | Actors | Aliases: `get_actors`, `actor.getactors`
+**Extended** | [Actors](../README.md#actors) | Also named `get_actors`, `actor.getactors`
 
 ## Syntax
 
@@ -10,9 +10,13 @@ Returns the Actors that have a Luau state, which means that a script ran in them
 getactors(): {Actor}
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+for _, Actor in getactors() do
+    print(Actor.ClassName, Actor:GetFullName()) --> Actor Workspace.Enemy.Actor
+end
+```
 
 ## Returns
 
@@ -28,19 +32,7 @@ None.
 - An Actor without a state is not in the list on Volt, Synapse X V3 and Real. Saiko lists all Actors of the game.
 - When an Actor is destroyed and its state still runs, Lynx puts the thread of the state in the list. Look at `typeof` before you use an entry.
 
-## Errors
-
-None.
-
-## Example
-
-```luau
-for _, Actor in getactors() do
-    print(Actor.ClassName, Actor:GetFullName()) --> Actor Workspace.Enemy.Actor
-end
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Walk the list of Actor states in `ScriptContext` on each call.
 2. Read the weak Actor pointer in the extra space of each thread and lock it. Skip the entry if the Actor is gone.
@@ -59,13 +51,57 @@ Only the finalUNC lobby has Actors that surely run scripts of the game. The chec
 These checks count only if [runonactor](runonactor.md#what-finalunc-checks) reaches a real Actor. If it does not, they are skipped.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| finds an Actor that runs code | Core | a new Actor is in the list while code runs in it | Walk the live list of Actor states in ScriptContext on each call. A list that you fill when the executor starts, or an empty table, misses each Actor that appears later |
-| finds the Actors of the game | Core | in the finalUNC lobby, both Actors that run scripts of the game are in the list | Take the list from ScriptContext. A list with only the Actors that your own runonactor used misses the ones that the game started, and a script needs exactly those |
-| contains only Actors | Core | each Instance in the list has the class Actor. Lynx adds a thread for a state whose Actor is gone, which passes too | Read the weak Actor pointer of each state, lock it, and push it with pushInstance. Do not return the thread or a raw pointer, and skip a state whose Actor is gone |
-| an entry works with runonactor | Strict | runonactor can start code with the entry of the test Actor | Push the same Instance that the game has. If you make your own object for the entry, it has the correct name but the class check in runonactor refuses it |
-| does not list other containers of scripts | Strict | a Model with a LocalScript in it is not in the list | Take the entries from the Actor states and not from a search for parents of scripts |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getactors"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>finds an Actor that runs code</summary>
+
+**Expected:** a new Actor is in the list while code runs in it
+
+**How to fix:** Walk the live list of Actor states in ScriptContext on each call. A list that you fill when the executor starts, or an empty table, misses each Actor that appears later
+
+</details>
+<details>
+<summary>finds the Actors of the game</summary>
+
+**Expected:** in the finalUNC lobby, both Actors that run scripts of the game are in the list
+
+**How to fix:** Take the list from ScriptContext. A list with only the Actors that your own runonactor used misses the ones that the game started, and a script needs exactly those
+
+</details>
+<details>
+<summary>contains only Actors</summary>
+
+**Expected:** each Instance in the list has the class Actor. Lynx adds a thread for a state whose Actor is gone, which passes too
+
+**How to fix:** Read the weak Actor pointer of each state, lock it, and push it with pushInstance. Do not return the thread or a raw pointer, and skip a state whose Actor is gone
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>an entry works with runonactor</summary>
+
+**Expected:** runonactor can start code with the entry of the test Actor
+
+**How to fix:** Push the same Instance that the game has. If you make your own object for the entry, it has the correct name but the class check in runonactor refuses it
+
+</details>
+<details>
+<summary>does not list other containers of scripts</summary>
+
+**Expected:** a Model with a LocalScript in it is not in the list
+
+**How to fix:** Take the entries from the Actor states and not from a search for parents of scripts
+
+</details>
 <!-- checks:end -->
 
 ## See also

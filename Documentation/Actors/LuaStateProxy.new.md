@@ -2,7 +2,7 @@
 
 Returns a `LuaStateProxy` for the Luau state that runs the code. It is the same as `getluastate()` without an argument. This page also describes the members of the object.
 
-**Optional** | Actors
+**Optional** | [Actors](../README.md#actors)
 
 ## Syntax
 
@@ -10,9 +10,18 @@ Returns a `LuaStateProxy` for the Luau state that runs the code. It is the same 
 LuaStateProxy.new(): LuaStateProxy?
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+local State = LuaStateProxy.new()
+
+print(State.IsActorState, State.Id == getluastate().Id) --> false true
+
+State.Event:Connect(function(Text)
+    print(Text) --> hello
+end)
+State.Event:Fire("hello")
+```
 
 ## Returns
 
@@ -37,24 +46,7 @@ None.
 
 [getluastate](getluastate.md), [getgamestate](getgamestate.md) and [getactorstates](getactorstates.md) give the same kind of object.
 
-## Errors
-
-None.
-
-## Example
-
-```luau
-local State = LuaStateProxy.new()
-
-print(State.IsActorState, State.Id == getluastate().Id) --> false true
-
-State.Event:Connect(function(Text)
-    print(Text) --> hello
-end)
-State.Event:Fire("hello")
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Read the `global_State` of the thread that calls. The same function is also registered in each Actor VM, so a stored main state is wrong there.
 2. Make a userdata with a metatable. Answer `Id` and `IsActorState` in `__index`, and raise an error in `__newindex`.
@@ -70,14 +62,65 @@ Executors do not agree whether an Actor fires its own `Event` or the one of the 
 These checks count only if [runonactor](runonactor.md#what-finalunc-checks) reaches a real Actor. If it does not, they are skipped.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| gives the current state | Core | outside an Actor, an object with a number in Id, and with IsActorState exactly false | Make the proxy for the global_State of the calling thread. Put a stable number in Id and a boolean in IsActorState |
-| is the same state as getluastate | Strict | the Id is equal to the Id of getluastate() | Call the same C++ function from both. The word new makes a new object, not a new state and not a new Id |
-| Id is read-only | Strict | after a script tries to write to Id, a new object still has the old number | Answer Id from an __index function and give the metatable a __newindex that raises an error. A plain table lets one script change the Id for all others |
-| gives the Actor state in an Actor | Strict | in an Actor, IsActorState is true and the Id is not the Id of the main state | Read the state from the lua_State that calls the function. Do not store the main state when you register the library |
-| Event passes a value to a listener | Strict | a function that is connected to Event gets the value that the same state fires | Send the event to all listeners, also to the listeners in the state that fires. A forwarder that skips the source state loses them |
-| Event crosses from an Actor to the main state | Strict | a listener on the main state gets a value that an Actor fires, on the Event of the Actor or of the main state | Keep the listeners of each Id in one C++ list that all states share, and queue one call on the state of each listener. A list in the registry of one VM never reaches another VM |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"LuaStateProxy.new"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>gives the current state</summary>
+
+**Expected:** outside an Actor, an object with a number in Id, and with IsActorState exactly false
+
+**How to fix:** Make the proxy for the global\_State of the calling thread. Put a stable number in Id and a boolean in IsActorState
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>is the same state as getluastate</summary>
+
+**Expected:** the Id is equal to the Id of getluastate()
+
+**How to fix:** Call the same C++ function from both. The word new makes a new object, not a new state and not a new Id
+
+</details>
+<details>
+<summary>Id is read-only</summary>
+
+**Expected:** after a script tries to write to Id, a new object still has the old number
+
+**How to fix:** Answer Id from an \_\_index function and give the metatable a \_\_newindex that raises an error. A plain table lets one script change the Id for all others
+
+</details>
+<details>
+<summary>gives the Actor state in an Actor</summary>
+
+**Expected:** in an Actor, IsActorState is true and the Id is not the Id of the main state
+
+**How to fix:** Read the state from the lua\_State that calls the function. Do not store the main state when you register the library
+
+</details>
+<details>
+<summary>Event passes a value to a listener</summary>
+
+**Expected:** a function that is connected to Event gets the value that the same state fires
+
+**How to fix:** Send the event to all listeners, also to the listeners in the state that fires. A forwarder that skips the source state loses them
+
+</details>
+<details>
+<summary>Event crosses from an Actor to the main state</summary>
+
+**Expected:** a listener on the main state gets a value that an Actor fires, on the Event of the Actor or of the main state
+
+**How to fix:** Keep the listeners of each Id in one C++ list that all states share, and queue one call on the state of each listener. A list in the registry of one VM never reaches another VM
+
+</details>
 <!-- checks:end -->
 
 ## See also

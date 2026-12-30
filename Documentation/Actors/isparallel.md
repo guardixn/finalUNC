@@ -2,7 +2,7 @@
 
 Tells if the current code runs in a parallel phase. In that phase, code must not change Instances, so check it before you do.
 
-**Extended** | Actors | Aliases: `is_parallel`, `checkparallel`, `check_parallel`
+**Extended** | [Actors](../README.md#actors) | Also named `is_parallel`, `checkparallel`, `check_parallel`
 
 ## Syntax
 
@@ -10,9 +10,19 @@ Tells if the current code runs in a parallel phase. In that phase, code must not
 isparallel(): boolean
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+print(isparallel()) --> false
+
+runonactor(getactors()[1], [[
+    task.desynchronize()
+    local During = isparallel()
+
+    task.synchronize()
+    print(During, isparallel()) --> true false
+]])
+```
 
 ## Returns
 
@@ -29,25 +39,7 @@ None.
 - It tells nothing about the Actor. Use [getcurrentactor](getcurrentactor.md) for that.
 - At the start of code from `runonactor`, the phase differs between executors.
 
-## Errors
-
-None.
-
-## Example
-
-```luau
-print(isparallel()) --> false
-
-runonactor(getactors()[1], [[
-    task.desynchronize()
-    local During = isparallel()
-
-    task.synchronize()
-    print(During, isparallel()) --> true false
-]])
-```
-
-## Notes for executor developers
+## How to build it
 
 Read the execution phase of the DataModel, or the flag that the scheduler sets while it runs a parallel thread. Push it with `lua_pushboolean`.
 
@@ -62,12 +54,49 @@ Common mistakes:
 These checks count only if [runonactor](runonactor.md#what-finalunc-checks) reaches a real Actor. If it does not, they are skipped.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| is false on the main state | Core | exactly false outside an Actor | Return a boolean with lua_pushboolean and return 1 value. The main state never runs in a parallel phase |
-| follows the phase | Core | false in the serial phase, true after task.desynchronize, and false again after task.synchronize | Read the execution phase of the DataModel, or the parallel flag that the scheduler sets while it runs the thread. The Actor pointer of the thread is not enough, because Actor code also runs in the serial phase |
-| is true in a ConnectParallel callback | Strict | true in the callback, with no call to task.desynchronize | Read the flag of the engine. A wrapper around task.desynchronize and task.synchronize does not see a callback that the engine starts in the parallel phase |
-| is true in a coroutine of parallel code | Strict | true in a new coroutine that parallel code resumes | Do not store the flag for each coroutine. A coroutine runs in the phase of the code that resumes it, so read the phase of the DataModel |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"isparallel"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>is false on the main state</summary>
+
+**Expected:** exactly false outside an Actor
+
+**How to fix:** Return a boolean with lua\_pushboolean and return 1 value. The main state never runs in a parallel phase
+
+</details>
+<details>
+<summary>follows the phase</summary>
+
+**Expected:** false in the serial phase, true after task.desynchronize, and false again after task.synchronize
+
+**How to fix:** Read the execution phase of the DataModel, or the parallel flag that the scheduler sets while it runs the thread. The Actor pointer of the thread is not enough, because Actor code also runs in the serial phase
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>is true in a ConnectParallel callback</summary>
+
+**Expected:** true in the callback, with no call to task.desynchronize
+
+**How to fix:** Read the flag of the engine. A wrapper around task.desynchronize and task.synchronize does not see a callback that the engine starts in the parallel phase
+
+</details>
+<details>
+<summary>is true in a coroutine of parallel code</summary>
+
+**Expected:** true in a new coroutine that parallel code resumes
+
+**How to fix:** Do not store the flag for each coroutine. A coroutine runs in the phase of the code that resumes it, so read the phase of the DataModel
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,12 +2,22 @@
 
 Returns the Actor that a thread runs in, or `nil` for a thread of the main state. A hook can use it to find out which Actor made a call.
 
-**Optional** | Actors | Aliases: `get_actor_from_thread`, `getthreadactor`, `get_thread_actor`, `getactorfromstate`, `actor.getactorfromthread`
+**Optional** | [Actors](../README.md#actors) | Also named `get_actor_from_thread`, `getthreadactor`, `get_thread_actor`, `getactorfromstate`, `actor.getactorfromthread`
 
 ## Syntax
 
 ```luau
 getactorfromthread(Target: thread): Actor?
+```
+
+## Example
+
+```luau
+print(getactorfromthread(coroutine.running())) --> nil
+
+for _, Thread in getactorthreads() do
+    print(getactorfromthread(Thread)) --> Actor
+end
 ```
 
 ## Parameters
@@ -33,17 +43,7 @@ getactorfromthread(Target: thread): Actor?
 
 The function raises an error if `Target` is a table, an Instance or another value that is not a thread.
 
-## Example
-
-```luau
-print(getactorfromthread(coroutine.running())) --> nil
-
-for _, Thread in getactorthreads() do
-    print(getactorfromthread(Thread)) --> Actor
-end
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Check the type with `luaL_checktype(L, 1, LUA_TTHREAD)`. For another type, `lua_tothread` gives a null pointer.
 2. Read the extra space of the given thread, not of the state that calls.
@@ -61,14 +61,65 @@ The check with two Actors finds the map mistake only if Roblox puts both Actors 
 These checks count only if [runonactor](runonactor.md#what-finalunc-checks) reaches a real Actor. If it does not, they are skipped.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| gives the Actor of a thread in an Actor | Core | in an Actor, the result for the current thread is that Actor | Read the Actor reference in the extra space of the given thread, lock it, and push it with pushInstance. A new userdata for the same Actor is not equal to the Instance of the game |
-| gives nil for a thread of the main state | Core | nil for the current thread and for a new coroutine, also after an Actor ran code | Return nil when the Actor reference of the thread is empty. Do not return the last Actor that you used |
-| works for a coroutine in an Actor | Strict | a new coroutine in the Actor gives the same Actor | Read the extra space of the coroutine, which the userthread callback of the engine fills from its parent. Do not search a list that has only the threads that the executor made |
-| does not mix two Actors | Strict | Actor A still gives A after code ran in Actor B | Do not keep a map from global_State to one Actor. Roblox can put more than one Actor in the same VM, so only the reference in the thread itself is correct |
-| uses its argument and not the current thread | Strict | from the main state, the threads of getactorthreads give Actors | Read the lua_State from argument 1 with lua_tothread. If you read the state that calls you, the result is always nil on the main state |
-| refuses a value that is not a thread | Strict | an error for a table and for an Instance. Nil is not tested, because on Lynx it means the current thread | Check argument 1 with luaL_checktype(L, 1, LUA_TTHREAD). lua_tothread gives a null pointer for other types, and reading its extra space crashes the client |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getactorfromthread"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>gives the Actor of a thread in an Actor</summary>
+
+**Expected:** in an Actor, the result for the current thread is that Actor
+
+**How to fix:** Read the Actor reference in the extra space of the given thread, lock it, and push it with pushInstance. A new userdata for the same Actor is not equal to the Instance of the game
+
+</details>
+<details>
+<summary>gives nil for a thread of the main state</summary>
+
+**Expected:** nil for the current thread and for a new coroutine, also after an Actor ran code
+
+**How to fix:** Return nil when the Actor reference of the thread is empty. Do not return the last Actor that you used
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>works for a coroutine in an Actor</summary>
+
+**Expected:** a new coroutine in the Actor gives the same Actor
+
+**How to fix:** Read the extra space of the coroutine, which the userthread callback of the engine fills from its parent. Do not search a list that has only the threads that the executor made
+
+</details>
+<details>
+<summary>does not mix two Actors</summary>
+
+**Expected:** Actor A still gives A after code ran in Actor B
+
+**How to fix:** Do not keep a map from global\_State to one Actor. Roblox can put more than one Actor in the same VM, so only the reference in the thread itself is correct
+
+</details>
+<details>
+<summary>uses its argument and not the current thread</summary>
+
+**Expected:** from the main state, the threads of getactorthreads give Actors
+
+**How to fix:** Read the lua\_State from argument 1 with lua\_tothread. If you read the state that calls you, the result is always nil on the main state
+
+</details>
+<details>
+<summary>refuses a value that is not a thread</summary>
+
+**Expected:** an error for a table and for an Instance. Nil is not tested, because on Lynx it means the current thread
+
+**How to fix:** Check argument 1 with luaL\_checktype(L, 1, LUA\_TTHREAD). lua\_tothread gives a null pointer for other types, and reading its extra space crashes the client
+
+</details>
 <!-- checks:end -->
 
 ## See also
