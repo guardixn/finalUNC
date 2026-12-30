@@ -33,7 +33,7 @@ local function Run(): ()
 
     Values.Reseed(Options.Seed)
 
-    local Current: Session.Session = Session.New(Options, Jobs)
+    local Current: Session.Session = Session.New(Options, Jobs, Definitions)
 
     if Options.Window then
         Current:OpenWindow()

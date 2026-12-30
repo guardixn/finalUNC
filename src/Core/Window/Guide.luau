@@ -22,6 +22,10 @@ local Tips: { { Name: string, Text: string } } = {
         Text = "Copies all failures as one prompt. Paste it into your AI and let it fix your executor.",
     },
     {
+        Name = "Share",
+        Text = "Copies a link to a web page with your result, or the full report as text.",
+    },
+    {
         Name = "Run tests",
         Text = "Runs the failed functions, all functions, or every single test with nothing turned off.",
     },

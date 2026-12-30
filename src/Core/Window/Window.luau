@@ -501,6 +501,24 @@ function Window.CopyFix(self: View): ()
     end, "the failures as a prompt. Paste it into your AI")
 end
 
+function Window.CopyLink(self: View): ()
+    if not self:IsReady() then
+        self:Say("Wait until the current run ends")
+        return
+    end
+
+    local Success: boolean, Link: string? = pcall(self.Settings.Link)
+
+    if Success and not Link then
+        self:Say("No check ran, so there is no result to share")
+        return
+    end
+
+    self:Copy(function(): string
+        return Success and Link or error(Link, 0)
+    end, "the link to your result")
+end
+
 function Window.Rerun(self: View, Records: { Types.Record }, Choice: Types.Choice): ()
     local Success: boolean, Started: unknown = not self.IsRunning, false
 

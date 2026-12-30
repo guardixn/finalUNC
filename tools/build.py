@@ -3,6 +3,7 @@
 python tools/build.py                       check the definitions, write finalUNC.luau and update Documentation
 python tools/build.py check [Category...]   check the definitions, their pages, the format and all types
 python tools/build.py line 1234             show which source file owns a line of finalUNC.luau
+python tools/build.py site                  write the page for result links to tools/.build/site, the branch gh-pages
 
 The tools and their versions are in rokit.toml. Both commands write src/Definitions.luau and files in tools/.build.
 """
@@ -23,6 +24,7 @@ DOCS = ROOT / "Documentation"
 OUT = ROOT / "finalUNC.luau"
 WORK = ROOT / "tools/.build"
 LINES = WORK / "lines.txt"
+SITE = WORK / "site"
 # Builds that run at the same time write to different files. Windows gives only multiples of 4
 SLOT = os.getpid() // 4 % 16
 TYPES = WORK / "globalTypes.d.luau"
@@ -447,9 +449,55 @@ def write_counts(metas):
     write(readme, re.sub(r"\*\*\d+ functions and protections, \d+ checks\*\*", text, read(readme)))
 
 
+# The page for result links
+
+def number_of(metas):
+    """The same number as NumberOf in src/Core/ShareLink.luau. A link has it, so the page finds the names for its bits."""
+    number = 0
+    for text in [text for meta in metas for text in (meta["Name"], *(case["Name"] for case in meta["Cases"]))]:
+        for byte in [*text.encode(), 10]:
+            number = (number * 31 + byte) % 4294967291
+    return f"{number:08x}"
+
+
+def write_site(folder, metas):
+    """Old files in data stay, so old links keep working."""
+    (folder / "data").mkdir(parents=True, exist_ok=True)
+    logos = {"favicon/favicon.svg": "favicon.svg", "wordmark/wordmark-transparent-for-dark.svg": "logo.svg"}
+    for source, name in [*((path, path.name) for path in (ROOT / "site").iterdir()),
+                         *((ROOT / "logo-assets/svg" / path, name) for path, name in logos.items()),
+                         (ROOT / "logo-assets/banners/github-social-preview.png", "preview.png")]:
+        shutil.copyfile(source, folder / name)
+    names = {"categories": CATEGORIES, "functions": [
+        [meta["Name"], meta["Category"], meta["Tier"], "".join(case.get("Level", "Core")[0] for case in meta["Cases"]),
+         [case["Name"] for case in meta["Cases"]]] for meta in metas]}
+    texts = {meta["Name"]: {"p": meta["Purpose"], "s": meta["Signature"], "f": page_of(meta).relative_to(DOCS).as_posix(),
+                            "c": {case["Name"]: [case["Expect"], case["Fix"]] for case in meta["Cases"]}} for meta in metas}
+    write(folder / f"data/{number_of(metas)}.json", json.dumps(names, separators=(",", ":")))
+    write(folder / "data/texts.json", json.dumps(texts, separators=(",", ":")))
+    write(folder / ".nojekyll", "")
+
+
+def git(*arguments):
+    return subprocess.run(["git", *map(str, arguments)], capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
+
+
+def site(metas):
+    if not (SITE / ".git").exists():
+        git("fetch", "origin", "gh-pages")
+        known = git("rev-parse", "--verify", "origin/gh-pages").returncode == 0
+        made = git("worktree", "add", *(["-B", "gh-pages", SITE, "origin/gh-pages"] if known else ["--orphan", "-b", "gh-pages", SITE]))
+        if made.returncode:
+            sys.exit(made.stderr)
+    write_site(SITE, metas)
+    folder = SITE.relative_to(ROOT).as_posix()
+    print(f"ok: {folder} has the page for {number_of(metas)}. Publish it when you push finalUNC.luau:\n"
+          f"git -C {folder} add -A && git -C {folder} commit -m \"Update the page\" && git -C {folder} push origin gh-pages")
+
+
 # Commands
 
-def build(only_check, categories):
+def build(only_check, categories, wants_site=False):
     WORK.mkdir(exist_ok=True)
     write_definitions()
     lines, sources, names = bundle()
@@ -460,6 +508,9 @@ def build(only_check, categories):
         problems += check_types(categories)
     if problems:
         sys.exit("\n".join([*problems, f"{len(problems)} problem(s)"]))
+    if wants_site:
+        site(metas)
+        return
     size = ""
     if not only_check:
         text, sources = pretty(lines, sources)
@@ -489,6 +540,8 @@ def main():
         sys.exit(f"there is no category {', '.join(unknown)}. The categories are {', '.join(CATEGORIES)}")
     if command == "line" and len(rest) == 1:
         print(owner(int(rest[0])))
+    elif command == "site" and not rest:
+        build(True, [], True)
     elif command == "check" or command == "build" and not rest:
         build(command == "check", rest)
     else:

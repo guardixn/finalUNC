@@ -5,6 +5,7 @@ local Report = require("@finalUNC/Core/Report")
 local Runner = require("@finalUNC/Core/Runner")
 local SelfTest = require("@finalUNC/Core/SelfTest")
 local Settings = require("@finalUNC/Core/Settings")
+local ShareLink = require("@finalUNC/Core/ShareLink")
 local Teleport = require("@finalUNC/Support/Teleport")
 local TestFiles = require("@finalUNC/Core/TestFiles")
 local Types = require("@finalUNC/Types")
@@ -15,6 +16,7 @@ local WindowTypes = require("@finalUNC/Core/Window/Types")
 export type Session = {
     Options: Types.Options,
     Usual: Types.Options,
+    Definitions: { Types.Definition },
     JobOf: { [Types.Record]: Types.Job },
     Records: { Types.Record },
     Done: number,
@@ -33,6 +35,7 @@ export type Session = {
     read Finished: (self: Session, Record: Types.Record) -> (),
     read FullText: (self: Session) -> string,
     read FixText: (self: Session) -> string?,
+    read Link: (self: Session) -> string?,
     read Publish: (self: Session) -> (),
     read Save: (self: Session) -> string?,
     read SaveFixPrompt: (self: Session) -> string?,
@@ -90,6 +93,9 @@ function Session.OpenWindow(self: Session): ()
             end,
             FixText = function(): string?
                 return self:FixText()
+            end,
+            Link = function(): string?
+                return self:Link()
             end,
             Rerun = function(Records: { Types.Record }, Choice: Types.Choice): boolean
                 return self:Rerun(Records, Choice)
@@ -170,6 +176,10 @@ function Session.FixText(self: Session): string?
     return FixPrompt.Write(self.Records, self.Info, self.Options)
 end
 
+function Session.Link(self: Session): string?
+    return self.Summary and ShareLink.Write(self.Definitions, self.Records, self.Info, self.Summary)
+end
+
 function Session.Publish(self: Session): ()
     local Functions: { [string]: Types.Record } = {}
 
@@ -183,6 +193,7 @@ function Session.Publish(self: Session): ()
         ExecutorVersion = self.Info.ExecutorVersion,
         Date = self.Info.Date,
         Summary = self.Summary,
+        Link = self:Link(),
         Functions = Functions,
     }
 end
@@ -270,6 +281,12 @@ function Session.Conclude(self: Session, Seconds: number): ()
         Print(
             "The full report is not saved, because this executor cannot write a file that it can read again. Use Copy report in the window, or read shared.finalUNCResults"
         )
+    end
+
+    local Link: string? = self:Link()
+
+    if Link then
+        Print(`Share this result: {Link}`)
     end
 
     PrintLeftFiles(LeftFiles)
@@ -385,7 +402,7 @@ function Session.Rerun(self: Session, Records: { Types.Record }, Choice: Types.C
     return true
 end
 
-function Session.New(Options: Types.Options, Jobs: { Types.Job }): Session
+function Session.New(Options: Types.Options, Jobs: { Types.Job }, Definitions: { Types.Definition }): Session
     local Executor: string, ExecutorVersion: string = Env.Executor()
     local Records: { Types.Record }, JobOf: { [Types.Record]: Types.Job } = {}, {}
 
@@ -397,6 +414,7 @@ function Session.New(Options: Types.Options, Jobs: { Types.Job }): Session
     return {
         Options = Options,
         Usual = Options,
+        Definitions = Definitions,
         JobOf = JobOf,
         Records = Records,
         Done = 0,
@@ -419,6 +437,7 @@ function Session.New(Options: Types.Options, Jobs: { Types.Job }): Session
         Finished = Session.Finished,
         FullText = Session.FullText,
         FixText = Session.FixText,
+        Link = Session.Link,
         Publish = Session.Publish,
         Save = Session.Save,
         SaveFixPrompt = Session.SaveFixPrompt,

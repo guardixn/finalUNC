@@ -28,6 +28,12 @@ export type Bar = {
 
 export type Move = (Object: GuiObject, Goal: Properties) -> ()
 
+export type Menu = {
+    Object: Frame,
+    Texts: { TextLabel },
+    Height: number,
+}
+
 export type Notice = {
     Text: string,
     Button: string?,
@@ -174,14 +180,13 @@ export type Parts = {
         Object: Frame,
         Stack: UIListLayout,
         CopyFix: TextButton,
-        CopyReport: TextButton,
+        Share: TextButton,
         Run: TextButton,
     }?,
-    Menu: {
-        Object: Frame,
+    Menus: {
         Cover: TextButton,
-        Texts: { TextLabel },
-        Height: number,
+        Run: Menu,
+        Share: Menu,
     }?,
     Progress: {
         Total: Bar,
@@ -266,6 +271,7 @@ export type Settings = {
     RecordText: (Record: Types.Record) -> string,
     CaseText: (Record: Types.Record, Case: Types.CaseResult) -> string,
     FixText: () -> string?,
+    Link: () -> string?,
     Rerun: (Records: { Types.Record }, Choice: Types.Choice) -> boolean,
 }
 
@@ -369,6 +375,7 @@ export type View = ViewFields & {
     read CopySelected: (self: View) -> (),
     read CopyCase: (self: View, Case: Types.CaseResult) -> (),
     read CopyFix: (self: View) -> (),
+    read CopyLink: (self: View) -> (),
     read Rerun: (self: View, Records: { Types.Record }, Choice: Types.Choice) -> (),
     read RunFailures: (self: View) -> (),
     read Update: (self: View, Record: Types.Record) -> (),

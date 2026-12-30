@@ -16,7 +16,7 @@ local Colors = Theme.Colors
 local Width: number, Edge: number = 372, 6
 local ShortHeight: number, TallHeight: number = 54, 90
 
-local Entries: { Entry } = {
+local Run: { Entry } = {
     {
         Title = "Failed functions",
         Text = "",
@@ -40,26 +40,36 @@ local Entries: { Entry } = {
     },
 }
 
+local Share: { Entry } = {
+    {
+        Title = "Result link",
+        Text = "A web page with your result. Post it anywhere.",
+        Action = function(View: View): ()
+            View:CopyLink()
+        end,
+    },
+    {
+        Title = "Full report",
+        Text = "Every check as text, with the reasons and the fixes.",
+        Action = function(View: View): ()
+            View:Copy(View.Settings.FullText, "the full report")
+        end,
+    },
+}
+
 local function HeightOf(Entry: Entry): number
     return #Entry.Text > 60 and TallHeight or ShortHeight
 end
 
 function Menu.Close(View: View): ()
-    if View.Parts.Menu then
-        View.Parts.Menu.Object.Visible, View.Parts.Menu.Cover.Visible = false, false
+    if View.Parts.Menus then
+        View.Parts.Menus.Cover.Visible = false
+        View.Parts.Menus.Run.Object.Visible = false
+        View.Parts.Menus.Share.Object.Visible = false
     end
 end
 
-function Menu.Build(View: View): ()
-    local Cover: TextButton = Widgets.Button(View, View.Root, {
-        Name = "Menu cover",
-        Size = UDim2.fromScale(1, 1),
-        Selectable = false,
-        ZIndex = 7,
-        Visible = false,
-    }, function(): ()
-        Menu.Close(View)
-    end)
+local function NewMenu(View: View, Entries: { Entry }): WindowTypes.Menu
     local Object: Frame = Widgets.Box(View.Root, {
         BackgroundColor3 = Colors.Raise,
         ZIndex = 8,
@@ -99,19 +109,42 @@ function Menu.Build(View: View): ()
         Top += HeightOf(v)
     end
 
-    View.Parts.Menu = {
+    return {
         Object = Object,
-        Cover = Cover,
         Texts = Texts,
         Height = Top + Edge,
     }
 end
 
-function Menu.Toggle(View: View): ()
-    local Parts, Actions = View.Parts.Menu, View.Parts.Actions
+function Menu.Build(View: View): ()
+    View.Parts.Menus = {
+        Cover = Widgets.Button(View, View.Root, {
+            Name = "Menu cover",
+            Size = UDim2.fromScale(1, 1),
+            Selectable = false,
+            ZIndex = 7,
+            Visible = false,
+        }, function(): ()
+            Menu.Close(View)
+        end),
+        Run = NewMenu(View, Run),
+        Share = NewMenu(View, Share),
+    }
+end
 
-    if not Parts or not Actions or Parts.Object.Visible then
-        Menu.Close(View)
+function Menu.Toggle(View: View, Name: "Run" | "Share"): ()
+    local Menus, Actions = View.Parts.Menus, View.Parts.Actions
+
+    if not Menus or not Actions then
+        return
+    end
+
+    local Current: WindowTypes.Menu = Name == "Share" and Menus.Share or Menus.Run
+    local WasOpen: boolean = Current.Object.Visible
+
+    Menu.Close(View)
+
+    if WasOpen then
         return
     end
 
@@ -121,10 +154,10 @@ function Menu.Toggle(View: View): ()
     local Left: number = math.max(Place.X.Offset + Size.X.Offset - Wide, 8)
     local Top: number = Place.Y.Offset + Size.Y.Offset + 6
 
-    Parts.Texts[1].Text = Count == 0 and "No function failed." or `Only the {Count} that failed or are missing.`
-    Parts.Cover.Visible, Parts.Object.Visible = true, true
-    Widgets.Place(Parts.Object, Left, Top - 8, Wide, Parts.Height)
-    View:Animate(Parts.Object, 0.14, {
+    Menus.Run.Texts[1].Text = Count == 0 and "No function failed." or `Only the {Count} that failed or are missing.`
+    Menus.Cover.Visible, Current.Object.Visible = true, true
+    Widgets.Place(Current.Object, Left, Top - 8, Wide, Current.Height)
+    View:Animate(Current.Object, 0.14, {
         Position = UDim2.fromOffset(Left, Top),
     })
 end

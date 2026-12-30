@@ -72,13 +72,16 @@ local function BuildActions(View: View, Parent: Frame): ()
         if View.IsRunning then
             View:Say("Wait until the current run ends")
         else
-            Menu.Toggle(View)
+            Menu.Toggle(View, "Run")
         end
     end)
+    local Share: TextButton = Widgets.Action(View, Object, 2, "Share", false, function(): ()
+        Menu.Toggle(View, "Share")
+    end)
 
-    if Widgets.HasIcons() then
-        Widgets.SetPad(Run, 12, 28)
-        Widgets.Text(Run, "Icon", 18, {
+    for _, v: TextButton in Widgets.HasIcons() and { Run, Share } or {} do
+        Widgets.SetPad(v, 12, 28)
+        Widgets.Text(v, "Icon", 18, {
             Text = "chevron-small-down",
             Position = UDim2.new(1, 4, 0, 0),
             Size = UDim2.new(0, 16, 1, 0),
@@ -91,9 +94,7 @@ local function BuildActions(View: View, Parent: Frame): ()
         CopyFix = Widgets.Action(View, Object, 1, "Copy for AI", true, function(): ()
             View:CopyFix()
         end),
-        CopyReport = Widgets.Action(View, Object, 2, "Copy report", false, function(): ()
-            View:Copy(View.Settings.FullText, "the full report")
-        end),
+        Share = Share,
         Run = Run,
     }
 end
