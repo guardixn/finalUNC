@@ -2,12 +2,22 @@
 
 Wraps a function in a new function of the same type. A C function gets a C wrapper, and a Luau function gets a Luau wrapper, so the script does not have to choose between `newcclosure` and `newlclosure`.
 
-**Optional** | Closures | Also named `wrap_closure`
+**Optional** | [Closures](../README.md#closures) | Also named `wrap_closure`
 
 ## Syntax
 
 ```luau
 wrapclosure<A..., R...>(Target: (A...) -> R...): (A...) -> R...
+```
+
+## Example
+
+```luau
+local Wrapped = wrapclosure(math.abs)
+
+print(Wrapped(-3)) --> 3
+print(iscclosure(Wrapped)) --> true
+print(iscclosure(wrapclosure(function() end))) --> false
 ```
 
 ## Parameters
@@ -37,17 +47,7 @@ Lynx and Velocity document it. If Lynx cannot make the wrapper, it returns the e
 | --- | --- |
 | `Target` is not a function | Lynx returns the error value. Velocity does not say. |
 
-## Example
-
-```luau
-local Wrapped = wrapclosure(math.abs)
-
-print(Wrapped(-3)) --> 3
-print(iscclosure(Wrapped)) --> true
-print(iscclosure(wrapclosure(function() end))) --> false
-```
-
-## Notes for executor developers
+## How to build it
 
 Read `isC` of the closure. Call your code for `newcclosure` if it is 1 and your code for `newlclosure` if it is 0. No other code is necessary.
 
@@ -56,12 +56,49 @@ If your `newcclosure` returns a C function unchanged, make a real wrapper here. 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| keeps the type of the function | Core | for debug.info of a game script, the wrapper of string.reverse is a C function, and the wrapper of a Luau function is a Luau function | Read isC of the target. Use newcclosure for a C function and newlclosure for a Luau function |
-| passes all values | Core | the wrapper gives the results of the function, with nil in the middle and at the end | Call the target with the real number of arguments and return all results (LUA_MULTRET) |
-| makes a new function | Core | the wrapper of a Luau function is not the function itself | Do not return the argument, because a hook on the wrapper would then also change the function |
-| a yield goes through | Strict | task.wait works in a wrapped Luau function, and the results arrive after the wait | A Luau wrapper that calls its target with a normal CALL instruction can yield without more code |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"wrapclosure"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>keeps the type of the function</summary>
+
+**Expected:** for debug.info of a game script, the wrapper of string.reverse is a C function, and the wrapper of a Luau function is a Luau function
+
+**How to fix:** Read isC of the target. Use newcclosure for a C function and newlclosure for a Luau function
+
+</details>
+<details>
+<summary>passes all values</summary>
+
+**Expected:** the wrapper gives the results of the function, with nil in the middle and at the end
+
+**How to fix:** Call the target with the real number of arguments and return all results (LUA\_MULTRET)
+
+</details>
+<details>
+<summary>makes a new function</summary>
+
+**Expected:** the wrapper of a Luau function is not the function itself
+
+**How to fix:** Do not return the argument, because a hook on the wrapper would then also change the function
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>a yield goes through</summary>
+
+**Expected:** task.wait works in a wrapped Luau function, and the results arrive after the wait
+
+**How to fix:** A Luau wrapper that calls its target with a normal CALL instruction can yield without more code
+
+</details>
 <!-- checks:end -->
 
 ## See also
