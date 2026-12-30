@@ -2,12 +2,28 @@
 
 Returns a list of the live objects that the Luau garbage collector tracks. Use it to find a function or a table that no global leads to.
 
-**Standard** | Environment | Also: `get_gc_objects`
+**Standard** | [Environment](../README.md#environment) | Also named `get_gc_objects`
 
 ## Syntax
 
 ```luau
 getgc(IncludeTables: boolean?): {any}
+```
+
+## Example
+
+```luau
+local Secret = tostring(math.random())
+local function Target()
+    return Secret
+end
+
+local Marker = {[Secret] = true}
+
+print(table.find(getgc(), Target) ~= nil) --> true
+print(table.find(getgc(), Marker) ~= nil) --> false
+print(table.find(getgc(true), Marker) ~= nil) --> true
+print(Target() == Secret) --> true
 ```
 
 ## Parameters
@@ -47,23 +63,7 @@ Executors differ here. finalUNC accepts each of these forms:
 | --- | --- |
 | `IncludeTables` is not a boolean | Athena raises an error. The other pages do not say. |
 
-## Example
-
-```luau
-local Secret = tostring(math.random())
-local function Target()
-    return Secret
-end
-
-local Marker = {[Secret] = true}
-
-print(table.find(getgc(), Target) ~= nil) --> true
-print(table.find(getgc(), Marker) ~= nil) --> false
-print(table.find(getgc(true), Marker) ~= nil) --> true
-print(Target() == Secret) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Stop the collector for the time of the walk (`g->GCthreshold = SIZE_MAX`).
 2. Walk the pages with `luaM_visitgco(L, Context, Visitor)`. Return false from the visitor, because true means that it freed the object.
@@ -85,22 +85,129 @@ print(Target() == Secret) --> true
 In the finalUNC lobby, a game script hides one function and one table. Each of them holds a random text that only this script and the server know, and the server says if the text from the list is right. In other games, the checks look for a function of a default module and for a table that a function of the game made.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| finds a new function | Core | a function that was made just before the call is in the list | Walk the heap with luaM_visitgco and skip only objects for which isdead(g, o) is true. A new object is white, so a check with iswhite drops it |
-| finds a new table with true | Core | getgc(true) has a table that was made just before the call | Read the first argument with luaL_optboolean(L, 1, 0), and add objects with tt == LUA_TTABLE when it is true |
-| finds a function of the game | Core | a function of a game script is in the list. In the finalUNC lobby it is one that no global and no module leads to | Walk the whole heap of the Luau state. A list of the functions that executor scripts made, or that a search from the globals finds, does not have it |
-| finds a table of the game | Core | getgc(true) has a table that the executor did not see. In the finalUNC lobby only an upvalue of a game script holds it | Walk the whole heap of the Luau state. A hook on setmetatable or on require sees only a few of the tables |
-| keeps functions in the list with true | Core | getgc(true) has functions and tables, not only tables | The flag adds tables to the normal result. Do not use it to select one of the two types |
-| leaves out tables by default | Core | no entry is a table for getgc(), getgc(nil) and getgc(false) | Treat a missing argument, nil and false in the same way, and skip objects with tt == LUA_TTABLE for all three |
-| finds C functions | Strict | the list has math.noise and a new function from coroutine.wrap | Add each object with tt == LUA_TFUNCTION. Do not filter with isC, because C functions and Luau functions have the same type |
-| finds userdata with true | Strict | getgc(true) has an object that newproxy made just before the call | Add objects with tt == LUA_TUSERDATA too. sUNC puts userdata into both forms of the list |
-| has each object once | Strict | no object is in the list two times | Walk the heap one time with luaM_visitgco, and return false from the visitor. Do not walk references from the registry without a set of visited objects |
-| has only real Luau values | Strict | each entry of getgc(true) has a type that a script can use, never an internal type | The heap also holds Proto (LUA_TPROTO) and UpVal (LUA_TUPVAL) objects. Add an object only if its tt is a type that you return, and skip objects for which isdead(g, o) is true, because their memory becomes free while the script uses the list |
-| gives a list without holes | Strict | the length of the list is the number of its entries. A weak list may lose entries later | Raise the index only when you store an object. If the index counts the skipped objects too, a loop over the list stops at the first hole |
-| runs no metamethods | Strict | the scan does not call metamethods of the objects that it finds | Collect the object pointers in C++ and store them in the list with lua_rawseti. Do not index, compare or convert the objects while you walk |
-| gives a new list for each call | Strict | a second call does not return the table of the first call | Make the result table for each call. If you keep one table and fill it again, a script loses its list when another script calls the function |
-| keeps no object alive | Strict | after the script drops the list, the garbage collector removes a table that nothing else uses | Store the objects only in the result table. A saved list, or a lua_ref for each object, keeps all of them in memory |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getgc"}}
+```
+
+**Core checks (6)**
+
+<details>
+<summary>finds a new function</summary>
+
+**Expected:** a function that was made just before the call is in the list
+
+**How to fix:** Walk the heap with luaM\_visitgco and skip only objects for which isdead(g, o) is true. A new object is white, so a check with iswhite drops it
+
+</details>
+<details>
+<summary>finds a new table with true</summary>
+
+**Expected:** getgc(true) has a table that was made just before the call
+
+**How to fix:** Read the first argument with luaL\_optboolean(L, 1, 0), and add objects with tt == LUA\_TTABLE when it is true
+
+</details>
+<details>
+<summary>finds a function of the game</summary>
+
+**Expected:** a function of a game script is in the list. In the finalUNC lobby it is one that no global and no module leads to
+
+**How to fix:** Walk the whole heap of the Luau state. A list of the functions that executor scripts made, or that a search from the globals finds, does not have it
+
+</details>
+<details>
+<summary>finds a table of the game</summary>
+
+**Expected:** getgc(true) has a table that the executor did not see. In the finalUNC lobby only an upvalue of a game script holds it
+
+**How to fix:** Walk the whole heap of the Luau state. A hook on setmetatable or on require sees only a few of the tables
+
+</details>
+<details>
+<summary>keeps functions in the list with true</summary>
+
+**Expected:** getgc(true) has functions and tables, not only tables
+
+**How to fix:** The flag adds tables to the normal result. Do not use it to select one of the two types
+
+</details>
+<details>
+<summary>leaves out tables by default</summary>
+
+**Expected:** no entry is a table for getgc(), getgc(nil) and getgc(false)
+
+**How to fix:** Treat a missing argument, nil and false in the same way, and skip objects with tt == LUA\_TTABLE for all three
+
+</details>
+
+**Edge cases (8)**
+
+<details>
+<summary>finds C functions</summary>
+
+**Expected:** the list has math.noise and a new function from coroutine.wrap
+
+**How to fix:** Add each object with tt == LUA\_TFUNCTION. Do not filter with isC, because C functions and Luau functions have the same type
+
+</details>
+<details>
+<summary>finds userdata with true</summary>
+
+**Expected:** getgc(true) has an object that newproxy made just before the call
+
+**How to fix:** Add objects with tt == LUA\_TUSERDATA too. sUNC puts userdata into both forms of the list
+
+</details>
+<details>
+<summary>has each object once</summary>
+
+**Expected:** no object is in the list two times
+
+**How to fix:** Walk the heap one time with luaM\_visitgco, and return false from the visitor. Do not walk references from the registry without a set of visited objects
+
+</details>
+<details>
+<summary>has only real Luau values</summary>
+
+**Expected:** each entry of getgc(true) has a type that a script can use, never an internal type
+
+**How to fix:** The heap also holds Proto (LUA\_TPROTO) and UpVal (LUA\_TUPVAL) objects. Add an object only if its tt is a type that you return, and skip objects for which isdead(g, o) is true, because their memory becomes free while the script uses the list
+
+</details>
+<details>
+<summary>gives a list without holes</summary>
+
+**Expected:** the length of the list is the number of its entries. A weak list may lose entries later
+
+**How to fix:** Raise the index only when you store an object. If the index counts the skipped objects too, a loop over the list stops at the first hole
+
+</details>
+<details>
+<summary>runs no metamethods</summary>
+
+**Expected:** the scan does not call metamethods of the objects that it finds
+
+**How to fix:** Collect the object pointers in C++ and store them in the list with lua\_rawseti. Do not index, compare or convert the objects while you walk
+
+</details>
+<details>
+<summary>gives a new list for each call</summary>
+
+**Expected:** a second call does not return the table of the first call
+
+**How to fix:** Make the result table for each call. If you keep one table and fill it again, a script loses its list when another script calls the function
+
+</details>
+<details>
+<summary>keeps no object alive</summary>
+
+**Expected:** after the script drops the list, the garbage collector removes a table that nothing else uses
+
+**How to fix:** Store the objects only in the result table. A saved list, or a lua\_ref for each object, keeps all of them in memory
+
+</details>
 <!-- checks:end -->
 
 ## See also

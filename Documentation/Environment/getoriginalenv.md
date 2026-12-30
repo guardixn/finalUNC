@@ -2,12 +2,27 @@
 
 Returns the globals without the hooks that scripts installed later. A script that needs the real `string.reverse` can take it from here.
 
-**Optional** | Environment
+**Optional** | [Environment](../README.md#environment)
 
 ## Syntax
 
 ```luau
 getoriginalenv(Target: any?): any
+```
+
+## Example
+
+```luau
+local Old
+
+Old = hookfunction(string.reverse, newcclosure(function(Text)
+    return "hooked"
+end))
+
+print(string.reverse("abc")) --> hooked
+print(getoriginalenv().string.reverse("abc")) --> cba
+
+hookfunction(string.reverse, Old)
 ```
 
 ## Parameters
@@ -31,26 +46,7 @@ getoriginalenv(Target: any?): any
 > [!NOTE]
 > The only public source is one sentence in a copy of the Madium docs. It does not say if the table is read-only or if it shows globals that a script adds later, so finalUNC does not check these points.
 
-## Errors
-
-Errors are not documented.
-
-## Example
-
-```luau
-local Old
-
-Old = hookfunction(string.reverse, newcclosure(function(Text)
-    return "hooked"
-end))
-
-print(string.reverse("abc")) --> hooked
-print(getoriginalenv().string.reverse("abc")) --> cba
-
-hookfunction(string.reverse, Old)
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Make the copy when the executor starts, before any script runs.
 2. Clone each function: a new C closure with the same C function pointer, or a new Luau closure with its own Proto.
@@ -67,10 +63,33 @@ hookfunction(string.reverse, Old)
 One check puts a hook on `string.packsize`, calls the copy and removes the hook, all in one frame. It is skipped if `hookfunction` does not work, because the copy then has nothing to prove.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| functions run without a later hook | Core | string.packsize from the result runs its original code while the normal string.packsize has a hook | Clone each function when the executor starts, before any script runs. If the copy holds the same closure as the normal globals, a hook changes both |
-| gives usable globals | Strict | the result has the Luau libraries and the real game object | Clone the globals of the executor, with each library table in it, and return that copy |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getoriginalenv"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>functions run without a later hook</summary>
+
+**Expected:** string.packsize from the result runs its original code while the normal string.packsize has a hook
+
+**How to fix:** Clone each function when the executor starts, before any script runs. If the copy holds the same closure as the normal globals, a hook changes both
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>gives usable globals</summary>
+
+**Expected:** the result has the Luau libraries and the real game object
+
+**How to fix:** Clone the globals of the executor, with each library table in it, and return that copy
+
+</details>
 <!-- checks:end -->
 
 ## See also

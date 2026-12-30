@@ -2,7 +2,7 @@
 
 Returns the global table that all scripts of the executor share. A value that one script stores here is a plain global in every other executor script, and it is still there in the next execution.
 
-**Standard** | Environment
+**Standard** | [Environment](../README.md#environment)
 
 ## Syntax
 
@@ -10,9 +10,21 @@ Returns the global table that all scripts of the executor share. A value that on
 getgenv(): {[any]: any}
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+getgenv().Speed = 50
+print(Speed) --> 50
+
+Speed = 10
+print(Speed, getgenv().Speed) --> 10 50
+
+Speed = nil
+print(Speed) --> 50
+
+getgenv().Speed = nil
+print(Speed) --> nil
+```
 
 ## Returns
 
@@ -40,23 +52,7 @@ script globals -> getgenv() -> getrenv()
 
 None. A `nil` or NaN key gives the normal Luau table error.
 
-## Example
-
-```luau
-getgenv().Speed = 50
-print(Speed) --> 50
-
-Speed = 10
-print(Speed, getgenv().Speed) --> 10 50
-
-Speed = nil
-print(Speed) --> 50
-
-getgenv().Speed = nil
-print(Speed) --> nil
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Make one table when the executor starts and keep it with `lua_ref`. `getgenv` pushes that reference.
 2. Register the executor functions in it as C functions.
@@ -77,18 +73,97 @@ Step 5 matters because `luaL_sandboxthread` turns `safeenv` on. With that flag, 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| gives the same table in every thread | Core | each call returns the same table, also in a coroutine and in a new task | Keep one table in a registry reference and push that reference. Do not make or copy a table for each call, and do not push the globals of the calling thread |
-| a written value becomes a global | Core | a value that a script writes to the table is a global of that script at once, and it is gone after the script writes nil | Give the environment of each script a metatable with __index = the shared table. A copy of the shared table at the start of the script does not see later writes |
-| a loadstring chunk sees a written value | Core | code from loadstring reads the shared value as a plain global | Give the function that loadstring returns an environment that inherits from the shared table, not from the globals of the game |
-| loaded code sees a changed value | Strict | a function that was loaded while the global had an old value reads the new value after a change | Clear the safeenv flag of each script environment (lua_setsafeenv with 0). With the flag on, luau_load resolves GETIMPORT when the code loads, so a loop such as `while Enabled do` never sees a change that another script makes |
-| globals of a script stay out | Strict | a global that a script sets for itself is not in the shared table | Do not run scripts directly in the shared table. Call luaL_sandboxthread on each script thread, so the script writes to its own table and only reads fall through |
-| a script global hides the shared value | Strict | the script reads its own value while it has one, and reads the shared value again after it removes its own | Resolve globals in this order: the table of the script first, then __index to the shared table. Do not copy a shared value into the script table when the script reads it |
-| has the executor functions and the Roblox globals | Strict | getgenv and game can both be read through the table | Register the executor functions in the shared table, and give that table a metatable with __index = the globals of the game |
-| is a table that rawget and next can read | Strict | rawget gives a written value, and a loop with next finds its key exactly one time | Return the table that holds the values. An empty proxy with __index and __newindex works for normal reads, but script hubs also use rawget and next on the result |
-| errors of its functions name the script | Strict | if the error of an executor function starts with a position, it is the position of the script that made the wrong call | Register C functions, so luaL_error adds the line of the caller. If a function is written in Luau, check the arguments and call error with level 2, because level 1 shows the file and the line of the executor |
-| game scripts do not see a written value | Strict | a value in the shared table is not a global of the game scripts | Make a separate table for the executor. If getgenv returns the globals of the main state, each game script can see the values and can detect the executor |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getgenv"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>gives the same table in every thread</summary>
+
+**Expected:** each call returns the same table, also in a coroutine and in a new task
+
+**How to fix:** Keep one table in a registry reference and push that reference. Do not make or copy a table for each call, and do not push the globals of the calling thread
+
+</details>
+<details>
+<summary>a written value becomes a global</summary>
+
+**Expected:** a value that a script writes to the table is a global of that script at once, and it is gone after the script writes nil
+
+**How to fix:** Give the environment of each script a metatable with \_\_index = the shared table. A copy of the shared table at the start of the script does not see later writes
+
+</details>
+<details>
+<summary>a loadstring chunk sees a written value</summary>
+
+**Expected:** code from loadstring reads the shared value as a plain global
+
+**How to fix:** Give the function that loadstring returns an environment that inherits from the shared table, not from the globals of the game
+
+</details>
+
+**Edge cases (7)**
+
+<details>
+<summary>loaded code sees a changed value</summary>
+
+**Expected:** a function that was loaded while the global had an old value reads the new value after a change
+
+**How to fix:** Clear the safeenv flag of each script environment (lua\_setsafeenv with 0). With the flag on, luau\_load resolves GETIMPORT when the code loads, so a loop such as `while Enabled do` never sees a change that another script makes
+
+</details>
+<details>
+<summary>globals of a script stay out</summary>
+
+**Expected:** a global that a script sets for itself is not in the shared table
+
+**How to fix:** Do not run scripts directly in the shared table. Call luaL\_sandboxthread on each script thread, so the script writes to its own table and only reads fall through
+
+</details>
+<details>
+<summary>a script global hides the shared value</summary>
+
+**Expected:** the script reads its own value while it has one, and reads the shared value again after it removes its own
+
+**How to fix:** Resolve globals in this order: the table of the script first, then \_\_index to the shared table. Do not copy a shared value into the script table when the script reads it
+
+</details>
+<details>
+<summary>has the executor functions and the Roblox globals</summary>
+
+**Expected:** getgenv and game can both be read through the table
+
+**How to fix:** Register the executor functions in the shared table, and give that table a metatable with \_\_index = the globals of the game
+
+</details>
+<details>
+<summary>is a table that rawget and next can read</summary>
+
+**Expected:** rawget gives a written value, and a loop with next finds its key exactly one time
+
+**How to fix:** Return the table that holds the values. An empty proxy with \_\_index and \_\_newindex works for normal reads, but script hubs also use rawget and next on the result
+
+</details>
+<details>
+<summary>errors of its functions name the script</summary>
+
+**Expected:** if the error of an executor function starts with a position, it is the position of the script that made the wrong call
+
+**How to fix:** Register C functions, so luaL\_error adds the line of the caller. If a function is written in Luau, check the arguments and call error with level 2, because level 1 shows the file and the line of the executor
+
+</details>
+<details>
+<summary>game scripts do not see a written value</summary>
+
+**Expected:** a value in the shared table is not a global of the game scripts
+
+**How to fix:** Make a separate table for the executor. If getgenv returns the globals of the main state, each game script can see the values and can detect the executor
+
+</details>
 <!-- checks:end -->
 
 ## See also
