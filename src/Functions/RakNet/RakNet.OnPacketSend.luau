@@ -1,7 +1,7 @@
-local PacketChecks = require("@finalUNC/Support/PacketChecks")
-local PacketRecorder = require("@finalUNC/Support/PacketRecorder")
-local Proof = require("@finalUNC/Support/Proof")
-local RakNet = require("@finalUNC/Support/RakNet")
+local PacketChecks = require("@finalUNC/Support/Network/PacketChecks")
+local PacketRecorder = require("@finalUNC/Support/Network/PacketRecorder")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local RakNet = require("@finalUNC/Support/Network/RakNet")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"RakNet.OnPacketSend">

@@ -1,8 +1,8 @@
-local Closures = require("@finalUNC/Support/Closures")
+local Closures = require("@finalUNC/Support/Closures/Closures")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Hooks = require("@finalUNC/Support/Hooks")
+local Hooks = require("@finalUNC/Support/Closures/Hooks")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"wrapclosure">
 type Function = ExecutorTypes.Function

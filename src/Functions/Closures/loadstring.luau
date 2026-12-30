@@ -1,9 +1,9 @@
-local Closures = require("@finalUNC/Support/Closures")
-local Env = require("@finalUNC/Core/Env")
+local Closures = require("@finalUNC/Support/Closures/Closures")
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local GameModules = require("@finalUNC/Support/GameModules")
+local GameModules = require("@finalUNC/Support/Scripts/GameModules")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"loadstring">
 type Function = ExecutorTypes.Function

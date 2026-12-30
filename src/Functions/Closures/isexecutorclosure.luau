@@ -1,11 +1,11 @@
-local Closures = require("@finalUNC/Support/Closures")
-local Compile = require("@finalUNC/Support/Compile")
+local Closures = require("@finalUNC/Support/Closures/Closures")
+local Compile = require("@finalUNC/Support/Closures/Compile")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local GameModules = require("@finalUNC/Support/GameModules")
-local Judge = require("@finalUNC/Support/Judge")
-local Lobby = require("@finalUNC/Support/Lobby")
+local GameModules = require("@finalUNC/Support/Scripts/GameModules")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"isexecutorclosure">
 type Function = ExecutorTypes.Function

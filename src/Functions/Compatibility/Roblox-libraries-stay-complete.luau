@@ -1,6 +1,6 @@
-local Env = require("@finalUNC/Core/Env")
+local Env = require("@finalUNC/Shared/Env")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 local Libraries: { string } =
     { "bit32", "buffer", "coroutine", "debug", "math", "os", "string", "table", "task", "utf8", "vector" }

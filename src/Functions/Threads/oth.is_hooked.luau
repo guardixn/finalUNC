@@ -1,5 +1,5 @@
-local Proof = require("@finalUNC/Support/Proof")
-local Threads = require("@finalUNC/Support/Threads")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Threads = require("@finalUNC/Support/Closures/Threads")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"oth.is_hooked">

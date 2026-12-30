@@ -1,4 +1,4 @@
-local InputCases = require("@finalUNC/Support/InputCases")
+local InputCases = require("@finalUNC/Support/Input/InputCases")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"keyclick">

@@ -1,7 +1,7 @@
-local Instances = require("@finalUNC/Support/Instances")
-local Proof = require("@finalUNC/Support/Proof")
+local Instances = require("@finalUNC/Support/Instances/Instances")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"setsimulationradius">
 

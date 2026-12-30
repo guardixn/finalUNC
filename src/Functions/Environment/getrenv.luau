@@ -1,9 +1,9 @@
-local Environment = require("@finalUNC/Support/Environment")
-local Judge = require("@finalUNC/Support/Judge")
-local Lobby = require("@finalUNC/Support/Lobby")
+local Environment = require("@finalUNC/Support/Scripts/Environment")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
-local Witness = require("@finalUNC/Support/Witness")
+local Values = require("@finalUNC/Shared/Values")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"getrenv">
 

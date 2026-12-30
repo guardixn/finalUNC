@@ -1,6 +1,6 @@
-local Compile = require("@finalUNC/Support/Compile")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Security = require("@finalUNC/Support/Security")
+local Compile = require("@finalUNC/Support/Closures/Compile")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
 
 type Script = LocalScript | ModuleScript

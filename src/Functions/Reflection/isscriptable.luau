@@ -1,4 +1,4 @@
-local Reflection = require("@finalUNC/Support/Reflection")
+local Reflection = require("@finalUNC/Support/Instances/Reflection")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"isscriptable">

@@ -1,10 +1,10 @@
-local Actors = require("@finalUNC/Support/Actors")
-local Env = require("@finalUNC/Core/Env")
-local Identity = require("@finalUNC/Support/Identity")
-local Judge = require("@finalUNC/Support/Judge")
-local Lobby = require("@finalUNC/Support/Lobby")
+local Actors = require("@finalUNC/Support/Actors/Actors")
+local Env = require("@finalUNC/Shared/Env")
+local Identity = require("@finalUNC/Support/Instances/Identity")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"getcallbackvalue">
 type Callback = () -> number

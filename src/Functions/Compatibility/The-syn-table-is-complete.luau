@@ -1,4 +1,4 @@
-local Compatibility = require("@finalUNC/Support/Compatibility")
+local Compatibility = require("@finalUNC/Support/Client/Compatibility")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 

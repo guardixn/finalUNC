@@ -1,7 +1,7 @@
-local Closures = require("@finalUNC/Support/Closures")
-local Hooks = require("@finalUNC/Support/Hooks")
-local Memory = require("@finalUNC/Support/Memory")
-local Proof = require("@finalUNC/Support/Proof")
+local Closures = require("@finalUNC/Support/Closures/Closures")
+local Hooks = require("@finalUNC/Support/Closures/Hooks")
+local Memory = require("@finalUNC/Support/Closures/Memory")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"isnewcclosure">

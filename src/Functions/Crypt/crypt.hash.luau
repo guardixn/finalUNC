@@ -1,5 +1,5 @@
-local Bytes = require("@finalUNC/Support/Bytes")
-local Crypt = require("@finalUNC/Support/Crypt")
+local Bytes = require("@finalUNC/Support/Files/Bytes")
+local Crypt = require("@finalUNC/Support/Files/Crypt")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"crypt.hash">

@@ -1,6 +1,6 @@
-local Closures = require("@finalUNC/Support/Closures")
+local Closures = require("@finalUNC/Support/Closures/Closures")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Hooks = require("@finalUNC/Support/Hooks")
+local Hooks = require("@finalUNC/Support/Closures/Hooks")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"newlclosure">

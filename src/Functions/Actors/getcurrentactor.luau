@@ -1,5 +1,5 @@
-local Actors = require("@finalUNC/Support/Actors")
-local Proof = require("@finalUNC/Support/Proof")
+local Actors = require("@finalUNC/Support/Actors/Actors")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getcurrentactor">

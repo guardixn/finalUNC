@@ -1,6 +1,6 @@
-local Signals = require("@finalUNC/Support/Signals")
+local Signals = require("@finalUNC/Support/Instances/Signals")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"enableconnection">
 

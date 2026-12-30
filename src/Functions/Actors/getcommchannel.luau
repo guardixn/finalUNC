@@ -1,7 +1,7 @@
-local Actors = require("@finalUNC/Support/Actors")
-local CommChannels = require("@finalUNC/Support/CommChannels")
+local Actors = require("@finalUNC/Support/Actors/Actors")
+local CommChannels = require("@finalUNC/Support/Actors/CommChannels")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Proof = require("@finalUNC/Support/Proof")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getcommchannel">

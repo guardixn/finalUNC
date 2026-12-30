@@ -1,5 +1,5 @@
-local Instances = require("@finalUNC/Support/Instances")
-local Lobby = require("@finalUNC/Support/Lobby")
+local Instances = require("@finalUNC/Support/Instances/Instances")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getinstances">

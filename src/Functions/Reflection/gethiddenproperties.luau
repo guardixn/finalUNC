@@ -1,6 +1,6 @@
-local Reflection = require("@finalUNC/Support/Reflection")
+local Reflection = require("@finalUNC/Support/Instances/Reflection")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"gethiddenproperties">
 

@@ -1,8 +1,8 @@
-local ActorStates = require("@finalUNC/Support/ActorStates")
-local Actors = require("@finalUNC/Support/Actors")
-local Env = require("@finalUNC/Core/Env")
+local ActorStates = require("@finalUNC/Support/Actors/ActorStates")
+local Actors = require("@finalUNC/Support/Actors/Actors")
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Proof = require("@finalUNC/Support/Proof")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"LuaStateProxy.new">

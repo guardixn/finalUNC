@@ -1,7 +1,7 @@
-local Assets = require("@finalUNC/Support/Assets")
+local Assets = require("@finalUNC/Support/Files/Assets")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Filesystem = require("@finalUNC/Support/Filesystem")
-local Proof = require("@finalUNC/Support/Proof")
+local Filesystem = require("@finalUNC/Support/Files/Filesystem")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"loadfile">

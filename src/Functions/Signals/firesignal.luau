@@ -1,6 +1,6 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Identity = require("@finalUNC/Support/Identity")
-local Signals = require("@finalUNC/Support/Signals")
+local Identity = require("@finalUNC/Support/Instances/Identity")
+local Signals = require("@finalUNC/Support/Instances/Signals")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"firesignal">

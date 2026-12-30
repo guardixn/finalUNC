@@ -1,8 +1,8 @@
-local Compile = require("@finalUNC/Support/Compile")
-local Environment = require("@finalUNC/Support/Environment")
+local Compile = require("@finalUNC/Support/Closures/Compile")
+local Environment = require("@finalUNC/Support/Scripts/Environment")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"filtergc">
 type Function = ExecutorTypes.Function

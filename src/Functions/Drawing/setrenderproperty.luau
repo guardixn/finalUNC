@@ -1,7 +1,7 @@
-local Drawing = require("@finalUNC/Support/Drawing")
-local DrawnShapes = require("@finalUNC/Support/DrawnShapes")
-local Env = require("@finalUNC/Core/Env")
-local Proof = require("@finalUNC/Support/Proof")
+local Drawing = require("@finalUNC/Support/Screen/Drawing")
+local DrawnShapes = require("@finalUNC/Support/Screen/DrawnShapes")
+local Env = require("@finalUNC/Shared/Env")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"setrenderproperty">

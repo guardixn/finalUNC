@@ -1,7 +1,7 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Judge = require("@finalUNC/Support/Judge")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"debug.getstack">
 type Table = ExecutorTypes.Table

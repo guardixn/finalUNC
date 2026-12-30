@@ -1,5 +1,5 @@
-local Console = require("@finalUNC/Support/Console")
-local Question = require("@finalUNC/Support/Question")
+local Console = require("@finalUNC/Support/Screen/Console")
+local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"rconsoleinput">

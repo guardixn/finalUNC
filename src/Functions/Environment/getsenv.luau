@@ -1,10 +1,10 @@
-local Environment = require("@finalUNC/Support/Environment")
+local Environment = require("@finalUNC/Support/Scripts/Environment")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Judge = require("@finalUNC/Support/Judge")
-local LiveScripts = require("@finalUNC/Support/LiveScripts")
-local Lobby = require("@finalUNC/Support/Lobby")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local LiveScripts = require("@finalUNC/Support/Scripts/LiveScripts")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"getsenv">
 

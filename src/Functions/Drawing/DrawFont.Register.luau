@@ -1,10 +1,10 @@
-local Drawing = require("@finalUNC/Support/Drawing")
-local Env = require("@finalUNC/Core/Env")
+local Drawing = require("@finalUNC/Support/Screen/Drawing")
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Proof = require("@finalUNC/Support/Proof")
-local Question = require("@finalUNC/Support/Question")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"DrawFont.Register">
 

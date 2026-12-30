@@ -1,7 +1,7 @@
-local Identity = require("@finalUNC/Support/Identity")
-local Reflection = require("@finalUNC/Support/Reflection")
+local Identity = require("@finalUNC/Support/Instances/Identity")
+local Reflection = require("@finalUNC/Support/Instances/Reflection")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"getthreadidentity">
 

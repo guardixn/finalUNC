@@ -1,5 +1,5 @@
-local Input = require("@finalUNC/Support/Input")
-local InputCases = require("@finalUNC/Support/InputCases")
+local Input = require("@finalUNC/Support/Input/Input")
+local InputCases = require("@finalUNC/Support/Input/InputCases")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"iskeytoggled">

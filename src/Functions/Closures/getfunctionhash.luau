@@ -1,6 +1,6 @@
-local Closures = require("@finalUNC/Support/Closures")
-local Debug = require("@finalUNC/Support/Debug")
-local Judge = require("@finalUNC/Support/Judge")
+local Closures = require("@finalUNC/Support/Closures/Closures")
+local Debug = require("@finalUNC/Support/Closures/Debug")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getfunctionhash">

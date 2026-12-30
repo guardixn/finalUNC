@@ -1,7 +1,7 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local FrameRate = require("@finalUNC/Support/FrameRate")
+local FrameRate = require("@finalUNC/Support/Client/FrameRate")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"getfpscap">
 type SetCap = ExecutorTypes.Of<"setfpscap">

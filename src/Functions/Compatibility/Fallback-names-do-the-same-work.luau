@@ -1,4 +1,4 @@
-local Compatibility = require("@finalUNC/Support/Compatibility")
+local Compatibility = require("@finalUNC/Support/Client/Compatibility")
 local Types = require("@finalUNC/Types")
 
 local function NewCase(What: string, Level: Types.Level, Fix: string): Types.Case

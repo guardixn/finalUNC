@@ -1,4 +1,4 @@
-local Environment = require("@finalUNC/Support/Environment")
+local Environment = require("@finalUNC/Support/Scripts/Environment")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getmenv">

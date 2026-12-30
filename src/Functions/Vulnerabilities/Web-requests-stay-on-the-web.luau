@@ -1,5 +1,5 @@
 local Types = require("@finalUNC/Types")
-local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
+local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
 
 local Definition: Types.Definition = {
     Name = "Web requests stay on the web",

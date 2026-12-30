@@ -1,4 +1,4 @@
-local Instances = require("@finalUNC/Support/Instances")
+local Instances = require("@finalUNC/Support/Instances/Instances")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"compareinstances">

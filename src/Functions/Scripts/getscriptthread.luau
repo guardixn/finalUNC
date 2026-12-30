@@ -1,10 +1,10 @@
-local Judge = require("@finalUNC/Support/Judge")
-local LiveScripts = require("@finalUNC/Support/LiveScripts")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Proof = require("@finalUNC/Support/Proof")
-local Scripts = require("@finalUNC/Support/Scripts")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local LiveScripts = require("@finalUNC/Support/Scripts/LiveScripts")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"getscriptthread">
 

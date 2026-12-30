@@ -1,5 +1,5 @@
-local Instances = require("@finalUNC/Support/Instances")
-local Signals = require("@finalUNC/Support/Signals")
+local Instances = require("@finalUNC/Support/Instances/Instances")
+local Signals = require("@finalUNC/Support/Instances/Signals")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getconnectionthread">

@@ -1,6 +1,6 @@
-local Bytes = require("@finalUNC/Support/Bytes")
-local Network = require("@finalUNC/Support/Network")
-local Proof = require("@finalUNC/Support/Proof")
+local Bytes = require("@finalUNC/Support/Files/Bytes")
+local Network = require("@finalUNC/Support/Network/Network")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"httppost">

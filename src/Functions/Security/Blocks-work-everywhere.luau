@@ -1,5 +1,5 @@
-local Compile = require("@finalUNC/Support/Compile")
-local Security = require("@finalUNC/Support/Security")
+local Compile = require("@finalUNC/Support/Closures/Compile")
+local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
 
 type Place = {

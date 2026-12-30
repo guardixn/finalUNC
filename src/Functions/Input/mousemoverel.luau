@@ -1,4 +1,4 @@
-local Input = require("@finalUNC/Support/Input")
+local Input = require("@finalUNC/Support/Input/Input")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"mousemoverel">

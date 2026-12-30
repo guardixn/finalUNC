@@ -1,8 +1,8 @@
-local Compile = require("@finalUNC/Support/Compile")
+local Compile = require("@finalUNC/Support/Closures/Compile")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Judge = require("@finalUNC/Support/Judge")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Scripts = require("@finalUNC/Support/Scripts")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"disassemble">

@@ -1,11 +1,11 @@
-local Debug = require("@finalUNC/Support/Debug")
-local Env = require("@finalUNC/Core/Env")
+local Debug = require("@finalUNC/Support/Closures/Debug")
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Judge = require("@finalUNC/Support/Judge")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Memory = require("@finalUNC/Support/Memory")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Memory = require("@finalUNC/Support/Closures/Memory")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"debug.setconstant">
 

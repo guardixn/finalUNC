@@ -1,4 +1,4 @@
-local FileDialogs = require("@finalUNC/Support/FileDialogs")
+local FileDialogs = require("@finalUNC/Support/Files/FileDialogs")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"openfiledialog">

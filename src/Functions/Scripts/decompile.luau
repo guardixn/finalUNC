@@ -1,5 +1,5 @@
-local Lobby = require("@finalUNC/Support/Lobby")
-local Scripts = require("@finalUNC/Support/Scripts")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"decompile">

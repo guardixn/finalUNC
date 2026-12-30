@@ -1,7 +1,7 @@
-local Assets = require("@finalUNC/Support/Assets")
-local Proof = require("@finalUNC/Support/Proof")
+local Assets = require("@finalUNC/Support/Files/Assets")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
-local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
+local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
 
 local Definition: Types.Definition = {
     Name = "Absolute paths stay closed",

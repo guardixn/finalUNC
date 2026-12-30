@@ -1,8 +1,8 @@
-local Environment = require("@finalUNC/Support/Environment")
+local Environment = require("@finalUNC/Support/Scripts/Environment")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Memory = require("@finalUNC/Support/Memory")
+local Memory = require("@finalUNC/Support/Closures/Memory")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"getgc">
 

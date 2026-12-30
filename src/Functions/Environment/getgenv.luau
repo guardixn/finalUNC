@@ -1,7 +1,7 @@
-local Compile = require("@finalUNC/Support/Compile")
+local Compile = require("@finalUNC/Support/Closures/Compile")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
-local Witness = require("@finalUNC/Support/Witness")
+local Values = require("@finalUNC/Shared/Values")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"getgenv">
 

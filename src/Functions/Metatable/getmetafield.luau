@@ -1,8 +1,8 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Metatable = require("@finalUNC/Support/Metatable")
+local Metatable = require("@finalUNC/Support/Closures/Metatable")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
-local Witness = require("@finalUNC/Support/Witness")
+local Values = require("@finalUNC/Shared/Values")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"getmetafield">
 type Table = ExecutorTypes.Table

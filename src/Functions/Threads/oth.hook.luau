@@ -1,7 +1,7 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Filters = require("@finalUNC/Support/Filters")
-local Identity = require("@finalUNC/Support/Identity")
-local Threads = require("@finalUNC/Support/Threads")
+local Filters = require("@finalUNC/Support/Closures/Filters")
+local Identity = require("@finalUNC/Support/Instances/Identity")
+local Threads = require("@finalUNC/Support/Closures/Threads")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"oth.hook">

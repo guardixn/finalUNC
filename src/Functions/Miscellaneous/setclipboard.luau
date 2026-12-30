@@ -1,6 +1,6 @@
-local Clipboard = require("@finalUNC/Support/Clipboard")
+local Clipboard = require("@finalUNC/Support/Input/Clipboard")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"setclipboard">
 

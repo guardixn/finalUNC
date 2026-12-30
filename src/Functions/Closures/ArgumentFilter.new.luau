@@ -1,4 +1,4 @@
-local Filters = require("@finalUNC/Support/Filters")
+local Filters = require("@finalUNC/Support/Closures/Filters")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"ArgumentFilter.new">

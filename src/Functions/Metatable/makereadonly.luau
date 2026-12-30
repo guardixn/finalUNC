@@ -1,7 +1,7 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Reflection = require("@finalUNC/Support/Reflection")
+local Reflection = require("@finalUNC/Support/Instances/Reflection")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"makereadonly">
 type Table = ExecutorTypes.Table

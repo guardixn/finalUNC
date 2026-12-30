@@ -1,7 +1,7 @@
-local Lobby = require("@finalUNC/Support/Lobby")
-local Threads = require("@finalUNC/Support/Threads")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Threads = require("@finalUNC/Support/Closures/Threads")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"getallthreads">
 

@@ -1,9 +1,9 @@
-local Actors = require("@finalUNC/Support/Actors")
-local Env = require("@finalUNC/Core/Env")
-local Judge = require("@finalUNC/Support/Judge")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Proof = require("@finalUNC/Support/Proof")
-local Threads = require("@finalUNC/Support/Threads")
+local Actors = require("@finalUNC/Support/Actors/Actors")
+local Env = require("@finalUNC/Shared/Env")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Threads = require("@finalUNC/Support/Closures/Threads")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"runonthread">

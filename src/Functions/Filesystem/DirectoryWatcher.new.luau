@@ -1,8 +1,8 @@
-local Assets = require("@finalUNC/Support/Assets")
-local FileWatcher = require("@finalUNC/Support/FileWatcher")
-local Filesystem = require("@finalUNC/Support/Filesystem")
-local Identity = require("@finalUNC/Support/Identity")
-local Proof = require("@finalUNC/Support/Proof")
+local Assets = require("@finalUNC/Support/Files/Assets")
+local FileWatcher = require("@finalUNC/Support/Files/FileWatcher")
+local Filesystem = require("@finalUNC/Support/Files/Filesystem")
+local Identity = require("@finalUNC/Support/Instances/Identity")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"DirectoryWatcher.new">

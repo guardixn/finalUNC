@@ -1,5 +1,5 @@
-local Network = require("@finalUNC/Support/Network")
-local Proof = require("@finalUNC/Support/Proof")
+local Network = require("@finalUNC/Support/Network/Network")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"httpget">

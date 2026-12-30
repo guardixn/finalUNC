@@ -1,7 +1,7 @@
-local Debug = require("@finalUNC/Support/Debug")
-local Judge = require("@finalUNC/Support/Judge")
+local Debug = require("@finalUNC/Support/Closures/Debug")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"debug.getconstants">
 

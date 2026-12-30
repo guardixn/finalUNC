@@ -1,6 +1,6 @@
-local Env = require("@finalUNC/Core/Env")
-local Identity = require("@finalUNC/Support/Identity")
-local Signals = require("@finalUNC/Support/Signals")
+local Env = require("@finalUNC/Shared/Env")
+local Identity = require("@finalUNC/Support/Instances/Identity")
+local Signals = require("@finalUNC/Support/Instances/Signals")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"hooksignal">

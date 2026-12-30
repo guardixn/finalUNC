@@ -1,8 +1,8 @@
-local Compatibility = require("@finalUNC/Support/Compatibility")
-local EchoServers = require("@finalUNC/Support/EchoServers")
-local Threads = require("@finalUNC/Support/Threads")
+local Compatibility = require("@finalUNC/Support/Client/Compatibility")
+local EchoServers = require("@finalUNC/Support/Network/EchoServers")
+local Threads = require("@finalUNC/Support/Closures/Threads")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Rights = Compatibility.Rights
 type Seen = { [string]: Rights }

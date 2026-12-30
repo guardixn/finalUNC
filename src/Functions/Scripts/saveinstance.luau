@@ -1,7 +1,7 @@
-local Env = require("@finalUNC/Core/Env")
-local Lobby = require("@finalUNC/Support/Lobby")
-local ModelFiles = require("@finalUNC/Support/ModelFiles")
-local Scripts = require("@finalUNC/Support/Scripts")
+local Env = require("@finalUNC/Shared/Env")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local ModelFiles = require("@finalUNC/Support/Scripts/ModelFiles")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"saveinstance">

@@ -1,6 +1,6 @@
-local PacketRecorder = require("@finalUNC/Support/PacketRecorder")
-local Proof = require("@finalUNC/Support/Proof")
-local RakNet = require("@finalUNC/Support/RakNet")
+local PacketRecorder = require("@finalUNC/Support/Network/PacketRecorder")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local RakNet = require("@finalUNC/Support/Network/RakNet")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"raknet.is_enabled">

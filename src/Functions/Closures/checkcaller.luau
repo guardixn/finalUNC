@@ -1,7 +1,7 @@
-local Closures = require("@finalUNC/Support/Closures")
-local Hooks = require("@finalUNC/Support/Hooks")
+local Closures = require("@finalUNC/Support/Closures/Closures")
+local Hooks = require("@finalUNC/Support/Closures/Hooks")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"checkcaller">
 

@@ -1,4 +1,4 @@
-local ModelFiles = require("@finalUNC/Support/ModelFiles")
+local ModelFiles = require("@finalUNC/Support/Scripts/ModelFiles")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"saveplace">

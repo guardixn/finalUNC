@@ -1,7 +1,7 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Hooks = require("@finalUNC/Support/Hooks")
+local Hooks = require("@finalUNC/Support/Closures/Hooks")
 local Types = require("@finalUNC/Types")
-local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
+local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
 
 local HookFix: string =
     "Save the identity and the capabilities of the thread before the hook runs, and put both back on each way out. A hook runs in the thread that called the function. If that is a game script, the script keeps the rights of the executor after the call"

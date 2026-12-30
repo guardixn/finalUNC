@@ -1,4 +1,4 @@
-local Teleport = require("@finalUNC/Support/Teleport")
+local Teleport = require("@finalUNC/Support/Client/Teleport")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"clearqueueonteleport">

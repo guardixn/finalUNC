@@ -1,10 +1,10 @@
-local Environment = require("@finalUNC/Support/Environment")
+local Environment = require("@finalUNC/Support/Scripts/Environment")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local GameModules = require("@finalUNC/Support/GameModules")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Scripts = require("@finalUNC/Support/Scripts")
+local GameModules = require("@finalUNC/Support/Scripts/GameModules")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"getscriptclosure">
 type Function = ExecutorTypes.Function

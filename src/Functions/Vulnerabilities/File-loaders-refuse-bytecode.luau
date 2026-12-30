@@ -1,8 +1,8 @@
-local Compile = require("@finalUNC/Support/Compile")
+local Compile = require("@finalUNC/Support/Closures/Compile")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Security = require("@finalUNC/Support/Security")
+local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
-local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
+local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
 
 local Fix: string =
     "Always send the text through Luau::compile and give only that result to luau_load. This text went to luau_load without the compiler. The VM trusts bytecode and does not check it, so only your own call of the compiler may make it"

@@ -1,6 +1,6 @@
-local Env = require("@finalUNC/Core/Env")
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Scripts = require("@finalUNC/Support/Scripts")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"DecompilerOptions.new">

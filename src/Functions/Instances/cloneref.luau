@@ -1,5 +1,5 @@
-local Env = require("@finalUNC/Core/Env")
-local Instances = require("@finalUNC/Support/Instances")
+local Env = require("@finalUNC/Shared/Env")
+local Instances = require("@finalUNC/Support/Instances/Instances")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"cloneref">

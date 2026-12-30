@@ -1,10 +1,10 @@
-local Env = require("@finalUNC/Core/Env")
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Instances = require("@finalUNC/Support/Instances")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Signals = require("@finalUNC/Support/Signals")
+local Instances = require("@finalUNC/Support/Instances/Instances")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Signals = require("@finalUNC/Support/Instances/Signals")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"isgamescriptconnection">
 type Connection = ExecutorTypes.Connection

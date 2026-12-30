@@ -1,12 +1,12 @@
-local Env = require("@finalUNC/Core/Env")
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Hooks = require("@finalUNC/Support/Hooks")
-local Identity = require("@finalUNC/Support/Identity")
-local Judge = require("@finalUNC/Support/Judge")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Signals = require("@finalUNC/Support/Signals")
+local Hooks = require("@finalUNC/Support/Closures/Hooks")
+local Identity = require("@finalUNC/Support/Instances/Identity")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Signals = require("@finalUNC/Support/Instances/Signals")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"getconnections">
 

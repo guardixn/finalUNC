@@ -1,7 +1,7 @@
-local EchoServers = require("@finalUNC/Support/EchoServers")
+local EchoServers = require("@finalUNC/Support/Network/EchoServers")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Identity = require("@finalUNC/Support/Identity")
-local Security = require("@finalUNC/Support/Security")
+local Identity = require("@finalUNC/Support/Instances/Identity")
+local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
 
 type Request = ExecutorTypes.Of<"request">

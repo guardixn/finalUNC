@@ -1,7 +1,7 @@
-local Closures = require("@finalUNC/Support/Closures")
+local Closures = require("@finalUNC/Support/Closures/Closures")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Hooks = require("@finalUNC/Support/Hooks")
-local Proof = require("@finalUNC/Support/Proof")
+local Hooks = require("@finalUNC/Support/Closures/Hooks")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"restorefunction">

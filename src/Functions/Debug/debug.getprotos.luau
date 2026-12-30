@@ -1,9 +1,9 @@
-local Debug = require("@finalUNC/Support/Debug")
+local Debug = require("@finalUNC/Support/Closures/Debug")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Judge = require("@finalUNC/Support/Judge")
-local Protos = require("@finalUNC/Support/Protos")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Protos = require("@finalUNC/Support/Closures/Protos")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"debug.getprotos">
 

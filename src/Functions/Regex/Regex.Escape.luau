@@ -1,4 +1,4 @@
-local Regex = require("@finalUNC/Support/Regex")
+local Regex = require("@finalUNC/Support/Files/Regex")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"Regex.Escape">

@@ -1,6 +1,6 @@
-local ActorStates = require("@finalUNC/Support/ActorStates")
-local Actors = require("@finalUNC/Support/Actors")
-local Proof = require("@finalUNC/Support/Proof")
+local ActorStates = require("@finalUNC/Support/Actors/ActorStates")
+local Actors = require("@finalUNC/Support/Actors/Actors")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"on_actor_state_created">

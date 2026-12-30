@@ -1,8 +1,8 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local LiveScripts = require("@finalUNC/Support/LiveScripts")
-local Scripts = require("@finalUNC/Support/Scripts")
+local LiveScripts = require("@finalUNC/Support/Scripts/LiveScripts")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"getcallingscript">
 

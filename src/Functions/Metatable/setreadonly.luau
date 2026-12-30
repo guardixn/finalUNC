@@ -1,10 +1,10 @@
-local Env = require("@finalUNC/Core/Env")
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Metatable = require("@finalUNC/Support/Metatable")
-local Reflection = require("@finalUNC/Support/Reflection")
+local Metatable = require("@finalUNC/Support/Closures/Metatable")
+local Reflection = require("@finalUNC/Support/Instances/Reflection")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
-local Witness = require("@finalUNC/Support/Witness")
+local Values = require("@finalUNC/Shared/Values")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"setreadonly">
 type Table = ExecutorTypes.Table

@@ -1,5 +1,5 @@
-local Proof = require("@finalUNC/Support/Proof")
-local Signals = require("@finalUNC/Support/Signals")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Signals = require("@finalUNC/Support/Instances/Signals")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getsignalarguments">

@@ -1,7 +1,7 @@
-local Closures = require("@finalUNC/Support/Closures")
-local Filters = require("@finalUNC/Support/Filters")
+local Closures = require("@finalUNC/Support/Closures/Closures")
+local Filters = require("@finalUNC/Support/Closures/Filters")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"CallerFilter.new">
 

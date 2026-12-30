@@ -1,8 +1,8 @@
-local Assets = require("@finalUNC/Support/Assets")
-local Proof = require("@finalUNC/Support/Proof")
+local Assets = require("@finalUNC/Support/Files/Assets")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
-local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
+local Values = require("@finalUNC/Shared/Values")
+local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
 
 local Fix: string =
     "Send the path through the same check as readfile before you look for the file or copy it. getcustomasset copies a file into the content folder of Roblox, where each script of the game can use it. Give an error for an outside path"

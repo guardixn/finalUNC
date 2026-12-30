@@ -1,5 +1,5 @@
-local Env = require("@finalUNC/Core/Env")
-local ModelFiles = require("@finalUNC/Support/ModelFiles")
+local Env = require("@finalUNC/Shared/Env")
+local ModelFiles = require("@finalUNC/Support/Scripts/ModelFiles")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"game.GetObjects">

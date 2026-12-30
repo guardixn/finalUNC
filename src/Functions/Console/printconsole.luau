@@ -1,7 +1,7 @@
-local Proof = require("@finalUNC/Support/Proof")
-local Question = require("@finalUNC/Support/Question")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"printconsole">
 

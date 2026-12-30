@@ -1,4 +1,4 @@
-local Closures = require("@finalUNC/Support/Closures")
+local Closures = require("@finalUNC/Support/Closures/Closures")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"comparefunctions">

@@ -1,6 +1,6 @@
-local Security = require("@finalUNC/Support/Security")
+local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
-local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
+local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
 
 local Cases: { Types.Case } = {
     Security.NewCase({

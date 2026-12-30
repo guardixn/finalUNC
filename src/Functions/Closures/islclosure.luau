@@ -1,5 +1,5 @@
-local Closures = require("@finalUNC/Support/Closures")
-local Compile = require("@finalUNC/Support/Compile")
+local Closures = require("@finalUNC/Support/Closures/Closures")
+local Compile = require("@finalUNC/Support/Closures/Compile")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Types = require("@finalUNC/Types")
 

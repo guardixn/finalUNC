@@ -1,6 +1,6 @@
-local Env = require("@finalUNC/Core/Env")
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Regex = require("@finalUNC/Support/Regex")
+local Regex = require("@finalUNC/Support/Files/Regex")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"Regex.new">

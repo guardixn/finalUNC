@@ -1,8 +1,8 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Scripts = require("@finalUNC/Support/Scripts")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"require">
 

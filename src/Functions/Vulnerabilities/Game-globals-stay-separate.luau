@@ -1,10 +1,10 @@
-local Env = require("@finalUNC/Core/Env")
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Security = require("@finalUNC/Support/Security")
+local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
-local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
-local Witness = require("@finalUNC/Support/Witness")
+local Values = require("@finalUNC/Shared/Values")
+local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 local Libraries: { string } =
     { "bit32", "buffer", "coroutine", "debug", "math", "os", "string", "table", "task", "utf8", "vector" }

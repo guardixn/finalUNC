@@ -1,4 +1,4 @@
-local Env = require("@finalUNC/Core/Env")
+local Env = require("@finalUNC/Shared/Env")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"SaveInstanceOptions.new">

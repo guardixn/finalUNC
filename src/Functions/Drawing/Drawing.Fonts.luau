@@ -1,8 +1,8 @@
-local Drawing = require("@finalUNC/Support/Drawing")
-local DrawnShapes = require("@finalUNC/Support/DrawnShapes")
-local Proof = require("@finalUNC/Support/Proof")
+local Drawing = require("@finalUNC/Support/Screen/Drawing")
+local DrawnShapes = require("@finalUNC/Support/Screen/DrawnShapes")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"Drawing.Fonts">
 

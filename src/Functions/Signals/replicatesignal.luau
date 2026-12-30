@@ -1,10 +1,10 @@
-local Env = require("@finalUNC/Core/Env")
-local Instances = require("@finalUNC/Support/Instances")
-local Judge = require("@finalUNC/Support/Judge")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Signals = require("@finalUNC/Support/Signals")
+local Env = require("@finalUNC/Shared/Env")
+local Instances = require("@finalUNC/Support/Instances/Instances")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Signals = require("@finalUNC/Support/Instances/Signals")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"replicatesignal">
 

@@ -1,6 +1,6 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Proof = require("@finalUNC/Support/Proof")
-local Protos = require("@finalUNC/Support/Protos")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Protos = require("@finalUNC/Support/Closures/Protos")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"restoreproto">

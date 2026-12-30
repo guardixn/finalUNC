@@ -1,11 +1,11 @@
-local Compile = require("@finalUNC/Support/Compile")
-local Env = require("@finalUNC/Core/Env")
-local Identity = require("@finalUNC/Support/Identity")
-local Security = require("@finalUNC/Support/Security")
+local Compile = require("@finalUNC/Support/Closures/Compile")
+local Env = require("@finalUNC/Shared/Env")
+local Identity = require("@finalUNC/Support/Instances/Identity")
+local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
-local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
-local Witness = require("@finalUNC/Support/Witness")
+local Values = require("@finalUNC/Shared/Values")
+local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 local function RunLimited(Test: Types.Test, Action: () -> ()): string
     local GetIdentity = Test:Need("getthreadidentity")

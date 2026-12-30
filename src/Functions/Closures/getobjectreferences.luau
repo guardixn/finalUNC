@@ -1,5 +1,5 @@
-local Closures = require("@finalUNC/Support/Closures")
-local Judge = require("@finalUNC/Support/Judge")
+local Closures = require("@finalUNC/Support/Closures/Closures")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getobjectreferences">

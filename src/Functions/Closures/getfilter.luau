@@ -1,7 +1,7 @@
-local Closures = require("@finalUNC/Support/Closures")
+local Closures = require("@finalUNC/Support/Closures/Closures")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Filters = require("@finalUNC/Support/Filters")
-local Memory = require("@finalUNC/Support/Memory")
+local Filters = require("@finalUNC/Support/Closures/Filters")
+local Memory = require("@finalUNC/Support/Closures/Memory")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getfilter">

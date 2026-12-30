@@ -1,6 +1,6 @@
-local Console = require("@finalUNC/Support/Console")
-local Proof = require("@finalUNC/Support/Proof")
-local Question = require("@finalUNC/Support/Question")
+local Console = require("@finalUNC/Support/Screen/Console")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"isrbxactive">

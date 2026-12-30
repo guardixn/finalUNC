@@ -1,5 +1,5 @@
-local GameModules = require("@finalUNC/Support/GameModules")
-local Scripts = require("@finalUNC/Support/Scripts")
+local GameModules = require("@finalUNC/Support/Scripts/GameModules")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"ismoduleloaded">

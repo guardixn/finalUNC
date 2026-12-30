@@ -1,6 +1,6 @@
-local FastFlags = require("@finalUNC/Support/FastFlags")
+local FastFlags = require("@finalUNC/Support/Client/FastFlags")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"setfflag">
 

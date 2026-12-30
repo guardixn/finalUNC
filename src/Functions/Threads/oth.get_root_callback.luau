@@ -1,7 +1,7 @@
-local Closures = require("@finalUNC/Support/Closures")
+local Closures = require("@finalUNC/Support/Closures/Closures")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Proof = require("@finalUNC/Support/Proof")
-local Threads = require("@finalUNC/Support/Threads")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Threads = require("@finalUNC/Support/Closures/Threads")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"oth.get_root_callback">

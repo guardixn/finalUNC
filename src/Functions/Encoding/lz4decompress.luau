@@ -1,4 +1,4 @@
-local Bytes = require("@finalUNC/Support/Bytes")
+local Bytes = require("@finalUNC/Support/Files/Bytes")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"lz4decompress">

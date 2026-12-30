@@ -1,9 +1,9 @@
-local GameModules = require("@finalUNC/Support/GameModules")
-local LiveScripts = require("@finalUNC/Support/LiveScripts")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Memory = require("@finalUNC/Support/Memory")
-local Proof = require("@finalUNC/Support/Proof")
-local Scripts = require("@finalUNC/Support/Scripts")
+local GameModules = require("@finalUNC/Support/Scripts/GameModules")
+local LiveScripts = require("@finalUNC/Support/Scripts/LiveScripts")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Memory = require("@finalUNC/Support/Closures/Memory")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getrunningscripts">

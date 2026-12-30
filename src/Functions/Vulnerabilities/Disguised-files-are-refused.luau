@@ -1,9 +1,9 @@
-local Assets = require("@finalUNC/Support/Assets")
+local Assets = require("@finalUNC/Support/Files/Assets")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Proof = require("@finalUNC/Support/Proof")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
-local Vulnerabilities = require("@finalUNC/Support/Vulnerabilities")
+local Values = require("@finalUNC/Shared/Values")
+local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
 
 type Name = "writefile" | "appendfile" | "renamefile" | "movefile"
 

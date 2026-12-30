@@ -1,4 +1,4 @@
-local Security = require("@finalUNC/Support/Security")
+local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
 
 local Definition: Types.Definition = {

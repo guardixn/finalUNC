@@ -1,4 +1,4 @@
-local Clipboard = require("@finalUNC/Support/Clipboard")
+local Clipboard = require("@finalUNC/Support/Input/Clipboard")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getclipboard">

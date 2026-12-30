@@ -1,5 +1,5 @@
-local Console = require("@finalUNC/Support/Console")
-local Proof = require("@finalUNC/Support/Proof")
+local Console = require("@finalUNC/Support/Screen/Console")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"rconsoleerr">

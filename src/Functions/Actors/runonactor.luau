@@ -1,7 +1,7 @@
-local Actors = require("@finalUNC/Support/Actors")
-local Proof = require("@finalUNC/Support/Proof")
+local Actors = require("@finalUNC/Support/Actors/Actors")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"runonactor">
 

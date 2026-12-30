@@ -1,6 +1,6 @@
-local Compression = require("@finalUNC/Support/Compression")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Scripts = require("@finalUNC/Support/Scripts")
+local Compression = require("@finalUNC/Support/Scripts/Compression")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getscriptbytecode">

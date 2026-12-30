@@ -1,8 +1,8 @@
-local Env = require("@finalUNC/Core/Env")
-local Instances = require("@finalUNC/Support/Instances")
-local Lobby = require("@finalUNC/Support/Lobby")
+local Env = require("@finalUNC/Shared/Env")
+local Instances = require("@finalUNC/Support/Instances/Instances")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"getcallbackthread">
 

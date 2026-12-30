@@ -1,4 +1,4 @@
-local Signals = require("@finalUNC/Support/Signals")
+local Signals = require("@finalUNC/Support/Instances/Signals")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getconnectionfunction">

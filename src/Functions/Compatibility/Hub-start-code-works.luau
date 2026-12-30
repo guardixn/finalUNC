@@ -1,6 +1,6 @@
-local Compatibility = require("@finalUNC/Support/Compatibility")
+local Compatibility = require("@finalUNC/Support/Client/Compatibility")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 local Popular: { string } = {
     "getgenv",

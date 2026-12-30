@@ -1,7 +1,7 @@
-local Console = require("@finalUNC/Support/Console")
-local Question = require("@finalUNC/Support/Question")
+local Console = require("@finalUNC/Support/Screen/Console")
+local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"messagebox">
 

@@ -1,7 +1,7 @@
-local Bytes = require("@finalUNC/Support/Bytes")
-local EchoServers = require("@finalUNC/Support/EchoServers")
-local Network = require("@finalUNC/Support/Network")
-local Proof = require("@finalUNC/Support/Proof")
+local Bytes = require("@finalUNC/Support/Files/Bytes")
+local EchoServers = require("@finalUNC/Support/Network/EchoServers")
+local Network = require("@finalUNC/Support/Network/Network")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"game.HttpPost">

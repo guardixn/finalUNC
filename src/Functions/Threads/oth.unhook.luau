@@ -1,6 +1,6 @@
-local Hooks = require("@finalUNC/Support/Hooks")
-local Proof = require("@finalUNC/Support/Proof")
-local Threads = require("@finalUNC/Support/Threads")
+local Hooks = require("@finalUNC/Support/Closures/Hooks")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Threads = require("@finalUNC/Support/Closures/Threads")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"oth.unhook">

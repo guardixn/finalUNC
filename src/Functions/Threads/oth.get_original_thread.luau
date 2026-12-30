@@ -1,7 +1,7 @@
-local Proof = require("@finalUNC/Support/Proof")
-local Threads = require("@finalUNC/Support/Threads")
+local Proof = require("@finalUNC/Support/Proof/Proof")
+local Threads = require("@finalUNC/Support/Closures/Threads")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"oth.get_original_thread">
 

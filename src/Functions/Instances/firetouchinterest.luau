@@ -1,6 +1,6 @@
-local Instances = require("@finalUNC/Support/Instances")
-local Judge = require("@finalUNC/Support/Judge")
-local Lobby = require("@finalUNC/Support/Lobby")
+local Instances = require("@finalUNC/Support/Instances/Instances")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"firetouchinterest">

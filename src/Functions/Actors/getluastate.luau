@@ -1,8 +1,8 @@
-local ActorStates = require("@finalUNC/Support/ActorStates")
-local Actors = require("@finalUNC/Support/Actors")
-local GameModules = require("@finalUNC/Support/GameModules")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Proof = require("@finalUNC/Support/Proof")
+local ActorStates = require("@finalUNC/Support/Actors/ActorStates")
+local Actors = require("@finalUNC/Support/Actors/Actors")
+local GameModules = require("@finalUNC/Support/Scripts/GameModules")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getluastate">

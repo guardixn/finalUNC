@@ -1,4 +1,4 @@
-local Metatable = require("@finalUNC/Support/Metatable")
+local Metatable = require("@finalUNC/Support/Closures/Metatable")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"getnamecallmethod">

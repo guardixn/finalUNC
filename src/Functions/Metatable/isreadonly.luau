@@ -1,7 +1,7 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Metatable = require("@finalUNC/Support/Metatable")
+local Metatable = require("@finalUNC/Support/Closures/Metatable")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"isreadonly">
 type Table = ExecutorTypes.Table

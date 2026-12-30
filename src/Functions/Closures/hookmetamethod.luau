@@ -1,11 +1,11 @@
-local Closures = require("@finalUNC/Support/Closures")
+local Closures = require("@finalUNC/Support/Closures/Closures")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Filters = require("@finalUNC/Support/Filters")
-local Judge = require("@finalUNC/Support/Judge")
-local Lobby = require("@finalUNC/Support/Lobby")
-local Metamethods = require("@finalUNC/Support/Metamethods")
+local Filters = require("@finalUNC/Support/Closures/Filters")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
+local Metamethods = require("@finalUNC/Support/Closures/Metamethods")
 local Types = require("@finalUNC/Types")
-local Witness = require("@finalUNC/Support/Witness")
+local Witness = require("@finalUNC/Support/Proof/Witness")
 
 type Test = Types.TestOf<"hookmetamethod">
 type Function = ExecutorTypes.Function
