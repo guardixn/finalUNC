@@ -2,12 +2,31 @@
 
 Makes a call filter that matches when every filter in a list matches. It is the usual way to describe one exact call.
 
-**Optional** | Closures
+**Optional** | [Closures](../README.md#closures)
 
 ## Syntax
 
 ```luau
 AllFilter.new(Filters: {Filter}?): AllFilter
+```
+
+## Example
+
+```luau
+local Folder = Instance.new("Folder")
+local Original
+
+Original = hookmetamethod(game, "__namecall", function()
+    return "hooked"
+end, true, AllFilter.new({
+    NamecallFilter.new("GetFullName"),
+    ArgumentFilter.new(1, Folder)
+}))
+
+print(Folder:GetFullName()) --> hooked
+print(workspace:GetFullName()) --> Workspace
+
+hookmetamethod(game, "__namecall", Original)
 ```
 
 ## Parameters
@@ -41,26 +60,7 @@ The filter object has these properties:
 | The list has a value that is not a filter | An error on Athena when you make the filter. A filter that never matches is also correct. |
 | The list contains itself | An error on Lynx. The filter never matches on Athena. |
 
-## Example
-
-```luau
-local Folder = Instance.new("Folder")
-local Original
-
-Original = hookmetamethod(game, "__namecall", function()
-    return "hooked"
-end, true, AllFilter.new({
-    NamecallFilter.new("GetFullName"),
-    ArgumentFilter.new(1, Folder)
-}))
-
-print(Folder:GetFullName()) --> hooked
-print(workspace:GetFullName()) --> Workspace
-
-hookmetamethod(game, "__namecall", Original)
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Start with `true` and stop at the first filter that does not match.
 2. Use one common function that evaluates every filter class. The lists can then contain each other.
@@ -71,13 +71,57 @@ Do not skip an entry that is not a filter. The hook would then get more calls th
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| needs every filter | Core | with "a string" and "two arguments", only a call that fits both goes to the hook | Evaluate the list in order and stop at the first filter that does not match |
-| matches everything without filters | Strict | an empty list sends every call to the hook | Start with true and change it only when a filter does not match |
-| accepts other lists of filters | Strict | AnyFilter in AllFilter works like "(A or B) and C" | Evaluate each entry through one common function, so a list can hold every filter class |
-| shows its list | Strict | Filters gives a table that contains the filters | Keep the table in the registry and return it from __index |
-| a wrong entry never matches | Strict | a number in the list raises an error, or the filter matches no call | Check each entry when you get the list. Do not skip an entry that is not a filter, because the hook then gets more calls than the script wants |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"AllFilter.new"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>needs every filter</summary>
+
+**Expected:** with "a string" and "two arguments", only a call that fits both goes to the hook
+
+**How to fix:** Evaluate the list in order and stop at the first filter that does not match
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>matches everything without filters</summary>
+
+**Expected:** an empty list sends every call to the hook
+
+**How to fix:** Start with true and change it only when a filter does not match
+
+</details>
+<details>
+<summary>accepts other lists of filters</summary>
+
+**Expected:** AnyFilter in AllFilter works like "(A or B) and C"
+
+**How to fix:** Evaluate each entry through one common function, so a list can hold every filter class
+
+</details>
+<details>
+<summary>shows its list</summary>
+
+**Expected:** Filters gives a table that contains the filters
+
+**How to fix:** Keep the table in the registry and return it from \_\_index
+
+</details>
+<details>
+<summary>a wrong entry never matches</summary>
+
+**Expected:** a number in the list raises an error, or the filter matches no call
+
+**How to fix:** Check each entry when you get the list. Do not skip an entry that is not a filter, because the hook then gets more calls than the script wants
+
+</details>
 <!-- checks:end -->
 
 ## See also

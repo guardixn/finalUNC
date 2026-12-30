@@ -2,12 +2,30 @@
 
 Makes a call filter that matches when a method with a given name is called. It is the usual filter for a hook on `__namecall`, which otherwise runs for every method call of the game.
 
-**Optional** | Closures
+**Optional** | [Closures](../README.md#closures)
 
 ## Syntax
 
 ```luau
 NamecallFilter.new(Method: string): NamecallFilter
+```
+
+## Example
+
+```luau
+local Folder = Instance.new("Folder")
+local Original
+
+Original = hookmetamethod(game, "__namecall", function(Self, ...)
+    print("IsA was called on", Self.Name) --> IsA was called on Folder
+
+    return Original(Self, ...)
+end, true, NamecallFilter.new("IsA"))
+
+print(Folder:IsA("Folder")) --> true
+print(#Folder:GetChildren()) --> 0
+
+hookmetamethod(game, "__namecall", Original)
 ```
 
 ## Parameters
@@ -42,25 +60,7 @@ The filter object has these properties:
 | --- | --- |
 | `Method` is not a string | An error |
 
-## Example
-
-```luau
-local Folder = Instance.new("Folder")
-local Original
-
-Original = hookmetamethod(game, "__namecall", function(Self, ...)
-    print("IsA was called on", Self.Name) --> IsA was called on Folder
-
-    return Original(Self, ...)
-end, true, NamecallFilter.new("IsA"))
-
-print(Folder:IsA("Folder")) --> true
-print(#Folder:GetChildren()) --> 0
-
-hookmetamethod(game, "__namecall", Original)
-```
-
-## Notes for executor developers
+## How to build it
 
 The instruction `NAMECALL` writes the method name to `L->namecall` before the call. Intern the name of the filter once and compare the two `TString` pointers.
 
@@ -70,13 +70,57 @@ The instruction `NAMECALL` writes the method name to `L->namecall` before the ca
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| matches the method | Core | Object:Kick() goes to the hook, and Object:Destroy() goes to the original | The instruction NAMECALL puts the method name in L->namecall. Compare that TString with the name of the filter before you call anything |
-| compares the whole name | Strict | Object:kick(), Object:KickAll() and Object:Kic() go to the original when the filter has the name Kick | Compare the full length and the case. Equal Luau strings have one address, so a pointer comparison is enough. strncmp accepts a longer name |
-| ignores the arguments | Strict | Object:Destroy("Kick") goes to the original, and Object:Kick("Destroy") goes to the hook | Read L->namecall and not the arguments of the call |
-| shows its setting | Strict | NamecallMethod gives the name of the method | Answer this name in __index of the filter object |
-| refuses a value that is not a string | Strict | a table as the method raises an error | Check the argument with luaL_checktype(L, 1, LUA_TSTRING) |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"NamecallFilter.new"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>matches the method</summary>
+
+**Expected:** Object:Kick() goes to the hook, and Object:Destroy() goes to the original
+
+**How to fix:** The instruction NAMECALL puts the method name in L-\>namecall. Compare that TString with the name of the filter before you call anything
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>compares the whole name</summary>
+
+**Expected:** Object:kick(), Object:KickAll() and Object:Kic() go to the original when the filter has the name Kick
+
+**How to fix:** Compare the full length and the case. Equal Luau strings have one address, so a pointer comparison is enough. strncmp accepts a longer name
+
+</details>
+<details>
+<summary>ignores the arguments</summary>
+
+**Expected:** Object:Destroy("Kick") goes to the original, and Object:Kick("Destroy") goes to the hook
+
+**How to fix:** Read L-\>namecall and not the arguments of the call
+
+</details>
+<details>
+<summary>shows its setting</summary>
+
+**Expected:** NamecallMethod gives the name of the method
+
+**How to fix:** Answer this name in \_\_index of the filter object
+
+</details>
+<details>
+<summary>refuses a value that is not a string</summary>
+
+**Expected:** a table as the method raises an error
+
+**How to fix:** Check the argument with luaL\_checktype(L, 1, LUA\_TSTRING)
+
+</details>
 <!-- checks:end -->
 
 ## See also

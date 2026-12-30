@@ -2,12 +2,24 @@
 
 Tells whether `makeunhookable` protects a function. Ask it before `hookfunction`, so your script can show a clear message.
 
-**Optional** | Closures
+**Optional** | [Closures](../README.md#closures)
 
 ## Syntax
 
 ```luau
 isunhookable(Target: (...any) -> ...any): boolean
+```
+
+## Example
+
+```luau
+local function Secret()
+    return 5
+end
+
+print(isunhookable(Secret)) --> false
+makeunhookable(Secret)
+print(isunhookable(Secret)) --> true
 ```
 
 ## Parameters
@@ -30,23 +42,7 @@ isunhookable(Target: (...any) -> ...any): boolean
 
 Wave documents this function.
 
-## Errors
-
-The docs of Wave do not define errors.
-
-## Example
-
-```luau
-local function Secret()
-    return 5
-end
-
-print(isunhookable(Secret)) --> false
-makeunhookable(Secret)
-print(isunhookable(Secret)) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 Read the set that `makeunhookable` writes, with the `Closure` pointer as the key, and push a boolean. A missing entry means `false` and not `nil`.
 
@@ -55,11 +51,41 @@ finalUNC asks only after it saw that `hookfunction` works and that the protected
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| false for a normal function | Core | false for a Luau function that nobody protected | Look the Closure up in the set that makeunhookable writes, and push a boolean. Do not return nil when there is no entry |
-| true after makeunhookable | Core | true for a Luau function and for a C function after makeunhookable | Use one set for both functions and the Closure pointer as the key. A key from the proto does not exist for a C function |
-| other functions stay hookable | Strict | false for a second function from the same source line | Do not use the proto as the key, because all functions of one source line share it |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"isunhookable"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>false for a normal function</summary>
+
+**Expected:** false for a Luau function that nobody protected
+
+**How to fix:** Look the Closure up in the set that makeunhookable writes, and push a boolean. Do not return nil when there is no entry
+
+</details>
+<details>
+<summary>true after makeunhookable</summary>
+
+**Expected:** true for a Luau function and for a C function after makeunhookable
+
+**How to fix:** Use one set for both functions and the Closure pointer as the key. A key from the proto does not exist for a C function
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>other functions stay hookable</summary>
+
+**Expected:** false for a second function from the same source line
+
+**How to fix:** Do not use the proto as the key, because all functions of one source line share it
+
+</details>
 <!-- checks:end -->
 
 ## See also

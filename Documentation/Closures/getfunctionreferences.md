@@ -2,12 +2,27 @@
 
 Returns every living table, function and thread that holds a function. Use it to find out who can call a function.
 
-**Optional** | Closures | Also named `get_function_references`
+**Optional** | [Closures](../README.md#closures) | Also named `get_function_references`
 
 ## Syntax
 
 ```luau
 getfunctionreferences(Target: (...any) -> ...any): {any}
+```
+
+## Example
+
+```luau
+local function Target()
+end
+
+local Holder = {
+    Callback = Target
+}
+
+local References = getfunctionreferences(Target)
+
+print(table.find(References, Holder) ~= nil) --> true
 ```
 
 ## Parameters
@@ -38,22 +53,7 @@ The function walks the whole heap, so it is slow in a large game. Call it once a
 | `Target` is not a function | An error |
 | The heap changes during the walk | Madium can raise an error. A new call usually works, and finalUNC tries five times. |
 
-## Example
-
-```luau
-local function Target()
-end
-
-local Holder = {
-    Callback = Target
-}
-
-local References = getfunctionreferences(Target)
-
-print(table.find(References, Holder) ~= nil) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 Walk the garbage collector pages with `luaM_visitgco`. Skip objects that `isdead` reports.
 
@@ -70,14 +70,65 @@ finalUNC also asks for the holders of `string.reverse`. The `string` library of 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| finds a table that holds the function | Core | a table with the function as a value is in the list | Walk the heap with luaM_visitgco. For each table, compare the array part and the node values with the closure pointer |
-| finds a table of Roblox | Core | the string library is in the list for string.reverse | Walk all pages of the heap. A list of the tables that your scripts made misses the tables of Roblox and of the game |
-| leaves out objects without the function | Core | a table that holds another function is not in the list | Return only the objects with a reference to the argument, not the whole heap. Compare the closure pointer and not the proto |
-| finds a closure that captured the function | Strict | a Luau function with the target as an upvalue is in the list | For each Luau closure, compare uprefs, and follow the v pointer if the slot holds an UpVal. For each C closure, compare upvals |
-| finds a thread that holds the function | Strict | a suspended coroutine with the function in a local is in the list | For each thread, compare the values from stack up to top. A suspended thread keeps its locals there |
-| refuses a value that is not a function | Strict | a table raises an error | Check the argument with luaL_checktype(L, 1, LUA_TFUNCTION) |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getfunctionreferences"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>finds a table that holds the function</summary>
+
+**Expected:** a table with the function as a value is in the list
+
+**How to fix:** Walk the heap with luaM\_visitgco. For each table, compare the array part and the node values with the closure pointer
+
+</details>
+<details>
+<summary>finds a table of Roblox</summary>
+
+**Expected:** the string library is in the list for string.reverse
+
+**How to fix:** Walk all pages of the heap. A list of the tables that your scripts made misses the tables of Roblox and of the game
+
+</details>
+<details>
+<summary>leaves out objects without the function</summary>
+
+**Expected:** a table that holds another function is not in the list
+
+**How to fix:** Return only the objects with a reference to the argument, not the whole heap. Compare the closure pointer and not the proto
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>finds a closure that captured the function</summary>
+
+**Expected:** a Luau function with the target as an upvalue is in the list
+
+**How to fix:** For each Luau closure, compare uprefs, and follow the v pointer if the slot holds an UpVal. For each C closure, compare upvals
+
+</details>
+<details>
+<summary>finds a thread that holds the function</summary>
+
+**Expected:** a suspended coroutine with the function in a local is in the list
+
+**How to fix:** For each thread, compare the values from stack up to top. A suspended thread keeps its locals there
+
+</details>
+<details>
+<summary>refuses a value that is not a function</summary>
+
+**Expected:** a table raises an error
+
+**How to fix:** Check the argument with luaL\_checktype(L, 1, LUA\_TFUNCTION)
+
+</details>
 <!-- checks:end -->
 
 ## See also

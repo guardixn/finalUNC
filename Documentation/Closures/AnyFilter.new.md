@@ -2,12 +2,30 @@
 
 Makes a call filter that matches when at least one filter in a list matches. Use it when one hook handles several methods or values.
 
-**Optional** | Closures
+**Optional** | [Closures](../README.md#closures)
 
 ## Syntax
 
 ```luau
 AnyFilter.new(Filters: {Filter}?): AnyFilter
+```
+
+## Example
+
+```luau
+local TextOrNumber = AnyFilter.new({
+    TypeFilter.new(1, "string"),
+    TypeFilter.new(1, "number")
+})
+local Call = getfilter(TextOrNumber, function()
+    return "refused"
+end, function(Value)
+    return `accepted {Value}`
+end)
+
+print(Call("a")) --> accepted a
+print(Call(5)) --> accepted 5
+print(Call({})) --> refused
 ```
 
 ## Parameters
@@ -40,25 +58,7 @@ The filter object has these properties:
 | --- | --- |
 | The list has a value that is not a filter | An error on Athena when you make the filter. A filter that never matches is also correct. |
 
-## Example
-
-```luau
-local TextOrNumber = AnyFilter.new({
-    TypeFilter.new(1, "string"),
-    TypeFilter.new(1, "number")
-})
-local Call = getfilter(TextOrNumber, function()
-    return "refused"
-end, function(Value)
-    return `accepted {Value}`
-end)
-
-print(Call("a")) --> accepted a
-print(Call(5)) --> accepted 5
-print(Call({})) --> refused
-```
-
-## Notes for executor developers
+## How to build it
 
 Start with `false` and stop at the first filter that matches. Share the code with `AllFilter`: the two classes differ only in the start value and in the result that ends the loop.
 
@@ -67,12 +67,49 @@ A script can change the table in `Filters`. Read the list at each call, or copy 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| needs one filter | Core | with "a string" and "a number", both go to the hook, and a table goes to the original | Evaluate the list in order and stop at the first filter that matches |
-| matches nothing without filters | Strict | an empty list sends every call to the original | Start with false and change it only when a filter matches. This is the opposite of AllFilter |
-| shows its list | Strict | Filters gives a table that contains the filters | Keep the table in the registry and return it from __index |
-| a wrong entry never matches | Strict | a number in the list raises an error, or the filter matches no call | Check each entry when you get the list, or treat a value that is not a filter as "does not match" |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"AnyFilter.new"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>needs one filter</summary>
+
+**Expected:** with "a string" and "a number", both go to the hook, and a table goes to the original
+
+**How to fix:** Evaluate the list in order and stop at the first filter that matches
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>matches nothing without filters</summary>
+
+**Expected:** an empty list sends every call to the original
+
+**How to fix:** Start with false and change it only when a filter matches. This is the opposite of AllFilter
+
+</details>
+<details>
+<summary>shows its list</summary>
+
+**Expected:** Filters gives a table that contains the filters
+
+**How to fix:** Keep the table in the registry and return it from \_\_index
+
+</details>
+<details>
+<summary>a wrong entry never matches</summary>
+
+**Expected:** a number in the list raises an error, or the filter matches no call
+
+**How to fix:** Check each entry when you get the list, or treat a value that is not a filter as "does not match"
+
+</details>
 <!-- checks:end -->
 
 ## See also

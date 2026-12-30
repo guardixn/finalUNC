@@ -2,12 +2,35 @@
 
 Replaces the code of a nested Luau function. The change reaches every closure that comes from this function, also when the game makes a new closure for each call.
 
-**Optional** | Closures | Also named `hook_proto`
+**Optional** | [Closures](../README.md#closures) | Also named `hook_proto`
 
 ## Syntax
 
 ```luau
 hookproto(Proto: ProtoProxy | (...any) -> ...any, Hook: (...any) -> ...any): ()
+```
+
+## Example
+
+```luau
+local function MakeCounter(Start)
+    return function(Step)
+        return Start + Step
+    end
+end
+
+local Counter = MakeCounter(10)
+local Proto = debug.getproto(MakeCounter, 1)
+
+hookproto(Proto, function(Step)
+    return `hooked with {Step}`
+end)
+
+print(Counter(1)) --> hooked with 1
+print(MakeCounter(20)(2)) --> hooked with 2
+
+restoreproto(Proto)
+print(Counter(1)) --> 11
 ```
 
 ## Parameters
@@ -39,30 +62,7 @@ Nothing. There is no original to call. Use [`restoreproto`](restoreproto.md) to 
 | `Hook` has upvalues | An error on Volt, Saiko and Athena |
 | `Proto` already has a hook | An error on Athena. Other executors replace the hook. |
 
-## Example
-
-```luau
-local function MakeCounter(Start)
-    return function(Step)
-        return Start + Step
-    end
-end
-
-local Counter = MakeCounter(10)
-local Proto = debug.getproto(MakeCounter, 1)
-
-hookproto(Proto, function(Step)
-    return `hooked with {Step}`
-end)
-
-print(Counter(1)) --> hooked with 1
-print(MakeCounter(20)(2)) --> hooked with 2
-
-restoreproto(Proto)
-print(Counter(1)) --> 11
-```
-
-## Notes for executor developers
+## How to build it
 
 Each Luau closure points to a `Proto`. All closures of one function share it, so you must patch the `Proto` object itself.
 
@@ -82,19 +82,105 @@ In the finalUNC lobby, the hook goes into a function of the game. A script of th
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| new closures run the hook | Core | a closure that is made after the hook runs the code of the hook with the arguments of the call | Copy code, codeentry, k, p, sizecode, sizek, sizep, numparams, is_vararg, maxstacksize and the line data from the proto of the hook into the target proto. New Luau versions also need feedbackvec and feedbackvecsize, because the instruction CALLFB uses them |
-| changes a function of the game | Core | a script of the lobby calls its own nested function and tells the server which text it got: the text of the hook, and the old text after restoreproto. In other games, a default function of Roblox gives the text of the hook | Read and write the Proto object that all closures share. A copy of the proto, or code that you add when a script is compiled, does not reach the scripts of the game |
-| leaves the other nested functions alone | Core | a second nested function of the same outer function still runs its own code | Change only the proto that the handle stands for. Do not change the child list or the code of the outer proto |
-| existing closures run the hook | Strict | a closure from before the hook also runs the code of the hook | Patch the fields inside the Proto object. A new pointer in the p array of the outer proto changes only the closures that are made later |
-| the hook can have other parameters | Strict | a hook with ... gets every argument of the call, also when the original has two parameters | Move numparams and is_vararg together with the code. The VM reads them from the proto when it makes the call frame |
-| the hook keeps its constants and nested functions | Strict | a hook that makes its own nested function and uses text works in the target | Replace k and p together with code. Instructions such as LOADK and NEWCLOSURE hold indexes into these arrays |
-| a second hook is active or refused | Strict | the second hook replaces the first, or the call raises an error and the first hook stays | Save the original fields only on the first hook. For a second hook, write the new fields or raise an error, but do not change half of them |
-| refuses a C function as the hook | Strict | string.rep as the hook raises an error, and the nested function still works | A C closure has no proto to copy from. Check isC on the hook and raise an error before you read l.p |
-| refuses a value that is not a proto | Strict | a number in place of the proto raises an error | Check the type of the first argument before you read a proto pointer from it |
-| an existing closure can run a larger hook | Strict | a closure from before the hook gives all 60 results of a hook that needs more registers | Each Closure has its own copy of maxstacksize in stacksize. Set it on every living closure of the proto, or the hook writes outside its stack frame |
-| the hook stays alive | Strict | a hook from loadstring still works after a garbage collection, although no script holds it | The target proto now uses arrays that belong to the proto of the hook. Keep the hook in the registry until restoreproto swaps the arrays back |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"hookproto"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>new closures run the hook</summary>
+
+**Expected:** a closure that is made after the hook runs the code of the hook with the arguments of the call
+
+**How to fix:** Copy code, codeentry, k, p, sizecode, sizek, sizep, numparams, is\_vararg, maxstacksize and the line data from the proto of the hook into the target proto. New Luau versions also need feedbackvec and feedbackvecsize, because the instruction CALLFB uses them
+
+</details>
+<details>
+<summary>changes a function of the game</summary>
+
+**Expected:** a script of the lobby calls its own nested function and tells the server which text it got: the text of the hook, and the old text after restoreproto. In other games, a default function of Roblox gives the text of the hook
+
+**How to fix:** Read and write the Proto object that all closures share. A copy of the proto, or code that you add when a script is compiled, does not reach the scripts of the game
+
+</details>
+<details>
+<summary>leaves the other nested functions alone</summary>
+
+**Expected:** a second nested function of the same outer function still runs its own code
+
+**How to fix:** Change only the proto that the handle stands for. Do not change the child list or the code of the outer proto
+
+</details>
+
+**Edge cases (8)**
+
+<details>
+<summary>existing closures run the hook</summary>
+
+**Expected:** a closure from before the hook also runs the code of the hook
+
+**How to fix:** Patch the fields inside the Proto object. A new pointer in the p array of the outer proto changes only the closures that are made later
+
+</details>
+<details>
+<summary>the hook can have other parameters</summary>
+
+**Expected:** a hook with ... gets every argument of the call, also when the original has two parameters
+
+**How to fix:** Move numparams and is\_vararg together with the code. The VM reads them from the proto when it makes the call frame
+
+</details>
+<details>
+<summary>the hook keeps its constants and nested functions</summary>
+
+**Expected:** a hook that makes its own nested function and uses text works in the target
+
+**How to fix:** Replace k and p together with code. Instructions such as LOADK and NEWCLOSURE hold indexes into these arrays
+
+</details>
+<details>
+<summary>a second hook is active or refused</summary>
+
+**Expected:** the second hook replaces the first, or the call raises an error and the first hook stays
+
+**How to fix:** Save the original fields only on the first hook. For a second hook, write the new fields or raise an error, but do not change half of them
+
+</details>
+<details>
+<summary>refuses a C function as the hook</summary>
+
+**Expected:** string.rep as the hook raises an error, and the nested function still works
+
+**How to fix:** A C closure has no proto to copy from. Check isC on the hook and raise an error before you read l.p
+
+</details>
+<details>
+<summary>refuses a value that is not a proto</summary>
+
+**Expected:** a number in place of the proto raises an error
+
+**How to fix:** Check the type of the first argument before you read a proto pointer from it
+
+</details>
+<details>
+<summary>an existing closure can run a larger hook</summary>
+
+**Expected:** a closure from before the hook gives all 60 results of a hook that needs more registers
+
+**How to fix:** Each Closure has its own copy of maxstacksize in stacksize. Set it on every living closure of the proto, or the hook writes outside its stack frame
+
+</details>
+<details>
+<summary>the hook stays alive</summary>
+
+**Expected:** a hook from loadstring still works after a garbage collection, although no script holds it
+
+**How to fix:** The target proto now uses arrays that belong to the proto of the hook. Keep the hook in the registry until restoreproto swaps the arrays back
+
+</details>
 <!-- checks:end -->
 
 ## See also

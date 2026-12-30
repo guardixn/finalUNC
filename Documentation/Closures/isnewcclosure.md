@@ -2,12 +2,26 @@
 
 Tells whether `newcclosure` made the function. It separates the wrappers of your scripts from real native functions, which `iscclosure` cannot do.
 
-**Extended** | Closures | Also named `iscustomcclosure`, `is_new_c_closure`
+**Extended** | [Closures](../README.md#closures) | Also named `iscustomcclosure`, `is_new_c_closure`
 
 ## Syntax
 
 ```luau
 isnewcclosure(Target: (...any) -> ...any): boolean
+```
+
+## Example
+
+```luau
+local function Greet()
+    return "hello"
+end
+
+local Wrapper = newcclosure(Greet)
+
+print(isnewcclosure(Wrapper)) --> true
+print(isnewcclosure(Greet)) --> false
+print(isnewcclosure(math.abs)) --> false
 ```
 
 ## Parameters
@@ -36,21 +50,7 @@ Executors differ for a copy of a wrapper, for functions that are hooked at the m
 | --- | --- |
 | `Target` is not a function | An error on most executors. `false` is also accepted, `true` is wrong. |
 
-## Example
-
-```luau
-local function Greet()
-    return "hello"
-end
-
-local Wrapper = newcclosure(Greet)
-
-print(isnewcclosure(Wrapper)) --> true
-print(isnewcclosure(Greet)) --> false
-print(isnewcclosure(math.abs)) --> false
-```
-
-## Notes for executor developers
+## How to build it
 
 Look for the `Closure` pointer in the wrapper map of `newcclosure`.
 
@@ -63,15 +63,73 @@ finalUNC first proves that `newcclosure` makes a C function, and skips the check
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| true for newcclosure functions | Core | true for a function that newcclosure returned | Register each wrapper in newcclosure, or compare c.f with your generic newcclosure handler |
-| false for native functions | Core | false for math.abs and for the engine method game.GetService | A C closure alone is not enough. Look for the wrapper entry and return false when there is none |
-| false for Luau functions | Core | false for a Luau function, also after newcclosure wrapped it | Register the wrapper and not the function that it wraps |
-| false for coroutine.wrap functions | Strict | false for a C closure that the script made without newcclosure | Do not combine iscclosure and isexecutorclosure. A function from coroutine.wrap can pass both. Check for your own handler |
-| right again after a hook and a restore | Strict | true for a wrapper and false for a C function, after hookfunction and restorefunction | hookfunction often uses the same handler as newcclosure. Put the old c.f and the old wrapper entry back in restorefunction |
-| new functions do not count as wrappers | Strict | after 500 wrappers are gone and their memory is free, none of 3000 new functions counts as a wrapper | The allocator uses the address of a dead closure again. Remove the wrapper entry when the collector frees the closure |
-| never true for other values | Strict | false or an error for nil, a number, a string and a table | Check the type with luaL_checktype(L, 1, LUA_TFUNCTION) before you look for an entry. Most executors raise the error. A plain false is also correct |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"isnewcclosure"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>true for newcclosure functions</summary>
+
+**Expected:** true for a function that newcclosure returned
+
+**How to fix:** Register each wrapper in newcclosure, or compare c.f with your generic newcclosure handler
+
+</details>
+<details>
+<summary>false for native functions</summary>
+
+**Expected:** false for math.abs and for the engine method game.GetService
+
+**How to fix:** A C closure alone is not enough. Look for the wrapper entry and return false when there is none
+
+</details>
+<details>
+<summary>false for Luau functions</summary>
+
+**Expected:** false for a Luau function, also after newcclosure wrapped it
+
+**How to fix:** Register the wrapper and not the function that it wraps
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>false for coroutine.wrap functions</summary>
+
+**Expected:** false for a C closure that the script made without newcclosure
+
+**How to fix:** Do not combine iscclosure and isexecutorclosure. A function from coroutine.wrap can pass both. Check for your own handler
+
+</details>
+<details>
+<summary>right again after a hook and a restore</summary>
+
+**Expected:** true for a wrapper and false for a C function, after hookfunction and restorefunction
+
+**How to fix:** hookfunction often uses the same handler as newcclosure. Put the old c.f and the old wrapper entry back in restorefunction
+
+</details>
+<details>
+<summary>new functions do not count as wrappers</summary>
+
+**Expected:** after 500 wrappers are gone and their memory is free, none of 3000 new functions counts as a wrapper
+
+**How to fix:** The allocator uses the address of a dead closure again. Remove the wrapper entry when the collector frees the closure
+
+</details>
+<details>
+<summary>never true for other values</summary>
+
+**Expected:** false or an error for nil, a number, a string and a table
+
+**How to fix:** Check the type with luaL\_checktype(L, 1, LUA\_TFUNCTION) before you look for an entry. Most executors raise the error. A plain false is also correct
+
+</details>
 <!-- checks:end -->
 
 ## See also

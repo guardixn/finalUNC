@@ -2,12 +2,30 @@
 
 Calls a function with a call stack and a thread context that you choose. Use it for functions of the game that check who calls them.
 
-**Optional** | Closures | Also named `trampolinecall`
+**Optional** | [Closures](../README.md#closures) | Also named `trampolinecall`
 
 ## Syntax
 
 ```luau
 trampoline_call(Target: (...any) -> ...any, CallStack: {{func: (...any) -> ...any, currentline: number}}, ThreadOptions: {script: Instance?, identity: number?, env: {[any]: any}?, thread: thread?}, ...: any): (boolean, ...any)
+```
+
+## Example
+
+```luau
+local function FakeCaller()
+end
+
+local Success, Name, Line = trampoline_call(function()
+    return debug.info(2, "nl")
+end, {
+    {
+        func = FakeCaller,
+        currentline = 100
+    }
+}, {})
+
+print(Success, Name, Line) --> true FakeCaller 100
 ```
 
 ## Parameters
@@ -57,25 +75,7 @@ Executors differ on yields in `Target`, on the line that is shown for a C functi
 | An entry in `CallStack` is empty | An error on Volt and Lynx |
 | `Target` raises an error | No error. The results are `false` and the error value. |
 
-## Example
-
-```luau
-local function FakeCaller()
-end
-
-local Success, Name, Line = trampoline_call(function()
-    return debug.info(2, "nl")
-end, {
-    {
-        func = FakeCaller,
-        currentline = 100
-    }
-}, {})
-
-print(Success, Name, Line) --> true FakeCaller 100
-```
-
-## Notes for executor developers
+## How to build it
 
 Run the call on a separate `lua_State`, so the real stack stays safe. Give that thread the identity, the script and `gt` from the options.
 
@@ -97,20 +97,113 @@ Run the call on a separate `lua_State`, so the real stack stays safe. Give that 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns true and all results | Core | true and then each result, with nil in the middle and at the end | Pass the extra arguments with their real count, call with LUA_MULTRET, and put true in front of the results |
-| shows the fake caller | Core | in the function, debug.info(2, "nlf") of a game script gives the name, the line and the function of the first entry | Push a CallInfo for the entry before you call the function, set its func to the closure of the entry, and make its savedpc give the line in currentline. A plain pcall shows the real caller, and a new function with the same name is not the function of the entry |
-| returns false and the error | Core | an error in the function gives false and the same error value, a table or a string | Run the function with lua_pcall and return the error object from the stack. Do not raise it again and do not turn it into a string |
-| keeps the order of the callers | Strict | the first entry is at level 2 and the second entry is at level 3 | The first entry is the direct caller. Push the CallInfo entries from the last entry to the first |
-| the fake caller is only shown | Strict | the function of the entry never runs | Set ci->func to the closure of the entry. Do not call it to get it on the stack |
-| calls C functions | Strict | math.abs with -5 gives true and 5 | Use the normal call path of the VM for the function. Code that reads l.p breaks with a C closure |
-| uses the identity only for the call | Strict | the function sees the identity from the options, and the caller keeps its own, also after an error | Set the identity on the thread of the call. If you use the current thread, save the old identity and write it back after lua_pcall, for both results |
-| sets the thread environment | Strict | getfenv(0) in the function gives the table from the env option | Write the table to L->gt of the thread that runs the function. Do not change env of the function itself, because other callers use it too |
-| sets the calling script | Strict | getcallingscript in the function gives the script from the options | Write the script to the extra space of the thread that runs the function, where getcallingscript reads it |
-| uses the given thread | Strict | coroutine.running() in the function gives the thread from the options, and the body of that thread does not run | Call the function on the lua_State of the thread and put its stack and status back after the call. Do not resume it |
-| rejects bad arguments | Strict | a missing function, a missing call stack, a number as an entry and an identity that is a string raise an error | Check the function, both tables and each field before you change the stack, and use luaL_error. Do not return false, because false means that the function itself failed |
-| works after 50 bad calls | Strict | a normal call still gives its results after 50 calls with a number as an entry | Check all entries before you push the first fake CallInfo. An error in the middle leaves frames on the stack |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"trampoline_call"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>returns true and all results</summary>
+
+**Expected:** true and then each result, with nil in the middle and at the end
+
+**How to fix:** Pass the extra arguments with their real count, call with LUA\_MULTRET, and put true in front of the results
+
+</details>
+<details>
+<summary>shows the fake caller</summary>
+
+**Expected:** in the function, debug.info(2, "nlf") of a game script gives the name, the line and the function of the first entry
+
+**How to fix:** Push a CallInfo for the entry before you call the function, set its func to the closure of the entry, and make its savedpc give the line in currentline. A plain pcall shows the real caller, and a new function with the same name is not the function of the entry
+
+</details>
+<details>
+<summary>returns false and the error</summary>
+
+**Expected:** an error in the function gives false and the same error value, a table or a string
+
+**How to fix:** Run the function with lua\_pcall and return the error object from the stack. Do not raise it again and do not turn it into a string
+
+</details>
+
+**Edge cases (9)**
+
+<details>
+<summary>keeps the order of the callers</summary>
+
+**Expected:** the first entry is at level 2 and the second entry is at level 3
+
+**How to fix:** The first entry is the direct caller. Push the CallInfo entries from the last entry to the first
+
+</details>
+<details>
+<summary>the fake caller is only shown</summary>
+
+**Expected:** the function of the entry never runs
+
+**How to fix:** Set ci-\>func to the closure of the entry. Do not call it to get it on the stack
+
+</details>
+<details>
+<summary>calls C functions</summary>
+
+**Expected:** math.abs with -5 gives true and 5
+
+**How to fix:** Use the normal call path of the VM for the function. Code that reads l.p breaks with a C closure
+
+</details>
+<details>
+<summary>uses the identity only for the call</summary>
+
+**Expected:** the function sees the identity from the options, and the caller keeps its own, also after an error
+
+**How to fix:** Set the identity on the thread of the call. If you use the current thread, save the old identity and write it back after lua\_pcall, for both results
+
+</details>
+<details>
+<summary>sets the thread environment</summary>
+
+**Expected:** getfenv(0) in the function gives the table from the env option
+
+**How to fix:** Write the table to L-\>gt of the thread that runs the function. Do not change env of the function itself, because other callers use it too
+
+</details>
+<details>
+<summary>sets the calling script</summary>
+
+**Expected:** getcallingscript in the function gives the script from the options
+
+**How to fix:** Write the script to the extra space of the thread that runs the function, where getcallingscript reads it
+
+</details>
+<details>
+<summary>uses the given thread</summary>
+
+**Expected:** coroutine.running() in the function gives the thread from the options, and the body of that thread does not run
+
+**How to fix:** Call the function on the lua\_State of the thread and put its stack and status back after the call. Do not resume it
+
+</details>
+<details>
+<summary>rejects bad arguments</summary>
+
+**Expected:** a missing function, a missing call stack, a number as an entry and an identity that is a string raise an error
+
+**How to fix:** Check the function, both tables and each field before you change the stack, and use luaL\_error. Do not return false, because false means that the function itself failed
+
+</details>
+<details>
+<summary>works after 50 bad calls</summary>
+
+**Expected:** a normal call still gives its results after 50 calls with a number as an entry
+
+**How to fix:** Check all entries before you push the first fake CallInfo. An error in the middle leaves frames on the stack
+
+</details>
 <!-- checks:end -->
 
 ## See also

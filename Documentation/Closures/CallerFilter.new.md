@@ -2,12 +2,27 @@
 
 Makes a call filter that asks who makes the call: the executor or the game. It is `checkcaller` as a filter, so a hook can ignore the calls of your own scripts.
 
-**Optional** | Closures
+**Optional** | [Closures](../README.md#closures)
 
 ## Syntax
 
 ```luau
 CallerFilter.new(Invert: boolean?): CallerFilter
+```
+
+## Example
+
+```luau
+local Original
+
+Original = hookmetamethod(game, "__namecall", function(Self, ...)
+    warn("the game calls FireServer of", Self:GetFullName())
+
+    return Original(Self, ...)
+end, true, AllFilter.new({
+    NamecallFilter.new("FireServer"),
+    CallerFilter.new(true)
+}))
 ```
 
 ## Parameters
@@ -38,22 +53,7 @@ The filter object has these properties:
 
 An argument that is not a boolean raises an error on Athena. Lynx does not document it.
 
-## Example
-
-```luau
-local Original
-
-Original = hookmetamethod(game, "__namecall", function(Self, ...)
-    warn("the game calls FireServer of", Self:GetFullName())
-
-    return Original(Self, ...)
-end, true, AllFilter.new({
-    NamecallFilter.new("FireServer"),
-    CallerFilter.new(true)
-}))
-```
-
-## Notes for executor developers
+## How to build it
 
 Use the same function as `checkcaller`: read the mark of the thread from the extra space of the `lua_State`. Then compare it with `Invert`.
 
@@ -65,12 +65,49 @@ finalUNC calls the filter on a thread of a game script, and in a coroutine that 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| knows your own calls | Core | a call of your script goes to the hook with false, and to the original with true | Ask the same question as checkcaller: does the thread that makes the call belong to the executor? Then compare the answer with Invert |
-| knows calls of the game | Core | a call of a game script goes to the original with false, and to the hook with true, also in a coroutine that the game script made | Look at the thread and not at the function. The function that getfilter returns is always executor code |
-| works after a wait | Strict | the thread of your script still counts as yours after task.wait | Read the mark of the thread that calls. A global flag from the start of the script is wrong when the scheduler resumes the thread |
-| shows its setting | Strict | Invert gives true or false | Answer this name in __index of the filter object |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"CallerFilter.new"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>knows your own calls</summary>
+
+**Expected:** a call of your script goes to the hook with false, and to the original with true
+
+**How to fix:** Ask the same question as checkcaller: does the thread that makes the call belong to the executor? Then compare the answer with Invert
+
+</details>
+<details>
+<summary>knows calls of the game</summary>
+
+**Expected:** a call of a game script goes to the original with false, and to the hook with true, also in a coroutine that the game script made
+
+**How to fix:** Look at the thread and not at the function. The function that getfilter returns is always executor code
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>works after a wait</summary>
+
+**Expected:** the thread of your script still counts as yours after task.wait
+
+**How to fix:** Read the mark of the thread that calls. A global flag from the start of the script is wrong when the scheduler resumes the thread
+
+</details>
+<details>
+<summary>shows its setting</summary>
+
+**Expected:** Invert gives true or false
+
+**How to fix:** Answer this name in \_\_index of the filter object
+
+</details>
 <!-- checks:end -->
 
 ## See also

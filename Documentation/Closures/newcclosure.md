@@ -2,12 +2,32 @@
 
 Wraps a Luau function in a C closure that behaves the same. Hooks need it when the target is native, because a game can test the type of the function.
 
-**Standard** | Closures
+**Standard** | [Closures](../README.md#closures)
 
 ## Syntax
 
 ```luau
 newcclosure<A..., R...>(Target: (A...) -> R..., Name: string?): (A...) -> R...
+```
+
+## Example
+
+```luau
+local Double = newcclosure(function(Number)
+    task.wait()
+
+    return Number * 2
+end)
+
+print(Double(21)) --> 42
+print(iscclosure(Double)) --> true
+print(debug.info(Double, "s")) --> [C]
+
+local Fail = newcclosure(function()
+    error("no luck")
+end)
+
+print(pcall(Fail)) --> false no luck
 ```
 
 ## Parameters
@@ -41,27 +61,7 @@ Executors differ on the default name: Volt and Wave use the name of `Target`. Th
 | --- | --- |
 | `Target` is missing or is not a function | An error |
 
-## Example
-
-```luau
-local Double = newcclosure(function(Number)
-    task.wait()
-
-    return Number * 2
-end)
-
-print(Double(21)) --> 42
-print(iscclosure(Double)) --> true
-print(debug.info(Double, "s")) --> [C]
-
-local Fail = newcclosure(function()
-    error("no luck")
-end)
-
-print(pcall(Fail)) --> false no luck
-```
-
-## Notes for executor developers
+## How to build it
 
 Create the wrapper with `lua_pushcclosurek`, one generic entry function and one generic continuation. Do not use `coroutine.wrap`: it works once, ends at the first yield and runs on another thread.
 
@@ -77,24 +77,145 @@ finalUNC asks the `debug.info` of a game script about the wrapper, and then the 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns a C function | Core | debug.info of a game script gives the source [C] for the wrapper, and a yield in the same wrapper stops the coroutine of the caller | Create a native closure with lua_pushcclosurek. A Luau wrapper, or a list that only makes iscclosure lie, does not change isC. A function from coroutine.wrap is native, but it cannot pass on a yield |
-| passes all values | Core | each argument and each result goes through, with nil in the middle and at the end, and also with no values | Call the function with lua_gettop(L) - 1 arguments and LUA_MULTRET, then return the new stack size. A count that stops at nil loses values |
-| works for each call | Core | the wrapped function runs on each of three calls: 1, 2, 3 | Do not return coroutine.wrap(Target). It works once, and the second call raises the error for a dead coroutine |
-| each wrapper runs its own function | Core | three wrappers give the results of their own functions, in any order | Find the wrapped function through the Closure of the running frame. One global slot for the wrapped function makes each wrapper run the newest function |
-| coroutine.yield works inside | Core | a yield in the wrapped function stops the coroutine of the caller, and the resume values reach the function | Give the C closure a continuation that returns its results, and return -1 when lua_call comes back with a yield, as luaL_callyieldable does. Without a continuation the yield raises an error. With a new coroutine for each call the yield ends the call too early |
-| task.wait works inside | Core | a wrapped function that waits returns its results after the wait | Let the scheduler resume the thread that called the wrapper. The continuation of the C closure then returns the results |
-| runs on the thread of the caller | Strict | coroutine.running() is the same inside and outside of the wrapper, and the wrapper is on the call stack of the function | Call the function on the same lua_State. A wrapper with its own coroutine changes the thread, its identity and its call stack |
-| an error has no Luau position | Strict | error("boom") in the wrapped function gives a message with "boom" and without a line number, when pcall calls the wrapper | A C function has no current line, so its errors have no position. Catch the error in the handler, remove the "source:line: " part that the wrapped function added, and raise it again |
-| error values stay the same | Strict | a table arrives as the same table, before and after a yield, and a string of 5000 bytes with a zero byte arrives in full | Raise the original value again with lua_error. luaL_error with "%s" turns tables into strings and stops at the first zero byte. In the continuation, check the status argument, because an error after a yield arrives there |
-| can call itself | Strict | a factorial that goes through the wrapper 20 times gives 20! | Find the wrapped function through the closure of the running frame, L->ci->func. A global slot for the current function is wrong after the first inner call |
-| two threads can wait inside | Strict | each thread gets its own values back, also when the second thread ends first | Keep all data of a call on the stack of its lua_State. Do not store the current call in a global or in the wrapper entry |
-| the wrapped function stays alive | Core | after a garbage collection, 200 wrappers still return the values of their own functions | Hold the wrapped function in a registry reference, and free it only when the collector frees the wrapper. A weak table or a raw pointer lets the function die |
-| works as a callback of table.sort | Strict | table.sort accepts a wrapped comparator, and a comparator that yields gives a normal error | Use lua_call and let lua_yield refuse the yield. If the wrapper hides the C-call boundary, the VM leaves table.sort in the middle and its state is damaged |
-| shows no upvalues | Strict | debug.getupvalues gives an empty table for the wrapper, or raises an error because it is a C function | Do not keep the wrapped function in c.upvals, because scripts can read it there. Use a side map with the Closure pointer as the key |
-| uses the given name | Strict | debug.info shows the second argument as the name of the wrapper, also after a garbage collection. An executor without this argument skips the check | Pass the name as the debugname of lua_pushcclosurek. Since release 0.732 the VM makes a Luau string from it. An older VM keeps only your pointer, so give it a copy that lives as long as the wrapper |
-| rejects values that are not functions | Strict | a number, a string, a table and nil raise an error | Check the argument with luaL_checktype(L, 1, LUA_TFUNCTION) when newcclosure runs, not at the first call of the wrapper |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"newcclosure"}}
+```
+
+**Core checks (7)**
+
+<details>
+<summary>returns a C function</summary>
+
+**Expected:** debug.info of a game script gives the source \[C\] for the wrapper, and a yield in the same wrapper stops the coroutine of the caller
+
+**How to fix:** Create a native closure with lua\_pushcclosurek. A Luau wrapper, or a list that only makes iscclosure lie, does not change isC. A function from coroutine.wrap is native, but it cannot pass on a yield
+
+</details>
+<details>
+<summary>passes all values</summary>
+
+**Expected:** each argument and each result goes through, with nil in the middle and at the end, and also with no values
+
+**How to fix:** Call the function with lua\_gettop(L) - 1 arguments and LUA\_MULTRET, then return the new stack size. A count that stops at nil loses values
+
+</details>
+<details>
+<summary>works for each call</summary>
+
+**Expected:** the wrapped function runs on each of three calls: 1, 2, 3
+
+**How to fix:** Do not return coroutine.wrap(Target). It works once, and the second call raises the error for a dead coroutine
+
+</details>
+<details>
+<summary>each wrapper runs its own function</summary>
+
+**Expected:** three wrappers give the results of their own functions, in any order
+
+**How to fix:** Find the wrapped function through the Closure of the running frame. One global slot for the wrapped function makes each wrapper run the newest function
+
+</details>
+<details>
+<summary>coroutine.yield works inside</summary>
+
+**Expected:** a yield in the wrapped function stops the coroutine of the caller, and the resume values reach the function
+
+**How to fix:** Give the C closure a continuation that returns its results, and return -1 when lua\_call comes back with a yield, as luaL\_callyieldable does. Without a continuation the yield raises an error. With a new coroutine for each call the yield ends the call too early
+
+</details>
+<details>
+<summary>task.wait works inside</summary>
+
+**Expected:** a wrapped function that waits returns its results after the wait
+
+**How to fix:** Let the scheduler resume the thread that called the wrapper. The continuation of the C closure then returns the results
+
+</details>
+<details>
+<summary>the wrapped function stays alive</summary>
+
+**Expected:** after a garbage collection, 200 wrappers still return the values of their own functions
+
+**How to fix:** Hold the wrapped function in a registry reference, and free it only when the collector frees the wrapper. A weak table or a raw pointer lets the function die
+
+</details>
+
+**Edge cases (9)**
+
+<details>
+<summary>runs on the thread of the caller</summary>
+
+**Expected:** coroutine.running() is the same inside and outside of the wrapper, and the wrapper is on the call stack of the function
+
+**How to fix:** Call the function on the same lua\_State. A wrapper with its own coroutine changes the thread, its identity and its call stack
+
+</details>
+<details>
+<summary>an error has no Luau position</summary>
+
+**Expected:** error("boom") in the wrapped function gives a message with "boom" and without a line number, when pcall calls the wrapper
+
+**How to fix:** A C function has no current line, so its errors have no position. Catch the error in the handler, remove the "source:line: " part that the wrapped function added, and raise it again
+
+</details>
+<details>
+<summary>error values stay the same</summary>
+
+**Expected:** a table arrives as the same table, before and after a yield, and a string of 5000 bytes with a zero byte arrives in full
+
+**How to fix:** Raise the original value again with lua\_error. luaL\_error with "%s" turns tables into strings and stops at the first zero byte. In the continuation, check the status argument, because an error after a yield arrives there
+
+</details>
+<details>
+<summary>can call itself</summary>
+
+**Expected:** a factorial that goes through the wrapper 20 times gives 20!
+
+**How to fix:** Find the wrapped function through the closure of the running frame, L-\>ci-\>func. A global slot for the current function is wrong after the first inner call
+
+</details>
+<details>
+<summary>two threads can wait inside</summary>
+
+**Expected:** each thread gets its own values back, also when the second thread ends first
+
+**How to fix:** Keep all data of a call on the stack of its lua\_State. Do not store the current call in a global or in the wrapper entry
+
+</details>
+<details>
+<summary>works as a callback of table.sort</summary>
+
+**Expected:** table.sort accepts a wrapped comparator, and a comparator that yields gives a normal error
+
+**How to fix:** Use lua\_call and let lua\_yield refuse the yield. If the wrapper hides the C-call boundary, the VM leaves table.sort in the middle and its state is damaged
+
+</details>
+<details>
+<summary>shows no upvalues</summary>
+
+**Expected:** debug.getupvalues gives an empty table for the wrapper, or raises an error because it is a C function
+
+**How to fix:** Do not keep the wrapped function in c.upvals, because scripts can read it there. Use a side map with the Closure pointer as the key
+
+</details>
+<details>
+<summary>uses the given name</summary>
+
+**Expected:** debug.info shows the second argument as the name of the wrapper, also after a garbage collection. An executor without this argument skips the check
+
+**How to fix:** Pass the name as the debugname of lua\_pushcclosurek. Since release 0.732 the VM makes a Luau string from it. An older VM keeps only your pointer, so give it a copy that lives as long as the wrapper
+
+</details>
+<details>
+<summary>rejects values that are not functions</summary>
+
+**Expected:** a number, a string, a table and nil raise an error
+
+**How to fix:** Check the argument with luaL\_checktype(L, 1, LUA\_TFUNCTION) when newcclosure runs, not at the first call of the wrapper
+
+</details>
 <!-- checks:end -->
 
 ## See also

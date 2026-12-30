@@ -2,12 +2,29 @@
 
 Makes a function that sends each call to one of two functions. A call filter decides, in native code, before any Luau code runs. Use it to test a filter, or to give a filter to a function that does not accept one.
 
-**Optional** | Closures
+**Optional** | [Closures](../README.md#closures)
 
 ## Syntax
 
 ```luau
 getfilter(Filter: Filter, Original: (...any) -> ...any, Hook: (...any) -> ...any): (...any) -> ...any
+```
+
+## Example
+
+```luau
+local function Allow(...)
+    return ...
+end
+
+local function Block()
+    return "blocked"
+end
+
+local Guarded = getfilter(ArgumentFilter.new(1, "secret"), Allow, Block)
+
+print(Guarded("hello")) --> hello
+print(Guarded("secret")) --> blocked
 ```
 
 ## Parameters
@@ -55,24 +72,7 @@ Synapse V3, Athena and Lynx document this library. Madium takes filters in its h
 | `Filter` is not a filter | An error |
 | `Original` or `Hook` is not a function | An error |
 
-## Example
-
-```luau
-local function Allow(...)
-    return ...
-end
-
-local function Block()
-    return "blocked"
-end
-
-local Guarded = getfilter(ArgumentFilter.new(1, "secret"), Allow, Block)
-
-print(Guarded("hello")) --> hello
-print(Guarded("secret")) --> blocked
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Make a C closure with three upvalues: the filter and both functions. The garbage collector then keeps them alive.
 2. When it is called, evaluate the filter on the arguments between `L->base` and `L->top`. Do not push anything first, or the argument count is wrong.
@@ -92,15 +92,73 @@ print(Guarded("secret")) --> blocked
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| sends each call to the right function | Core | a call that the filter matches runs the third argument, and each other call runs the second | Make a C closure that evaluates the filter with the live arguments and then calls one of the two functions. The order is filter, original, hook |
-| keeps the number of values | Core | nil in the middle and at the end stays, for the arguments and for the results, on both sides | Forward lua_gettop(L) arguments and return LUA_MULTRET results. A count that stops at nil loses values |
-| both functions can wait | Strict | task.wait works in the hook and in the original, and the results arrive after the wait | Give the C closure a continuation that returns the results of the finished call. Without it, a yield raises an error |
-| errors arrive unchanged | Strict | a table that one of the functions raises arrives as the same table | Do not catch the error. If you must, raise the same value again with lua_error and do not turn it into a string |
-| keeps its functions alive | Strict | after a garbage collection, the route still runs both functions, although the script holds only the route | Hold the filter and both functions in upvalues of the C closure or in registry references. The collector does not see a raw pointer |
-| gives a function of the executor | Strict | isexecutorclosure gives true for the result | Register the C closure as your own function, as newcclosure does with its wrapper |
-| refuses bad arguments | Strict | a table as the filter and a missing hook raise an error | Check all three arguments before you make the function. A mistake that shows only in the first call is hard to find |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getfilter"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>sends each call to the right function</summary>
+
+**Expected:** a call that the filter matches runs the third argument, and each other call runs the second
+
+**How to fix:** Make a C closure that evaluates the filter with the live arguments and then calls one of the two functions. The order is filter, original, hook
+
+</details>
+<details>
+<summary>keeps the number of values</summary>
+
+**Expected:** nil in the middle and at the end stays, for the arguments and for the results, on both sides
+
+**How to fix:** Forward lua\_gettop(L) arguments and return LUA\_MULTRET results. A count that stops at nil loses values
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>both functions can wait</summary>
+
+**Expected:** task.wait works in the hook and in the original, and the results arrive after the wait
+
+**How to fix:** Give the C closure a continuation that returns the results of the finished call. Without it, a yield raises an error
+
+</details>
+<details>
+<summary>errors arrive unchanged</summary>
+
+**Expected:** a table that one of the functions raises arrives as the same table
+
+**How to fix:** Do not catch the error. If you must, raise the same value again with lua\_error and do not turn it into a string
+
+</details>
+<details>
+<summary>keeps its functions alive</summary>
+
+**Expected:** after a garbage collection, the route still runs both functions, although the script holds only the route
+
+**How to fix:** Hold the filter and both functions in upvalues of the C closure or in registry references. The collector does not see a raw pointer
+
+</details>
+<details>
+<summary>gives a function of the executor</summary>
+
+**Expected:** isexecutorclosure gives true for the result
+
+**How to fix:** Register the C closure as your own function, as newcclosure does with its wrapper
+
+</details>
+<details>
+<summary>refuses bad arguments</summary>
+
+**Expected:** a table as the filter and a missing hook raise an error
+
+**How to fix:** Check all three arguments before you make the function. A mistake that shows only in the first call is hard to find
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,12 +2,25 @@
 
 Compiles Luau source text into a function. Almost every script starts with it, because hubs download their code as text.
 
-**Standard** | Closures | Also named `load_string`
+**Standard** | [Closures](../README.md#closures) | Also named `load_string`
 
 ## Syntax
 
 ```luau
 loadstring(Source: string, ChunkName: string?): (((...any) -> ...any)?, string?)
+```
+
+## Example
+
+```luau
+local Add = loadstring("local A, B = ... return A + B")
+
+print(Add(2, 3)) --> 5
+
+local Function, Problem = loadstring("local = 5", "Settings")
+
+print(Function) --> nil
+print(string.find(Problem, "Settings", 1, true) ~= nil) --> true
 ```
 
 ## Parameters
@@ -42,20 +55,7 @@ loadstring(Source: string, ChunkName: string?): (((...any) -> ...any)?, string?)
 | `Source` is not a string | An error, or `nil` and a message |
 | The code itself fails | An error when you call the function |
 
-## Example
-
-```luau
-local Add = loadstring("local A, B = ... return A + B")
-
-print(Add(2, 3)) --> 5
-
-local Function, Problem = loadstring("local = 5", "Settings")
-
-print(Function) --> nil
-print(string.find(Problem, "Settings", 1, true) ~= nil) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 Call `luau_compile` on the source and `luau_load` on the result. Do both on the thread of the caller.
 
@@ -73,24 +73,145 @@ finalUNC skips the checks for `const` (Luau 0.727, June 2026), for explicit type
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| makes a function that runs the source | Core | the function runs the source, takes its arguments from ... and returns all values | Compile the source with luau_compile, load it with luau_load, and return the closure without calling it |
-| returns nil and a message for bad source | Core | bad source raises no error. The results are nil and a message with the chunk name | Check the status of luau_load. If it is not 0, push nil, put it below the message and return 2 values. Do not call lua_error |
-| uses the globals of the caller | Core | the source sees game, and the caller sees a global that the source sets | Give the new closure the globals of the calling thread (L->gt). Do not make a private environment for it |
-| refuses bytecode | Core | compiled bytecode gives nil and a message, or an error, but never a function | Send every input through the compiler. Do not look at the first byte to find bytecode, because crafted bytecode can take control of the client |
-| knows the common Luau syntax | Core | +=, //, continue, if expressions, string interpolation and loops over tables compile and give the correct value | Update the Luau compiler library in the executor. A Lua 5.1 compiler does not know this syntax |
-| knows types, attributes and new literals | Strict | type annotations, type functions, @native, binary numbers and all escapes compile and give the correct value | Update the Luau compiler library in the executor. All of this syntax is in Luau since release 0.655 of December 2024 |
-| knows const | Strict | const A = 2 and const function compile, and a new value for a const is a compile error | Update the Luau compiler library in the executor to release 0.727 or newer. An executor with an older compiler skips this check |
-| knows if local and while local | Strict | a variable in the condition of if and while compiles, has the correct scope and is new in each round. A write to an if const variable is a compile error | Update the Luau compiler library in the executor to release 0.746 or newer, and turn on the flags LuauExperimentalIfLocalSyntax and LuauExperimentalWhileLocalSyntax. The open source release has both off. An executor without this syntax skips the check |
-| knows attributes with parameters | Strict | @[deprecated {...}] before a function compiles | Update the Luau compiler library in the executor. Luau has this syntax since release 0.698 of October 2025 |
-| knows explicit type arguments | Strict | a call such as F<<number>>(8) compiles | Update the Luau compiler library in the executor to release 0.714 or newer. An executor with an older compiler skips this check |
-| uses the chunk name and the lines | Strict | compile errors, runtime errors and debug.info give the chunk name, and errors give the correct line | Give the second argument to luau_load as the chunk name. Luau writes [string "Name"], or only Name if the chunk name starts with = or @ |
-| reports the limits of the compiler | Strict | too many locals, too many arguments and too many brackets give nil and a message | Call luau_compile or Luau::compile. Both return each error as data with version byte 0, and luau_load turns it into a message. If you call Luau::compileOrThrow, catch CompileError and not only ParseErrors |
-| follows setfenv | Strict | after setfenv, globals and library functions come from the new environment | Return the closure from luau_load itself. setfenv changes the env field of the closure that it gets, so a wrapper around the real function keeps the old globals. setfenv also turns safeenv off for the new table, so do not turn it on again |
-| makes a new Luau function that can yield | Strict | each call gives a new Luau function, which runs on the thread of its caller and can yield | Return the closure from luau_load itself. A C function around it, or a new thread for each call, breaks yields and coroutine.running |
-| accepts unusual but valid source | Strict | an empty string, a comment, Windows line ends, UTF-8 characters and a string of one megabyte all compile | Give the full length from luaL_checklstring to the compiler. Do not refuse an empty string, do not change the bytes, and do not copy into a buffer of fixed size |
-| makes no function from another type | Strict | nil, a table and a function give an error, or nil and a message | Check the first argument with luaL_checklstring before you compile |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"loadstring"}}
+```
+
+**Core checks (5)**
+
+<details>
+<summary>makes a function that runs the source</summary>
+
+**Expected:** the function runs the source, takes its arguments from ... and returns all values
+
+**How to fix:** Compile the source with luau\_compile, load it with luau\_load, and return the closure without calling it
+
+</details>
+<details>
+<summary>returns nil and a message for bad source</summary>
+
+**Expected:** bad source raises no error. The results are nil and a message with the chunk name
+
+**How to fix:** Check the status of luau\_load. If it is not 0, push nil, put it below the message and return 2 values. Do not call lua\_error
+
+</details>
+<details>
+<summary>uses the globals of the caller</summary>
+
+**Expected:** the source sees game, and the caller sees a global that the source sets
+
+**How to fix:** Give the new closure the globals of the calling thread (L-\>gt). Do not make a private environment for it
+
+</details>
+<details>
+<summary>refuses bytecode</summary>
+
+**Expected:** compiled bytecode gives nil and a message, or an error, but never a function
+
+**How to fix:** Send every input through the compiler. Do not look at the first byte to find bytecode, because crafted bytecode can take control of the client
+
+</details>
+<details>
+<summary>knows the common Luau syntax</summary>
+
+**Expected:** +=, //, continue, if expressions, string interpolation and loops over tables compile and give the correct value
+
+**How to fix:** Update the Luau compiler library in the executor. A Lua 5.1 compiler does not know this syntax
+
+</details>
+
+**Edge cases (11)**
+
+<details>
+<summary>knows types, attributes and new literals</summary>
+
+**Expected:** type annotations, type functions, @native, binary numbers and all escapes compile and give the correct value
+
+**How to fix:** Update the Luau compiler library in the executor. All of this syntax is in Luau since release 0.655 of December 2024
+
+</details>
+<details>
+<summary>knows const</summary>
+
+**Expected:** const A = 2 and const function compile, and a new value for a const is a compile error
+
+**How to fix:** Update the Luau compiler library in the executor to release 0.727 or newer. An executor with an older compiler skips this check
+
+</details>
+<details>
+<summary>knows if local and while local</summary>
+
+**Expected:** a variable in the condition of if and while compiles, has the correct scope and is new in each round. A write to an if const variable is a compile error
+
+**How to fix:** Update the Luau compiler library in the executor to release 0.746 or newer, and turn on the flags LuauExperimentalIfLocalSyntax and LuauExperimentalWhileLocalSyntax. The open source release has both off. An executor without this syntax skips the check
+
+</details>
+<details>
+<summary>knows attributes with parameters</summary>
+
+**Expected:** @\[deprecated {...}\] before a function compiles
+
+**How to fix:** Update the Luau compiler library in the executor. Luau has this syntax since release 0.698 of October 2025
+
+</details>
+<details>
+<summary>knows explicit type arguments</summary>
+
+**Expected:** a call such as F\<\<number\>\>(8) compiles
+
+**How to fix:** Update the Luau compiler library in the executor to release 0.714 or newer. An executor with an older compiler skips this check
+
+</details>
+<details>
+<summary>uses the chunk name and the lines</summary>
+
+**Expected:** compile errors, runtime errors and debug.info give the chunk name, and errors give the correct line
+
+**How to fix:** Give the second argument to luau\_load as the chunk name. Luau writes \[string "Name"\], or only Name if the chunk name starts with = or @
+
+</details>
+<details>
+<summary>reports the limits of the compiler</summary>
+
+**Expected:** too many locals, too many arguments and too many brackets give nil and a message
+
+**How to fix:** Call luau\_compile or Luau::compile. Both return each error as data with version byte 0, and luau\_load turns it into a message. If you call Luau::compileOrThrow, catch CompileError and not only ParseErrors
+
+</details>
+<details>
+<summary>follows setfenv</summary>
+
+**Expected:** after setfenv, globals and library functions come from the new environment
+
+**How to fix:** Return the closure from luau\_load itself. setfenv changes the env field of the closure that it gets, so a wrapper around the real function keeps the old globals. setfenv also turns safeenv off for the new table, so do not turn it on again
+
+</details>
+<details>
+<summary>makes a new Luau function that can yield</summary>
+
+**Expected:** each call gives a new Luau function, which runs on the thread of its caller and can yield
+
+**How to fix:** Return the closure from luau\_load itself. A C function around it, or a new thread for each call, breaks yields and coroutine.running
+
+</details>
+<details>
+<summary>accepts unusual but valid source</summary>
+
+**Expected:** an empty string, a comment, Windows line ends, UTF-8 characters and a string of one megabyte all compile
+
+**How to fix:** Give the full length from luaL\_checklstring to the compiler. Do not refuse an empty string, do not change the bytes, and do not copy into a buffer of fixed size
+
+</details>
+<details>
+<summary>makes no function from another type</summary>
+
+**Expected:** nil, a table and a function give an error, or nil and a message
+
+**How to fix:** Check the first argument with luaL\_checklstring before you compile
+
+</details>
 <!-- checks:end -->
 
 ## See also

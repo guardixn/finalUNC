@@ -2,12 +2,26 @@
 
 Makes a call filter that matches when a call has an exact number of arguments. Use it to tell two forms of one function apart.
 
-**Optional** | Closures
+**Optional** | [Closures](../README.md#closures)
 
 ## Syntax
 
 ```luau
 ArgCountFilter.new(Count: number): ArgCountFilter
+```
+
+## Example
+
+```luau
+local Call = getfilter(ArgCountFilter.new(2), function(...)
+    return `{select("#", ...)} arguments`
+end, function()
+    return "exactly two arguments"
+end)
+
+print(Call(1, 2)) --> exactly two arguments
+print(Call(1, nil)) --> exactly two arguments
+print(Call(1)) --> 1 arguments
 ```
 
 ## Parameters
@@ -39,21 +53,7 @@ The filter object has these properties:
 | --- | --- |
 | `Count` is negative or not a whole number | An error |
 
-## Example
-
-```luau
-local Call = getfilter(ArgCountFilter.new(2), function(...)
-    return `{select("#", ...)} arguments`
-end, function()
-    return "exactly two arguments"
-end)
-
-print(Call(1, 2)) --> exactly two arguments
-print(Call(1, nil)) --> exactly two arguments
-print(Call(1)) --> 1 arguments
-```
-
-## Notes for executor developers
+## How to build it
 
 Compare `lua_gettop(L)` with the count at the start of your C function. After the first push the number is wrong.
 
@@ -62,14 +62,65 @@ Do not remove `nil` values at the end of the argument list. `lua_gettop` counts 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| matches the exact number | Core | with 2, a call with two arguments goes to the hook, and calls with one or three go to the original | Compare lua_gettop(L) with the count when your C function starts, before you push anything |
-| counts nil | Strict | (1, nil) has two arguments | Do not stop at the first nil and do not remove nil at the end. lua_gettop counts each slot |
-| accepts zero | Strict | with 0, only a call without arguments goes to the hook | Allow 0 as the count. It is a normal way to find calls without arguments |
-| counts the object of a method call | Strict | Object:Method(5) has two arguments, because the object is argument 1 | The instruction NAMECALL puts the object in the first argument slot. Do not subtract it |
-| shows its setting | Strict | ArgumentCount gives the number of the filter | Answer this name in __index of the filter object |
-| refuses a negative number | Strict | -1 raises an error | Check that the count is a whole number of 0 or more when you make the filter |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"ArgCountFilter.new"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>matches the exact number</summary>
+
+**Expected:** with 2, a call with two arguments goes to the hook, and calls with one or three go to the original
+
+**How to fix:** Compare lua\_gettop(L) with the count when your C function starts, before you push anything
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>counts nil</summary>
+
+**Expected:** (1, nil) has two arguments
+
+**How to fix:** Do not stop at the first nil and do not remove nil at the end. lua\_gettop counts each slot
+
+</details>
+<details>
+<summary>accepts zero</summary>
+
+**Expected:** with 0, only a call without arguments goes to the hook
+
+**How to fix:** Allow 0 as the count. It is a normal way to find calls without arguments
+
+</details>
+<details>
+<summary>counts the object of a method call</summary>
+
+**Expected:** Object:Method(5) has two arguments, because the object is argument 1
+
+**How to fix:** The instruction NAMECALL puts the object in the first argument slot. Do not subtract it
+
+</details>
+<details>
+<summary>shows its setting</summary>
+
+**Expected:** ArgumentCount gives the number of the filter
+
+**How to fix:** Answer this name in \_\_index of the filter object
+
+</details>
+<details>
+<summary>refuses a negative number</summary>
+
+**Expected:** -1 raises an error
+
+**How to fix:** Check that the count is a whole number of 0 or more when you make the filter
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,12 +2,28 @@
 
 Makes a call filter that matches when one argument is equal to a value. Use it to hook a function only for one key, one object or one string.
 
-**Optional** | Closures
+**Optional** | [Closures](../README.md#closures)
 
 ## Syntax
 
 ```luau
 ArgumentFilter.new(Index: number, Value: any): ArgumentFilter
+```
+
+## Example
+
+```luau
+local Damage = newcclosure(function(Part, Amount)
+    return `{Part} loses {Amount}`
+end)
+
+local Original
+Original = hookfunction(Damage, function(Part, Amount)
+    return Original(Part, Amount * 2)
+end, ArgumentFilter.new(1, "Head"))
+
+print(Damage("Head", 10)) --> Head loses 20
+print(Damage("Arm", 10)) --> Arm loses 10
 ```
 
 ## Parameters
@@ -45,23 +61,7 @@ The filter object has these properties:
 | --- | --- |
 | `Index` is below 1 or not a whole number | An error |
 
-## Example
-
-```luau
-local Damage = newcclosure(function(Part, Amount)
-    return `{Part} loses {Amount}`
-end)
-
-local Original
-Original = hookfunction(Damage, function(Part, Amount)
-    return Original(Part, Amount * 2)
-end, ArgumentFilter.new(1, "Head"))
-
-print(Damage("Head", 10)) --> Head loses 20
-print(Damage("Arm", 10)) --> Arm loses 10
-```
-
-## Notes for executor developers
+## How to build it
 
 Keep the value with `lua_ref`, so the garbage collector cannot free it. For the check, read the slot `L->base + Index - 1` and compare it with `luaO_rawequalObj`.
 
@@ -71,15 +71,73 @@ Keep the value with `lua_ref`, so the garbage collector cannot free it. For the 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| matches the value | Core | a call with "a" goes to the hook, and a call with "b" goes to the original | Compare the argument with the stored value by luaO_rawequalObj. Keep the value alive with lua_ref while the filter lives |
-| reads the argument at the index | Core | with index 2, only the second argument counts | Index 1 is the first argument, which is L->base in your C function. Read L->base + Index - 1 |
-| ignores __eq | Strict | the same table matches. A table that is only equal through __eq does not | Do not use lua_equal, because it calls __eq. lua_rawequal compares tables by their address |
-| keeps types apart | Strict | 5 is not "5", and nil is not false | Compare the type tags first. Do not convert the argument to a string and do not test it with lua_toboolean |
-| StripNull ignores what follows a zero byte | Strict | "Kick\0x" matches "Kick" only after StripNull = true | The default is false: compare the full length of the TString. With StripNull, compare only the bytes before the first zero byte |
-| shows its settings | Strict | ArgumentIndex, Argument and StripNull give the values of the filter | Answer these names in __index of the filter object |
-| refuses the index 0 | Strict | an index below 1 raises an error | Check that the index is a whole number above 0 when you make the filter. Index 0 would read the function slot |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"ArgumentFilter.new"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>matches the value</summary>
+
+**Expected:** a call with "a" goes to the hook, and a call with "b" goes to the original
+
+**How to fix:** Compare the argument with the stored value by luaO\_rawequalObj. Keep the value alive with lua\_ref while the filter lives
+
+</details>
+<details>
+<summary>reads the argument at the index</summary>
+
+**Expected:** with index 2, only the second argument counts
+
+**How to fix:** Index 1 is the first argument, which is L-\>base in your C function. Read L-\>base + Index - 1
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>ignores __eq</summary>
+
+**Expected:** the same table matches. A table that is only equal through \_\_eq does not
+
+**How to fix:** Do not use lua\_equal, because it calls \_\_eq. lua\_rawequal compares tables by their address
+
+</details>
+<details>
+<summary>keeps types apart</summary>
+
+**Expected:** 5 is not "5", and nil is not false
+
+**How to fix:** Compare the type tags first. Do not convert the argument to a string and do not test it with lua\_toboolean
+
+</details>
+<details>
+<summary>StripNull ignores what follows a zero byte</summary>
+
+**Expected:** "Kick\0x" matches "Kick" only after StripNull = true
+
+**How to fix:** The default is false: compare the full length of the TString. With StripNull, compare only the bytes before the first zero byte
+
+</details>
+<details>
+<summary>shows its settings</summary>
+
+**Expected:** ArgumentIndex, Argument and StripNull give the values of the filter
+
+**How to fix:** Answer these names in \_\_index of the filter object
+
+</details>
+<details>
+<summary>refuses the index 0</summary>
+
+**Expected:** an index below 1 raises an error
+
+**How to fix:** Check that the index is a whole number above 0 when you make the filter. Index 0 would read the function slot
+
+</details>
 <!-- checks:end -->
 
 ## See also

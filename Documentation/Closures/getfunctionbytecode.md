@@ -2,12 +2,26 @@
 
 Returns the Luau bytecode of one function as a binary string. Disassemblers and decompilers use it when there is no script object for the code.
 
-**Extended** | Closures | Also named `get_function_bytecode`, `dumpbytecode`, `dumpfunction`
+**Extended** | [Closures](../README.md#closures) | Also named `get_function_bytecode`, `dumpbytecode`, `dumpfunction`
 
 ## Syntax
 
 ```luau
 getfunctionbytecode(Target: (...any) -> ...any): string
+```
+
+## Example
+
+```luau
+local function Greet()
+    return "Hello from bytecode"
+end
+
+local Data = getfunctionbytecode(Greet)
+
+print(type(Data)) --> string
+print(string.find(Data, "Hello from bytecode", 1, true) ~= nil) --> true
+print(pcall(getfunctionbytecode, string.rep) == false) --> true
 ```
 
 ## Parameters
@@ -38,21 +52,7 @@ It is not defined if the data is equal to a part of `getscriptbytecode`, or if i
 | `Target` is a C function | An error |
 | `Target` is not a function | An error |
 
-## Example
-
-```luau
-local function Greet()
-    return "Hello from bytecode"
-end
-
-local Data = getfunctionbytecode(Greet)
-
-print(type(Data)) --> string
-print(string.find(Data, "Hello from bytecode", 1, true) ~= nil) --> true
-print(pcall(getfunctionbytecode, string.rep) == false) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 Luau does not keep the bytecode after the load. Write the `Proto` back into the format that `luau_load` reads: the version byte, the types version, the string table, the names of the userdata types (types version 3), each proto, and the index of the main proto.
 
@@ -69,18 +69,97 @@ In the finalUNC lobby, ten functions of the game each contain one word, and the 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns binary data | Core | a string of more than 8 bytes for a small function | Serialize the proto and return it with lua_pushlstring. lua_pushstring stops at the first zero byte |
-| depends on the function | Core | one function gives the same bytes twice, and a function with other code gives other bytes | Read the proto of the function that you get as the argument. Do not return the bytecode of the calling script or a fixed string |
-| contains the strings of the function | Core | a text that a function stores is in the data, although the function returns nothing and never runs | Serialize the arrays code and k of the Proto, and write the string table: a count, then for each string its length as a varint and its bytes. Return the data as it is, without encryption or encoding. Never call the function to find out what it does |
-| reads functions of the game | Core | the bytecode of ten functions of the lobby has the ten words that the server put into them. In other games, the bytecode of a default function of Roblox has its text | Serialize the Proto of the function that you get. Saved source or saved bytecode of the scripts that you compiled has nothing about a function of the game |
-| refuses a C function | Core | string.rep raises an error | Check isC on the closure and call luaL_argerror. A C function has no bytecode |
-| contains only this function | Strict | the string of another function in the same script is not in the data | Write only the proto of the target and its children, with a new string table. Do not return the bytecode of the whole script |
-| contains the nested functions | Strict | the string of a nested function is in the data of the outer function | Write each proto in the p array too, and put the children before their parent |
-| keeps a string with a zero byte | Strict | a string constant with a zero byte in it is complete | Write the len field of the TString and that many bytes. strlen gives a length that is too small |
-| starts with a Luau version | Strict | the first byte is a bytecode version from 3 to 31. Luau 0.751 reads the versions 3 to 14, and the rest is for later versions | Write the version byte first. Byte 0 marks the error text of the compiler, which you must raise with luaL_error. Other values mean that this is not Luau bytecode |
-| refuses a value that is not a function | Strict | a number and a table raise an error | Check the argument with luaL_checktype(L, 1, LUA_TFUNCTION) |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getfunctionbytecode"}}
+```
+
+**Core checks (5)**
+
+<details>
+<summary>returns binary data</summary>
+
+**Expected:** a string of more than 8 bytes for a small function
+
+**How to fix:** Serialize the proto and return it with lua\_pushlstring. lua\_pushstring stops at the first zero byte
+
+</details>
+<details>
+<summary>depends on the function</summary>
+
+**Expected:** one function gives the same bytes twice, and a function with other code gives other bytes
+
+**How to fix:** Read the proto of the function that you get as the argument. Do not return the bytecode of the calling script or a fixed string
+
+</details>
+<details>
+<summary>contains the strings of the function</summary>
+
+**Expected:** a text that a function stores is in the data, although the function returns nothing and never runs
+
+**How to fix:** Serialize the arrays code and k of the Proto, and write the string table: a count, then for each string its length as a varint and its bytes. Return the data as it is, without encryption or encoding. Never call the function to find out what it does
+
+</details>
+<details>
+<summary>reads functions of the game</summary>
+
+**Expected:** the bytecode of ten functions of the lobby has the ten words that the server put into them. In other games, the bytecode of a default function of Roblox has its text
+
+**How to fix:** Serialize the Proto of the function that you get. Saved source or saved bytecode of the scripts that you compiled has nothing about a function of the game
+
+</details>
+<details>
+<summary>refuses a C function</summary>
+
+**Expected:** string.rep raises an error
+
+**How to fix:** Check isC on the closure and call luaL\_argerror. A C function has no bytecode
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>contains only this function</summary>
+
+**Expected:** the string of another function in the same script is not in the data
+
+**How to fix:** Write only the proto of the target and its children, with a new string table. Do not return the bytecode of the whole script
+
+</details>
+<details>
+<summary>contains the nested functions</summary>
+
+**Expected:** the string of a nested function is in the data of the outer function
+
+**How to fix:** Write each proto in the p array too, and put the children before their parent
+
+</details>
+<details>
+<summary>keeps a string with a zero byte</summary>
+
+**Expected:** a string constant with a zero byte in it is complete
+
+**How to fix:** Write the len field of the TString and that many bytes. strlen gives a length that is too small
+
+</details>
+<details>
+<summary>starts with a Luau version</summary>
+
+**Expected:** the first byte is a bytecode version from 3 to 31. Luau 0.751 reads the versions 3 to 14, and the rest is for later versions
+
+**How to fix:** Write the version byte first. Byte 0 marks the error text of the compiler, which you must raise with luaL\_error. Other values mean that this is not Luau bytecode
+
+</details>
+<details>
+<summary>refuses a value that is not a function</summary>
+
+**Expected:** a number and a table raise an error
+
+**How to fix:** Check the argument with luaL\_checktype(L, 1, LUA\_TFUNCTION)
+
+</details>
 <!-- checks:end -->
 
 ## See also
