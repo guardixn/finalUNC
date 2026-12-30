@@ -2,12 +2,29 @@
 
 Compiles source text and runs it in the Lua state and the context of a given thread. Scripts use it to run code inside an Actor, which has a Lua state of its own.
 
-**Optional** | Threads | Also named `run_on_thread`
+**Optional** | [Threads](../README.md#threads) | Also named `run_on_thread`
 
 ## Syntax
 
 ```luau
 runonthread(Thread: thread | LuaStateProxy | userdata, Source: string, ...: any): ()
+```
+
+## Example
+
+```luau
+local Thread = coroutine.create(function()
+    coroutine.yield()
+end)
+
+coroutine.resume(Thread)
+
+runonthread(Thread, [[
+    local Name, Number = ...
+    print(Name, Number) --> Hello 5
+]], "Hello", 5)
+
+print(coroutine.status(Thread)) --> suspended
 ```
 
 ## Parameters
@@ -17,10 +34,6 @@ runonthread(Thread: thread | LuaStateProxy | userdata, Source: string, ...: any)
 | `Thread` | `thread`, `LuaStateProxy` or `userdata` | Where the source runs. See below for each executor. |
 | `Source` | `string` | Luau source text |
 | `...` | `any` | Values that the source gets in `...` |
-
-## Returns
-
-Nothing.
 
 ## Behavior
 
@@ -47,24 +60,7 @@ finalUNC tries a thread of its own first, then the state objects and an Actor th
 | `Source` is not a string | An error |
 | `Source` has a syntax error | An error on Madium. Other executors do not say. |
 
-## Example
-
-```luau
-local Thread = coroutine.create(function()
-    coroutine.yield()
-end)
-
-coroutine.resume(Thread)
-
-runonthread(Thread, [[
-    local Name, Number = ...
-    print(Name, Number) --> Hello 5
-]], "Hello", 5)
-
-print(coroutine.status(Thread)) --> suspended
-```
-
-## Notes for executor developers
+## How to build it
 
 Make a new thread with `lua_newthread` in the state of the given thread. Copy the extra space and the globals (`gt`) of the given thread to it. Then compile, load and start the source there.
 
@@ -78,14 +74,65 @@ In the finalUNC lobby, the script of an Actor puts a value into its `shared` tab
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| runs the source | Core | the source runs and sets an attribute on a Folder in less than 2 seconds | Compile the source, load it into a new thread of the given state, copy the context of the given thread, and start it |
-| reaches the Luau state of an Actor | Core | with the thread of an Actor, the source can enter a parallel phase. In the finalUNC lobby it also reads the value that the script of the Actor put into shared, and the server knows this value | Load the bytecode into a new thread of the given state with luau_load. A loadstring in the state of the caller sees another shared table |
-| gives the extra arguments to the source | Strict | the values after the source arrive in ... with their types, and nil keeps its place | Push every value after the source on the new thread before you resume it. Use lua_gettop to count, because nil is a valid value |
-| runs the source once | Strict | one call runs the source exactly once | Resume the new thread directly or give it to the scheduler, but not both |
-| leaves the given thread alone | Strict | a coroutine that waits in coroutine.yield is still suspended and continues with its own values | Do not resume the given thread and do not push values on its stack. Make a new thread from its state and copy the context |
-| refuses wrong types | Strict | a number as the thread and a table as the source each raise an error | Check both arguments before you compile. A silent return hides the mistake from the user |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"runonthread"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>runs the source</summary>
+
+**Expected:** the source runs and sets an attribute on a Folder in less than 2 seconds
+
+**How to fix:** Compile the source, load it into a new thread of the given state, copy the context of the given thread, and start it
+
+</details>
+<details>
+<summary>reaches the Luau state of an Actor</summary>
+
+**Expected:** with the thread of an Actor, the source can enter a parallel phase. In the finalUNC lobby it also reads the value that the script of the Actor put into shared, and the server knows this value
+
+**How to fix:** Load the bytecode into a new thread of the given state with luau\_load. A loadstring in the state of the caller sees another shared table
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>gives the extra arguments to the source</summary>
+
+**Expected:** the values after the source arrive in ... with their types, and nil keeps its place
+
+**How to fix:** Push every value after the source on the new thread before you resume it. Use lua\_gettop to count, because nil is a valid value
+
+</details>
+<details>
+<summary>runs the source once</summary>
+
+**Expected:** one call runs the source exactly once
+
+**How to fix:** Resume the new thread directly or give it to the scheduler, but not both
+
+</details>
+<details>
+<summary>leaves the given thread alone</summary>
+
+**Expected:** a coroutine that waits in coroutine.yield is still suspended and continues with its own values
+
+**How to fix:** Do not resume the given thread and do not push values on its stack. Make a new thread from its state and copy the context
+
+</details>
+<details>
+<summary>refuses wrong types</summary>
+
+**Expected:** a number as the thread and a table as the source each raise an error
+
+**How to fix:** Check both arguments before you compile. A silent return hides the mistake from the user
+
+</details>
 <!-- checks:end -->
 
 ## See also

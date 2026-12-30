@@ -2,34 +2,13 @@
 
 Tells whether the current thread runs a hook from `oth.hook`. A function that both a hook and normal code use can ask it where it runs.
 
-**Extended** | Threads | Also named `oth.ishookthread`
+**Extended** | [Threads](../README.md#threads) | Also named `oth.ishookthread`
 
 ## Syntax
 
 ```luau
 oth.is_hook_thread(): boolean
 ```
-
-## Parameters
-
-None.
-
-## Returns
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `IsHook` | `boolean` | `true` in a hook from `oth.hook`, otherwise `false` |
-
-## Behavior
-
-- The result is `false` on every normal thread, before and after a hooked call.
-- The result is `true` in the hook.
-- A hook from `hookfunction` does not count.
-- An error in the hook does not change the result on other threads.
-
-## Errors
-
-`oth.is_hook_thread` raises no errors.
 
 ## Example
 
@@ -47,7 +26,20 @@ oth.unhook(Target, Original)
 print(oth.is_hook_thread()) --> false
 ```
 
-## Notes for executor developers
+## Returns
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `IsHook` | `boolean` | `true` in a hook from `oth.hook`, otherwise `false` |
+
+## Behavior
+
+- The result is `false` on every normal thread, before and after a hooked call.
+- The result is `true` in the hook.
+- A hook from `hookfunction` does not count.
+- An error in the hook does not change the result on other threads.
+
+## How to build it
 
 Keep the state for each `lua_State`. A map from the hook thread to its call data works, and so does a field in the extra space of the thread.
 
@@ -58,13 +50,57 @@ Keep the state for each `lua_State`. A map from the hook thread to its call data
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| is false outside a hook | Core | exactly false on a normal thread | Push a boolean with lua_pushboolean. Return false if the current lua_State is not in your list of hook threads |
-| is true in the hook | Core | exactly true while the hook runs | Mark the new thread before you start the hook on it, and read the mark of the current lua_State |
-| is false after the call | Core | exactly false on the calling thread when the hooked call is done | Keep the mark on the hook thread. A global flag, or a mark on the calling thread, stays set too long |
-| is false on another thread during the hook | Strict | exactly false on a coroutine from before the hook that runs while the hook runs | Read the state of the current lua_State (L). A global flag or a counter of active hooks is true for every thread while one hook runs |
-| is false after an error in the hook | Strict | exactly false on the calling thread and on a new thread when the hook stopped with an error | An error skips the code that clears a flag. Keep the state for each lua_State, or clear it also on the error path |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"oth.is_hook_thread"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>is false outside a hook</summary>
+
+**Expected:** exactly false on a normal thread
+
+**How to fix:** Push a boolean with lua\_pushboolean. Return false if the current lua\_State is not in your list of hook threads
+
+</details>
+<details>
+<summary>is true in the hook</summary>
+
+**Expected:** exactly true while the hook runs
+
+**How to fix:** Mark the new thread before you start the hook on it, and read the mark of the current lua\_State
+
+</details>
+<details>
+<summary>is false after the call</summary>
+
+**Expected:** exactly false on the calling thread when the hooked call is done
+
+**How to fix:** Keep the mark on the hook thread. A global flag, or a mark on the calling thread, stays set too long
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>is false on another thread during the hook</summary>
+
+**Expected:** exactly false on a coroutine from before the hook that runs while the hook runs
+
+**How to fix:** Read the state of the current lua\_State (L). A global flag or a counter of active hooks is true for every thread while one hook runs
+
+</details>
+<details>
+<summary>is false after an error in the hook</summary>
+
+**Expected:** exactly false on the calling thread and on a new thread when the hook stopped with an error
+
+**How to fix:** An error skips the code that clears a flag. Keep the state for each lua\_State, or clear it also on the error path
+
+</details>
 <!-- checks:end -->
 
 ## See also

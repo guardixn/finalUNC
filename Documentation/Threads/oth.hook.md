@@ -2,12 +2,30 @@
 
 Hooks a C function and runs the hook on its own thread. The stack of the caller does not show the hook, so a function that inspects the stack does not find it.
 
-**Extended** | Threads
+**Extended** | [Threads](../README.md#threads)
 
 ## Syntax
 
 ```luau
 oth.hook(Target: (...any) -> ...any, Hook: (...any) -> ...any, Filter: Filter?): (...any) -> ...any
+```
+
+## Example
+
+```luau
+local Target = newcclosure(function(Value)
+    return Value * 2
+end)
+
+local Original
+Original = oth.hook(Target, function(Value)
+    return Original(Value) + 1
+end)
+
+print(Target(10)) --> 21
+
+oth.unhook(Target, Original)
+print(Target(10)) --> 20
 ```
 
 ## Parameters
@@ -41,25 +59,7 @@ Most executors reject a Luau function as the target and a C function as the hook
 | `Target` is a Luau function, or `Hook` is a C function | An error on executors that document this limit |
 | `Hook` raises an error | The caller of `Target` gets the error |
 
-## Example
-
-```luau
-local Target = newcclosure(function(Value)
-    return Value * 2
-end)
-
-local Original
-Original = oth.hook(Target, function(Value)
-    return Original(Value) + 1
-end)
-
-print(Target(10)) --> 21
-
-oth.unhook(Target, Original)
-print(Target(10)) --> 20
-```
-
-## Notes for executor developers
+## How to build it
 
 Replace `c.f` and `c.cont` of the target with your own entry function. The entry function does these steps:
 
@@ -81,18 +81,97 @@ finalUNC also hooks `string.reverse` and calls `Text:reverse()`. The VM takes th
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| the VM runs the hook | Core | with a hook on string.reverse, Text:reverse() gives the result of the hook, and the original still reverses text | For Text:reverse(), the VM reads the function from the metatable of strings, which no script can change. Only a change of c.f in the Closure object reaches this call |
-| runs the hook | Core | a call of the target gives its arguments to the hook and returns the results of the hook | Replace c.f of the target. Make a thread with lua_newthread, move the arguments with lua_xmove, run the hook there and move the results back |
-| uses another thread | Core | coroutine.running in the hook gives a thread that is not the caller | Do not make oth.hook an alias of hookfunction. The hook must run on a thread from lua_newthread, so its frames are not on the stack of the caller |
-| returns the original | Core | the returned function runs the unhooked function, also from inside the hook | Copy c.f, c.cont and the upvalues of the target to a new C closure before you patch the target, and return the copy |
-| keeps nil values | Strict | nil arguments and nil results keep their place, and their number stays the same | Move lua_gettop values to the hook thread, call with LUA_MULTRET, and move lua_gettop values back |
-| runs the newest hook first | Strict | with two hooks, the original of the second hook is the first hook | Keep a list of hooks for each target. The function that you return must continue with the next older hook, and only the last one runs the C function |
-| gives an error of the hook to the caller | Strict | an error in the hook reaches the pcall around the target, and the next call works | Check the status of lua_resume. If it is an error, move the error value to the caller and call lua_error there |
-| keeps the answer of checkcaller | Strict | checkcaller in the hook is true when a script of the executor calls the target | Copy the extra space of the caller (identity, capabilities and the executor marker) to the hook thread before you start it |
-| keeps the rights of the script | Strict | a call that a thread of your script may make, such as Folder:GetDebugId(), also works in the hook | lua_newthread gives a thread without your identity. Copy the identity and the capabilities of the calling thread to it before you start the hook |
-| a call filter limits the hook | Strict | with a filter as the third argument, only calls that match run the hook. An executor without this argument skips the check | Evaluate the filter on the calling thread, before you make the hook thread. A call that does not match goes to the next older hook or to the original |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"oth.hook"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>the VM runs the hook</summary>
+
+**Expected:** with a hook on string.reverse, Text:reverse() gives the result of the hook, and the original still reverses text
+
+**How to fix:** For Text:reverse(), the VM reads the function from the metatable of strings, which no script can change. Only a change of c.f in the Closure object reaches this call
+
+</details>
+<details>
+<summary>runs the hook</summary>
+
+**Expected:** a call of the target gives its arguments to the hook and returns the results of the hook
+
+**How to fix:** Replace c.f of the target. Make a thread with lua\_newthread, move the arguments with lua\_xmove, run the hook there and move the results back
+
+</details>
+<details>
+<summary>uses another thread</summary>
+
+**Expected:** coroutine.running in the hook gives a thread that is not the caller
+
+**How to fix:** Do not make oth.hook an alias of hookfunction. The hook must run on a thread from lua\_newthread, so its frames are not on the stack of the caller
+
+</details>
+<details>
+<summary>returns the original</summary>
+
+**Expected:** the returned function runs the unhooked function, also from inside the hook
+
+**How to fix:** Copy c.f, c.cont and the upvalues of the target to a new C closure before you patch the target, and return the copy
+
+</details>
+
+**Edge cases (6)**
+
+<details>
+<summary>keeps nil values</summary>
+
+**Expected:** nil arguments and nil results keep their place, and their number stays the same
+
+**How to fix:** Move lua\_gettop values to the hook thread, call with LUA\_MULTRET, and move lua\_gettop values back
+
+</details>
+<details>
+<summary>runs the newest hook first</summary>
+
+**Expected:** with two hooks, the original of the second hook is the first hook
+
+**How to fix:** Keep a list of hooks for each target. The function that you return must continue with the next older hook, and only the last one runs the C function
+
+</details>
+<details>
+<summary>gives an error of the hook to the caller</summary>
+
+**Expected:** an error in the hook reaches the pcall around the target, and the next call works
+
+**How to fix:** Check the status of lua\_resume. If it is an error, move the error value to the caller and call lua\_error there
+
+</details>
+<details>
+<summary>keeps the answer of checkcaller</summary>
+
+**Expected:** checkcaller in the hook is true when a script of the executor calls the target
+
+**How to fix:** Copy the extra space of the caller (identity, capabilities and the executor marker) to the hook thread before you start it
+
+</details>
+<details>
+<summary>keeps the rights of the script</summary>
+
+**Expected:** a call that a thread of your script may make, such as Folder:GetDebugId(), also works in the hook
+
+**How to fix:** lua\_newthread gives a thread without your identity. Copy the identity and the capabilities of the calling thread to it before you start the hook
+
+</details>
+<details>
+<summary>a call filter limits the hook</summary>
+
+**Expected:** with a filter as the third argument, only calls that match run the hook. An executor without this argument skips the check
+
+**How to fix:** Evaluate the filter on the calling thread, before you make the hook thread. A call that does not match goes to the next older hook or to the original
+
+</details>
 <!-- checks:end -->
 
 ## See also

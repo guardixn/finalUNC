@@ -2,12 +2,30 @@
 
 Removes a hook that `oth.hook` made. `restorefunction` does not know these hooks on every executor, so use this function for them.
 
-**Extended** | Threads
+**Extended** | [Threads](../README.md#threads)
 
 ## Syntax
 
 ```luau
 oth.unhook(Target: (...any) -> ...any, HookOrOriginal: ((...any) -> ...any)?): boolean
+```
+
+## Example
+
+```luau
+local Target = newcclosure(function()
+    return "original"
+end)
+
+local Original = oth.hook(Target, function()
+    return "hooked"
+end)
+
+print(Target()) --> hooked
+
+oth.unhook(Target, Original)
+print(Target()) --> original
+print(Original()) --> original
 ```
 
 ## Parameters
@@ -38,25 +56,7 @@ Executors differ if there are two hooks and no second argument. Saiko removes al
 | --- | --- |
 | `Target` is not a function | An error on Madium. Other executors do not document errors. |
 
-## Example
-
-```luau
-local Target = newcclosure(function()
-    return "original"
-end)
-
-local Original = oth.hook(Target, function()
-    return "hooked"
-end)
-
-print(Target()) --> hooked
-
-oth.unhook(Target, Original)
-print(Target()) --> original
-print(Original()) --> original
-```
-
-## Notes for executor developers
+## How to build it
 
 Find the target in your hook list. Remove the entry for the hook. If it was the last one, write the saved `c.f` and `c.cont` back into the closure.
 
@@ -68,14 +68,65 @@ Find the target in your hook list. Remove the entry for the hook. If it was the 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| the VM runs the original again | Core | Text:reverse() gives the reversed text again after a hook on string.reverse and oth.unhook | Write the saved c.f and c.cont back into the Closure object. For Text:reverse(), the VM reads the function from the metatable of strings, so a new function in a table does not reach this call |
-| restores the function | Core | after oth.unhook, the target gives its own results again | Write the saved c.f and c.cont back into the closure of the target when its last hook is removed |
-| reports success | Strict | the result is true, or nothing in executors that do not document a result | Return true when you removed a hook. false means that nothing changed |
-| does not report success without a hook | Strict | a function that was never hooked gives false, nil or an error, and still works | Look the target up in your hook list. If it is not there, return false and do not write to the closure |
-| keeps the returned original usable | Strict | the function that oth.hook returned still runs the original after oth.unhook | Do not clear or free the copy of the original when you remove the hook. A script can still hold it |
-| allows a new hook | Strict | the target can be hooked again after oth.unhook, and only the new hook runs | Remove the whole entry of the target from your hook list. An old entry makes the next oth.hook save the wrong original |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"oth.unhook"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>the VM runs the original again</summary>
+
+**Expected:** Text:reverse() gives the reversed text again after a hook on string.reverse and oth.unhook
+
+**How to fix:** Write the saved c.f and c.cont back into the Closure object. For Text:reverse(), the VM reads the function from the metatable of strings, so a new function in a table does not reach this call
+
+</details>
+<details>
+<summary>restores the function</summary>
+
+**Expected:** after oth.unhook, the target gives its own results again
+
+**How to fix:** Write the saved c.f and c.cont back into the closure of the target when its last hook is removed
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>reports success</summary>
+
+**Expected:** the result is true, or nothing in executors that do not document a result
+
+**How to fix:** Return true when you removed a hook. false means that nothing changed
+
+</details>
+<details>
+<summary>does not report success without a hook</summary>
+
+**Expected:** a function that was never hooked gives false, nil or an error, and still works
+
+**How to fix:** Look the target up in your hook list. If it is not there, return false and do not write to the closure
+
+</details>
+<details>
+<summary>keeps the returned original usable</summary>
+
+**Expected:** the function that oth.hook returned still runs the original after oth.unhook
+
+**How to fix:** Do not clear or free the copy of the original when you remove the hook. A script can still hold it
+
+</details>
+<details>
+<summary>allows a new hook</summary>
+
+**Expected:** the target can be hooked again after oth.unhook, and only the new hook runs
+
+**How to fix:** Remove the whole entry of the target from your hook list. An old entry makes the next oth.hook save the wrong original
+
+</details>
 <!-- checks:end -->
 
 ## See also

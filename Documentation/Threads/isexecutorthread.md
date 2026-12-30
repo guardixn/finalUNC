@@ -2,12 +2,23 @@
 
 Tells whether a thread belongs to the executor. `checkcaller` answers this only for the running thread. This function answers it for any thread.
 
-**Optional** | Threads | Also named `is_executor_thread`, `isourthread`, `is_our_thread`
+**Optional** | [Threads](../README.md#threads) | Also named `is_executor_thread`, `isourthread`, `is_our_thread`
 
 ## Syntax
 
 ```luau
 isexecutorthread(Thread: thread?): boolean
+```
+
+## Example
+
+```luau
+print(isexecutorthread(coroutine.running())) --> true
+
+local Worker = coroutine.create(function()
+end)
+
+print(isexecutorthread(Worker)) --> true
 ```
 
 ## Parameters
@@ -35,18 +46,7 @@ isexecutorthread(Thread: thread?): boolean
 | --- | --- |
 | `Thread` is not a thread | An error on Lynx and Saiko. `false` is also accepted. |
 
-## Example
-
-```luau
-print(isexecutorthread(coroutine.running())) --> true
-
-local Worker = coroutine.create(function()
-end)
-
-print(isexecutorthread(Worker)) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 Put your own marker in the extra space of each thread that you start. The VM calls `userthread` when it makes a thread. Copy the marker from the parent there, so new threads get it too.
 
@@ -60,15 +60,73 @@ finalUNC compares two coroutines that both only run `coroutine.yield`. The scrip
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| is true for the running thread | Core | exactly true for the thread of this check | Mark each thread that the executor starts, for example in the extra space of the lua_State, and return that mark as a boolean |
-| is true for threads that an executor script makes | Core | exactly true for a thread from coroutine.create and for a thread from task.spawn | Copy the mark from the parent to the new thread in the userthread callback of the VM. Do not compare with one saved main thread |
-| is false for a game script | Core | exactly false for the thread of a script that belongs to the game | Read the mark of the lua_State. The identity number is not enough, because core scripts also have a high identity |
-| looks at the thread in the argument | Core | exactly true for the thread of this check, also when the call comes from the thread of a game script | Read the mark of the thread in the argument with lua_tothread. The mark of L is the one of the thread that asks |
-| a new thread belongs to its maker | Core | for a coroutine with a function of your script, true if your script made the coroutine, and false if a script of the game made it | Copy the mark from the parent thread in the callback L->global->cb.userthread. Do not look for functions of the game on the stack of the thread |
-| uses the running thread by default | Strict | exactly true without an argument | If lua_isnoneornil is true for the first argument, use L |
-| is never true for another type | Strict | a number and a table give an error or false | Check the argument with luaL_checktype(L, 1, LUA_TTHREAD). Do not use the running thread when the type is wrong |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"isexecutorthread"}}
+```
+
+**Core checks (5)**
+
+<details>
+<summary>is true for the running thread</summary>
+
+**Expected:** exactly true for the thread of this check
+
+**How to fix:** Mark each thread that the executor starts, for example in the extra space of the lua\_State, and return that mark as a boolean
+
+</details>
+<details>
+<summary>is true for threads that an executor script makes</summary>
+
+**Expected:** exactly true for a thread from coroutine.create and for a thread from task.spawn
+
+**How to fix:** Copy the mark from the parent to the new thread in the userthread callback of the VM. Do not compare with one saved main thread
+
+</details>
+<details>
+<summary>is false for a game script</summary>
+
+**Expected:** exactly false for the thread of a script that belongs to the game
+
+**How to fix:** Read the mark of the lua\_State. The identity number is not enough, because core scripts also have a high identity
+
+</details>
+<details>
+<summary>looks at the thread in the argument</summary>
+
+**Expected:** exactly true for the thread of this check, also when the call comes from the thread of a game script
+
+**How to fix:** Read the mark of the thread in the argument with lua\_tothread. The mark of L is the one of the thread that asks
+
+</details>
+<details>
+<summary>a new thread belongs to its maker</summary>
+
+**Expected:** for a coroutine with a function of your script, true if your script made the coroutine, and false if a script of the game made it
+
+**How to fix:** Copy the mark from the parent thread in the callback L-\>global-\>cb.userthread. Do not look for functions of the game on the stack of the thread
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>uses the running thread by default</summary>
+
+**Expected:** exactly true without an argument
+
+**How to fix:** If lua\_isnoneornil is true for the first argument, use L
+
+</details>
+<details>
+<summary>is never true for another type</summary>
+
+**Expected:** a number and a table give an error or false
+
+**How to fix:** Check the argument with luaL\_checktype(L, 1, LUA\_TTHREAD). Do not use the running thread when the type is wrong
+
+</details>
 <!-- checks:end -->
 
 ## See also
