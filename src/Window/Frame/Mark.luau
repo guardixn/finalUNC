@@ -1,5 +1,6 @@
-local Theme = require("@finalUNC/Core/Window/Theme")
-local Widgets = require("@finalUNC/Core/Window/Widgets")
+local Layout = require("@finalUNC/Window/Widgets/Layout")
+local Objects = require("@finalUNC/Window/Widgets/Objects")
+local Theme = require("@finalUNC/Window/Theme")
 
 type Piece = {
     Corner: Vector2,
@@ -35,34 +36,34 @@ local Pieces: { Piece } = {
 }
 
 function Mark.New(Parent: Instance, Order: number): Frame
-    local Object: Frame = Widgets.Box(Parent, {
+    local Object: Frame = Objects.Box(Parent, {
         Name = "Mark",
         LayoutOrder = Order,
         Size = UDim2.fromOffset(Mark.Size.X, Mark.Size.Y),
     })
 
     for _, v: Piece in Pieces do
-        local Part: Frame = Widgets.Box(Object, {
+        local Part: Frame = Objects.Box(Object, {
             ClipsDescendants = true,
             Position = UDim2.fromOffset(v.Corner.X, v.Corner.Y),
             Size = UDim2.fromOffset(v.Size.X, v.Size.Y),
         })
-        local Loop: Frame = Widgets.Box(Part, {
+        local Loop: Frame = Objects.Box(Part, {
             Position = UDim2.fromOffset(v.LoopCorner.X, v.LoopCorner.Y),
             Size = UDim2.fromOffset(v.LoopSize.X, v.LoopSize.Y),
         })
 
-        Widgets.Round(Loop, LoopRadius)
-        Widgets.Outline(Loop, Theme.Colors.Text, LineWidth)
+        Layout.Round(Loop, LoopRadius)
+        Layout.Outline(Loop, Theme.Colors.Text, LineWidth)
     end
 
-    local Dot: Frame = Widgets.Box(Object, {
+    local Dot: Frame = Objects.Box(Object, {
         BackgroundColor3 = Theme.Colors.Dot,
         Position = UDim2.fromOffset(DotCorner.X, DotCorner.Y),
         Size = UDim2.fromOffset(DotSize, DotSize),
     })
 
-    Widgets.Round(Dot, DotSize / 2)
+    Layout.Round(Dot, DotSize / 2)
 
     return Object
 end

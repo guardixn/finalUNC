@@ -1,5 +1,5 @@
 local Types = require("@finalUNC/Types")
-local WindowTypes = require("@finalUNC/Core/Window/Types")
+local WindowTypes = require("@finalUNC/Window/Types")
 
 local Colors = {
     Base = Color3.fromRGB(23, 24, 26),

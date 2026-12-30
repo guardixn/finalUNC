@@ -1,8 +1,14 @@
-local Report = require("@finalUNC/Core/Report")
-local Theme = require("@finalUNC/Core/Window/Theme")
+local Buttons = require("@finalUNC/Window/Widgets/Buttons")
+local Icons = require("@finalUNC/Window/Widgets/Icons")
+local Layout = require("@finalUNC/Window/Widgets/Layout")
+local Links = require("@finalUNC/Report/Links")
+local Objects = require("@finalUNC/Window/Widgets/Objects")
+local Pages = require("@finalUNC/Window/Widgets/Pages")
+local Strings = require("@finalUNC/Window/Widgets/Strings")
+local Theme = require("@finalUNC/Window/Theme")
 local Types = require("@finalUNC/Types")
-local Widgets = require("@finalUNC/Core/Window/Widgets")
-local WindowTypes = require("@finalUNC/Core/Window/Types")
+local WindowTypes = require("@finalUNC/Window/Types")
+local Wording = require("@finalUNC/Report/Wording")
 
 type View = WindowTypes.View
 
@@ -36,24 +42,24 @@ local Tips: { { Name: string, Text: string } } = {
 }
 
 local function AddLink(View: View, Parent: Instance, Order: number, Name: string, Address: string): ()
-    local Row: Frame = Widgets.Box(Parent, {
+    local Row: Frame = Objects.Box(Parent, {
         LayoutOrder = Order,
         Size = UDim2.new(1, 0, 0, 30),
     })
 
-    Widgets.StackAcross(Row, 12)
-    Widgets.Text(Row, "Medium", Small, {
+    Layout.StackAcross(Row, 12)
+    Objects.Text(Row, "Medium", Small, {
         Text = Name,
         Size = UDim2.fromOffset(60, Small),
     })
-    Widgets.Text(Row, "Body", Small, {
+    Objects.Text(Row, "Body", Small, {
         Text = Address,
         TextColor3 = Colors.Muted,
         LayoutOrder = 1,
         AutomaticSize = Enum.AutomaticSize.X,
         Size = UDim2.fromOffset(0, Small),
     })
-    Widgets.Action(View, Row, 2, "Copy link", false, function(): ()
+    Buttons.Action(View, Row, 2, "Copy link", false, function(): ()
         View:Copy(function(): string
             return `https://{Address}`
         end, `the {Name} link`)
@@ -61,21 +67,21 @@ local function AddLink(View: View, Parent: Instance, Order: number, Name: string
 end
 
 function Guide.Build(View: View, Parent: Frame): ()
-    local Object: ScrollingFrame = Widgets.Page(Parent)
-    local Title: TextLabel = Widgets.Paragraph(Object, "Strong", Theme.Large, 1, Colors.Text)
-    local Text: TextLabel = Widgets.Paragraph(Object, "Body", Theme.Body, 2, Colors.Muted)
+    local Object: ScrollingFrame = Pages.New(Parent)
+    local Title: TextLabel = Objects.Paragraph(Object, "Strong", Theme.Large, 1, Colors.Text)
+    local Text: TextLabel = Objects.Paragraph(Object, "Body", Theme.Body, 2, Colors.Muted)
 
     Title.Text = "How to read the results"
     Text.Text = "Select a function to see what it does, which checks failed, and how to fix it."
-    Widgets.Pad(Text, 0, 0, 0, 12)
+    Layout.Pad(Text, 0, 0, 0, 12)
 
     for Order: number, v: Types.Status in Theme.Statuses do
-        local Row: TextLabel = Widgets.Paragraph(Object, "Body", Small, Order + 2, Colors.Muted)
+        local Row: TextLabel = Objects.Paragraph(Object, "Body", Small, Order + 2, Colors.Muted)
 
         Row.Text = Theme.Meanings[v]
-        Widgets.Pad(Row, 104, 0, 5, 5)
-        Widgets.DrawIcon(Widgets.NewIcon(Row), v, -104, 2)
-        Widgets.Text(Row, "Medium", Small, {
+        Layout.Pad(Row, 104, 0, 5, 5)
+        Icons.Draw(Icons.New(Row), v, -104, 2)
+        Objects.Text(Row, "Medium", Small, {
             Text = v,
             Position = UDim2.fromOffset(-80, 0),
             Size = UDim2.fromOffset(76, Small),
@@ -83,26 +89,26 @@ function Guide.Build(View: View, Parent: Frame): ()
     end
 
     for Position: number, v in Tips do
-        local Row: TextLabel = Widgets.Paragraph(Object, "Body", Small, FirstTip + Position, Colors.Muted)
+        local Row: TextLabel = Objects.Paragraph(Object, "Body", Small, FirstTip + Position, Colors.Muted)
 
         Row.Text = v.Text
-        Widgets.Pad(Row, 104, 0, 5, 5)
-        Widgets.Text(Row, "Medium", Small, {
+        Layout.Pad(Row, 104, 0, 5, 5)
+        Objects.Text(Row, "Medium", Small, {
             Text = v.Name,
             Position = UDim2.fromOffset(-104, 0),
             Size = UDim2.fromOffset(100, Small),
         })
     end
 
-    local Buttons: TextLabel = Widgets.Paragraph(Object, "Strong", Theme.Large, FirstTip, Colors.Text)
-    local Note: TextLabel = Widgets.Paragraph(Object, "Body", Small, FirstLink, Colors.Muted)
+    local Buttons: TextLabel = Objects.Paragraph(Object, "Strong", Theme.Large, FirstTip, Colors.Text)
+    local Note: TextLabel = Objects.Paragraph(Object, "Body", Small, FirstLink, Colors.Muted)
 
     Buttons.Text = "Useful buttons"
-    Widgets.Pad(Buttons, 0, 0, 14, 6)
+    Layout.Pad(Buttons, 0, 0, 14, 6)
 
-    Widgets.Pad(Note, 0, 0, 14, 14)
+    Layout.Pad(Note, 0, 0, 14, 14)
 
-    for Position: number, v in Report.Links do
+    for Position: number, v in Links.All do
         AddLink(View, Object, FirstLink + Position, v.Name, v.Address)
     end
 
@@ -118,12 +124,12 @@ function Guide.Paint(View: View): ()
         "The score covers the Standard and Extended functions. Optional functions never change it. Security has its own score",
     }
 
-    for _, v: string in View.Summary and Report.ProofLines(View.Summary) or {} do
+    for _, v: string in View.Summary and Wording.ProofLines(View.Summary) or {} do
         table.insert(Lines, v)
     end
 
     if View.SavedPath then
-        table.insert(Lines, `The full report is saved in workspace/{Widgets.Line(View.SavedPath)}`)
+        table.insert(Lines, `The full report is saved in workspace/{Strings.Line(View.SavedPath)}`)
     end
 
     if Parts then

@@ -1,7 +1,7 @@
-local Categories = require("@finalUNC/Core/Categories")
-local Theme = require("@finalUNC/Core/Window/Theme")
+local Categories = require("@finalUNC/Shared/Categories")
+local Theme = require("@finalUNC/Window/Theme")
 local Types = require("@finalUNC/Types")
-local WindowTypes = require("@finalUNC/Core/Window/Types")
+local WindowTypes = require("@finalUNC/Window/Types")
 
 type Self = WindowTypes.Catalog
 

@@ -1,6 +1,8 @@
-local Theme = require("@finalUNC/Core/Window/Theme")
-local Widgets = require("@finalUNC/Core/Window/Widgets")
-local WindowTypes = require("@finalUNC/Core/Window/Types")
+local Buttons = require("@finalUNC/Window/Widgets/Buttons")
+local Layout = require("@finalUNC/Window/Widgets/Layout")
+local Objects = require("@finalUNC/Window/Widgets/Objects")
+local Theme = require("@finalUNC/Window/Theme")
+local WindowTypes = require("@finalUNC/Window/Types")
 
 type View = WindowTypes.View
 
@@ -70,18 +72,18 @@ function Menu.Close(View: View): ()
 end
 
 local function NewMenu(View: View, Entries: { Entry }): WindowTypes.Menu
-    local Object: Frame = Widgets.Box(View.Root, {
+    local Object: Frame = Objects.Box(View.Root, {
         BackgroundColor3 = Colors.Raise,
         ZIndex = 8,
         Visible = false,
     })
     local Texts: { TextLabel }, Top: number = {}, Edge
 
-    Widgets.Round(Object, 8)
-    Widgets.Outline(Object, Colors.Scroll, 1)
+    Layout.Round(Object, 8)
+    Layout.Outline(Object, Colors.Scroll, 1)
 
     for Order: number, v: Entry in Entries do
-        local Item: TextButton = Widgets.Button(View, Object, {
+        local Item: TextButton = Buttons.New(View, Object, {
             Name = v.Title,
             BackgroundColor3 = Colors.Raise,
             Position = UDim2.fromOffset(Edge, Top),
@@ -91,14 +93,14 @@ local function NewMenu(View: View, Entries: { Entry }): WindowTypes.Menu
             v.Action(View)
         end)
 
-        Widgets.Round(Item, 6)
-        Widgets.Hover(View, Item, Colors.Raise, Colors.Border)
-        Widgets.Text(Item, "Medium", Theme.Body, {
+        Layout.Round(Item, 6)
+        Buttons.Hover(View, Item, Colors.Raise, Colors.Border)
+        Objects.Text(Item, "Medium", Theme.Body, {
             Text = v.Title,
             Position = UDim2.fromOffset(10, 8),
             Size = UDim2.new(1, -20, 0, 20),
         })
-        Texts[Order] = Widgets.Text(Item, "Body", Theme.Small, {
+        Texts[Order] = Objects.Text(Item, "Body", Theme.Small, {
             Text = v.Text,
             TextColor3 = Colors.Muted,
             TextWrapped = true,
@@ -118,7 +120,7 @@ end
 
 function Menu.Build(View: View): ()
     View.Parts.Menus = {
-        Cover = Widgets.Button(View, View.Root, {
+        Cover = Buttons.New(View, View.Root, {
             Name = "Menu cover",
             Size = UDim2.fromScale(1, 1),
             Selectable = false,
@@ -156,7 +158,7 @@ function Menu.Toggle(View: View, Name: "Run" | "Share"): ()
 
     Menus.Run.Texts[1].Text = Count == 0 and "No function failed." or `Only the {Count} that failed or are missing.`
     Menus.Cover.Visible, Current.Object.Visible = true, true
-    Widgets.Place(Current.Object, Left, Top - 8, Wide, Current.Height)
+    Layout.Place(Current.Object, Left, Top - 8, Wide, Current.Height)
     View:Animate(Current.Object, 0.14, {
         Position = UDim2.fromOffset(Left, Top),
     })
