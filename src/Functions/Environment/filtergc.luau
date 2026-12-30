@@ -608,6 +608,30 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "leaves out functions that do not exist yet",
+            Level = "Strict",
+            Expect = "a function inside a function that never ran is no match for its name. After the outer function ran, it is",
+            Fix = "Search the closures in the heap. If you search each Proto and make a closure for a match, scripts get a function without upvalues that the game never made",
+            Run = function(Test: Test)
+                local Name: string, Outer: () -> Function = Environment.NewOuter(Test)
+                local Options: Options = IncludeOwn(Test, Outer, {
+                    Name = Name,
+                })
+
+                CheckNoMatch(Test, "function", Options)
+
+                local Inner: Function = Outer()
+
+                CheckFound(
+                    Test,
+                    "function",
+                    Options,
+                    Inner,
+                    "the list has the inner function after the outer function ran"
+                )
+            end,
+        },
+        {
             Name = "rejects wrong arguments",
             Level = "Strict",
             Expect = "an unknown filter type and options that are not a table raise an error",

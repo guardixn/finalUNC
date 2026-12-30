@@ -352,6 +352,32 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "hookfunction works in the source",
+            Level = "Strict",
+            Expect = "in the Actor, a function runs the hook, and its original still gives the old result",
+            Fix = "Keep one hook table for each Luau state, or use the lua_State of the call to find it. A table that belongs to the main state has no entry for a function of the Actor",
+            Run = function(Test: Test)
+                local Report = Actors.Run(Test, {
+                    Body = [[Report:SetAttribute("Exists", type(hookfunction) == "function")
+        if hookfunction then
+            local function Target() return "old" end
+            local Original = hookfunction(Target, function() return "new" end)
+            Report:SetAttribute("Hooked", Target())
+            Report:SetAttribute("Original", Original())
+        end]],
+                })
+
+                if not Report:GetAttribute("Exists") then
+                    Test:Skip(
+                        "this check also needs hookfunction in the Actor, which this executor does not have there"
+                    )
+                end
+
+                Test:Equal(Report:GetAttribute("Hooked"), "new", "the result of the function with the hook")
+                Test:Equal(Report:GetAttribute("Original"), "old", "the result of the original")
+            end,
+        },
+        {
             Name = "refuses a wrong target or source",
             Level = "Strict",
             Expect = "an error for nil or a Folder as the Actor, and for nil or a table as the source",

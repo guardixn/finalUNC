@@ -668,6 +668,93 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "the hook can wait before it calls the original",
+            Level = "Strict",
+            Expect = "a __namecall hook that calls task.wait first still runs the right method, and the caller gets its result",
+            Fix = "Give the C handler a continuation, and return -1 when lua_call comes back with a yield. The method name is a field of the thread, so do not overwrite it while the hook waits",
+            Run = function(Test: Test)
+                local Folder = Test:Make("Folder")
+
+                Folder:SetAttribute("Key", 25)
+
+                local Restore: () -> () = Metamethods.HookGame(
+                    Test,
+                    "__namecall",
+                    Folder,
+                    function(Original: Function, ...: any): ...any
+                        task.wait()
+
+                        return Original(...)
+                    end
+                )
+                local Success: boolean, Result: unknown = pcall(function(): unknown
+                    return Folder:GetAttribute("Key")
+                end)
+
+                Restore()
+                Test:True(Success, "the method call finishes without an error")
+                Test:Equal(Result, 25, "the result of the method after the wait")
+            end,
+        },
+        {
+            Name = "the hook can remove itself while it runs",
+            Level = "Strict",
+            Expect = "a hook that puts the original back in the middle of a call finishes this call, and the next call does not run the hook",
+            Fix = "The running call still needs the old handler and the original. Keep both alive until the call returns, and change only what new calls find",
+            Run = function(Test: Test)
+                local Folder, Calls: number = Test:Make("Folder"), 0
+                local Restore: () -> () = function(): () end
+
+                Folder:SetAttribute("Key", 25)
+                Restore = Metamethods.HookGame(
+                    Test,
+                    "__namecall",
+                    Folder,
+                    function(Original: Function, ...: any): ...any
+                        Calls += 1
+                        Restore()
+
+                        return Original(...)
+                    end
+                )
+
+                local First: unknown = Test:Runs("the call that removes the hook", function(): unknown
+                    return Folder:GetAttribute("Key")
+                end)
+                local Second: unknown = Test:Runs("the next call", function(): unknown
+                    return Folder:GetAttribute("Key")
+                end)
+
+                Test:Equal(First, 25, "the result of the call that removes the hook")
+                Test:Equal(Second, 25, "the result of the next call")
+                Test:Equal(Calls, 1, "how often the hook ran")
+            end,
+        },
+        {
+            Name = "changes what the server gets",
+            Level = "Strict",
+            Expect = "in the finalUNC lobby, a hook that changes the text of one FireServer call makes the server get only the new text, one time",
+            Fix = "Run the original one time with the arguments that the hook gives it. If the handler also continues the old call, the server gets both texts",
+            Run = function(Test: Test)
+                Judge.CheckServerText(
+                    Test,
+                    function(Echo: RemoteEvent, Swap: (Text: unknown) -> unknown, Old: string): ()
+                        local Restore: () -> () = Metamethods.HookGame(
+                            Test,
+                            "__namecall",
+                            Echo,
+                            function(Original: Function, Self: Instance, Text: unknown, ...: any): ...any
+                                return Original(Self, Swap(Text), ...)
+                            end
+                        )
+
+                        Echo:FireServer(Old)
+                        Restore()
+                    end
+                )
+            end,
+        },
+        {
             Name = "refuses a hook that it cannot install",
             Level = "Strict",
             Expect = "an object without a metatable or a hook that is not a function gives an error or nil, never a function",

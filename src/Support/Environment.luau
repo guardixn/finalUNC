@@ -1,3 +1,4 @@
+local Compile = require("@finalUNC/Support/Compile")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local GameModules = require("@finalUNC/Support/GameModules")
 local Judge = require("@finalUNC/Support/Judge")
@@ -50,6 +51,16 @@ function Environment.CheckName(Test: Types.TestBase, Probe: Function): string
     end
 
     return Name or ""
+end
+
+function Environment.NewOuter(Test: Types.TestBase): (string, () -> Function)
+    local Name: string, OuterName: string = Values.RandomName(), Values.RandomName()
+    local Inner: string = `local Value = \{\}\nlocal function {Name}()\nreturn Value\nend\nreturn {Name}`
+    local Outer: any = Compile.Need(Test, `local function {OuterName}()\n{Inner}\nend\nreturn {OuterName}`)()
+
+    Environment.CheckName(Test, Outer)
+
+    return Name, Outer
 end
 
 function Environment.Trap(): (Table, () -> number)

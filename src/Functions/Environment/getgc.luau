@@ -273,6 +273,34 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "leaves out functions that do not exist yet",
+            Level = "Strict",
+            Expect = "a function inside a function that never ran is not in the list. After the outer function ran, it is",
+            Fix = "List the closures that are in the heap. If you make a closure for each Proto, scripts find functions without upvalues that the game never made",
+            Run = function(Test: Test)
+                local Name: string, Outer: () -> ExecutorTypes.Function = Environment.NewOuter(Test)
+
+                local function Count(): number
+                    local Total: number = 0
+
+                    for _, v: unknown in Test:Type(Test.Target(), "table", "the return value") do
+                        if type(v) == "function" and debug.info(v :: ExecutorTypes.Function, "n") == Name then
+                            Total += 1
+                        end
+                    end
+
+                    return Total
+                end
+
+                Test:Equal(Count(), 0, "the number of inner functions before the outer function ran")
+
+                local Inner: ExecutorTypes.Function = Outer()
+
+                Test:Equal(Count(), 1, "the number of inner functions after it ran one time")
+                Test:Equal(debug.info(Inner, "n"), Name, "the name of the inner function")
+            end,
+        },
+        {
             Name = "gives a new list for each call",
             Level = "Strict",
             Expect = "a second call does not return the table of the first call",

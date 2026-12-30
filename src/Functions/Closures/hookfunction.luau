@@ -981,6 +981,34 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "changes what the server gets",
+            Level = "Strict",
+            Expect = "in the finalUNC lobby, a hook on FireServer that changes the text of one call makes the server get only the new text, one time",
+            Fix = "FireServer is one C closure for all remotes. Replace its handler, and send the arguments that the hook gives to the original. If the old call goes on too, the server gets both texts",
+            Run = function(Test: Test)
+                Judge.CheckServerText(
+                    Test,
+                    function(Echo: RemoteEvent, Swap: (Text: unknown) -> unknown, Old: string): ()
+                        local FireServer: Function, Original: Function? = Echo.FireServer, nil
+
+                        local function Hook(Self: Instance, Text: unknown, ...: any): ...any
+                            if Original then
+                                return Original(Self, Swap(Text), ...)
+                            end
+                        end
+
+                        Original = Hooks.Replace(Test, FireServer, Hook)
+                        FireServer(Echo, Old)
+                        Hooks.Restore(FireServer)
+
+                        if Original then
+                            Test:Try(Test.Target, FireServer, Original)
+                        end
+                    end
+                )
+            end,
+        },
+        {
             Name = "a waiting call survives a garbage collection",
             Level = "Strict",
             OptIn = "Crash",

@@ -264,6 +264,20 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "copy of a native function gives the same error",
+            Level = "Strict",
+            Expect = "string.rep and its copy give the same error text for a wrong argument",
+            Fix = "Copy c.debugname too. The Luau library puts the name of the running function into the text of the error",
+            Run = function(Test: Test)
+                local Copy: any = Test:Type(Test.Target(string.rep), "function", "the copy of string.rep")
+                local _, Want: unknown = pcall(string.rep :: any)
+                local Success: boolean, Got: unknown = pcall(Copy)
+
+                Test:False(Success, "the copy accepts a call without arguments")
+                Test:Equal(Got, Want, "the error of the copy")
+            end,
+        },
+        {
             Name = "copies a function of the executor",
             Level = "Strict",
             Expect = "a copy of isfolder gives false for a folder that does not exist",

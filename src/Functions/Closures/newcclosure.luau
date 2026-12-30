@@ -284,6 +284,78 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "stops when the thread is cancelled",
+            Level = "Strict",
+            Expect = "after task.cancel, a wrapped function that waits never goes on",
+            Fix = "Let the wrapped function run on the thread of the caller. If it waits on a thread of its own, task.cancel closes only the outer thread, and the function goes on later",
+            Run = function(Test: Test)
+                local Began: boolean, WentOn: boolean = false, false
+                local Thread: thread = task.spawn(Wrap(Test, function(): ()
+                    Began = true
+                    task.wait()
+                    WentOn = true
+                end))
+
+                Test:True(Began, "the function starts")
+                task.cancel(Thread)
+                task.wait(0.1)
+                Test:False(WentOn, "the function goes on after task.cancel")
+            end,
+        },
+        {
+            Name = "works as a metamethod and as a listener",
+            Level = "Strict",
+            Expect = "a wrapped function answers as __index of a table, and it gets the value of a BindableEvent",
+            Fix = "Do not read the caller to find the wrapped function. The VM and the engine call the wrapper too, and then there is no Luau function below it",
+            Run = function(Test: Test)
+                local Word: string, Heard: unknown = Test:Random(), nil
+                local Event = Test:Make("BindableEvent")
+                local Object: any = setmetatable({}, {
+                    __index = Wrap(Test, function(_: unknown, Key: unknown): string
+                        return `{tostring(Key)} {Word}`
+                    end),
+                })
+
+                Test:Connect(
+                    Event.Event,
+                    Wrap(Test, function(Value: unknown): ()
+                        Heard = Value
+                    end)
+                )
+                Event:Fire(Word)
+                Test:Until(function(): boolean
+                    return Heard ~= nil
+                end)
+                Test:Equal(Object.Name, `Name {Word}`, "the result of the wrapper as __index")
+                Test:Equal(Heard, Word, "the value that the wrapper got from the event")
+            end,
+        },
+        {
+            Name = "works deep inside other coroutines",
+            Level = "Strict",
+            Expect = "a wrapper gives its results inside 100 coroutines that wait for each other",
+            Fix = "Use lua_call on the thread of the caller. A new coroutine or a nested lua_pcall for each wrapper uses up the limit of nested C calls (LUAI_MAXCCALLS, 200)",
+            Run = function(Test: Test)
+                local Action: () -> ...any = Wrap(Test, function(): (string, nil, number)
+                    return "deep", nil, 3
+                end)
+
+                for _ = 1, 100 do
+                    local Inner: () -> ...any = Action
+
+                    Action = function(): ...any
+                        return coroutine.wrap(Inner)()
+                    end
+                end
+
+                Test:Same(
+                    table.pack(Test:Runs("the wrapper inside 100 coroutines", Action)),
+                    table.pack("deep", nil, 3),
+                    "the results of the wrapper"
+                )
+            end,
+        },
+        {
             Name = "shows no upvalues",
             Level = "Strict",
             Expect = "debug.getupvalues gives an empty table for the wrapper, or raises an error because it is a C function",

@@ -76,6 +76,20 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "a game script cannot use game:HttpGet",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, a game script that reads game.HttpGet gets an error or nil, and no function",
+            Fix = "Answer the name HttpGet in the metamethods of game only for threads of the executor. With it, a game script can send web requests from the PC of the user",
+            Run = function(Test: Types.Test)
+                Test:Need("game.HttpGet")
+
+                local Success: boolean, Result: unknown = pcall(Witness.Index, Test, game, "HttpGet")
+
+                Test:False(Success and type(Result) == "function", "whether a game script gets the function HttpGet")
+                Security.NeedPower(Test)
+            end,
+        },
+        {
             Name = "the game has its own loadstring",
             Level = "Core",
             Expect = "loadstring in a game script is not the loadstring of the executor",

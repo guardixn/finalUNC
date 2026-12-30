@@ -153,6 +153,23 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "works for a prompt in an Attachment",
+            Level = "Strict",
+            Expect = "Triggered fires for a ProximityPrompt whose parent is an Attachment",
+            Fix = "Do not read the parent as a BasePart. A prompt can also be in an Attachment or in a Model",
+            Run = function(Test: Test)
+                local Prompt, Log = NewPrompt(Test, Instances.FarStage(Test), {
+                    RequiresLineOfSight = false,
+                })
+
+                Prompt.Parent = Test:Make("Attachment", {
+                    Parent = Prompt.Parent,
+                })
+                Test:Runs("fireproximityprompt with a prompt in an Attachment", Test.Target, Prompt)
+                Instances.WaitFor(Test, Log, "Triggered")
+            end,
+        },
+        {
             Name = "wakes a thread that waits for the event",
             Level = "Strict",
             Expect = "Triggered:Wait() returns Players.LocalPlayer",

@@ -132,6 +132,35 @@ function Judge.WaitFor(IsDone: () -> boolean): boolean
     return false
 end
 
+function Judge.CheckServerText(
+    Test: Types.TestBase,
+    Send: (Echo: RemoteEvent, Swap: (Text: unknown) -> unknown, Old: string) -> ()
+): ()
+    local Echo = Lobby.NeedFixture(Test, "Shared", "Remotes.Echo", "a server that sends back what it gets")
+    local Old: string, New: string, Last: string = Test:Random(), Test:Random(), Test:Random()
+    local Heard: { unknown }, IsOver: boolean = {}, false
+
+    Test:Connect(Echo.OnClientEvent, function(Text: unknown): ()
+        if Text == Last then
+            IsOver = true
+        elseif Text == Old or Text == New then
+            Heard[#Heard + 1] = Text == Old and "the old text" or "the new text"
+        end
+    end)
+    Send(Echo, function(Text: unknown): unknown
+        return Text == Old and New or Text
+    end, Old)
+    Echo:FireServer(Last)
+
+    if not Test:Until(function(): boolean
+        return IsOver
+    end) then
+        Test:Skip("the server of the lobby did not answer in time")
+    end
+
+    Test:Same(Heard, { "the new text" }, "what the server got for one call")
+end
+
 function Judge.Reaches(Test: Types.TestBase, Counter: string, Action: () -> ()): boolean
     local Before: number = Count(Test, Counter)
 

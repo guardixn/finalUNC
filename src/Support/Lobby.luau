@@ -27,6 +27,7 @@ export type Fixtures = {
     ["Objects.Unset"]: BindableFunction,
     ["Objects.Witness"]: BindableFunction,
     ["Remotes.Ask"]: RemoteFunction,
+    ["Remotes.Echo"]: RemoteEvent,
     ["Remotes.Judge"]: RemoteFunction,
     ["Scripts.ClientContext"]: Script,
     Caller: LocalScript,

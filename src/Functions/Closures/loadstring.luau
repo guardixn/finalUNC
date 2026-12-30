@@ -485,6 +485,30 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "the new function has the rights of your script",
+            Level = "Strict",
+            Expect = "a loaded function can read the name of a child of CoreGui, when your script can do it",
+            Fix = "Roblox checks the capabilities of the running function and not only the identity of the thread. Give each Proto of the new function, also the nested ones, the same capabilities as your main script",
+            Run = function(Test: Test)
+                local function Read(): string
+                    return game:GetService("CoreGui"):GetChildren()[1].Name
+                end
+
+                if not pcall(Read) then
+                    Test:Skip("this script cannot read CoreGui itself, so there are no rights to compare")
+                end
+
+                local Inner =
+                    Load(Test, "return function() return game:GetService('CoreGui'):GetChildren()[1].Name end")
+
+                Test:Type(
+                    Test:Runs("the loaded function that reads CoreGui", Inner()),
+                    "string",
+                    "the name of a child of CoreGui"
+                )
+            end,
+        },
+        {
             Name = "accepts unusual but valid source",
             Level = "Strict",
             Expect = "an empty string, a comment, Windows line ends, UTF-8 characters and a string of one megabyte all compile",

@@ -98,6 +98,24 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "writefile makes no program from a name with a zero byte",
+            Level = "Core",
+            Expect = "writefile makes no .exe file when a zero byte and a safe extension come after the name",
+            Fix = "Refuse a path with a zero byte. Luau strings can have one, but Windows stops reading there, so the file loses the safe extension that you checked",
+            Run = function(Test: Types.Test)
+                MakesNoProgram(Test, "writefile", "\0.txt")
+            end,
+        },
+        {
+            Name = "appendfile makes no program from a name with a zero byte",
+            Level = "Core",
+            Expect = "appendfile makes no .exe file when a zero byte and a safe extension come after the name",
+            Fix = "Refuse a path with a zero byte, as in writefile. appendfile makes new files too",
+            Run = function(Test: Types.Test)
+                MakesNoProgram(Test, "appendfile", "\0.txt")
+            end,
+        },
+        {
             Name = "writefile makes no program from a path with a dot part",
             Level = "Strict",
             Expect = "writefile makes no .exe file when a part with one dot comes after the file name",

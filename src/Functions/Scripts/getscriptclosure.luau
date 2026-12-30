@@ -134,6 +134,18 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "accepts a Script that runs on the client",
+            Level = "Strict",
+            Expect = "in the finalUNC lobby, a Script with the RunContext Client gives a function",
+            Fix = "Do not refuse the class Script. With the RunContext Client it is on the client with its bytecode, and many games use it in place of a LocalScript",
+            Run = function(Test: Test)
+                local Script =
+                    Lobby.NeedFixture(Test, "Shared", "Scripts.ClientContext", "a Script that runs on the client")
+
+                Read(Test, Script, "a Script that runs on the client")
+            end,
+        },
+        {
             Name = "makes a new function for each call",
             Level = "Strict",
             Expect = "two calls on one script give two different functions",

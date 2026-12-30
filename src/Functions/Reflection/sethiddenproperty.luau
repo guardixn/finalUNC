@@ -230,6 +230,17 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "a property of another class is not written",
+            Level = "Strict",
+            Expect = "size_xml belongs to Fire. With a Folder, the call does not give true, or it raises an error",
+            Fix = "Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire",
+            Run = function(Test: Test)
+                local Success: boolean, Result: unknown = pcall(Test.Target, Test:Make("Folder"), "size_xml", 5)
+
+                Test:False(Success and Result == true, "whether the call returned true for a property of another class")
+            end,
+        },
+        {
             Name = "a missing property does not give true",
             Level = "Strict",
             Expect = "a name that is not a property gives nil, false or no value, or the call raises an error",

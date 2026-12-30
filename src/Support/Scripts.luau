@@ -10,7 +10,7 @@ type Function = ExecutorTypes.Function
 type Table = ExecutorTypes.Table
 type ReadScript = (Script: CodeScript) -> string
 
-export type CodeScript = LocalScript | ModuleScript
+export type CodeScript = LocalScript | ModuleScript | Script
 
 type Path = {
     Name: string,

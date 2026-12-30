@@ -1,4 +1,5 @@
 local GameModules = require("@finalUNC/Support/GameModules")
+local Lobby = require("@finalUNC/Support/Lobby")
 local Scripts = require("@finalUNC/Support/Scripts")
 local Types = require("@finalUNC/Types")
 
@@ -68,6 +69,18 @@ local Definition: Types.Definition = {
             Fix = "The bytecode field has another offset in LocalScript than in ModuleScript. Select the offset by the class of the script",
             Run = function(Test: Test)
                 Test:Equal(#Read(Test, Scripts.Client(Test), "a LocalScript"), 96, "the length of the hash")
+            end,
+        },
+        {
+            Name = "accepts a Script that runs on the client",
+            Level = "Strict",
+            Expect = "in the finalUNC lobby, a Script with the RunContext Client gives a hash",
+            Fix = "Do not refuse the class Script. With the RunContext Client it is on the client with its bytecode, and many games use it in place of a LocalScript",
+            Run = function(Test: Test)
+                local Script =
+                    Lobby.NeedFixture(Test, "Shared", "Scripts.ClientContext", "a Script that runs on the client")
+
+                Read(Test, Script, "a Script that runs on the client")
             end,
         },
         {

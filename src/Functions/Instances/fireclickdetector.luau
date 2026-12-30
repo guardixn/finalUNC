@@ -155,6 +155,28 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "works for a detector in a Model",
+            Level = "Strict",
+            Expect = "MouseClick fires for a ClickDetector whose parent is a Model with a part",
+            Fix = "Do not look for a BasePart as the parent. A ClickDetector also works in a Model or a Folder, and then it belongs to all parts in it",
+            Run = function(Test: Test)
+                local Stage = Instances.FarStage(Test)
+                local Model = Test:Make("Model", {
+                    Parent = Stage.Parent,
+                })
+
+                Stage.Parent = Model
+
+                local Detector = Test:Make("ClickDetector", {
+                    Parent = Model,
+                })
+                local Log = Instances.Listen(Test, Detector, { "MouseClick" })
+
+                Test:Runs("fireclickdetector with a detector in a Model", Test.Target, Detector)
+                Instances.WaitFor(Test, Log, "MouseClick")
+            end,
+        },
+        {
             Name = "works for a detector with no parent",
             Level = "Strict",
             Expect = "MouseClick fires for a ClickDetector that is not in the game tree",
