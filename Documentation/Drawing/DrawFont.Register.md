@@ -2,12 +2,31 @@
 
 Loads a font from the bytes of a font file. A script uses it to draw text in its own font, or to measure a text before it draws it.
 
-**Optional** | Drawing
+**Optional** | [Drawing](../README.md#drawing)
 
 ## Syntax
 
 ```luau
 DrawFont.Register(Data: string, Options: {PixelSize: number, Glyphs: {{number}}?}): DrawFont?
+```
+
+## Example
+
+```luau
+local Font = DrawFont.Register(readfile("MyFont.ttf"), {PixelSize = 24})
+
+if not Font then
+    error("MyFont.ttf is not a font")
+end
+
+local Label = Drawing.new("Text")
+
+Label.Font = Font
+Label.Size = 24
+Label.Text = "My own font"
+Label.Visible = true
+
+print(Font:GetTextBounds(24, "My own font")) --> the width and height in pixels
 ```
 
 ## Parameters
@@ -39,26 +58,7 @@ DrawFont.Register(Data: string, Options: {PixelSize: number, Glyphs: {{number}}?
 | `Data` is not a font file | No error. The result is nil. |
 | `Options.PixelSize` is missing | An error |
 
-## Example
-
-```luau
-local Font = DrawFont.Register(readfile("MyFont.ttf"), {PixelSize = 24})
-
-if not Font then
-    error("MyFont.ttf is not a font")
-end
-
-local Label = Drawing.new("Text")
-
-Label.Font = Font
-Label.Size = 24
-Label.Text = "My own font"
-Label.Visible = true
-
-print(Font:GetTextBounds(24, "My own font")) --> the width and height in pixels
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Read `Data` with its length. A TrueType file starts with the bytes 0, 1, 0, 0.
 2. Check the table directory of the file and return nil when it is wrong. `AddFontFromMemoryTTF` of ImGui can end the process with an assert.
@@ -76,16 +76,81 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| makes a font from valid data | Core | a small TrueType font gives a font object | Pass the bytes and their length to the font loader. A font file contains zero bytes, so luaL_checkstring without the length cuts it |
-| gives nil for data that is not a font | Core | plain text gives nil and raises no error | Check the table directory of the file before you add it. ImGui can stop the process with an assert when the font data is invalid |
-| GetTextBounds measures text | Core | GetTextBounds gives a Vector2, and 20 letters are wider than one letter | Add the advance width of each glyph, scaled by Size / PixelSize, and return the sum as X |
-| GetTextBounds follows the size | Strict | the same letters are wider and higher at size 36 than at size 18 | Multiply the measured width and height by Size / PixelSize. The first argument is the size of the text, not the PixelSize of the font |
-| takes a list of glyphs | Strict | Options.Glyphs with the code point of A gives a font that measures the letter A | Read Glyphs as a list of lists of code points. Turn them into the glyph ranges of your font loader, which end with a 0 |
-| a missing PixelSize raises an error | Strict | an options table without PixelSize raises an error | Read PixelSize with lua_getfield and luaL_checknumber before you start to load. A size of 0 gives an empty font atlas |
-| a Text accepts the font | Strict | a Text takes the font object in Font, and TextBounds then has a width above 0 | Let the Font setter accept a number and a DrawFont. Keep a reference to the font while a Text uses it |
-| you can see the letters of the font | Core | you count the boxes on the screen, because the letter A of this font is a white box | Render the glyphs of the file into the font atlas and upload the new atlas texture. With the old texture, the text is invisible or has the letters of another font |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"DrawFont.Register"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>makes a font from valid data</summary>
+
+**Expected:** a small TrueType font gives a font object
+
+**How to fix:** Pass the bytes and their length to the font loader. A font file contains zero bytes, so luaL\_checkstring without the length cuts it
+
+</details>
+<details>
+<summary>gives nil for data that is not a font</summary>
+
+**Expected:** plain text gives nil and raises no error
+
+**How to fix:** Check the table directory of the file before you add it. ImGui can stop the process with an assert when the font data is invalid
+
+</details>
+<details>
+<summary>GetTextBounds measures text</summary>
+
+**Expected:** GetTextBounds gives a Vector2, and 20 letters are wider than one letter
+
+**How to fix:** Add the advance width of each glyph, scaled by Size / PixelSize, and return the sum as X
+
+</details>
+<details>
+<summary>you can see the letters of the font</summary>
+
+**Expected:** you count the boxes on the screen, because the letter A of this font is a white box
+
+**How to fix:** Render the glyphs of the file into the font atlas and upload the new atlas texture. With the old texture, the text is invisible or has the letters of another font
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>GetTextBounds follows the size</summary>
+
+**Expected:** the same letters are wider and higher at size 36 than at size 18
+
+**How to fix:** Multiply the measured width and height by Size / PixelSize. The first argument is the size of the text, not the PixelSize of the font
+
+</details>
+<details>
+<summary>takes a list of glyphs</summary>
+
+**Expected:** Options.Glyphs with the code point of A gives a font that measures the letter A
+
+**How to fix:** Read Glyphs as a list of lists of code points. Turn them into the glyph ranges of your font loader, which end with a 0
+
+</details>
+<details>
+<summary>a missing PixelSize raises an error</summary>
+
+**Expected:** an options table without PixelSize raises an error
+
+**How to fix:** Read PixelSize with lua\_getfield and luaL\_checknumber before you start to load. A size of 0 gives an empty font atlas
+
+</details>
+<details>
+<summary>a Text accepts the font</summary>
+
+**Expected:** a Text takes the font object in Font, and TextBounds then has a width above 0
+
+**How to fix:** Let the Font setter accept a number and a DrawFont. Keep a reference to the font while a Text uses it
+
+</details>
 <!-- checks:end -->
 
 ## See also
