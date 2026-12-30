@@ -2,12 +2,23 @@
 
 Says whether a table has a metatable that is locked with a `__metatable` field. For such a table, `getmetatable` gives the field and `setmetatable` raises an error, so a script needs `getrawmetatable`.
 
-**Optional** | Metatable
+**Optional** | [Metatable](../README.md#metatable)
 
 ## Syntax
 
 ```luau
 isprotected(Table: {[any]: any}): boolean
+```
+
+## Example
+
+```luau
+local Open = setmetatable({}, {__index = {}})
+local Locked = setmetatable({}, {__metatable = "locked"})
+
+print(isprotected(Open)) --> false
+print(isprotected(Locked)) --> true
+print(isprotected(table.freeze({}))) --> false
 ```
 
 ## Parameters
@@ -35,18 +46,7 @@ isprotected(Table: {[any]: any}): boolean
 | --- | --- |
 | `Table` is not a table | Not documented. An error is usual. |
 
-## Example
-
-```luau
-local Open = setmetatable({}, {__index = {}})
-local Locked = setmetatable({}, {__metatable = "locked"})
-
-print(isprotected(Open)) --> false
-print(isprotected(Locked)) --> true
-print(isprotected(table.freeze({}))) --> false
-```
-
-## Notes for executor developers
+## How to build it
 
 ```cpp
 static int isprotected(lua_State* L)
@@ -70,12 +70,49 @@ static int isprotected(lua_State* L)
 finalUNC locks a table with `setmetatable` of a game script. Your own `setmetatable` does not see that call, so the function must read the real metatable.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| true for a locked metatable | Core | a table whose metatable has a __metatable field gives exactly true, for a string and for a table as the field | Get the metatable with lua_getmetatable and read the field with lua_rawgetfield. The Luau global getmetatable gives the value of the field, so it cannot show whether the metatable is locked |
-| sees a lock that the game set | Core | after setmetatable of a game script, a locked table gives exactly true and an open one gives exactly false | Read the metatable pointer of the object. A list of the tables that your own setmetatable got does not have those of the game |
-| false without a lock | Core | a plain table and a table with an open metatable both give exactly false | Push false, not nil, when there is no metatable or no __metatable field. A metatable alone is not a lock |
-| ignores the read-only state | Strict | a frozen table without a __metatable field gives exactly false | Do not look at the readonly byte of the LuaTable. isreadonly answers that question |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"isprotected"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>true for a locked metatable</summary>
+
+**Expected:** a table whose metatable has a \_\_metatable field gives exactly true, for a string and for a table as the field
+
+**How to fix:** Get the metatable with lua\_getmetatable and read the field with lua\_rawgetfield. The Luau global getmetatable gives the value of the field, so it cannot show whether the metatable is locked
+
+</details>
+<details>
+<summary>sees a lock that the game set</summary>
+
+**Expected:** after setmetatable of a game script, a locked table gives exactly true and an open one gives exactly false
+
+**How to fix:** Read the metatable pointer of the object. A list of the tables that your own setmetatable got does not have those of the game
+
+</details>
+<details>
+<summary>false without a lock</summary>
+
+**Expected:** a plain table and a table with an open metatable both give exactly false
+
+**How to fix:** Push false, not nil, when there is no metatable or no \_\_metatable field. A metatable alone is not a lock
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>ignores the read-only state</summary>
+
+**Expected:** a frozen table without a \_\_metatable field gives exactly false
+
+**How to fix:** Do not look at the readonly byte of the LuaTable. isreadonly answers that question
+
+</details>
 <!-- checks:end -->
 
 ## See also

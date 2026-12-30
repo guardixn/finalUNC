@@ -2,7 +2,7 @@
 
 Tells a `__namecall` metamethod which method was called. A hook on `game` needs it to see the difference between `FireServer` and `Destroy`.
 
-**Standard** | Metatable | Also: `get_namecall_method`
+**Standard** | [Metatable](../README.md#metatable) | Also named `get_namecall_method`
 
 ## Syntax
 
@@ -10,9 +10,17 @@ Tells a `__namecall` metamethod which method was called. A hook on `game` needs 
 getnamecallmethod(): string?
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+local Proxy = newproxy(true)
+
+getmetatable(Proxy).__namecall = function(Self, ...)
+    return getnamecallmethod(), ...
+end
+
+print(Proxy:SayHello("friend")) --> SayHello friend
+```
 
 ## Returns
 
@@ -35,19 +43,7 @@ None.
 
 None. Without a method name, the function returns `nil`.
 
-## Example
-
-```luau
-local Proxy = newproxy(true)
-
-getmetatable(Proxy).__namecall = function(Self, ...)
-    return getnamecallmethod(), ...
-end
-
-print(Proxy:SayHello("friend")) --> SayHello friend
-```
-
-## Notes for executor developers
+## How to build it
 
 For each colon call on a userdata, the VM stores the name in `L->namecall`. The C API can read that field:
 
@@ -71,15 +67,73 @@ static int getnamecallmethod(lua_State* L)
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns the method name | Core | inside a __namecall metamethod the result is the name after the colon, and no hook is needed | Push the text from lua_namecallatom(L, nullptr), which reads L->namecall. A name that only your own hook of game's __namecall saves is missing for other userdata |
-| follows each call | Core | two calls with different method names give two different results | Read L->namecall at each call. Do not save the first name |
-| leaves the arguments alone | Strict | the metamethod receives the object and each argument, and a text argument is not taken as the method name | Read the name from L->namecall, not from the stack, and leave the stack of the caller as it is |
-| returns nil without a method | Strict | a new thread that never used a colon call gets nil, and there is no error | lua_namecallatom returns NULL when L->namecall is empty. Test for NULL and push nil, because luaS_new and strlen crash on NULL |
-| keeps one name for each thread | Strict | a metamethod that yields still gets its own method name after another thread made a different colon call | Use the namecall field of the lua_State that calls you. One C++ global for all threads holds the name of the last call |
-| works in a function that the metamethod calls | Strict | a helper function and pcall inside the metamethod get the same method name | Read the field of the running lua_State. Do not search a fixed stack level for the __namecall function |
-| works inside newcclosure | Strict | a __namecall metamethod that newcclosure wrapped gets the method name | If the wrapper runs the Luau function in another lua_State, copy the field first with Inner->namecall = L->namecall. Hooks are usually wrapped in this way |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getnamecallmethod"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>returns the method name</summary>
+
+**Expected:** inside a \_\_namecall metamethod the result is the name after the colon, and no hook is needed
+
+**How to fix:** Push the text from lua\_namecallatom(L, nullptr), which reads L-\>namecall. A name that only your own hook of game's \_\_namecall saves is missing for other userdata
+
+</details>
+<details>
+<summary>follows each call</summary>
+
+**Expected:** two calls with different method names give two different results
+
+**How to fix:** Read L-\>namecall at each call. Do not save the first name
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>leaves the arguments alone</summary>
+
+**Expected:** the metamethod receives the object and each argument, and a text argument is not taken as the method name
+
+**How to fix:** Read the name from L-\>namecall, not from the stack, and leave the stack of the caller as it is
+
+</details>
+<details>
+<summary>returns nil without a method</summary>
+
+**Expected:** a new thread that never used a colon call gets nil, and there is no error
+
+**How to fix:** lua\_namecallatom returns NULL when L-\>namecall is empty. Test for NULL and push nil, because luaS\_new and strlen crash on NULL
+
+</details>
+<details>
+<summary>keeps one name for each thread</summary>
+
+**Expected:** a metamethod that yields still gets its own method name after another thread made a different colon call
+
+**How to fix:** Use the namecall field of the lua\_State that calls you. One C++ global for all threads holds the name of the last call
+
+</details>
+<details>
+<summary>works in a function that the metamethod calls</summary>
+
+**Expected:** a helper function and pcall inside the metamethod get the same method name
+
+**How to fix:** Read the field of the running lua\_State. Do not search a fixed stack level for the \_\_namecall function
+
+</details>
+<details>
+<summary>works inside newcclosure</summary>
+
+**Expected:** a \_\_namecall metamethod that newcclosure wrapped gets the method name
+
+**How to fix:** If the wrapper runs the Luau function in another lua\_State, copy the field first with Inner-\>namecall = L-\>namecall. Hooks are usually wrapped in this way
+
+</details>
 <!-- checks:end -->
 
 ## See also

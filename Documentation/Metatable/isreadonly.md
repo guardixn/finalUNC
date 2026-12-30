@@ -2,12 +2,22 @@
 
 Says whether a table is read-only. Check it before you change a metatable of the game, so you can put the same state back later.
 
-**Standard** | Metatable
+**Standard** | [Metatable](../README.md#metatable)
 
 ## Syntax
 
 ```luau
 isreadonly(Table: {[any]: any}): boolean
+```
+
+## Example
+
+```luau
+local Meta = getrawmetatable(game)
+
+print(isreadonly({})) --> false
+print(isreadonly(table.freeze({}))) --> true
+print(isreadonly(Meta)) --> true
 ```
 
 ## Parameters
@@ -35,17 +45,7 @@ isreadonly(Table: {[any]: any}): boolean
 | --- | --- |
 | `Table` is not a table | The function raises an error, as `table.isfrozen` does. |
 
-## Example
-
-```luau
-local Meta = getrawmetatable(game)
-
-print(isreadonly({})) --> false
-print(isreadonly(table.freeze({}))) --> true
-print(isreadonly(Meta)) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 ```cpp
 static int isreadonly(lua_State* L)
@@ -67,17 +67,89 @@ static int isreadonly(lua_State* L)
 finalUNC freezes a table with `table.freeze` of a game script. Your own `table.freeze` does not see that call, so the function must use the real state of the table.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| false for a new table | Core | a table that nothing locked gives exactly false | Push the result with lua_pushboolean(L, lua_getreadonly(L, 1)). A number such as 0 is a true value in Luau, so push a boolean |
-| true for a frozen table | Core | a table from table.freeze gives exactly true | Read the read-only state of the given LuaTable with lua_getreadonly. It is the same state that table.freeze sets |
-| true for a table that the game froze | Core | after table.freeze of a game script, the table gives exactly true | Read the byte in the header of the LuaTable. A list of the tables that your own table.freeze got does not have those of the game |
-| true for a frozen metatable | Core | a frozen table that has a metamethod gives exactly true | Do not compare the readonly byte with 1. A frozen table with a metamethod cache has the value 3, so test for a value that is not zero |
-| agrees with table.isfrozen for game | Strict | the result for the metatable of game is the same as the result of table.isfrozen, which is normally true | Read the table that you received. Do not compare it with a list of known tables, and do not return a saved state |
-| does not write to the table | Strict | the call adds no key and does not run __newindex | Read the state with lua_getreadonly. Do not try a write to see if it fails, because a write runs __newindex and changes data |
-| ignores a locked metatable | Strict | a writable table whose metatable has a __metatable field gives false | The __metatable field does not make a table read-only. Read only the state of the table itself |
-| follows setreadonly | Strict | after each call of setreadonly, the result is the same as the result of table.isfrozen | Both functions must use the same state in the LuaTable header. Do not keep a separate list of locked tables |
-| refuses a value that is not a table | Strict | a call with a string raises an error, as table.isfrozen does | Start with luaL_checktype(L, 1, LUA_TTABLE). Without the check, lua_getreadonly reads memory that is not a table |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"isreadonly"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>false for a new table</summary>
+
+**Expected:** a table that nothing locked gives exactly false
+
+**How to fix:** Push the result with lua\_pushboolean(L, lua\_getreadonly(L, 1)). A number such as 0 is a true value in Luau, so push a boolean
+
+</details>
+<details>
+<summary>true for a frozen table</summary>
+
+**Expected:** a table from table.freeze gives exactly true
+
+**How to fix:** Read the read-only state of the given LuaTable with lua\_getreadonly. It is the same state that table.freeze sets
+
+</details>
+<details>
+<summary>true for a table that the game froze</summary>
+
+**Expected:** after table.freeze of a game script, the table gives exactly true
+
+**How to fix:** Read the byte in the header of the LuaTable. A list of the tables that your own table.freeze got does not have those of the game
+
+</details>
+<details>
+<summary>true for a frozen metatable</summary>
+
+**Expected:** a frozen table that has a metamethod gives exactly true
+
+**How to fix:** Do not compare the readonly byte with 1. A frozen table with a metamethod cache has the value 3, so test for a value that is not zero
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>agrees with table.isfrozen for game</summary>
+
+**Expected:** the result for the metatable of game is the same as the result of table.isfrozen, which is normally true
+
+**How to fix:** Read the table that you received. Do not compare it with a list of known tables, and do not return a saved state
+
+</details>
+<details>
+<summary>does not write to the table</summary>
+
+**Expected:** the call adds no key and does not run \_\_newindex
+
+**How to fix:** Read the state with lua\_getreadonly. Do not try a write to see if it fails, because a write runs \_\_newindex and changes data
+
+</details>
+<details>
+<summary>ignores a locked metatable</summary>
+
+**Expected:** a writable table whose metatable has a \_\_metatable field gives false
+
+**How to fix:** The \_\_metatable field does not make a table read-only. Read only the state of the table itself
+
+</details>
+<details>
+<summary>follows setreadonly</summary>
+
+**Expected:** after each call of setreadonly, the result is the same as the result of table.isfrozen
+
+**How to fix:** Both functions must use the same state in the LuaTable header. Do not keep a separate list of locked tables
+
+</details>
+<details>
+<summary>refuses a value that is not a table</summary>
+
+**Expected:** a call with a string raises an error, as table.isfrozen does
+
+**How to fix:** Start with luaL\_checktype(L, 1, LUA\_TTABLE). Without the check, lua\_getreadonly reads memory that is not a table
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,12 +2,29 @@
 
 Replaces the metatable of a value, even when a `__metatable` field locks it. Scripts use it to give new behavior to an object that `setmetatable` refuses.
 
-**Standard** | Metatable | Also: `debug.setmetatable`
+**Standard** | [Metatable](../README.md#metatable) | Also named `debug.setmetatable`
 
 ## Syntax
 
 ```luau
 setrawmetatable<T>(Object: T, Metatable: {[any]: any}): T
+```
+
+## Example
+
+```luau
+local Object = setmetatable({}, {__metatable = "locked"})
+
+print((pcall(setmetatable, Object, {}))) --> false
+
+local Result = setrawmetatable(Object, {
+    __index = {
+        Answer = 7
+    }
+})
+
+print(Object.Answer) --> 7
+print(Result == Object) --> true
 ```
 
 ## Parameters
@@ -41,24 +58,7 @@ setrawmetatable<T>(Object: T, Metatable: {[any]: any}): T
 | `Object` is a read-only table | The Luau VM raises an error. |
 | `Metatable` is `nil` | The metatable is removed, or an error in executors that need a table. |
 
-## Example
-
-```luau
-local Object = setmetatable({}, {__metatable = "locked"})
-
-print((pcall(setmetatable, Object, {}))) --> false
-
-local Result = setrawmetatable(Object, {
-    __index = {
-        Answer = 7
-    }
-})
-
-print(Object.Answer) --> 7
-print(Result == Object) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 ```cpp
 static int setrawmetatable(lua_State* L)
@@ -85,16 +85,81 @@ static int setrawmetatable(lua_State* L)
 finalUNC locks a table with `setmetatable` of a game script. Your own `setmetatable` does not see that call, so the function must read the real metatable.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| replaces a locked metatable of a table | Core | the table uses the new metatable, although the old one has a __metatable field | Call lua_settop(L, 2) and lua_setmetatable(L, 1). The Luau global setmetatable refuses a table with a __metatable field |
-| replaces a metatable that the game locked | Core | after setmetatable of a game script with a lock, the table uses the new metatable | Write the metatable pointer of the object. A list of the metatables that your own setmetatable got does not have those of the game |
-| sets the metatable of a userdata | Core | a userdata from newproxy(false) gets a __call metamethod and can be called | Accept LUA_TUSERDATA. The Luau global setmetatable accepts only tables, but lua_setmetatable also writes the metatable pointer of a Udata |
-| uses the given table and not a copy | Core | a change to the metatable after the call changes how the object behaves | Store the pointer of the given table. Do not clone it, and do not merge its fields into the old metatable |
-| returns the same object | Strict | the result is the first argument, for a table and for a userdata | Finish with lua_settop(L, 1) and return 1. Scripts use the result directly, so no result or a boolean breaks them |
-| keeps the lock of the new metatable | Strict | getmetatable returns the __metatable field of the new metatable | Do not remove or skip the __metatable field of the given table. It is a normal field that getmetatable reads later |
-| nil removes the metatable or is refused | Strict | the metatable is gone, or the call raises an error and the old metatable stays | Accept nil and pass it to lua_setmetatable, which clears the pointer. If you refuse nil, raise an error before you change the object |
-| sets the metatable of strings | Strict | a string uses the new __index, and the old metatable can be restored | lua_setmetatable stores the metatable of a string in L->global->mt[LUA_TSTRING]. Accept every type of value |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"setrawmetatable"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>replaces a locked metatable of a table</summary>
+
+**Expected:** the table uses the new metatable, although the old one has a \_\_metatable field
+
+**How to fix:** Call lua\_settop(L, 2) and lua\_setmetatable(L, 1). The Luau global setmetatable refuses a table with a \_\_metatable field
+
+</details>
+<details>
+<summary>replaces a metatable that the game locked</summary>
+
+**Expected:** after setmetatable of a game script with a lock, the table uses the new metatable
+
+**How to fix:** Write the metatable pointer of the object. A list of the metatables that your own setmetatable got does not have those of the game
+
+</details>
+<details>
+<summary>sets the metatable of a userdata</summary>
+
+**Expected:** a userdata from newproxy(false) gets a \_\_call metamethod and can be called
+
+**How to fix:** Accept LUA\_TUSERDATA. The Luau global setmetatable accepts only tables, but lua\_setmetatable also writes the metatable pointer of a Udata
+
+</details>
+<details>
+<summary>uses the given table and not a copy</summary>
+
+**Expected:** a change to the metatable after the call changes how the object behaves
+
+**How to fix:** Store the pointer of the given table. Do not clone it, and do not merge its fields into the old metatable
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>returns the same object</summary>
+
+**Expected:** the result is the first argument, for a table and for a userdata
+
+**How to fix:** Finish with lua\_settop(L, 1) and return 1. Scripts use the result directly, so no result or a boolean breaks them
+
+</details>
+<details>
+<summary>keeps the lock of the new metatable</summary>
+
+**Expected:** getmetatable returns the \_\_metatable field of the new metatable
+
+**How to fix:** Do not remove or skip the \_\_metatable field of the given table. It is a normal field that getmetatable reads later
+
+</details>
+<details>
+<summary>nil removes the metatable or is refused</summary>
+
+**Expected:** the metatable is gone, or the call raises an error and the old metatable stays
+
+**How to fix:** Accept nil and pass it to lua\_setmetatable, which clears the pointer. If you refuse nil, raise an error before you change the object
+
+</details>
+<details>
+<summary>sets the metatable of strings</summary>
+
+**Expected:** a string uses the new \_\_index, and the old metatable can be restored
+
+**How to fix:** lua\_setmetatable stores the metatable of a string in L-\>global-\>mt\[LUA\_TSTRING\]. Accept every type of value
+
+</details>
 <!-- checks:end -->
 
 ## See also

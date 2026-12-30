@@ -2,12 +2,27 @@
 
 Reads one field of a metatable, such as `__index`, without giving you the whole metatable. Use it when you want a single metamethod of a locked object.
 
-**Optional** | Metatable
+**Optional** | [Metatable](../README.md#metatable)
 
 ## Syntax
 
 ```luau
 getmetafield(Target: any, Field: string): any
+```
+
+## Example
+
+```luau
+local Door = setmetatable({}, {
+    __metatable = "locked",
+    __index = {
+        Color = "red"
+    }
+})
+
+print(getmetatable(Door)) --> locked
+print(getmetafield(Door, "__index").Color) --> red
+print(getmetafield(Door, "__newindex")) --> nil
 ```
 
 ## Parameters
@@ -34,22 +49,7 @@ getmetafield(Target: any, Field: string): any
 
 A name that is not a string is a mistake of the caller, and an error is the usual result. A missing metatable is not an error.
 
-## Example
-
-```luau
-local Door = setmetatable({}, {
-    __metatable = "locked",
-    __index = {
-        Color = "red"
-    }
-})
-
-print(getmetatable(Door)) --> locked
-print(getmetafield(Door, "__index").Color) --> red
-print(getmetafield(Door, "__newindex")) --> nil
-```
-
-## Notes for executor developers
+## How to build it
 
 Luau has almost the same function in its C library: `luaL_getmetafield`. It reads the field raw and pushes nothing when the field is missing.
 
@@ -80,15 +80,73 @@ static int getmetafield(lua_State* L)
 finalUNC locks a table with `setmetatable` of a game script. Your own `setmetatable` does not see that call, so the function must read the real metatable. The finalUNC lobby also has a table that was locked before the executor started, so a hook on `setmetatable` does not know it either.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| gives the field of a locked metatable | Core | the result for __index is the same function that the metatable holds | Call lua_getmetatable(L, 1), push the name and call lua_rawget(L, -2). The Luau global getmetatable returns the lock and not the metatable |
-| reads a metatable that the game locked | Core | after setmetatable of a game script, a field with a random name gives its value | Read the metatable pointer of the object. A list of the metatables that your own setmetatable got does not have those of the game |
-| reads a metatable that is older than the executor | Core | in the finalUNC lobby, __index of a table that the game locked at its start gives the real table: a new key in it is at once a key of the object | Read the metatable pointer of the object. A hook on setmetatable starts too late for this table |
-| gives nil for a field that is not there | Core | a metatable without __newindex, and a table without a metatable, both give nil | lua_getmetatable returns 0 and pushes nothing when there is no metatable. Push nil in that case, or the caller gets its own argument back |
-| keeps the value false | Strict | a field with the value false gives false and not nil | Push the value as it is. A test with lua_toboolean treats false like a missing field |
-| runs no metamethod | Strict | a metatable that has its own __index is not asked for a missing field, so the result is nil | Read the field with lua_rawget. lua_getfield follows the __index of the metatable itself and runs code of the script |
-| reads the metatable of game | Strict | __index of game is a function of the engine, and it gives the Workspace | Accept a userdata. luaL_checktype(L, 1, LUA_TTABLE) refuses each Instance, although a Udata has a metatable pointer too |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getmetafield"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>gives the field of a locked metatable</summary>
+
+**Expected:** the result for \_\_index is the same function that the metatable holds
+
+**How to fix:** Call lua\_getmetatable(L, 1), push the name and call lua\_rawget(L, -2). The Luau global getmetatable returns the lock and not the metatable
+
+</details>
+<details>
+<summary>reads a metatable that the game locked</summary>
+
+**Expected:** after setmetatable of a game script, a field with a random name gives its value
+
+**How to fix:** Read the metatable pointer of the object. A list of the metatables that your own setmetatable got does not have those of the game
+
+</details>
+<details>
+<summary>reads a metatable that is older than the executor</summary>
+
+**Expected:** in the finalUNC lobby, \_\_index of a table that the game locked at its start gives the real table: a new key in it is at once a key of the object
+
+**How to fix:** Read the metatable pointer of the object. A hook on setmetatable starts too late for this table
+
+</details>
+<details>
+<summary>gives nil for a field that is not there</summary>
+
+**Expected:** a metatable without \_\_newindex, and a table without a metatable, both give nil
+
+**How to fix:** lua\_getmetatable returns 0 and pushes nothing when there is no metatable. Push nil in that case, or the caller gets its own argument back
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>keeps the value false</summary>
+
+**Expected:** a field with the value false gives false and not nil
+
+**How to fix:** Push the value as it is. A test with lua\_toboolean treats false like a missing field
+
+</details>
+<details>
+<summary>runs no metamethod</summary>
+
+**Expected:** a metatable that has its own \_\_index is not asked for a missing field, so the result is nil
+
+**How to fix:** Read the field with lua\_rawget. lua\_getfield follows the \_\_index of the metatable itself and runs code of the script
+
+</details>
+<details>
+<summary>reads the metatable of game</summary>
+
+**Expected:** \_\_index of game is a function of the engine, and it gives the Workspace
+
+**How to fix:** Accept a userdata. luaL\_checktype(L, 1, LUA\_TTABLE) refuses each Instance, although a Udata has a metatable pointer too
+
+</details>
 <!-- checks:end -->
 
 ## See also
