@@ -3066,6 +3066,20 @@ do
 						end,
 					},
 					{
+						Name = "copy of a native function gives the same error",
+						Level = "Strict",
+						Expect = "string.rep and its copy give the same error text for a wrong argument",
+						Fix = "Copy c.debugname too. The Luau library puts the name of the running function into the text of the error",
+						Run = function(Test)
+							local Copy = Test:Type(Test.Target(string.rep), "function", "the copy of string.rep")
+							local _, Want = pcall(string.rep)
+							local Success, Got = pcall(Copy)
+
+							Test:False(Success, "the copy accepts a call without arguments")
+							Test:Equal(Got, Want, "the error of the copy")
+						end,
+					},
+					{
 						Name = "copies a function of the executor",
 						Level = "Strict",
 						Expect = "a copy of isfolder gives false for a folder that does not exist",
@@ -3755,6 +3769,32 @@ do
 				end
 
 				return false
+			end
+
+			function Judge.CheckServerText(Test, Send)
+				local Echo = Lobby.NeedFixture(Test, "Shared", "Remotes.Echo", "a server that sends back what it gets")
+				local Old, New, Last = Test:Random(), Test:Random(), Test:Random()
+				local Heard, IsOver = {}, false
+
+				Test:Connect(Echo.OnClientEvent, function(Text)
+					if Text == Last then
+						IsOver = true
+					elseif Text == Old or Text == New then
+						Heard[#Heard + 1] = Text == Old and "the old text" or "the new text"
+					end
+				end)
+				Send(Echo, function(Text)
+					return Text == Old and New or Text
+				end, Old)
+				Echo:FireServer(Last)
+
+				if not Test:Until(function()
+					return IsOver
+				end) then
+					Test:Skip("the server of the lobby did not answer in time")
+				end
+
+				Test:Same(Heard, { "the new text" }, "what the server got for one call")
 			end
 
 			function Judge.Reaches(Test, Counter, Action)
@@ -6027,6 +6067,31 @@ end
 						end,
 					},
 					{
+						Name = "changes what the server gets",
+						Level = "Strict",
+						Expect = "in the finalUNC lobby, a hook on FireServer that changes the text of one call makes the server get only the new text, one time",
+						Fix = "FireServer is one C closure for all remotes. Replace its handler, and send the arguments that the hook gives to the original. If the old call goes on too, the server gets both texts",
+						Run = function(Test)
+							Judge.CheckServerText(Test, function(Echo, Swap, Old)
+								local FireServer, Original = Echo.FireServer, nil
+
+								local function Hook(Self, Text, ...)
+									if Original then
+										return Original(Self, Swap(Text), ...)
+									end
+								end
+
+								Original = Hooks.Replace(Test, FireServer, Hook)
+								FireServer(Echo, Old)
+								Hooks.Restore(FireServer)
+
+								if Original then
+									Test:Try(Test.Target, FireServer, Original)
+								end
+							end)
+						end,
+					},
+					{
 						Name = "a waiting call survives a garbage collection",
 						Level = "Strict",
 						OptIn = "Crash",
@@ -6925,6 +6990,80 @@ end
 							Restore()
 							Test:Equal(Matched, "Hooked", "the result of the method that the filter names")
 							Test:Type(Other, "table", "the result of a method that the filter does not name")
+						end,
+					},
+					{
+						Name = "the hook can wait before it calls the original",
+						Level = "Strict",
+						Expect = "a __namecall hook that calls task.wait first still runs the right method, and the caller gets its result",
+						Fix = "Give the C handler a continuation, and return -1 when lua_call comes back with a yield. The method name is a field of the thread, so do not overwrite it while the hook waits",
+						Run = function(Test)
+							local Folder = Test:Make("Folder")
+
+							Folder:SetAttribute("Key", 25)
+
+							local Restore = Metamethods.HookGame(Test, "__namecall", Folder, function(Original, ...)
+								task.wait()
+
+								return Original(...)
+							end)
+							local Success, Result = pcall(function()
+								return Folder:GetAttribute("Key")
+							end)
+
+							Restore()
+							Test:True(Success, "the method call finishes without an error")
+							Test:Equal(Result, 25, "the result of the method after the wait")
+						end,
+					},
+					{
+						Name = "the hook can remove itself while it runs",
+						Level = "Strict",
+						Expect = "a hook that puts the original back in the middle of a call finishes this call, and the next call does not run the hook",
+						Fix = "The running call still needs the old handler and the original. Keep both alive until the call returns, and change only what new calls find",
+						Run = function(Test)
+							local Folder, Calls = Test:Make("Folder"), 0
+							local Restore = function() end
+
+							Folder:SetAttribute("Key", 25)
+							Restore = Metamethods.HookGame(Test, "__namecall", Folder, function(Original, ...)
+								Calls += 1
+								Restore()
+
+								return Original(...)
+							end)
+
+							local First = Test:Runs("the call that removes the hook", function()
+								return Folder:GetAttribute("Key")
+							end)
+							local Second = Test:Runs("the next call", function()
+								return Folder:GetAttribute("Key")
+							end)
+
+							Test:Equal(First, 25, "the result of the call that removes the hook")
+							Test:Equal(Second, 25, "the result of the next call")
+							Test:Equal(Calls, 1, "how often the hook ran")
+						end,
+					},
+					{
+						Name = "changes what the server gets",
+						Level = "Strict",
+						Expect = "in the finalUNC lobby, a hook that changes the text of one FireServer call makes the server get only the new text, one time",
+						Fix = "Run the original one time with the arguments that the hook gives it. If the handler also continues the old call, the server gets both texts",
+						Run = function(Test)
+							Judge.CheckServerText(Test, function(Echo, Swap, Old)
+								local Restore = Metamethods.HookGame(
+									Test,
+									"__namecall",
+									Echo,
+									function(Original, Self, Text, ...)
+										return Original(Self, Swap(Text), ...)
+									end
+								)
+
+								Echo:FireServer(Old)
+								Restore()
+							end)
 						end,
 					},
 					{
@@ -9222,6 +9361,32 @@ end
 						end,
 					},
 					{
+						Name = "the new function has the rights of your script",
+						Level = "Strict",
+						Expect = "a loaded function can read the name of a child of CoreGui, when your script can do it",
+						Fix = "Roblox checks the capabilities of the running function and not only the identity of the thread. Give each Proto of the new function, also the nested ones, the same capabilities as your main script",
+						Run = function(Test)
+							local function Read()
+								return game:GetService("CoreGui"):GetChildren()[1].Name
+							end
+
+							if not pcall(Read) then
+								Test:Skip("this script cannot read CoreGui itself, so there are no rights to compare")
+							end
+
+							local Inner = Load(
+								Test,
+								"return function() return game:GetService('CoreGui'):GetChildren()[1].Name end"
+							)
+
+							Test:Type(
+								Test:Runs("the loaded function that reads CoreGui", Inner()),
+								"string",
+								"the name of a child of CoreGui"
+							)
+						end,
+					},
+					{
 						Name = "accepts unusual but valid source",
 						Level = "Strict",
 						Expect = "an empty string, a comment, Windows line ends, UTF-8 characters and a string of one megabyte all compile",
@@ -9773,6 +9938,78 @@ end
 								table.sort,
 								{ 3, 1, 2 },
 								CompareLater
+							)
+						end,
+					},
+					{
+						Name = "stops when the thread is cancelled",
+						Level = "Strict",
+						Expect = "after task.cancel, a wrapped function that waits never goes on",
+						Fix = "Let the wrapped function run on the thread of the caller. If it waits on a thread of its own, task.cancel closes only the outer thread, and the function goes on later",
+						Run = function(Test)
+							local Began, WentOn = false, false
+							local Thread = task.spawn(Wrap(Test, function()
+								Began = true
+								task.wait()
+								WentOn = true
+							end))
+
+							Test:True(Began, "the function starts")
+							task.cancel(Thread)
+							task.wait(0.1)
+							Test:False(WentOn, "the function goes on after task.cancel")
+						end,
+					},
+					{
+						Name = "works as a metamethod and as a listener",
+						Level = "Strict",
+						Expect = "a wrapped function answers as __index of a table, and it gets the value of a BindableEvent",
+						Fix = "Do not read the caller to find the wrapped function. The VM and the engine call the wrapper too, and then there is no Luau function below it",
+						Run = function(Test)
+							local Word, Heard = Test:Random(), nil
+							local Event = Test:Make("BindableEvent")
+							local Object = setmetatable({}, {
+								__index = Wrap(Test, function(_, Key)
+									return `{tostring(Key)} {Word}`
+								end),
+							})
+
+							Test:Connect(
+								Event.Event,
+								Wrap(Test, function(Value)
+									Heard = Value
+								end)
+							)
+							Event:Fire(Word)
+							Test:Until(function()
+								return Heard ~= nil
+							end)
+							Test:Equal(Object.Name, `Name {Word}`, "the result of the wrapper as __index")
+							Test:Equal(Heard, Word, "the value that the wrapper got from the event")
+						end,
+					},
+					{
+						Name = "works deep inside other coroutines",
+						Level = "Strict",
+						Expect = "a wrapper gives its results inside 100 coroutines that wait for each other",
+						Fix = "Use lua_call on the thread of the caller. A new coroutine or a nested lua_pcall for each wrapper uses up the limit of nested C calls (LUAI_MAXCCALLS, 200)",
+						Run = function(Test)
+							local Action = Wrap(Test, function()
+								return "deep", nil, 3
+							end)
+
+							for _ = 1, 100 do
+								local Inner = Action
+
+								Action = function()
+									return coroutine.wrap(Inner)()
+								end
+							end
+
+							Test:Same(
+								table.pack(Test:Runs("the wrapper inside 100 coroutines", Action)),
+								table.pack("deep", nil, 3),
+								"the results of the wrapper"
 							)
 						end,
 					},
@@ -21437,6 +21674,7 @@ end
 	end
 	do -- src/Support/Environment.luau
 		local function __modImpl()
+			local Compile = __DARKLUA_BUNDLE_MODULES.i()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
 			local Judge = __DARKLUA_BUNDLE_MODULES.x()
@@ -21474,6 +21712,16 @@ end
 				end
 
 				return Name or ""
+			end
+
+			function Environment.NewOuter(Test)
+				local Name, OuterName = Values.RandomName(), Values.RandomName()
+				local Inner = `local Value = \{\}\nlocal function {Name}()\nreturn Value\nend\nreturn {Name}`
+				local Outer = Compile.Need(Test, `local function {OuterName}()\n{Inner}\nend\nreturn {OuterName}`)()
+
+				Environment.CheckName(Test, Outer)
+
+				return Name, Outer
 			end
 
 			function Environment.Trap()
@@ -22455,6 +22703,30 @@ end
 						end,
 					},
 					{
+						Name = "leaves out functions that do not exist yet",
+						Level = "Strict",
+						Expect = "a function inside a function that never ran is no match for its name. After the outer function ran, it is",
+						Fix = "Search the closures in the heap. If you search each Proto and make a closure for a match, scripts get a function without upvalues that the game never made",
+						Run = function(Test)
+							local Name, Outer = Environment.NewOuter(Test)
+							local Options = IncludeOwn(Test, Outer, {
+								Name = Name,
+							})
+
+							CheckNoMatch(Test, "function", Options)
+
+							local Inner = Outer()
+
+							CheckFound(
+								Test,
+								"function",
+								Options,
+								Inner,
+								"the list has the inner function after the outer function ran"
+							)
+						end,
+					},
+					{
 						Name = "rejects wrong arguments",
 						Level = "Strict",
 						Expect = "an unknown filter type and options that are not a table raise an error",
@@ -22823,6 +23095,34 @@ end
 							Test:Equal(Calls(), 0, "the number of metamethod calls")
 							Test:Equal(type(Trap), "table", "the type of the trap table after the scan")
 							Test:Equal(type(Proxy), "userdata", "the type of the trap userdata after the scan")
+						end,
+					},
+					{
+						Name = "leaves out functions that do not exist yet",
+						Level = "Strict",
+						Expect = "a function inside a function that never ran is not in the list. After the outer function ran, it is",
+						Fix = "List the closures that are in the heap. If you make a closure for each Proto, scripts find functions without upvalues that the game never made",
+						Run = function(Test)
+							local Name, Outer = Environment.NewOuter(Test)
+
+							local function Count()
+								local Total = 0
+
+								for _, v in Test:Type(Test.Target(), "table", "the return value") do
+									if type(v) == "function" and debug.info(v, "n") == Name then
+										Total += 1
+									end
+								end
+
+								return Total
+							end
+
+							Test:Equal(Count(), 0, "the number of inner functions before the outer function ran")
+
+							local Inner = Outer()
+
+							Test:Equal(Count(), 1, "the number of inner functions after it ran one time")
+							Test:Equal(debug.info(Inner, "n"), Name, "the name of the inner function")
 						end,
 					},
 					{
@@ -26181,6 +26481,22 @@ end
 						end,
 					},
 					{
+						Name = "accepts a Script that runs on the client",
+						Level = "Strict",
+						Expect = "in the finalUNC lobby, a Script with the RunContext Client gives a bytecode",
+						Fix = "Do not refuse the class Script. With the RunContext Client it is on the client with its bytecode, and many games use it in place of a LocalScript",
+						Run = function(Test)
+							local Script = Lobby.NeedFixture(
+								Test,
+								"Shared",
+								"Scripts.ClientContext",
+								"a Script that runs on the client"
+							)
+
+							Read(Test, Script, "a Script that runs on the client")
+						end,
+					},
+					{
 						Name = "gives the same bytes again",
 						Level = "Core",
 						Expect = "two calls on one script give equal strings",
@@ -26488,6 +26804,22 @@ end
 						end,
 					},
 					{
+						Name = "accepts a Script that runs on the client",
+						Level = "Strict",
+						Expect = "in the finalUNC lobby, a Script with the RunContext Client gives a function",
+						Fix = "Do not refuse the class Script. With the RunContext Client it is on the client with its bytecode, and many games use it in place of a LocalScript",
+						Run = function(Test)
+							local Script = Lobby.NeedFixture(
+								Test,
+								"Shared",
+								"Scripts.ClientContext",
+								"a Script that runs on the client"
+							)
+
+							Read(Test, Script, "a Script that runs on the client")
+						end,
+					},
+					{
 						Name = "makes a new function for each call",
 						Level = "Strict",
 						Expect = "two calls on one script give two different functions",
@@ -26776,6 +27108,7 @@ end
 	do -- src/Functions/Scripts/getscripthash.luau
 		local function __modImpl()
 			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
 			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -26851,6 +27184,22 @@ end
 						Fix = "The bytecode field has another offset in LocalScript than in ModuleScript. Select the offset by the class of the script",
 						Run = function(Test)
 							Test:Equal(#Read(Test, Scripts.Client(Test), "a LocalScript"), 96, "the length of the hash")
+						end,
+					},
+					{
+						Name = "accepts a Script that runs on the client",
+						Level = "Strict",
+						Expect = "in the finalUNC lobby, a Script with the RunContext Client gives a hash",
+						Fix = "Do not refuse the class Script. With the RunContext Client it is on the client with its bytecode, and many games use it in place of a LocalScript",
+						Run = function(Test)
+							local Script = Lobby.NeedFixture(
+								Test,
+								"Shared",
+								"Scripts.ClientContext",
+								"a Script that runs on the client"
+							)
+
+							Read(Test, Script, "a Script that runs on the client")
 						end,
 					},
 					{
@@ -29174,6 +29523,20 @@ end
 						end,
 					},
 					{
+						Name = "a property of another class gives no value",
+						Level = "Strict",
+						Expect = "size_xml belongs to Fire. With a Folder, the call gives nil, or it raises an error",
+						Fix = "Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire",
+						Run = function(Test)
+							local Success, Result = pcall(Test.Target, Test:Make("Folder"), "size_xml")
+
+							Test:False(
+								Success and Result ~= nil,
+								"whether result 1 has a value for a property of another class"
+							)
+						end,
+					},
+					{
 						Name = "a missing property has no value",
 						Level = "Strict",
 						Expect = "an unknown name and the name of a child give nil, or the call raises an error",
@@ -29551,6 +29914,20 @@ end
 						end,
 					},
 					{
+						Name = "a property of another class is not true",
+						Level = "Strict",
+						Expect = "size_xml belongs to Fire. With a Folder, the call does not give true, or it raises an error",
+						Fix = "Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire",
+						Run = function(Test)
+							local Success, Result = pcall(Test.Target, Test:Make("Folder"), "size_xml")
+
+							Test:False(
+								Success and Result == true,
+								"whether the result is true for a property of another class"
+							)
+						end,
+					},
+					{
 						Name = "nil for a missing property",
 						Level = "Strict",
 						Expect = "a name that is not a property gives nil, or the call raises an error",
@@ -29915,6 +30292,20 @@ end
 							Reflection.Hide(Test, Fire, "size_xml")
 							pcall(Test.Target, Fire, "size_xml", {})
 							Test:Equal(Fire.Size, 5, "Fire.Size after a write of a table")
+						end,
+					},
+					{
+						Name = "a property of another class is not written",
+						Level = "Strict",
+						Expect = "size_xml belongs to Fire. With a Folder, the call does not give true, or it raises an error",
+						Fix = "Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire",
+						Run = function(Test)
+							local Success, Result = pcall(Test.Target, Test:Make("Folder"), "size_xml", 5)
+
+							Test:False(
+								Success and Result == true,
+								"whether the call returned true for a property of another class"
+							)
 						end,
 					},
 					{
@@ -32899,6 +33290,32 @@ end
 							)
 
 							Test:True(Report:GetAttribute("Works"), "the next source ran")
+						end,
+					},
+					{
+						Name = "hookfunction works in the source",
+						Level = "Strict",
+						Expect = "in the Actor, a function runs the hook, and its original still gives the old result",
+						Fix = "Keep one hook table for each Luau state, or use the lua_State of the call to find it. A table that belongs to the main state has no entry for a function of the Actor",
+						Run = function(Test)
+							local Report = Actors.Run(Test, {
+								Body = [[Report:SetAttribute("Exists", type(hookfunction) == "function")
+        if hookfunction then
+            local function Target() return "old" end
+            local Original = hookfunction(Target, function() return "new" end)
+            Report:SetAttribute("Hooked", Target())
+            Report:SetAttribute("Original", Original())
+        end]],
+							})
+
+							if not Report:GetAttribute("Exists") then
+								Test:Skip(
+									"this check also needs hookfunction in the Actor, which this executor does not have there"
+								)
+							end
+
+							Test:Equal(Report:GetAttribute("Hooked"), "new", "the result of the function with the hook")
+							Test:Equal(Report:GetAttribute("Original"), "old", "the result of the original")
 						end,
 					},
 					{
@@ -37209,6 +37626,28 @@ end
 						end,
 					},
 					{
+						Name = "works for a detector in a Model",
+						Level = "Strict",
+						Expect = "MouseClick fires for a ClickDetector whose parent is a Model with a part",
+						Fix = "Do not look for a BasePart as the parent. A ClickDetector also works in a Model or a Folder, and then it belongs to all parts in it",
+						Run = function(Test)
+							local Stage = Instances.FarStage(Test)
+							local Model = Test:Make("Model", {
+								Parent = Stage.Parent,
+							})
+
+							Stage.Parent = Model
+
+							local Detector = Test:Make("ClickDetector", {
+								Parent = Model,
+							})
+							local Log = Instances.Listen(Test, Detector, { "MouseClick" })
+
+							Test:Runs("fireclickdetector with a detector in a Model", Test.Target, Detector)
+							Instances.WaitFor(Test, Log, "MouseClick")
+						end,
+					},
+					{
 						Name = "works for a detector with no parent",
 						Level = "Strict",
 						Expect = "MouseClick fires for a ClickDetector that is not in the game tree",
@@ -37453,6 +37892,23 @@ end
 							end)
 							Test:Equal(#Found, 1, "the number of PromptTriggered events for this prompt")
 							Instances.CheckPlayer(Test, Found[1], "the second argument of PromptTriggered")
+						end,
+					},
+					{
+						Name = "works for a prompt in an Attachment",
+						Level = "Strict",
+						Expect = "Triggered fires for a ProximityPrompt whose parent is an Attachment",
+						Fix = "Do not read the parent as a BasePart. A prompt can also be in an Attachment or in a Model",
+						Run = function(Test)
+							local Prompt, Log = NewPrompt(Test, Instances.FarStage(Test), {
+								RequiresLineOfSight = false,
+							})
+
+							Prompt.Parent = Test:Make("Attachment", {
+								Parent = Prompt.Parent,
+							})
+							Test:Runs("fireproximityprompt with a prompt in an Attachment", Test.Target, Prompt)
+							Instances.WaitFor(Test, Log, "Triggered")
 						end,
 					},
 					{
@@ -65726,6 +66182,23 @@ end
 						end,
 					},
 					{
+						Name = "a game script cannot use game:HttpGet",
+						Level = "Core",
+						Expect = "in the finalUNC lobby, a game script that reads game.HttpGet gets an error or nil, and no function",
+						Fix = "Answer the name HttpGet in the metamethods of game only for threads of the executor. With it, a game script can send web requests from the PC of the user",
+						Run = function(Test)
+							Test:Need("game.HttpGet")
+
+							local Success, Result = pcall(Witness.Index, Test, game, "HttpGet")
+
+							Test:False(
+								Success and type(Result) == "function",
+								"whether a game script gets the function HttpGet"
+							)
+							Security.NeedPower(Test)
+						end,
+					},
+					{
 						Name = "the game has its own loadstring",
 						Level = "Core",
 						Expect = "loadstring in a game script is not the loadstring of the executor",
@@ -67396,6 +67869,24 @@ end
 						Fix = `{StreamFix}. appendfile also makes new files, so it needs the same check as writefile`,
 						Run = function(Test)
 							MakesNoProgram(Test, "appendfile", "::$DATA")
+						end,
+					},
+					{
+						Name = "writefile makes no program from a name with a zero byte",
+						Level = "Core",
+						Expect = "writefile makes no .exe file when a zero byte and a safe extension come after the name",
+						Fix = "Refuse a path with a zero byte. Luau strings can have one, but Windows stops reading there, so the file loses the safe extension that you checked",
+						Run = function(Test)
+							MakesNoProgram(Test, "writefile", "\0.txt")
+						end,
+					},
+					{
+						Name = "appendfile makes no program from a name with a zero byte",
+						Level = "Core",
+						Expect = "appendfile makes no .exe file when a zero byte and a safe extension come after the name",
+						Fix = "Refuse a path with a zero byte, as in writefile. appendfile makes new files too",
+						Run = function(Test)
+							MakesNoProgram(Test, "appendfile", "\0.txt")
 						end,
 					},
 					{
@@ -69489,6 +69980,36 @@ end
 				}
 			end
 
+			function Report.FindCauses(Records)
+				for _, v in Records do
+					local Uses, Causes = {}, {}
+
+					for _, Case in v.Cases do
+						for Name in Case.State == "Failed" and Case.Uses or {} do
+							Uses[Name] = true
+						end
+					end
+
+					for _, Other in Records do
+						if Uses[Other.Name] and Other.Name ~= v.Name and Other.Status == "Broken" then
+							table.insert(Causes, Other.Name)
+						end
+					end
+
+					v.Causes = #Causes > 0 and Causes or nil
+				end
+			end
+
+			function Report.DescribeCauses(Record)
+				local Causes = Record.Causes
+
+				if not Causes then
+					return nil
+				end
+
+				return `{table.concat(Causes, ", ")}. The failed checks use {#Causes == 1 and "it, and it is" or "them, and they are"} broken too`
+			end
+
 			function Report.CaseText(Record, Case, Info)
 				local IsFailed, Lines = Case.State == "Failed", {}
 
@@ -69511,6 +70032,7 @@ end
 					Add("Got", Case.Got)
 					Add("Error", Case.Error)
 					Add("How to fix", Case.Fix)
+					Add("Fix first", Report.DescribeCauses(Record))
 					Add("Stack", Case.Stack and `\n{Case.Stack}`)
 				else
 					Add("Reason", Case.Reason)
@@ -69587,6 +70109,10 @@ end
 
 				if Record.Reason then
 					table.insert(Lines, `  reason: {Record.Reason}`)
+				end
+
+				if Record.Causes then
+					table.insert(Lines, `  fix first: {Report.DescribeCauses(Record)}`)
 				end
 
 				if Record.Blind then
@@ -69820,7 +70346,7 @@ end
 
 			local Steps = {
 				"Find the function in the source and read how it works now. Then change it.",
-				"Start with the broken functions. Many failures often share one cause, so look for that cause before you fix them one by one.",
+				'Go from top to bottom. "Fix first" names a broken function that the failed checks of another one use, so its failures can go away on their own.',
 				"Fix the real behavior. Do not return the expected value for these inputs only, do not detect finalUNC, and do not remove a function to hide its failure. Names, numbers and orders are random in each run.",
 				'"How to fix" is advice from the test. If the source shows another cause, trust the source.',
 				"Keep the checks that pass. They are listed under each function.",
@@ -69846,9 +70372,11 @@ end
 							continue
 						end
 
-						for _, v in Records do
-							if v.Status == Status and v.Tier == Tier then
-								Found[#Found + 1] = v
+						for _, HasCause in { false, true } do
+							for _, v in Records do
+								if v.Status == Status and v.Tier == Tier and (v.Causes ~= nil) == HasCause then
+									Found[#Found + 1] = v
+								end
 							end
 						end
 					end
@@ -69955,6 +70483,10 @@ end
 
 				if Record.Reason then
 					table.insert(Lines, `- Reason: {Flat(Record.Reason)}`)
+				end
+
+				if Record.Causes then
+					table.insert(Lines, `- Fix first: {Report.DescribeCauses(Record)}`)
 				end
 
 				for _, v in Report.LinksOf(Record) do
@@ -70291,10 +70823,14 @@ end
 			end
 
 			function Check.Find(self, Name)
+				self.Uses[Name] = true
+
 				return (Env.Find(Name))
 			end
 
 			function Check.Need(self, Name)
+				self.Uses[Name] = true
+
 				local Found = Env.Find(Name)
 
 				if Found == nil then
@@ -70554,6 +71090,7 @@ end
 					Case = Case,
 					Notes = {},
 					Undo = {},
+					Uses = {},
 					Asserts = 0,
 					Closed = false,
 
@@ -70683,7 +71220,7 @@ end
 				Record.Status, Record.Cases = "Waiting", NewResults(Definition)
 				Record.Passed, Record.Failed, Record.Skipped = 0, 0, 0
 				Record.Credit, Record.Seconds = 0, 0
-				Record.FoundAs, Record.Reason, Record.NeverReturns = nil, nil, nil
+				Record.FoundAs, Record.Reason, Record.NeverReturns, Record.Causes = nil, nil, nil, nil
 			end
 
 			local function Settle(Result, State, Details)
@@ -70806,6 +71343,7 @@ end
 
 				Result.Seconds = os.clock() - Started
 				Result.Notes = Test.Notes
+				Result.Uses = Test.Uses
 				OpenTests[Result] = nil
 
 				for _, v in Test:Release() do
@@ -74276,6 +74814,7 @@ end
 	do -- src/Core/Window/Details.luau
 		local function __modImpl()
 			local Catalog = __DARKLUA_BUNDLE_MODULES.fy()
+			local Report = __DARKLUA_BUNDLE_MODULES.fp()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
@@ -74422,8 +74961,9 @@ end
 					Purpose = Purpose,
 					Signature = Signature,
 					Reason = NewBlock(Object, 6),
-					FoundAs = NewBlock(Object, 7),
-					Blind = NewBlock(Object, 8),
+					Causes = NewBlock(Object, 7),
+					FoundAs = NewBlock(Object, 8),
+					Blind = NewBlock(Object, 9),
 					Heads = Heads,
 					Checks = {},
 				}
@@ -74655,6 +75195,7 @@ end
 				end
 
 				PaintFact(Parts.Reason, "Fact", "Reason", Record.Reason)
+				PaintFact(Parts.Causes, "Fact", "Fix first", Report.DescribeCauses(Record))
 				PaintFact(Parts.FoundAs, "Fact", "Found as", OtherName)
 				PaintFact(Parts.Blind, "Limit", "Not proven", Record.Blind)
 			end
@@ -75974,6 +76515,7 @@ end
 				local LeftFiles, Saved = TestFiles.ClearAll(), nil
 				local Summary = Report.Summarize(self.Records, Seconds, self.Problem)
 
+				Report.FindCauses(self.Records)
 				self.Summary = Summary
 				self:Publish()
 
