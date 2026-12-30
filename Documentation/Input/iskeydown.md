@@ -2,12 +2,25 @@
 
 Tells whether a key is down now. Scripts use it in a loop, for example to act for as long as the user holds a hotkey.
 
-**Optional** | Input
+**Optional** | [Input](../README.md#input)
 
 ## Syntax
 
 ```luau
 iskeydown(KeyCode: number): boolean
+```
+
+## Example
+
+```luau
+local Shift = 0x10
+
+while task.wait() do
+    if iskeydown(Shift) then
+        print("Shift is down")
+        break
+    end
+end
 ```
 
 ## Parameters
@@ -33,20 +46,7 @@ iskeydown(KeyCode: number): boolean
 
 A code that does not exist, such as 0 or 256, gives an error or `false`.
 
-## Example
-
-```luau
-local Shift = 0x10
-
-while task.wait() do
-    if iskeydown(Shift) then
-        print("Shift is down")
-        break
-    end
-end
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Refuse a code outside 1 to 255.
 2. Return `false` if Roblox does not have the focus.
@@ -64,12 +64,49 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| follows the key | Core | iskeydown(0x7C) gives false for the F13 key that is up, and true while keypress holds it down | Read the state in each call from GetAsyncKeyState with & 0x8000, or from the key events of the Roblox window. Read the argument as a virtual-key code and push the result with lua_pushboolean |
-| false again after the release | Strict | iskeydown(0x7C) gives false after keyrelease(0x7C), in the first call and in each later call | Use only the high bit of GetAsyncKeyState. The low bit says that the key was pressed since the last call, so the first call after a release can still give a number that is not 0 |
-| sees only the key that you ask for | Strict | iskeydown(0x87) stays false while the F13 key is down | Pass the argument on to GetAsyncKeyState. A flag that says that any key is down gives true for each code |
-| a code that does not exist is never down | Strict | the codes 0 and 256 give false or an error | Accept 1 to 255 and refuse the rest. A code above 255 reads past the end of a table with 256 key states |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"iskeydown"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>follows the key</summary>
+
+**Expected:** iskeydown(0x7C) gives false for the F13 key that is up, and true while keypress holds it down
+
+**How to fix:** Read the state in each call from GetAsyncKeyState with & 0x8000, or from the key events of the Roblox window. Read the argument as a virtual-key code and push the result with lua\_pushboolean
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>false again after the release</summary>
+
+**Expected:** iskeydown(0x7C) gives false after keyrelease(0x7C), in the first call and in each later call
+
+**How to fix:** Use only the high bit of GetAsyncKeyState. The low bit says that the key was pressed since the last call, so the first call after a release can still give a number that is not 0
+
+</details>
+<details>
+<summary>sees only the key that you ask for</summary>
+
+**Expected:** iskeydown(0x87) stays false while the F13 key is down
+
+**How to fix:** Pass the argument on to GetAsyncKeyState. A flag that says that any key is down gives true for each code
+
+</details>
+<details>
+<summary>a code that does not exist is never down</summary>
+
+**Expected:** the codes 0 and 256 give false or an error
+
+**How to fix:** Accept 1 to 255 and refuse the rest. A code above 255 reads past the end of a table with 256 key states
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,34 +2,13 @@
 
 Lets a key go that `keypress` holds down. Always call it, because the key is down for the full computer and not only for Roblox.
 
-**Extended** | Input
+**Extended** | [Input](../README.md#input)
 
 ## Syntax
 
 ```luau
 keyrelease(KeyCode: number): ()
 ```
-
-## Parameters
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `KeyCode` | `number` | A Windows [virtual-key code](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes), such as `0x41` for A. It is not the value of an `Enum.KeyCode` item. |
-
-## Returns
-
-Nothing.
-
-## Behavior
-
-- `UserInputService.InputEnded` fires, and `IsKeyDown` is `false` for the key.
-- After the release, `keypress` works again.
-- It works only while the Roblox window has the focus. Without the focus, most executors send nothing. If the user leaves the window during a press, the key can stay down.
-- The event can arrive some frames after the call, so wait for the event and not for a fixed time.
-
-## Errors
-
-Not defined. A release of a key that is up must not crash.
 
 ## Example
 
@@ -43,7 +22,24 @@ if isrbxactive() then
 end
 ```
 
-## Notes for executor developers
+## Parameters
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `KeyCode` | `number` | A Windows [virtual-key code](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes), such as `0x41` for A. It is not the value of an `Enum.KeyCode` item. |
+
+## Behavior
+
+- `UserInputService.InputEnded` fires, and `IsKeyDown` is `false` for the key.
+- After the release, `keypress` works again.
+- It works only while the Roblox window has the focus. Without the focus, most executors send nothing. If the user leaves the window during a press, the key can stay down.
+- The event can arrive some frames after the call, so wait for the event and not for a fixed time.
+
+## Errors
+
+Not defined. A release of a key that is up must not crash.
+
+## How to build it
 
 1. Use the same scan code and the same extended flag as `keypress`.
 2. Send the event with `KEYEVENTF_KEYUP` in each call.
@@ -62,12 +58,49 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| gives the end event of the F13 key | Core | UserInputService.InputEnded fires for the F13 key | Send the key again with KEYEVENTF_KEYUP |
-| lets the F13 key go | Core | Roblox no longer sees the F13 key as down | Send the key again with KEYEVENTF_KEYUP. A direct call of the InputEnded connections does not change the state that Roblox keeps |
-| a game script gets the keys | Core | the server of the lobby gives a random order of keys, and a game script gets exactly this order | Send real input to the Roblox window with SendInput or with the input functions of the engine. If only the connections of the script are called, the game sees nothing |
-| allows a new press | Strict | press, release, press and release give two presses and two releases | Send the up event on each call. A release that only changes a stored state lets the second press arrive as a repeat, or not at all |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"keyrelease"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>gives the end event of the F13 key</summary>
+
+**Expected:** UserInputService.InputEnded fires for the F13 key
+
+**How to fix:** Send the key again with KEYEVENTF\_KEYUP
+
+</details>
+<details>
+<summary>lets the F13 key go</summary>
+
+**Expected:** Roblox no longer sees the F13 key as down
+
+**How to fix:** Send the key again with KEYEVENTF\_KEYUP. A direct call of the InputEnded connections does not change the state that Roblox keeps
+
+</details>
+<details>
+<summary>a game script gets the keys</summary>
+
+**Expected:** the server of the lobby gives a random order of keys, and a game script gets exactly this order
+
+**How to fix:** Send real input to the Roblox window with SendInput or with the input functions of the engine. If only the connections of the script are called, the game sees nothing
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>allows a new press</summary>
+
+**Expected:** press, release, press and release give two presses and two releases
+
+**How to fix:** Send the up event on each call. A release that only changes a stored state lets the second press arrive as a repeat, or not at all
+
+</details>
 <!-- checks:end -->
 
 ## See also

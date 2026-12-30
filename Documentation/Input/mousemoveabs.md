@@ -2,12 +2,22 @@
 
 Moves the cursor to a position in pixels. Use it to put the cursor on a button before a click.
 
-**Standard** | Input
+**Standard** | [Input](../README.md#input)
 
 ## Syntax
 
 ```luau
 mousemoveabs(X: number, Y: number): ()
+```
+
+## Example
+
+```luau
+local Center = workspace.CurrentCamera.ViewportSize / 2
+
+if isrbxactive() then
+    mousemoveabs(Center.X, Center.Y) -- the middle of the screen
+end
 ```
 
 ## Parameters
@@ -16,10 +26,6 @@ mousemoveabs(X: number, Y: number): ()
 | --- | --- | --- |
 | `X` | `number` | Pixels from the left edge |
 | `Y` | `number` | Pixels from the top edge |
-
-## Returns
-
-Nothing.
 
 ## Behavior
 
@@ -32,17 +38,7 @@ Nothing.
 
 Not defined. Positions outside of the window are not defined either.
 
-## Example
-
-```luau
-local Center = workspace.CurrentCamera.ViewportSize / 2
-
-if isrbxactive() then
-    mousemoveabs(Center.X, Center.Y) -- the middle of the screen
-end
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Turn both numbers into whole numbers.
 2. Change the position from the window to the screen with `ClientToScreen`.
@@ -60,13 +56,57 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| moves to the position | Core | a target that is 120 pixels to the right and 80 pixels lower moves the cursor right and down, in the same proportion | Change the position from the client area of the Roblox window to the screen with ClientToScreen, then call SetCursorPos. MOUSEEVENTF_ABSOLUTE needs units from 0 to 65535, not pixels |
-| the start position does not matter | Core | the same target gives the same cursor position from two different places | Do not add the values to the current position. Without MOUSEEVENTF_ABSOLUTE, mouse_event and SendInput read them as a relative movement |
-| X is horizontal | Strict | a larger X moves the cursor only to the right | Read argument 1 as X and argument 2 as Y. X counts from the left edge |
-| Y is vertical | Strict | a larger Y moves the cursor only down | Read argument 2 as Y. Y counts from the top edge and grows downward, as in Windows and in Roblox interfaces |
-| one unit is about one pixel | Strict | 120 units move the cursor between 60 and 360 pixels, because display scaling can change the size | Use pixels as the unit. If the distance is far too small or too large, the values are read as normalized units |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"mousemoveabs"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>moves to the position</summary>
+
+**Expected:** a target that is 120 pixels to the right and 80 pixels lower moves the cursor right and down, in the same proportion
+
+**How to fix:** Change the position from the client area of the Roblox window to the screen with ClientToScreen, then call SetCursorPos. MOUSEEVENTF\_ABSOLUTE needs units from 0 to 65535, not pixels
+
+</details>
+<details>
+<summary>the start position does not matter</summary>
+
+**Expected:** the same target gives the same cursor position from two different places
+
+**How to fix:** Do not add the values to the current position. Without MOUSEEVENTF\_ABSOLUTE, mouse\_event and SendInput read them as a relative movement
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>X is horizontal</summary>
+
+**Expected:** a larger X moves the cursor only to the right
+
+**How to fix:** Read argument 1 as X and argument 2 as Y. X counts from the left edge
+
+</details>
+<details>
+<summary>Y is vertical</summary>
+
+**Expected:** a larger Y moves the cursor only down
+
+**How to fix:** Read argument 2 as Y. Y counts from the top edge and grows downward, as in Windows and in Roblox interfaces
+
+</details>
+<details>
+<summary>one unit is about one pixel</summary>
+
+**Expected:** 120 units move the cursor between 60 and 360 pixels, because display scaling can change the size
+
+**How to fix:** Use pixels as the unit. If the distance is far too small or too large, the values are read as normalized units
+
+</details>
 <!-- checks:end -->
 
 ## See also

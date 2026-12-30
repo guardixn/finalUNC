@@ -2,35 +2,13 @@
 
 Turns the mouse wheel at the current position of the cursor. Scripts use it to zoom the camera or to scroll a list.
 
-**Standard** | Input
+**Standard** | [Input](../README.md#input)
 
 ## Syntax
 
 ```luau
 mousescroll(Delta: number): ()
 ```
-
-## Parameters
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `Delta` | `number` | Positive scrolls up, negative scrolls down |
-
-## Returns
-
-Nothing.
-
-## Behavior
-
-- `UserInputService.InputChanged` fires with `Enum.UserInputType.MouseWheel`. `Position.Z` is positive for up and negative for down. One step of the wheel gives 1 or -1.
-- In Volt, Lynx and Real, 120 is one step of the wheel, as in Windows. Synapse X calls the unit pixels.
-- The event goes to what is under the cursor.
-- It works only while the Roblox window has the focus. Without the focus, most executors send nothing.
-- Synapse V3 takes `true` for up and `false` for down. Lynx accepts both forms.
-
-## Errors
-
-Not defined.
 
 ## Example
 
@@ -42,7 +20,21 @@ if isrbxactive() then
 end
 ```
 
-## Notes for executor developers
+## Parameters
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `Delta` | `number` | Positive scrolls up, negative scrolls down |
+
+## Behavior
+
+- `UserInputService.InputChanged` fires with `Enum.UserInputType.MouseWheel`. `Position.Z` is positive for up and negative for down. One step of the wheel gives 1 or -1.
+- In Volt, Lynx and Real, 120 is one step of the wheel, as in Windows. Synapse X calls the unit pixels.
+- The event goes to what is under the cursor.
+- It works only while the Roblox window has the focus. Without the focus, most executors send nothing.
+- Synapse V3 takes `true` for up and `false` for down. Lynx accepts both forms.
+
+## How to build it
 
 1. Turn the argument into an `int32_t`.
 2. Store it in the DWORD `mouseData` of `MOUSEINPUT`.
@@ -59,12 +51,49 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| a positive number scrolls up | Core | InputChanged fires for MouseWheel, and Position.Z is positive | Send MOUSEEVENTF_WHEEL with SendInput and put the argument in mouseData. MOUSEEVENTF_HWHEEL is the horizontal wheel, which Roblox does not report here |
-| a negative number scrolls down | Core | InputChanged fires for MouseWheel, and Position.Z is negative | Convert the number to int32 first, then store it in the DWORD mouseData. A direct conversion of a negative number to an unsigned type loses the sign |
-| scrolls in only one direction | Strict | no event has the opposite direction | Send one wheel event with the full value. Do not send a second event to reset the wheel, because a wheel has no position |
-| a larger number does not scroll less | Strict | mousescroll(240) turns the wheel at least as far as mousescroll(120) | Pass the full number on. 120 is one step of the wheel in Windows, so 240 is two steps |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"mousescroll"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>a positive number scrolls up</summary>
+
+**Expected:** InputChanged fires for MouseWheel, and Position.Z is positive
+
+**How to fix:** Send MOUSEEVENTF\_WHEEL with SendInput and put the argument in mouseData. MOUSEEVENTF\_HWHEEL is the horizontal wheel, which Roblox does not report here
+
+</details>
+<details>
+<summary>a negative number scrolls down</summary>
+
+**Expected:** InputChanged fires for MouseWheel, and Position.Z is negative
+
+**How to fix:** Convert the number to int32 first, then store it in the DWORD mouseData. A direct conversion of a negative number to an unsigned type loses the sign
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>scrolls in only one direction</summary>
+
+**Expected:** no event has the opposite direction
+
+**How to fix:** Send one wheel event with the full value. Do not send a second event to reset the wheel, because a wheel has no position
+
+</details>
+<details>
+<summary>a larger number does not scroll less</summary>
+
+**Expected:** mousescroll(240) turns the wheel at least as far as mousescroll(120)
+
+**How to fix:** Pass the full number on. 120 is one step of the wheel in Windows, so 240 is two steps
+
+</details>
 <!-- checks:end -->
 
 ## See also

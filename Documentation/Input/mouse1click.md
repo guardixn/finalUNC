@@ -2,7 +2,7 @@
 
 Clicks the left mouse button one time at the current position of the cursor. Scripts use it to press buttons of the interface and to use a tool.
 
-**Standard** | Input
+**Standard** | [Input](../README.md#input)
 
 ## Syntax
 
@@ -10,13 +10,15 @@ Clicks the left mouse button one time at the current position of the cursor. Scr
 mouse1click(): ()
 ```
 
-## Parameters
+## Example
 
-None.
-
-## Returns
-
-Nothing.
+```luau
+if isrbxactive() then
+    mousemoveabs(400, 300)
+    task.wait(0.1)
+    mouse1click()
+end
+```
 
 ## Behavior
 
@@ -34,21 +36,7 @@ Nothing.
 4. If you move or click the mouse, finalUNC waits and tries again. If you do not stop, it skips the check, because your own click could look like one from the executor.
 5. In the lobby, the server picks a random order of left and right clicks, and a script of the game must get exactly this order.
 
-## Errors
-
-None.
-
-## Example
-
-```luau
-if isrbxactive() then
-    mousemoveabs(400, 300)
-    task.wait(0.1)
-    mouse1click()
-end
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Check that the Roblox window has the focus.
 2. Send `MOUSEEVENTF_LEFTDOWN` with `SendInput`.
@@ -63,15 +51,73 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| presses the left mouse button | Core | UserInputService.InputBegan fires for the left mouse button | Send MOUSEEVENTF_LEFTDOWN with SendInput while Roblox has the focus. If Windows drops it, Roblox can have higher rights than your process, so send it from inside the Roblox process |
-| lets the left mouse button go | Core | InputEnded fires after the press, and Roblox no longer sees the left mouse button as down | Send MOUSEEVENTF_LEFTUP with SendInput. Without it, the left mouse button stays down for the full computer |
-| a game script gets the clicks | Core | the server of the lobby gives a random order of clicks, and a game script gets exactly this order | Send real input to the Roblox window with SendInput or with the input functions of the engine. If only the connections of the script are called, the game sees nothing |
-| presses before it lets go | Strict | the first InputBegan comes before the first InputEnded | Send the down event first, then the up event. If you send both in one SendInput call, put the down event first in the array |
-| presses only the left mouse button | Strict | mouse1click gives no press of another mouse button | Use MOUSEEVENTF_LEFTDOWN and MOUSEEVENTF_LEFTUP, not the RIGHT flags. The Windows setting that swaps the mouse buttons gives the same result, so read SM_SWAPBUTTON with GetSystemMetrics |
-| works two times in a row | Strict | two calls give two presses and two releases | Send a new down event and a new up event on each call. Do not skip the call because of a stored state, and leave a short time between down and up |
-| reaches the interface under the cursor | Strict | a button of the interface under the cursor fires MouseButton1Down | Send real mouse input to the Roblox window at the current cursor position. A direct call of the InputBegan connections does not reach buttons |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"mouse1click"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>presses the left mouse button</summary>
+
+**Expected:** UserInputService.InputBegan fires for the left mouse button
+
+**How to fix:** Send MOUSEEVENTF\_LEFTDOWN with SendInput while Roblox has the focus. If Windows drops it, Roblox can have higher rights than your process, so send it from inside the Roblox process
+
+</details>
+<details>
+<summary>lets the left mouse button go</summary>
+
+**Expected:** InputEnded fires after the press, and Roblox no longer sees the left mouse button as down
+
+**How to fix:** Send MOUSEEVENTF\_LEFTUP with SendInput. Without it, the left mouse button stays down for the full computer
+
+</details>
+<details>
+<summary>a game script gets the clicks</summary>
+
+**Expected:** the server of the lobby gives a random order of clicks, and a game script gets exactly this order
+
+**How to fix:** Send real input to the Roblox window with SendInput or with the input functions of the engine. If only the connections of the script are called, the game sees nothing
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>presses before it lets go</summary>
+
+**Expected:** the first InputBegan comes before the first InputEnded
+
+**How to fix:** Send the down event first, then the up event. If you send both in one SendInput call, put the down event first in the array
+
+</details>
+<details>
+<summary>presses only the left mouse button</summary>
+
+**Expected:** mouse1click gives no press of another mouse button
+
+**How to fix:** Use MOUSEEVENTF\_LEFTDOWN and MOUSEEVENTF\_LEFTUP, not the RIGHT flags. The Windows setting that swaps the mouse buttons gives the same result, so read SM\_SWAPBUTTON with GetSystemMetrics
+
+</details>
+<details>
+<summary>works two times in a row</summary>
+
+**Expected:** two calls give two presses and two releases
+
+**How to fix:** Send a new down event and a new up event on each call. Do not skip the call because of a stored state, and leave a short time between down and up
+
+</details>
+<details>
+<summary>reaches the interface under the cursor</summary>
+
+**Expected:** a button of the interface under the cursor fires MouseButton1Down
+
+**How to fix:** Send real mouse input to the Roblox window at the current cursor position. A direct call of the InputBegan connections does not reach buttons
+
+</details>
 <!-- checks:end -->
 
 ## See also
