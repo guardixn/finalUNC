@@ -89,7 +89,7 @@ shared.finalUNC = {Only = {"dofile"}}
 
 </details>
 
-**Edge cases (4)**
+**Edge cases (6)**
 
 <details>
 <summary>runs again on each call</summary>
@@ -113,6 +113,22 @@ shared.finalUNC = {Only = {"dofile"}}
 **Expected:** a file that calls task.wait continues after it
 
 **How to fix:** Run the file in a thread that the task scheduler of Roblox can resume. lua\_pcall from a C function without a continuation cannot yield
+
+</details>
+<details>
+<summary>an error in the file reaches the caller</summary>
+
+**Expected:** pcall around dofile gets the error of the file
+
+**How to fix:** Call the loaded function on the thread of the caller with lua\_call. If you start it on a new thread, the error goes to the console and the script goes on as if the file worked
+
+</details>
+<details>
+<summary>a missing file raises an error</summary>
+
+**Expected:** dofile on a path that does not exist raises an error
+
+**How to fix:** Check that the file opened before you compile. An empty text compiles without a problem, so the script never sees that its file is gone
 
 </details>
 <details>

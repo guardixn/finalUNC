@@ -5,6 +5,7 @@
 - [Your first run](#your-first-run)
 - [Fix a failed function](#fix-a-failed-function)
 - [Let an AI fix it](#let-an-ai-fix-it)
+- [Share a result](#share-a-result)
 - [Run every single test](#run-every-single-test)
 - [When the game crashes or freezes](#when-the-game-crashes-or-freezes)
 - [How the score works](#how-the-score-works)
@@ -64,6 +65,15 @@ After a run, press **Copy for AI** and paste the text into the AI that has the s
 The same text is saved as `workspace/finalUNC/finalUNC-fix-prompt.md`. If your AI works in a folder, give it that file.
 
 Then run the failed functions again: **Run tests**, **Failed functions**. The checks use new random values in each run, so a hard-coded answer fails the next time.
+
+## Share a result
+
+Press **Share**, then **Result link**. You get a link to a page with the score, each function, each check, and how to fix the ones that failed. It fits in one Discord message. The console prints the same link after each run.
+
+The link holds the result itself: the name and the version of the executor, the version of Roblox, the date, and the state of each check. Nothing is uploaded, and nothing about you or your game is in it.
+
+> [!NOTE]
+> Anyone can write a link like this by hand, so it is not a proof. If a score matters, ask for the full report, or run the test yourself.
 
 ## Run every single test
 
@@ -134,7 +144,7 @@ loadstring(readfile("finalUNC.luau"))()
 
 local Results = shared.finalUNCResults
 
-print(Results.Executor, Results.Summary.Score)
+print(Results.Executor, Results.Summary.Score, Results.Link)
 
 for Name, Function in Results.Functions do
     for _, Check in Function.Cases do

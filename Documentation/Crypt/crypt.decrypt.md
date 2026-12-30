@@ -126,7 +126,7 @@ shared.finalUNC = {Only = {"crypt.decrypt"}}
 
 </details>
 
-**Edge cases (11)**
+**Edge cases (12)**
 
 <details>
 <summary>the mode CBC gives the same text as no mode (NIST SP 800-38A F.2.6)</summary>
@@ -198,6 +198,14 @@ shared.finalUNC = {Only = {"crypt.decrypt"}}
 **Expected:** 15 bytes in CBC mode raise an error or give nil
 
 **How to fix:** Check that the decoded length is a multiple of 16 before you decrypt. Without this check the cipher reads after the end of the buffer
+
+</details>
+<details>
+<summary>refuses a short key</summary>
+
+**Expected:** a key of 5 bytes raises an error or gives nil
+
+**How to fix:** Check that the decoded key has 32 bytes before you give it to AES. Without this check the cipher reads past the end of the key
 
 </details>
 <details>

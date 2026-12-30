@@ -100,8 +100,16 @@ shared.finalUNC = {Only = {"createcommchannel"}}
 
 </details>
 
-**Edge cases (6)**
+**Edge cases (7)**
 
+<details>
+<summary>reaches a listener in the Actor</summary>
+
+**Expected:** code in the Actor connects to the channel, and it gets a text that the main state fires
+
+**How to fix:** Keep a list of listeners for each Luau state. When a state fires, copy the values to every other state and run the listeners there, not only the ones of the state that made the channel
+
+</details>
 <details>
 <summary>carries an Instance and a nil</summary>
 

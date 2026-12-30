@@ -132,8 +132,16 @@ shared.finalUNC = {Only = {"setthreadidentity"}}
 
 </details>
 
-**Edge cases (7)**
+**Edge cases (8)**
 
+<details>
+<summary>a new thread starts with the identity of its maker</summary>
+
+**Expected:** after setthreadidentity(5), threads from task.spawn, task.defer and coroutine.create have identity 5
+
+**How to fix:** The engine copies the data of the parent thread in its userthread callback. Write the identity where this callback reads it, and not into a map of your own
+
+</details>
 <details>
 <summary>identity 6 has fewer rights than identity 8</summary>
 

@@ -86,6 +86,7 @@ For a new function, copy the two files of a similar one. The build tells you wha
 | `python tools/build.py` | Checks the definitions, the pages and the format, and builds |
 | `python tools/build.py check` | Checks the same and all types. It doesn't write `finalUNC.luau` |
 | `python tools/build.py check Closures` | Shows only the problems of this category |
+| `python tools/build.py site` | Writes the page for result links. Publish it together with a new `finalUNC.luau`, or the page can't read the links of the new version. The command shows how |
 | `python tools/build.py line 1234` | Shows which source file has line 1234 of `finalUNC.luau`, for an error from an executor |
 
 An editor with luau-lsp shows the same type errors while you write. It reads `src/.luaurc`.
@@ -107,6 +108,7 @@ An editor with luau-lsp shows the same type errors while you write. It reads `sr
 | `Flight.luau` | The flight recorder. It writes down which function runs, so the next run can name the one that crashed the game |
 | `Report.luau` | The score, the text of the report, and the text of one check |
 | `FixPrompt.luau` | The prompt for an AI |
+| `ShareLink.luau` | Packs a result into a link. [`site/app.js`](site/app.js) unpacks it |
 | `Categories.luau` | The categories and their groups, for the window and the documentation |
 | `Window/` | The window. `Window.luau` holds its state, and the other files draw its parts |
 

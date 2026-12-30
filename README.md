@@ -7,7 +7,7 @@
 
 The final UNC test for Roblox script executors. It calls every function that your executor adds, compares the result with the correct one, and tells you what is wrong and how to fix it.
 
-**320 functions and protections, 2421 checks**, open source and readable.
+**320 functions and protections, 2438 checks**, open source and readable.
 
 **[Play the test lobby](https://www.roblox.com/games/91616850510630)** | [Guide](Documentation/Guide.md) | [All functions](Documentation/README.md) | [Settings](Documentation/Settings.md) | [Contribute](CONTRIBUTING.md) | [Discord](https://discord.gg/nvvkcE4dfQ)
 
@@ -27,6 +27,7 @@ No web access? Put [`finalUNC.luau`](finalUNC.luau) in the workspace folder and 
 
 - **Copy** on a failed check gives you the problem, the expected and the real value, the stack, the fix, and a link to the code of the check.
 - **Copy for AI** puts all failures in one prompt. Paste it into the AI that has your source code and let it fix them.
+- **Share** gives you a link to a web page with your result. The whole result is in the link, so nothing is uploaded.
 - **Run tests** runs only the failed functions, all functions, or every single test with nothing turned off.
 
 Test one function while you work on it:
@@ -76,6 +77,7 @@ A cabin in a snowy forest, with a known script, Actor, signal and remote for eac
 | [`src/Core`](src/Core) | The runner, the `Test` object, the report and the window |
 | [`Documentation`](Documentation/README.md) | One page for each function, and the guides |
 | [`place`](place/README.md) | The lobby |
+| [`site`](site) | The page that shows a shared result |
 
 Build it with `rokit install` and `python tools/build.py`. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to add your first check in about five minutes.
 

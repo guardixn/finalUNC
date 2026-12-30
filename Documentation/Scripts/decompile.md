@@ -107,8 +107,16 @@ shared.finalUNC = {Only = {"decompile"}}
 
 </details>
 
-**Edge cases (4)**
+**Edge cases (5)**
 
+<details>
+<summary>accepts a Script that runs on the client</summary>
+
+**Expected:** in the finalUNC lobby, a Script with the RunContext Client gives source text
+
+**How to fix:** Do not refuse the class Script. With the RunContext Client it is on the client with its bytecode, and many games use it in place of a LocalScript
+
+</details>
 <details>
 <summary>the text does the same as the module</summary>
 

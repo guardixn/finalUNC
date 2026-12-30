@@ -159,7 +159,7 @@ shared.finalUNC = {Only = {"hookmetamethod"}}
 
 </details>
 
-**Edge cases (14)**
+**Edge cases (15)**
 
 <details>
 <summary>keeps the method name for the hook and the original</summary>
@@ -263,6 +263,14 @@ shared.finalUNC = {Only = {"hookmetamethod"}}
 **Expected:** in the finalUNC lobby, a hook that changes the text of one FireServer call makes the server get only the new text, one time
 
 **How to fix:** Run the original one time with the arguments that the hook gives it. If the handler also continues the old call, the server gets both texts
+
+</details>
+<details>
+<summary>pcall works in the hook</summary>
+
+**Expected:** a \_\_namecall hook catches its own error with pcall, and the method call still gives its result
+
+**How to fix:** Run the hook with lua\_call on the thread of the caller. If the handler enters the hook with its own error guard, or without a C call in the VM, the error jumps over the pcall in the hook
 
 </details>
 <details>

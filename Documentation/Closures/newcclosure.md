@@ -142,7 +142,7 @@ shared.finalUNC = {Only = {"newcclosure"}}
 
 </details>
 
-**Edge cases (13)**
+**Edge cases (15)**
 
 <details>
 <summary>runs on the thread of the caller</summary>
@@ -238,6 +238,22 @@ shared.finalUNC = {Only = {"newcclosure"}}
 **Expected:** a wrapper of string.rep gives its result, and a wrapper of error raises the given value
 
 **How to fix:** Accept each function type. The wrapper only calls what it gets, so it makes no difference if that is Luau or C
+
+</details>
+<details>
+<summary>pcall works in the function</summary>
+
+**Expected:** a wrapped function catches an error with pcall, also after task.wait, and returns it
+
+**How to fix:** Run the function with lua\_call on the thread of the caller. Do not add an error guard of your own between the wrapper and the function
+
+</details>
+<details>
+<summary>wraps a wrapper</summary>
+
+**Expected:** a wrapper around a wrapper passes its values and can yield
+
+**How to fix:** The function that you wrap can be a C closure of your own. Give each wrapper its own entry, and return -1 when the inner call yields
 
 </details>
 <details>

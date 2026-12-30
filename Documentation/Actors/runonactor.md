@@ -170,7 +170,7 @@ shared.finalUNC = {Only = {"runonactor"}}
 
 </details>
 
-**Edge cases (11)**
+**Edge cases (12)**
 
 <details>
 <summary>passes a copy of a table</summary>
@@ -242,6 +242,14 @@ shared.finalUNC = {Only = {"runonactor"}}
 **Expected:** in the Actor, a function runs the hook, and its original still gives the old result
 
 **How to fix:** Keep one hook table for each Luau state, or use the lua\_State of the call to find it. A table that belongs to the main state has no entry for a function of the Actor
+
+</details>
+<details>
+<summary>hookmetamethod works in the source</summary>
+
+**Expected:** in the Actor, a \_\_namecall hook on game sees a method call, and after the original is back it does not
+
+**How to fix:** Each Luau state has its own metatable for Instances. Read it from the state of the caller, and not from the main state
 
 </details>
 <details>

@@ -95,7 +95,7 @@ shared.finalUNC = {Only = {"firesignal"}}
 
 </details>
 
-**Edge cases (13)**
+**Edge cases (14)**
 
 <details>
 <summary>runs a Once function one time</summary>
@@ -175,6 +175,14 @@ shared.finalUNC = {Only = {"firesignal"}}
 **Expected:** a connected function has no caller, as with a real event
 
 **How to fix:** Resume each function on its own thread, as the engine does. If you call it from the thread of your script, getfenv(3) gives a script of the game your global table with all executor functions
+
+</details>
+<details>
+<summary>a signal without connections is fine</summary>
+
+**Expected:** firesignal on a signal that nobody listens to raises no error
+
+**How to fix:** The list of slots is empty then, and its first pointer is null. Test it before you walk the list
 
 </details>
 <details>

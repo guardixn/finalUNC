@@ -207,7 +207,7 @@ shared.finalUNC = {Only = {"getconnections"}}
 
 </details>
 
-**Edge cases (25)**
+**Edge cases (26)**
 
 <details>
 <summary>gives an empty table for a signal without connections</summary>
@@ -367,6 +367,14 @@ shared.finalUNC = {Only = {"getconnections"}}
 **Expected:** a second GetPropertyChangedSignal call for the same property gives the same connection
 
 **How to fix:** Property signals live in a separate table of the instance and have no event descriptor. Read the slot list from the signal object itself
+
+</details>
+<details>
+<summary>a hook on Function changes the event</summary>
+
+**Expected:** after hookfunction on the field Function, the next event runs the hook
+
+**How to fix:** Push the closure that the slot holds. A copy or a wrapper is another function, so a hook on it never runs for a real event
 
 </details>
 <details>

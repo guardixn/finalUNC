@@ -114,8 +114,16 @@ shared.finalUNC = {Only = {"debug.setconstant"}}
 
 </details>
 
-**Edge cases (10)**
+**Edge cases (11)**
 
+<details>
+<summary>changes a function through its inactive proto</summary>
+
+**Expected:** a new constant in the result of debug.getproto changes each inner function that runs later
+
+**How to fix:** The inactive closure must share the Proto with the real function. If you copy the Proto to make it, a script changes only the copy
+
+</details>
 <details>
 <summary>debug.getconstant gives the new constant</summary>
 

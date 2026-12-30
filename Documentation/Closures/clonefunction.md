@@ -142,7 +142,7 @@ shared.finalUNC = {Only = {"clonefunction"}}
 
 </details>
 
-**Edge cases (10)**
+**Edge cases (11)**
 
 <details>
 <summary>a hook on the copy does not reach the original</summary>
@@ -206,6 +206,14 @@ shared.finalUNC = {Only = {"clonefunction"}}
 **Expected:** string.rep and its copy give the same error text for a wrong argument
 
 **How to fix:** Copy c.debugname too. The Luau library puts the name of the running function into the text of the error
+
+</details>
+<details>
+<summary>copies a copy and a method of the engine</summary>
+
+**Expected:** a copy of a copy gives the results of the first function, and a copy of game.IsA works as the method
+
+**How to fix:** Read what the closure is now and not what your list of copies says. A method of the engine is a C closure with a continuation, so copy c.cont too
 
 </details>
 <details>

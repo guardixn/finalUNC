@@ -107,7 +107,7 @@ shared.finalUNC = {Only = {"writefile"}}
 
 </details>
 
-**Edge cases (8)**
+**Edge cases (10)**
 
 <details>
 <summary>writes 4 MiB</summary>
@@ -147,6 +147,22 @@ shared.finalUNC = {Only = {"writefile"}}
 **Expected:** writefile with the path of a folder leaves the folder and the files in it alone
 
 **How to fix:** If the path is a folder, raise an error. Do not delete what is at the path to make room for the file
+
+</details>
+<details>
+<summary>never loses data without an error</summary>
+
+**Expected:** a name of 300 characters, which is too long for Windows, raises an error or makes the file
+
+**How to fix:** Check is\_open() after the open and good() after the write, and raise an error. The usual limit for one name is 255 characters
+
+</details>
+<details>
+<summary>each write is there at once</summary>
+
+**Expected:** 100 writes to one file, each one followed by readfile, give the new text each time
+
+**How to fix:** Close the file before you return. A buffer that a worker writes later gives the old text to the next line of the script
 
 </details>
 <details>

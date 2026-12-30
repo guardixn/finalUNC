@@ -105,7 +105,7 @@ shared.finalUNC = {Only = {"zstddecompress"}}
 
 </details>
 
-**Edge cases (6)**
+**Edge cases (7)**
 
 <details>
 <summary>reads a frame with no data (RFC 8878)</summary>
@@ -121,6 +121,14 @@ shared.finalUNC = {Only = {"zstddecompress"}}
 **Expected:** a frame that ends with the correct checksum of 4 bytes gives "hello"
 
 **How to fix:** Give the full frame to ZSTD\_decompress, which reads and compares the checksum itself. The zstd program adds a checksum to each file by default
+
+</details>
+<details>
+<summary>refuses a frame with a wrong checksum (RFC 8878 section 3.1.1)</summary>
+
+**Expected:** the same frame with one other bit in the checksum raises an error or gives nil
+
+**How to fix:** Check the result with ZSTD\_isError. ZSTD\_decompress finds the wrong checksum itself, but the output buffer already has the data at that moment
 
 </details>
 <details>
