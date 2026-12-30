@@ -2,7 +2,7 @@
 
 Scripts of the executor and scripts of the game share one Luau VM and many tables. This page is about the border between them.
 
-**Security** | Vulnerabilities | no global function, counted in the Security score
+**Security** | [Vulnerabilities](../README.md#vulnerabilities) | no global function, counted in the Security score
 
 ## What this protects
 
@@ -20,7 +20,7 @@ The functions of the executor and the scripts that you run. A game script that g
 > [!TIP]
 > A script that ran before can also cause a failure here, for example with a hook. Join the game again and run finalUNC first if a result surprises you.
 
-## Notes for executor developers
+## How to build it
 
 1. Make a new table for the executor globals, with the globals of the game as its `__index`. Never link the other way.
 2. Copy a library with `table.clone` before you add functions to it.
@@ -31,14 +31,65 @@ The functions of the executor and the scripts that you run. A game script that g
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| the debug library of the game is clean | Core | the debug library of the game has no function that reads or changes other functions | Copy the debug library with table.clone, add your functions to the copy, and put the copy in the executor globals. If you add them to the original table, each game script gets them |
-| no path leads to an executor function | Core | a walk through all tables in the globals of the game finds no executor function and not the executor globals | Look for the place that stores the named value in a table of the game, such as a library, a metatable or an alias. Keep executor functions only in the executor globals, and lock each metatable that you add with __metatable |
-| no game global carries the executor environment | Strict | no function in the globals of the game has an environment with executor functions | Wrap a function with newcclosure before you put it in the globals or the libraries of the game. getfenv on a Luau function gives the globals of that function, so one Luau function of the executor gives the game all others. getfenv on a C function gives only the globals of the caller |
-| the shared libraries stay locked | Core | each Luau library in the globals of the game is still read-only | Do not call lua_setreadonly(L, Index, false) on a library of the game, or lock it again right after your change. Scripts of the executor use the same tables, so a change by a game script would also reach your scripts |
-| the shared metatables stay locked | Core | getmetatable gives no table that a script can change for strings, numbers, functions, Instances and other Roblox values | Keep the __metatable field and the read-only flag on each metatable that you hook. If you clear them to install a hook, put both back. All scripts share these metatables, so a change by a game script would also reach your scripts |
-| values in shared and _G stay with the executor | Strict | a rule of finalUNC and not of a public standard: a value that a script puts in shared or _G does not appear in the shared or _G of the game | Make two new tables and put them in the executor globals as _G and shared. Scripts keep functions and settings there, so the tables of the game would give them to game scripts |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Game globals stay separate"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>the debug library of the game is clean</summary>
+
+**Expected:** the debug library of the game has no function that reads or changes other functions
+
+**How to fix:** Copy the debug library with table.clone, add your functions to the copy, and put the copy in the executor globals. If you add them to the original table, each game script gets them
+
+</details>
+<details>
+<summary>no path leads to an executor function</summary>
+
+**Expected:** a walk through all tables in the globals of the game finds no executor function and not the executor globals
+
+**How to fix:** Look for the place that stores the named value in a table of the game, such as a library, a metatable or an alias. Keep executor functions only in the executor globals, and lock each metatable that you add with \_\_metatable
+
+</details>
+<details>
+<summary>the shared libraries stay locked</summary>
+
+**Expected:** each Luau library in the globals of the game is still read-only
+
+**How to fix:** Do not call lua\_setreadonly(L, Index, false) on a library of the game, or lock it again right after your change. Scripts of the executor use the same tables, so a change by a game script would also reach your scripts
+
+</details>
+<details>
+<summary>the shared metatables stay locked</summary>
+
+**Expected:** getmetatable gives no table that a script can change for strings, numbers, functions, Instances and other Roblox values
+
+**How to fix:** Keep the \_\_metatable field and the read-only flag on each metatable that you hook. If you clear them to install a hook, put both back. All scripts share these metatables, so a change by a game script would also reach your scripts
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>no game global carries the executor environment</summary>
+
+**Expected:** no function in the globals of the game has an environment with executor functions
+
+**How to fix:** Wrap a function with newcclosure before you put it in the globals or the libraries of the game. getfenv on a Luau function gives the globals of that function, so one Luau function of the executor gives the game all others. getfenv on a C function gives only the globals of the caller
+
+</details>
+<details>
+<summary>values in shared and _G stay with the executor</summary>
+
+**Expected:** a rule of finalUNC and not of a public standard: a value that a script puts in shared or \_G does not appear in the shared or \_G of the game
+
+**How to fix:** Make two new tables and put them in the executor globals as \_G and shared. Scripts keep functions and settings there, so the tables of the game would give them to game scripts
+
+</details>
 <!-- checks:end -->
 
 ## See also

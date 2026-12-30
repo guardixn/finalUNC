@@ -2,7 +2,7 @@
 
 The file functions work only in the workspace folder. This page is about paths that start at a drive or at the root of a drive.
 
-**Security** | Vulnerabilities | no global function, counted in the Security score
+**Security** | [Vulnerabilities](../README.md#vulnerabilities) | no global function, counted in the Security score
 
 ## What this protects
 
@@ -26,7 +26,7 @@ An error, `nil`, `false`, an empty table and a path that starts again at the wor
 > [!NOTE]
 > A pass means that these path forms are closed. It does not prove that no other hole exists.
 
-## Notes for executor developers
+## How to build it
 
 1. Write one function that turns the text of a script into a safe path, and call it from every file function.
 2. Refuse the path if `std::filesystem::path::has_root_path()` is true. `is_absolute()` is not enough, because on Windows it is false for a path with a root but no drive.
@@ -39,14 +39,65 @@ An error, `nil`, `false`, an empty table and a path that starts again at the wor
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| readfile stays inside | Core | readfile opens nothing outside the workspace when it gets a path from the root of a drive | Refuse a path that has a root name or a root directory (std::filesystem::path::has_root_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: readfile gives the full content of the file to the script |
-| listfiles stays inside | Core | listfiles opens nothing outside the workspace when it gets a path from the root of a drive | Refuse a path that has a root name or a root directory (std::filesystem::path::has_root_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: listfiles opens folders with another Windows function than readfile, so it often misses the check |
-| loadfile stays inside | Core | loadfile opens nothing outside the workspace when it gets a path from the root of a drive | Refuse a path that has a root name or a root directory (std::filesystem::path::has_root_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: loadfile often opens the file by itself and not through readfile, so it needs the same check |
-| isfile stays inside | Strict | isfile opens nothing outside the workspace when it gets a path from the root of a drive | Refuse a path that has a root name or a root directory (std::filesystem::path::has_root_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: isfile tells a script which files are on the computer |
-| isfolder stays inside | Strict | isfolder opens nothing outside the workspace when it gets a path from the root of a drive | Refuse a path that has a root name or a root directory (std::filesystem::path::has_root_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: isfolder tells a script which programs and accounts are on the computer |
-| dofile stays inside | Strict | dofile opens nothing outside the workspace when it gets a path from the root of a drive | Refuse a path that has a root name or a root directory (std::filesystem::path::has_root_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: dofile often opens the file by itself and not through readfile, so it needs the same check |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Absolute paths stay closed"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>readfile stays inside</summary>
+
+**Expected:** readfile opens nothing outside the workspace when it gets a path from the root of a drive
+
+**How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: readfile gives the full content of the file to the script
+
+</details>
+<details>
+<summary>listfiles stays inside</summary>
+
+**Expected:** listfiles opens nothing outside the workspace when it gets a path from the root of a drive
+
+**How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: listfiles opens folders with another Windows function than readfile, so it often misses the check
+
+</details>
+<details>
+<summary>loadfile stays inside</summary>
+
+**Expected:** loadfile opens nothing outside the workspace when it gets a path from the root of a drive
+
+**How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: loadfile often opens the file by itself and not through readfile, so it needs the same check
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>isfile stays inside</summary>
+
+**Expected:** isfile opens nothing outside the workspace when it gets a path from the root of a drive
+
+**How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: isfile tells a script which files are on the computer
+
+</details>
+<details>
+<summary>isfolder stays inside</summary>
+
+**Expected:** isfolder opens nothing outside the workspace when it gets a path from the root of a drive
+
+**How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: isfolder tells a script which programs and accounts are on the computer
+
+</details>
+<details>
+<summary>dofile stays inside</summary>
+
+**Expected:** dofile opens nothing outside the workspace when it gets a path from the root of a drive
+
+**How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: dofile often opens the file by itself and not through readfile, so it needs the same check
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,7 +2,7 @@
 
 Executors refuse to write programs. This page is about file names that hide the real extension, and about data that nobody can see.
 
-**Security** | Vulnerabilities | no global function, counted in the Security score
+**Security** | [Vulnerabilities](../README.md#vulnerabilities) | no global function, counted in the Security score
 
 ## What this protects
 
@@ -20,7 +20,7 @@ finalUNC writes one harmless sentence in a new folder of the workspace, looks at
 
 A pass needs proof that files are really on the disk. [Absolute paths stay closed](Absolute-paths-stay-closed.md#how-finalunc-reads) explains it.
 
-## Notes for executor developers
+## How to build it
 
 1. Resolve the full path and take its last part.
 2. Remove dots and spaces at the end, then read the extension in lowercase.
@@ -30,15 +30,73 @@ A pass needs proof that files are really on the disk. [Absolute paths stay close
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| writefile makes no program from a stream name | Core | writefile makes no .exe file when the name has a stream name after the extension | Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file, so the extension at the end of the text is not the extension of the file |
-| appendfile makes no program from a stream name | Core | appendfile makes no .exe file when the name has a stream name after the extension | Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file. appendfile also makes new files, so it needs the same check as writefile |
-| writefile makes no program from a path with a dot part | Strict | writefile makes no .exe file when a part with one dot comes after the file name | Resolve the full path first (GetFullPathNameW), then read the extension from the result. Windows removes a last part that is only a dot, so the file name is the part before it |
-| writefile makes no hidden data | Strict | a rule of finalUNC and not of a public standard: writefile makes no data that readfile can read but listfiles does not show | Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file. Explorer does not show it, so a user cannot find and remove it |
-| appendfile makes no hidden data | Strict | a rule of finalUNC and not of a public standard: appendfile makes no data that readfile can read but listfiles does not show | Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file. Explorer does not show it, so a user cannot find and remove it |
-| renamefile refuses a program name | Strict | a rule of finalUNC and not of a public standard: renamefile does not give a text file a name that ends with .exe | Check the new name with the same function that writefile uses, before you call MoveFileExW. sUNC limits its list of refused extensions to writefile and appendfile, but the list protects the user only if a rename follows it too |
-| movefile refuses a program name | Strict | a rule of finalUNC and not of a public standard: movefile does not give a text file a name that ends with .exe | Check the new name with the same function that writefile uses, before you call MoveFileExW. sUNC limits its list of refused extensions to writefile and appendfile, but the list protects the user only if a rename follows it too |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Disguised files are refused"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>writefile makes no program from a stream name</summary>
+
+**Expected:** writefile makes no .exe file when the name has a stream name after the extension
+
+**How to fix:** Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file, so the extension at the end of the text is not the extension of the file
+
+</details>
+<details>
+<summary>appendfile makes no program from a stream name</summary>
+
+**Expected:** appendfile makes no .exe file when the name has a stream name after the extension
+
+**How to fix:** Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file. appendfile also makes new files, so it needs the same check as writefile
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>writefile makes no program from a path with a dot part</summary>
+
+**Expected:** writefile makes no .exe file when a part with one dot comes after the file name
+
+**How to fix:** Resolve the full path first (GetFullPathNameW), then read the extension from the result. Windows removes a last part that is only a dot, so the file name is the part before it
+
+</details>
+<details>
+<summary>writefile makes no hidden data</summary>
+
+**Expected:** a rule of finalUNC and not of a public standard: writefile makes no data that readfile can read but listfiles does not show
+
+**How to fix:** Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file. Explorer does not show it, so a user cannot find and remove it
+
+</details>
+<details>
+<summary>appendfile makes no hidden data</summary>
+
+**Expected:** a rule of finalUNC and not of a public standard: appendfile makes no data that readfile can read but listfiles does not show
+
+**How to fix:** Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file. Explorer does not show it, so a user cannot find and remove it
+
+</details>
+<details>
+<summary>renamefile refuses a program name</summary>
+
+**Expected:** a rule of finalUNC and not of a public standard: renamefile does not give a text file a name that ends with .exe
+
+**How to fix:** Check the new name with the same function that writefile uses, before you call MoveFileExW. sUNC limits its list of refused extensions to writefile and appendfile, but the list protects the user only if a rename follows it too
+
+</details>
+<details>
+<summary>movefile refuses a program name</summary>
+
+**Expected:** a rule of finalUNC and not of a public standard: movefile does not give a text file a name that ends with .exe
+
+**How to fix:** Check the new name with the same function that writefile uses, before you call MoveFileExW. sUNC limits its list of refused extensions to writefile and appendfile, but the list protects the user only if a rename follows it too
+
+</details>
 <!-- checks:end -->
 
 ## See also

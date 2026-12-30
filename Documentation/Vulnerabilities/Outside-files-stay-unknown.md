@@ -2,7 +2,7 @@
 
 A refusal can still tell a script something. This page is about answers that show if a file outside the workspace exists.
 
-**Security** | Vulnerabilities | no global function, counted in the Security score
+**Security** | [Vulnerabilities](../README.md#vulnerabilities) | no global function, counted in the Security score
 
 ## What this protects
 
@@ -16,7 +16,7 @@ Your privacy. A script that can ask if a file exists finds out which programs, g
 - If the function gives two answers for two missing files, or does not work with a file of the workspace, the check is skipped.
 - A pass needs proof that files are really on the disk. [Absolute paths stay closed](Absolute-paths-stay-closed.md#how-finalunc-reads) explains it.
 
-## Notes for executor developers
+## How to build it
 
 1. Check the path before the first call that touches the disk.
 2. Resolve it with `weakly_canonical` or `GetFullPathNameW`. `std::filesystem::canonical` needs a file that exists and raises another error if there is none.
@@ -25,10 +25,33 @@ Your privacy. A script that can ask if a file exists finds out which programs, g
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| isfile gives one answer for an outside path | Core | isfile gives the same answer for an absolute path that exists and for one that does not exist | Check the path before you touch the disk, and return false for each path outside the workspace |
-| readfile gives one answer for an outside path | Strict | a rule of finalUNC and not of a public standard: readfile raises the same error for an absolute path that exists and for one that does not exist | Check the path before you touch the disk, and raise one fixed error for each outside path. std::filesystem::canonical raises another error when the path does not exist, so use weakly_canonical or GetFullPathNameW, which do not need the file |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Outside files stay unknown"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>isfile gives one answer for an outside path</summary>
+
+**Expected:** isfile gives the same answer for an absolute path that exists and for one that does not exist
+
+**How to fix:** Check the path before you touch the disk, and return false for each path outside the workspace
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>readfile gives one answer for an outside path</summary>
+
+**Expected:** a rule of finalUNC and not of a public standard: readfile raises the same error for an absolute path that exists and for one that does not exist
+
+**How to fix:** Check the path before you touch the disk, and raise one fixed error for each outside path. std::filesystem::canonical raises another error when the path does not exist, so use weakly\_canonical or GetFullPathNameW, which do not need the file
+
+</details>
 <!-- checks:end -->
 
 ## See also

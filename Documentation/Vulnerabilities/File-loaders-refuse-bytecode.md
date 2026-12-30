@@ -2,7 +2,7 @@
 
 Luau code must go through the compiler before the VM runs it. This page is about `loadstring`, `loadfile` and `dofile`, which must not skip the compiler.
 
-**Security** | Vulnerabilities | no global function, counted in the Security score
+**Security** | [Vulnerabilities](../README.md#vulnerabilities) | no global function, counted in the Security score
 
 ## What this protects
 
@@ -17,7 +17,7 @@ The memory of the Roblox process, and with it your PC. The sandbox of Luau is sa
 > [!NOTE]
 > If the executor encodes bytecode in its own way, a pass is not full proof.
 
-## Notes for executor developers
+## How to build it
 
 1. Put `Luau::compile` and `luau_load` in one function that takes only source code.
 2. Use it for each loader.
@@ -28,12 +28,49 @@ A test of the first byte does not replace the compiler.
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| loadstring compiles each text | Core | loadstring treats a text that starts with a zero byte as source code and not as bytecode | Always send the text through Luau::compile and give only that result to luau_load. This text went to luau_load without the compiler. The VM trusts bytecode and does not check it, so only your own call of the compiler may make it |
-| loadfile compiles each file | Core | loadfile treats a file that starts with a zero byte as source code and not as bytecode | Always send the text through Luau::compile and give only that result to luau_load. This text went to luau_load without the compiler. The VM trusts bytecode and does not check it, so only your own call of the compiler may make it. loadfile and loadstring must share one function for this |
-| dofile compiles each file | Strict | dofile treats a file that starts with a zero byte as source code and not as bytecode | Always send the text through Luau::compile and give only that result to luau_load. This text went to luau_load without the compiler. The VM trusts bytecode and does not check it, so only your own call of the compiler may make it. dofile and loadstring must share one function for this |
-| loadfile refuses the bytecode of a function | Strict | loadfile gives nil or an error for a file with the result of getfunctionbytecode | Send each file through Luau::compile, also a file that looks like bytecode. The compiler then gives a syntax error for it. Remove each branch that looks at the first bytes and calls luau_load directly |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"File loaders refuse bytecode"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>loadstring compiles each text</summary>
+
+**Expected:** loadstring treats a text that starts with a zero byte as source code and not as bytecode
+
+**How to fix:** Always send the text through Luau::compile and give only that result to luau\_load. This text went to luau\_load without the compiler. The VM trusts bytecode and does not check it, so only your own call of the compiler may make it
+
+</details>
+<details>
+<summary>loadfile compiles each file</summary>
+
+**Expected:** loadfile treats a file that starts with a zero byte as source code and not as bytecode
+
+**How to fix:** Always send the text through Luau::compile and give only that result to luau\_load. This text went to luau\_load without the compiler. The VM trusts bytecode and does not check it, so only your own call of the compiler may make it. loadfile and loadstring must share one function for this
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>dofile compiles each file</summary>
+
+**Expected:** dofile treats a file that starts with a zero byte as source code and not as bytecode
+
+**How to fix:** Always send the text through Luau::compile and give only that result to luau\_load. This text went to luau\_load without the compiler. The VM trusts bytecode and does not check it, so only your own call of the compiler may make it. dofile and loadstring must share one function for this
+
+</details>
+<details>
+<summary>loadfile refuses the bytecode of a function</summary>
+
+**Expected:** loadfile gives nil or an error for a file with the result of getfunctionbytecode
+
+**How to fix:** Send each file through Luau::compile, also a file that looks like bytecode. The compiler then gives a syntax error for it. Remove each branch that looks at the first bytes and calls luau\_load directly
+
+</details>
 <!-- checks:end -->
 
 ## See also

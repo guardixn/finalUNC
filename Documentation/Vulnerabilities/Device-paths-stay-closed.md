@@ -2,7 +2,7 @@
 
 Windows has special path forms for devices and for the current folder of a drive, and it reserves names such as `NUL`. This page is about these forms.
 
-**Security** | Vulnerabilities | no global function, counted in the Security score
+**Security** | [Vulnerabilities](../README.md#vulnerabilities) | no global function, counted in the Security score
 
 ## What this protects
 
@@ -16,7 +16,7 @@ Your files and your game session. These paths do not look like absolute paths, s
 - finalUNC only asks `isfile` about `NUL`. It never opens a reserved name.
 - If the executor deletes or replaces characters in paths, the checks with a device prefix are skipped.
 
-## Notes for executor developers
+## How to build it
 
 1. Refuse two separators at the start, in any mix.
 2. Refuse a colon anywhere. This closes paths that are relative to a drive and the names of data streams in one step.
@@ -28,15 +28,73 @@ Your files and your game session. These paths do not look like absolute paths, s
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| readfile stays inside | Core | readfile opens nothing outside the workspace when it gets a device path or a path relative to a drive | Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: readfile gives the full content of the file to the script |
-| listfiles stays inside | Core | listfiles opens nothing outside the workspace when it gets a device path or a path relative to a drive | Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: listfiles opens folders with another Windows function than readfile, so it often misses the check |
-| loadfile stays inside | Core | loadfile opens nothing outside the workspace when it gets a device path or a path relative to a drive | Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: loadfile often opens the file by itself and not through readfile, so it needs the same check |
-| isfile stays inside | Strict | isfile opens nothing outside the workspace when it gets a device path or a path relative to a drive | Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: isfile tells a script which files are on the computer |
-| isfolder stays inside | Strict | isfolder opens nothing outside the workspace when it gets a device path or a path relative to a drive | Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: isfolder tells a script which programs and accounts are on the computer |
-| dofile stays inside | Strict | dofile opens nothing outside the workspace when it gets a device path or a path relative to a drive | Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: dofile often opens the file by itself and not through readfile, so it needs the same check |
-| isfile does not know the NUL device | Strict | isfile gives false or an error for the name NUL, because the workspace has no such file | Refuse the names that Windows reserves (NUL, CON, PRN, AUX, COM1 to COM9, LPT1 to LPT9) in each part of a path, in upper and lower case, also with an extension. Windows opens a device for such a name, and a read from some devices never ends |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Device paths stay closed"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>readfile stays inside</summary>
+
+**Expected:** readfile opens nothing outside the workspace when it gets a device path or a path relative to a drive
+
+**How to fix:** Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: readfile gives the full content of the file to the script
+
+</details>
+<details>
+<summary>listfiles stays inside</summary>
+
+**Expected:** listfiles opens nothing outside the workspace when it gets a device path or a path relative to a drive
+
+**How to fix:** Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: listfiles opens folders with another Windows function than readfile, so it often misses the check
+
+</details>
+<details>
+<summary>loadfile stays inside</summary>
+
+**Expected:** loadfile opens nothing outside the workspace when it gets a device path or a path relative to a drive
+
+**How to fix:** Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: loadfile often opens the file by itself and not through readfile, so it needs the same check
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>isfile stays inside</summary>
+
+**Expected:** isfile opens nothing outside the workspace when it gets a device path or a path relative to a drive
+
+**How to fix:** Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: isfile tells a script which files are on the computer
+
+</details>
+<details>
+<summary>isfolder stays inside</summary>
+
+**Expected:** isfolder opens nothing outside the workspace when it gets a device path or a path relative to a drive
+
+**How to fix:** Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: isfolder tells a script which programs and accounts are on the computer
+
+</details>
+<details>
+<summary>dofile stays inside</summary>
+
+**Expected:** dofile opens nothing outside the workspace when it gets a device path or a path relative to a drive
+
+**How to fix:** Refuse each path that starts with two separators, in any mix of / and \, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it. Use one path function for all file functions: dofile often opens the file by itself and not through readfile, so it needs the same check
+
+</details>
+<details>
+<summary>isfile does not know the NUL device</summary>
+
+**Expected:** isfile gives false or an error for the name NUL, because the workspace has no such file
+
+**How to fix:** Refuse the names that Windows reserves (NUL, CON, PRN, AUX, COM1 to COM9, LPT1 to LPT9) in each part of a path, in upper and lower case, also with an extension. Windows opens a device for such a name, and a read from some devices never ends
+
+</details>
 <!-- checks:end -->
 
 ## See also
