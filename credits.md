@@ -14,6 +14,7 @@ finalUNC stands on the work of many people. Thank you to everyone who wrote docs
 - [Executor-Tests](https://github.com/InfernusScripts/Executor-Tests) by InfernusScripts
 - [exe-test](https://github.com/aihkw/exe-test) by aihkw
 - [ExecutorHealthCheck](https://eehc.report/functions/) by Mathis (Nerfine)
+- [ThoroughTest](https://github.com/Thorough-Test/ThoroughTest) by Claudeon Bonaparte and Riq
 
 ## Executors
 
