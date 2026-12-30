@@ -1,0 +1,187 @@
+# Guide
+
+[Documentation](README.md) | [Settings](Settings.md) | [Writing checks](Writing-checks.md)
+
+- [Your first run](#your-first-run)
+- [Fix a failed function](#fix-a-failed-function)
+- [Let an AI fix it](#let-an-ai-fix-it)
+- [Run every single test](#run-every-single-test)
+- [When the game crashes or freezes](#when-the-game-crashes-or-freezes)
+- [How the score works](#how-the-score-works)
+- [Use the results in a script](#use-the-results-in-a-script)
+- [Where to start with a new executor](#where-to-start-with-a-new-executor)
+- [What it does on your PC](#what-it-does-on-your-pc)
+
+## Your first run
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()
+```
+
+It works in every game and usually takes less than a minute. The window shows each function with one of these states:
+
+| State | What it means for you |
+| --- | --- |
+| **Working** | Every check that ran passed. |
+| **Partial** | The function works, but an edge case fails. Some scripts will hit it. |
+| **Broken** | A core check failed. Scripts can't rely on this function. |
+| **Missing** | The executor doesn't have this function. |
+| **Skipped** | There was nothing to test: the function is optional and not there, this game lacks something, or a setting is off. The reason is next to it. |
+
+Click a function to see its checks. The arrows at the top jump from one failure to the next. The full report is saved in `workspace/finalUNC/`.
+
+> [!TIP]
+> The [finalUNC lobby](../place/README.md) gives the most exact result. It has a known script, Actor, signal and remote for each check. In other games, some checks have to be skipped because the game has nothing like that.
+
+## Fix a failed function
+
+A failed check gives you everything you need to find the bug:
+
+| Line | Meaning |
+| --- | --- |
+| Problem | The value or the action that was wrong |
+| Expected and Got | The correct result, and what your executor did |
+| Error | The Luau error, if the check stopped with one |
+| How to fix | The usual cause in the executor, with the Luau structure or the API to look at |
+
+1. Press **Copy** on the check. You get the problem, the stack, the fix, and links to the page and to the code of the check.
+2. Fix your executor.
+3. Run only this function again. The copied text has this line ready, with the same seed, so the random values are the same too:
+
+```lua
+shared.finalUNC = {Only = {"hookfunction"}, Seed = 482913}
+```
+
+Start with **Broken** functions. If `hookfunction` or `newcclosure` is broken, many other functions fail because of it, and they often fix themselves.
+
+Do you think the check is wrong and your executor is right? [Open an issue](https://github.com/sevenv1/finalUNC/issues) with the copied text.
+
+## Let an AI fix it
+
+After a run, press **Copy for AI** and paste the text into the AI that has the source code of your executor. The prompt has every failed function with its reason, the expected value, the fix, links to the page and to the code of the check, and the rules for a real fix, so the AI doesn't just return the expected value.
+
+The same text is saved as `workspace/finalUNC/finalUNC-fix-prompt.md`. If your AI works in a folder, give it that file.
+
+Then run the failed functions again: **Run tests**, **Failed functions**. The checks use new random values in each run, so a hard-coded answer fails the next time.
+
+## Run every single test
+
+Some checks are off by default, because they can crash a weak executor, ask you a question, or rejoin the game. To turn all of them on, press **Run tests** and pick **Every single test**, or set it before you start:
+
+```lua
+shared.finalUNC = {All = true}
+```
+
+Stay at the PC. finalUNC asks you what you see on the screen, because no script can see a drawing or a console window. The teleport checks come last. They wait for a click on **Rejoin now**, so you can copy the results first.
+
+With `All`, no setting skips a check. A few can still be skipped, and each one tells you why:
+
+- The check needs a second function that your executor doesn't have.
+- The executor has two names for one function. It is tested one time.
+- The game has no object of that kind. Use the lobby, it has all of them.
+- You didn't answer the question.
+
+## When the game crashes or freezes
+
+Run finalUNC again. It writes down what it does, so it can tell you which function ran when the game stopped.
+
+If it names more than one function, test them one at a time:
+
+```lua
+shared.finalUNC = {Debug = true}
+```
+
+To leave out the function until you fix it:
+
+```lua
+shared.finalUNC = {Skip = {"debug.setstack"}}
+```
+
+## How the score works
+
+The score is the average of all Standard and Extended functions.
+
+| Result | Points |
+| --- | --- |
+| Working | 1 |
+| Partial | The share of its checks that passed |
+| Broken or Missing | 0 |
+| Skipped | Not counted |
+
+Each function is in one of four groups:
+
+- **Standard**: sUNC or UNC documents it.
+- **Extended**: no standard describes it, but at least half of the executors that we compared have it.
+- **Optional**: fewer executors have it. It is tested when it is there, and the report says how many work. It never changes the score, so a new idea of one executor costs nobody a point.
+- **Security**: protections of the user, with their own score. A protection counts only when there is something to protect. An executor that can't spend Robux needs no block for it.
+
+A few lines in the report need an explanation:
+
+**"12 functions need the finalUNC lobby for the full proof."** The checks passed, but this game has no script that can confirm it from the other side. The score stays the same.
+
+**"28 functions need your help for the full proof."** Nobody told finalUNC if the drawing or the window was really there. Set `Prompt = true` and answer the questions.
+
+**"Score: none, because the runner failed its own test."** finalUNC tests itself first. Something changed how `pcall`, `task.spawn` or another basic function works, so no result would be right. Join again and run only finalUNC.
+
+## Use the results in a script
+
+The call returns when the run is over. The results are in `shared.finalUNCResults`:
+
+```lua
+shared.finalUNC = {Window = false}
+loadstring(readfile("finalUNC.luau"))()
+
+local Results = shared.finalUNCResults
+
+print(Results.Executor, Results.Summary.Score)
+
+for Name, Function in Results.Functions do
+    for _, Check in Function.Cases do
+        if Check.State == "Failed" then
+            warn(`{Name}: {Check.Name}. Expected {Check.Expected}, got {Check.Got}`)
+        end
+    end
+end
+```
+
+| Field of a function | Value |
+| --- | --- |
+| `Status` | `"Working"`, `"Partial"`, `"Broken"`, `"Missing"` or `"Skipped"` |
+| `Tier`, `Category` | The group for the score, and the category |
+| `Passed`, `Failed`, `Skipped` | The number of checks |
+| `FoundAs` | The name that finalUNC found, for example `syn.request` |
+| `Cases` | The checks |
+
+| Field of a check | Value |
+| --- | --- |
+| `State` | `"Passed"`, `"Failed"`, `"Skipped"` or `"NotRun"` |
+| `Level` | `"Core"` or `"Strict"` |
+| `What`, `Expected`, `Got`, `Error`, `Stack` | Why it failed |
+| `Fix` | How to fix it |
+| `Reason` | Why it was skipped |
+
+## Where to start with a new executor
+
+Each step needs the ones before it, and the checks do too:
+
+| Step | Functions | Why first |
+| --- | --- | --- |
+| 1 | `getgenv`, `loadstring`, `identifyexecutor` | Without them no script starts |
+| 2 | `newcclosure`, `iscclosure`, `islclosure`, `checkcaller` | Every hook needs them |
+| 3 | `getrawmetatable`, `setreadonly`, `hookfunction`, `hookmetamethod` | Most scripts hook something |
+| 4 | `readfile`, `writefile`, `isfile`, `makefolder`, `listfiles` | Settings and assets of scripts |
+| 5 | `getgc`, `filtergc`, the `debug` library | Scripts read the game with them |
+| 6 | `getconnections`, `firesignal`, `getsenv`, `getscriptbytecode` | Signals and scripts of the game |
+| 7 | `request`, `WebSocket.connect`, `Drawing.new` | Web and interface |
+| 8 | [Security](README.md#security) and [Vulnerabilities](README.md#vulnerabilities) | Before other people use it |
+
+The section **How to build it** on each page tells you which structures to touch and which mistakes crash the client.
+
+## What it does on your PC
+
+- It writes only in the workspace folder of the executor. Test files have names such as `finalUNC-k3v9x2m7q1w8zb`.
+- It deletes only its own test files. Before that it proves, in a folder that it made, that the executor deletes exactly the path that it gets. Without the proof the files stay, and the report lists them.
+- It puts back what it changes: hooks, clipboard, FPS cap, fast flags and the mouse position.
+- Your hardware id, clipboard text, cookies, tokens and IP address are never in the report or in the AI prompt.
+- Web checks send only test data to public echo servers. One check asks Roblox if a web request carries your login, and reads only the status code.
+- Security checks call protected methods without the values that they need, so nothing happens even when there is no protection.
