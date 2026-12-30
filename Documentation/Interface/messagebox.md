@@ -2,12 +2,22 @@
 
 Shows a Windows message box and waits for a click. It returns the number of the button. Scripts use it for a yes or no question before a step that cannot be undone.
 
-**Standard** | Interface | Alias: `messageboxasync`
+**Standard** | [Interface](../README.md#interface) | Also named `messageboxasync`
 
 ## Syntax
 
 ```luau
 messagebox(Text: string, Caption: string, Flags: number): number
+```
+
+## Example
+
+```luau
+local Result = messagebox("Delete the settings?", "My script", 4 + 32)
+
+if Result == 6 then
+    print("the user clicked Yes")
+end
 ```
 
 ## Parameters
@@ -54,17 +64,7 @@ messagebox(Text: string, Caption: string, Flags: number): number
 
 None. Windows reports a failure with the result 0. An executor that checks the flags itself can raise an error.
 
-## Example
-
-```luau
-local Result = messagebox("Delete the settings?", "My script", 4 + 32)
-
-if Result == 6 then
-    print("the user clicked Yes")
-end
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Keep the Luau thread in the registry and return `lua_yield`.
 2. Call `MessageBoxW` on a worker thread, with NULL as the owner and with UTF-16 texts.
@@ -82,13 +82,57 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| gives the number of the button | Core | in a box with Yes and No, a click on Yes gives 6 and a click on No gives 7. finalUNC asks in random order | Return the ID that MessageBoxW gives. IDYES is 6 and IDNO is 7. Do not number the buttons from left to right |
-| Try Again gives 10 and Continue gives 11 | Strict | a box with Cancel, Try Again and Continue gives the number of Windows for one of the last two | Do not use a result table of your own. IDTRYAGAIN is 10 and IDCONTINUE is 11, while 4 is the older IDRETRY |
-| text and title are in the right place | Strict | the first argument is the text in the box and the second is the title, so you know if the text names the correct title | MessageBoxW takes the window, the text, the caption and the flags. Pass argument 1 as the text and argument 2 as the caption |
-| the game continues while the box is open | Core | only the calling thread waits, and at least 5 frames run in one second | Call MessageBoxW on a worker thread, yield the Luau thread with lua_yield, and resume it on the scheduler with the result |
-| flags that Windows refuses give 0 | Strict | button style 15 does not exist, so Windows opens no window and the result is 0 | Pass Flags to MessageBoxW without a change and push its int result with lua_pushinteger. Do not replace a result of 0 with nil or 1 |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"messagebox"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>gives the number of the button</summary>
+
+**Expected:** in a box with Yes and No, a click on Yes gives 6 and a click on No gives 7. finalUNC asks in random order
+
+**How to fix:** Return the ID that MessageBoxW gives. IDYES is 6 and IDNO is 7. Do not number the buttons from left to right
+
+</details>
+<details>
+<summary>the game continues while the box is open</summary>
+
+**Expected:** only the calling thread waits, and at least 5 frames run in one second
+
+**How to fix:** Call MessageBoxW on a worker thread, yield the Luau thread with lua\_yield, and resume it on the scheduler with the result
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>Try Again gives 10 and Continue gives 11</summary>
+
+**Expected:** a box with Cancel, Try Again and Continue gives the number of Windows for one of the last two
+
+**How to fix:** Do not use a result table of your own. IDTRYAGAIN is 10 and IDCONTINUE is 11, while 4 is the older IDRETRY
+
+</details>
+<details>
+<summary>text and title are in the right place</summary>
+
+**Expected:** the first argument is the text in the box and the second is the title, so you know if the text names the correct title
+
+**How to fix:** MessageBoxW takes the window, the text, the caption and the flags. Pass argument 1 as the text and argument 2 as the caption
+
+</details>
+<details>
+<summary>flags that Windows refuses give 0</summary>
+
+**Expected:** button style 15 does not exist, so Windows opens no window and the result is 0
+
+**How to fix:** Pass Flags to MessageBoxW without a change and push its int result with lua\_pushinteger. Do not replace a result of 0 with nil or 1
+
+</details>
 <!-- checks:end -->
 
 ## See also

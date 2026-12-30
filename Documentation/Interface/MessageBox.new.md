@@ -2,12 +2,28 @@
 
 Makes a message box with your own button texts and tells the script which one the user clicked. This library is rare, and we found no public documentation of an executor for it. Use [messagebox](messagebox.md) for scripts that must run everywhere.
 
-**Optional** | Interface
+**Optional** | [Interface](../README.md#interface)
 
 ## Syntax
 
 ```luau
 MessageBox.new(Options: {[string]: any}): MessageBox
+```
+
+## Example
+
+```luau
+local Box = MessageBox.new({
+    Title = "My script",
+    Text = "Which team?",
+    Buttons = {"Red", "Blue"},
+    Duration = 30,
+    Callback = function(Choice)
+        print(Choice) --> Red, Blue, Closed or TimedOut
+    end
+})
+
+Box:Show()
 ```
 
 ## Parameters
@@ -49,23 +65,7 @@ MessageBox.new(Options: {[string]: any}): MessageBox
 
 None for options of the correct type. Each option can be left out.
 
-## Example
-
-```luau
-local Box = MessageBox.new({
-    Title = "My script",
-    Text = "Which team?",
-    Buttons = {"Red", "Blue"},
-    Duration = 30,
-    Callback = function(Choice)
-        print(Choice) --> Red, Blue, Closed or TimedOut
-    end
-})
-
-Box:Show()
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Copy the options in `new` and check their types there.
 2. In `Show`, open the window on a worker thread with its own message loop.
@@ -83,16 +83,81 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| a click gives the text of the button | Core | a click on one of three buttons gives the choice with the text of this button | Send the text from Buttons to the callback, not its number. Keep the list of texts with the box while it is open |
-| makes a box and does not show it | Core | the result is an object that accepts OnChoice, and no choice comes without Show, also not TimedOut after the Duration | Return an object with Show, Close and OnChoice. Only save the options in new, and open the window and start the timer in Show |
-| each option can be left out | Strict | MessageBox.new accepts a table that has only Duration | Give each option a start value: one Ok button, Yield true, and an empty Title and Text. lua_getfield gives nil for a missing option |
-| Duration ends the box | Core | a box with Duration 1 gives the choice TimedOut, and Show with Yield returns after that | Start a timer in Show. When it ends, close the window, send TimedOut to the callback, and resume the thread that called Show |
-| the game continues while the box is open | Core | at least 5 frames run while a box with Duration 2 is open | Open the window on a worker thread. A message loop on the thread of the scheduler stops each script and each frame |
-| Close gives ForceClosed | Core | with Yield false, Show returns at once, and Close then sends ForceClosed to the function from OnChoice | Return from Show directly when Yield is false. In Close, end the window and send ForceClosed through the same path as a button |
-| one box gives one choice | Strict | after Close, the end of the Duration does not send a second choice | Stop the timer in Close, or set a flag that the first choice sets and each later choice checks |
-| has the four icons | Strict | MessageBox.Icons has Error, Question, Warning and Information | Add the table Icons next to new, with these four names. The values can be text or the MB_ICON numbers |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"MessageBox.new"}}
+```
+
+**Core checks (5)**
+
+<details>
+<summary>a click gives the text of the button</summary>
+
+**Expected:** a click on one of three buttons gives the choice with the text of this button
+
+**How to fix:** Send the text from Buttons to the callback, not its number. Keep the list of texts with the box while it is open
+
+</details>
+<details>
+<summary>makes a box and does not show it</summary>
+
+**Expected:** the result is an object that accepts OnChoice, and no choice comes without Show, also not TimedOut after the Duration
+
+**How to fix:** Return an object with Show, Close and OnChoice. Only save the options in new, and open the window and start the timer in Show
+
+</details>
+<details>
+<summary>Duration ends the box</summary>
+
+**Expected:** a box with Duration 1 gives the choice TimedOut, and Show with Yield returns after that
+
+**How to fix:** Start a timer in Show. When it ends, close the window, send TimedOut to the callback, and resume the thread that called Show
+
+</details>
+<details>
+<summary>the game continues while the box is open</summary>
+
+**Expected:** at least 5 frames run while a box with Duration 2 is open
+
+**How to fix:** Open the window on a worker thread. A message loop on the thread of the scheduler stops each script and each frame
+
+</details>
+<details>
+<summary>Close gives ForceClosed</summary>
+
+**Expected:** with Yield false, Show returns at once, and Close then sends ForceClosed to the function from OnChoice
+
+**How to fix:** Return from Show directly when Yield is false. In Close, end the window and send ForceClosed through the same path as a button
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>each option can be left out</summary>
+
+**Expected:** MessageBox.new accepts a table that has only Duration
+
+**How to fix:** Give each option a start value: one Ok button, Yield true, and an empty Title and Text. lua\_getfield gives nil for a missing option
+
+</details>
+<details>
+<summary>one box gives one choice</summary>
+
+**Expected:** after Close, the end of the Duration does not send a second choice
+
+**How to fix:** Stop the timer in Close, or set a flag that the first choice sets and each later choice checks
+
+</details>
+<details>
+<summary>has the four icons</summary>
+
+**Expected:** MessageBox.Icons has Error, Question, Warning and Information
+
+**How to fix:** Add the table Icons next to new, with these four names. The values can be text or the MB\_ICON numbers
+
+</details>
 <!-- checks:end -->
 
 ## See also
