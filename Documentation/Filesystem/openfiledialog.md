@@ -2,7 +2,7 @@
 
 Shows the window of the system to open a file and returns the file that the user chose. It is the only way for a script to get a file from outside of the workspace, because the user decides.
 
-**Optional** | [Filesystem](../README.md#filesystem)
+**Standard** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 
@@ -43,7 +43,7 @@ print("done") -- done
 - The object of Real, Lynx and Kawaii has `GetName()` and `IsFile()`. Lynx and Kawaii also have `Read()` and more.
 - Kawaii runs on Android and shows the file picker of Android. The others show the Windows dialog.
 - A path from Athena is a full path on the PC. `readfile` does not accept it.
-- [`openfilesdialog`](openfilesdialog.md) is the same for several files. `savefiledialog` asks for a place to save, and some executors write the file at once.
+- [`openfilesdialog`](openfilesdialog.md) is the same for several files. [`savefiledialog`](savefiledialog.md) asks for a place to save.
 
 ## Errors
 
@@ -67,7 +67,6 @@ On Windows:
 > [!NOTE]
 > The checks are off by default, because they need your clicks. Set `Prompt = true` in `shared.finalUNC` to run them. finalUNC never reads, changes or shows what you choose.
 
-finalUNC does not test `savefiledialog`. One wrong click would write a file outside of the workspace.
 
 ## What finalUNC checks
 

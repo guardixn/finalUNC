@@ -67,21 +67,12 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "C function gives no values",
-            Level = "Strict",
-            Expect = "debug.getupvalues(math.abs) raises an error (sUNC) or gives an empty table",
+            Name = "C function raises an error",
+            Level = "Core",
+            Expect = "debug.getupvalues(math.abs) raises an error",
             Fix = "Check isC first and raise an error. The upvalues of a C closure can hold private objects of the engine",
             Run = function(Test: Test)
-                local Success: boolean, List: any = Test:Try(Test.Target, math.abs)
-
-                Test:True(
-                    not Success or type(List) == "table" and next(List) == nil,
-                    "math.abs gives an error or an empty table"
-                )
-
-                if Success then
-                    Test:Note("this executor accepts C functions. sUNC says that they raise an error")
-                end
+                Test:Rejects("math.abs as target", Test.Target, math.abs)
             end,
         },
         {

@@ -78,6 +78,27 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "reads a callback that only the server calls",
+            Level = "Strict",
+            Expect = "RemoteFunction.OnServerInvoke gives nil before the assignment and the same function after it, also on the client",
+            Fix = "Read the member from its callback descriptor and do not ask if the client can call it. Roblox stores the function on both sides",
+            Run = function(Test: Test)
+                local Remote, Number: number = Test:Make("RemoteFunction"), Values.RandomNumber()
+                local Before = Test:Runs("getcallbackvalue before a write", Test.Target, Remote, "OnServerInvoke")
+
+                local function Callback(_: Player): number
+                    return Number
+                end
+
+                Remote.OnServerInvoke = Callback
+
+                local After = Test:Runs("getcallbackvalue after a write", Test.Target, Remote, "OnServerInvoke")
+
+                Test:Equal(Before, nil, "the value before the assignment")
+                Test:Equal(After, Callback, "the value after the assignment")
+            end,
+        },
+        {
             Name = "reads the callback of a game script",
             Level = "Core",
             Expect = "in the lobby, the function that the script Vault gave to OnInvoke. It writes a secret into a table, and the server knows the secret. nil for Unset",

@@ -126,6 +126,55 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "leaves out the modules of Roblox",
+            Level = "Strict",
+            Expect = "no entry is inside CoreGui or CorePackages. These places have hundreds of ModuleScripts that belong to the menu of Roblox",
+            Fix = "The class CoreScript is not enough, because the interface of Roblox is made of ModuleScripts. Skip each script that is a descendant of CoreGui or CorePackages",
+            Run = function(Test: Test)
+                local Blank = Test:Make("LocalScript")
+                local List = Test:Runs("getscripts", Test.Target)
+                local Success: boolean, Found: Instance? = pcall(function(): Instance?
+                    local Places: { Instance } = { game:GetService("CoreGui"), game:GetService("CorePackages") }
+
+                    for _, v in List do
+                        if v:IsDescendantOf(Places[1]) or v:IsDescendantOf(Places[2]) then
+                            return v
+                        end
+                    end
+
+                    return nil
+                end)
+
+                Test:Contains(List, Blank, "the list of scripts")
+
+                if not Success then
+                    Test:Skip("this thread cannot read CoreGui and CorePackages, see the result of getthreadidentity")
+                end
+
+                Test:Equal(Found, nil, "the first script of Roblox in the list")
+            end,
+        },
+        {
+            Name = "leaves out scripts of the server",
+            Level = "Strict",
+            Expect = "a Script with the RunContext Legacy is not in the list, because it never runs on the client. The same Script with the RunContext Client is",
+            Fix = "For the class Script, read RunContext and keep only Client. A LocalScript and a ModuleScript have no such property that matters",
+            Run = function(Test: Test)
+                local Client = Test:Make("Script", {
+                    RunContext = Enum.RunContext.Client,
+                })
+                local Legacy, Server =
+                    Test:Make("Script"), Test:Make("Script", {
+                        RunContext = Enum.RunContext.Server,
+                    })
+                local List = Test:Runs("getscripts", Test.Target)
+
+                Test:Contains(List, Client, "the list of scripts, for a Script with the RunContext Client")
+                Test:Lacks(List, Legacy, "the list of scripts, for a Script with the RunContext Legacy")
+                Test:Lacks(List, Server, "the list of scripts, for a Script with the RunContext Server")
+            end,
+        },
+        {
             Name = "lists each script once",
             Level = "Strict",
             Expect = "no script is in the list two times",

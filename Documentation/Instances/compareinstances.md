@@ -44,7 +44,8 @@ print(compareinstances(Part, Instance.new("Part"))) --> false
 
 | When | What happens |
 | --- | --- |
-| One of the arguments is not an Instance | An error or `false`, but never `true`, not even for two equal strings |
+| One of the arguments is a table | An error |
+| One of the arguments is another value that is not an Instance | An error or `false`, but never `true`, not even for two equal strings |
 
 ## How to build it
 
@@ -88,7 +89,7 @@ shared.finalUNC = {Only = {"compareinstances"}}
 
 </details>
 
-**Edge cases (5)**
+**Edge cases (6)**
 
 <details>
 <summary>two clones give true</summary>
@@ -120,6 +121,14 @@ shared.finalUNC = {Only = {"compareinstances"}}
 **Expected:** an error or false, also when both arguments are the same string or table
 
 **How to fix:** Check that both arguments are Instances before you compare. Raise an argument error if one is not
+
+</details>
+<details>
+<summary>a table raises an error</summary>
+
+**Expected:** two tables, and a part with a table, each raise an error
+
+**How to fix:** Call luaL\_checkudata or luaL\_argerror for both arguments. A plain false hides that the script passed a wrong value
 
 </details>
 <details>

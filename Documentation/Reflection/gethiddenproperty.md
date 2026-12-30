@@ -43,14 +43,15 @@ print(gethiddenproperty(Fire, "Heat")) --> 9 false
 - `Instance.Tags` is a `SharedString` with all tags in alphabetical order and a zero byte between them. `Instance.AttributesSerialize` is a `BinaryString`, and it is empty for an Instance without attributes.
 - The call changes nothing. A hidden property stays hidden, and a normal one stays normal.
 - You can read a destroyed Instance.
-- Executors differ for a name that is not a property. Volt gives `nil`, and others raise an error.
+- The name must be exact. `name` is not `Name`, and the number `1` is not a name.
 - Volcano, Synapse X and Synapse V3 return only the value. sUNC and UNC want both results, so three checks notice that.
 
 ## Errors
 
 | When | What happens |
 | --- | --- |
-| The class has no such property | `nil` or an error, see above. |
+| The class has no such property | An error |
+| The first argument is `nil`, a signal or another type | An error |
 | The property needs a higher identity | Some executors raise an error. Try `setthreadidentity(8)` first. |
 
 ## How to build it
@@ -111,7 +112,7 @@ shared.finalUNC = {Only = {"gethiddenproperty"}}
 
 </details>
 
-**Edge cases (15)**
+**Edge cases (17)**
 
 <details>
 <summary>second result is true for a hidden property</summary>
@@ -151,6 +152,14 @@ shared.finalUNC = {Only = {"gethiddenproperty"}}
 **Expected:** AttributesSerialize contains the name and the value of an attribute as raw bytes
 
 **How to fix:** Use lua\_pushlstring with the real length. lua\_pushstring stops at the first zero byte, which is byte 2 here. Do not encode the bytes as base64
+
+</details>
+<details>
+<summary>reads values that Roblox made itself</summary>
+
+**Expected:** BasePart.Color3uint8 is a Color3 with the color of the part, and Workspace.CollisionGroupData has the text Default, the name of the first collision group
+
+**How to fix:** Convert each type to its Luau value: Color3uint8 to a Color3, and a BinaryString to its raw bytes. Do not return the packed number, a pointer or Base64 text
 
 </details>
 <details>
@@ -210,19 +219,27 @@ shared.finalUNC = {Only = {"gethiddenproperty"}}
 
 </details>
 <details>
-<summary>a property of another class gives no value</summary>
+<summary>a property of another class raises an error</summary>
 
-**Expected:** size\_xml belongs to Fire. With a Folder, the call gives nil, or it raises an error
+**Expected:** size\_xml belongs to Fire, and shape belongs to Part. With a Folder and a TrussPart, the call raises an error
 
 **How to fix:** Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire
 
 </details>
 <details>
-<summary>a missing property has no value</summary>
+<summary>a missing property raises an error</summary>
 
-**Expected:** an unknown name and the name of a child give nil, or the call raises an error
+**Expected:** an unknown name, the name of a child, a name in the wrong case and a number each raise an error
 
-**How to fix:** Look for the name in the class descriptor only. Do not index the Instance, because an index also finds children
+**How to fix:** Look for the exact name in the class descriptor only, and raise an error if it is not there. Do not index the Instance, because an index also finds children. Check the type of the name with luaL\_checktype, because luaL\_checkstring accepts numbers
+
+</details>
+<details>
+<summary>rejects a value that is not an Instance</summary>
+
+**Expected:** nil and a signal each raise an error
+
+**How to fix:** lua\_isuserdata is true for each Roblox type. Compare lua\_userdatatag, or the metatable, with those of an Object before you read the pointer
 
 </details>
 <details>

@@ -34,13 +34,14 @@ end
 - A script does not need a parent. A new `Instance.new("LocalScript")` is in the list at once.
 - Instances of the class `CoreScript` are not in the list (sUNC). UNC asks for every script and does not name them, so an executor that follows only UNC fails one Strict check.
 - sUNC asks for all scripts. Volt, Real and Kawaii return those in the instance cache, so a script that no Luau code touched yet can be missing. finalUNC touches each script before it looks for it.
-- Executors differ for a server `Script`, which has no code on the client, and for modules inside `CoreGui` and `CorePackages`. finalUNC does not check these two.
+- Scripts inside `CoreGui` and `CorePackages` are not in the list. They are ModuleScripts, so the class `CoreScript` is not enough to find them.
+- A `Script` is in the list only with the `RunContext` `Client`. With `Legacy` or `Server` it never runs on the client.
 
 ## How to build it
 
 1. Walk the instance cache in the registry. It maps each instance pointer to its userdata.
 2. Add the descendants of the `DataModel`. An instance that no script touched has no userdata yet, so the cache does not know it.
-3. Keep each `LuaSourceContainer`, then remove the class `CoreScript`.
+3. Keep each `LuaSourceContainer`. Then remove the class `CoreScript`, the descendants of `CoreGui` and `CorePackages`, and each `Script` whose `RunContext` is not `Client`.
 4. Push each instance through the cache of the engine and put it into a new table.
 
 > [!WARNING]
@@ -104,7 +105,7 @@ shared.finalUNC = {Only = {"getscripts"}}
 
 </details>
 
-**Edge cases (5)**
+**Edge cases (7)**
 
 <details>
 <summary>lists a new script without code</summary>
@@ -120,6 +121,22 @@ shared.finalUNC = {Only = {"getscripts"}}
 **Expected:** no entry has the class CoreScript
 
 **How to fix:** CoreScript inherits from BaseScript, so an IsA check accepts it. Remove the class CoreScript by its class name
+
+</details>
+<details>
+<summary>leaves out the modules of Roblox</summary>
+
+**Expected:** no entry is inside CoreGui or CorePackages. These places have hundreds of ModuleScripts that belong to the menu of Roblox
+
+**How to fix:** The class CoreScript is not enough, because the interface of Roblox is made of ModuleScripts. Skip each script that is a descendant of CoreGui or CorePackages
+
+</details>
+<details>
+<summary>leaves out scripts of the server</summary>
+
+**Expected:** a Script with the RunContext Legacy is not in the list, because it never runs on the client. The same Script with the RunContext Client is
+
+**How to fix:** For the class Script, read RunContext and keep only Client. A LocalScript and a ModuleScript have no such property that matters
 
 </details>
 <details>

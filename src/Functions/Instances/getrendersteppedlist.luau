@@ -55,10 +55,10 @@ end
 local Definition: Types.Definition = {
     Name = "getrendersteppedlist",
     Category = "Instances",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "get_render_stepped_list", "get_renderstepped_list" },
     Purpose = "Returns the functions that are bound with RunService:BindToRenderStep",
-    Signature = "getrendersteppedlist(): {{Name: string, Priority: number, Function: ((number) -> ())?, Thread: thread?}}",
+    Signature = "getrendersteppedlist(): {{Name: string, Priority: number, Function: ((number) -> ())?, Thread: thread}}",
     Cases = {
         {
             Name = "finds a new binding",
@@ -144,12 +144,22 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "Thread is a thread or nil",
+            Name = "Thread is the thread that made the binding",
             Level = "Strict",
-            Expect = "the field Thread of the entry is a thread, or it is not there",
-            Fix = "Push the thread that owns the binding with lua_pushthread, or leave the field out. Do not push a number or a light userdata",
+            Expect = "two threads bind one function each, and the field Thread of each entry is its thread",
+            Fix = "The binding holds a reference to the thread that called BindToRenderStep. Push this lua_State with lua_pushthread, not the thread that asks for the list",
             Run = function(Test: Test)
-                Test:OneOf(typeof(WaitFor(Test, (Bind(Test, 321))).Thread), { "thread", "nil" }, "the type of Thread")
+                local Other: thread, Theirs: Action? =
+                    coroutine.create(function(): ()
+                        coroutine.yield((Bind(Test, 321)))
+                    end), nil
+                local Own = Bind(Test, 322)
+                local _, Result = coroutine.resume(Other)
+
+                Theirs = Result
+                Test:Type(Theirs, "function", "the function that the coroutine bound")
+                Test:Equal(WaitFor(Test, Own).Thread, coroutine.running(), "Thread of the entry of this check")
+                Test:Equal(WaitFor(Test, Theirs :: Action).Thread, Other, "Thread of the entry of the coroutine")
             end,
         },
     },

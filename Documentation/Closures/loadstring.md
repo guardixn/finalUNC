@@ -46,6 +46,7 @@ print(string.find(Problem, "Settings", 1, true) ~= nil) --> true
 - Luau shows the chunk name as `[string "Name"]`. If the name starts with `=` or `@`, Luau shows only the rest of the name.
 - The function is a normal Luau function. It runs on the thread of its caller and can yield.
 - Bytecode is not accepted.
+- The compiler follows a comment such as `--!optimize 2` in the first lines of the source.
 
 ## Errors
 
@@ -68,7 +69,7 @@ Call `luau_compile` on the source and `luau_load` on the result. Do both on the 
 
 - **Turn on the released syntax.** `if local` and `while local` work in Roblox since December 2, 2026. In the open source release, the flags `LuauExperimentalIfLocalSyntax` and `LuauExperimentalWhileLocalSyntax` are off. Use release 0.746 or newer and set both to true.
 
-finalUNC skips the checks for `const` (Luau 0.727, June 2026), for explicit type arguments (Luau 0.714, March 2026) and for `if local` if the compiler does not know this syntax. An older compiler does not lower the score there.
+finalUNC skips the checks for explicit type arguments (Luau 0.714, March 2026) and for `if local` if the compiler does not know this syntax. An older compiler does not lower the score there.
 
 ## What finalUNC checks
 
@@ -122,7 +123,7 @@ shared.finalUNC = {Only = {"loadstring"}}
 
 </details>
 
-**Edge cases (12)**
+**Edge cases (13)**
 
 <details>
 <summary>knows types, attributes and new literals</summary>
@@ -137,7 +138,7 @@ shared.finalUNC = {Only = {"loadstring"}}
 
 **Expected:** const A = 2 and const function compile, and a new value for a const is a compile error
 
-**How to fix:** Update the Luau compiler library in the executor to release 0.727 or newer. An executor with an older compiler skips this check
+**How to fix:** Update the Luau compiler library in the executor to release 0.727 of June 2026 or newer. Roblox uses this syntax too
 
 </details>
 <details>
@@ -202,6 +203,14 @@ shared.finalUNC = {Only = {"loadstring"}}
 **Expected:** a loaded function can read the name of a child of CoreGui, when your script can do it
 
 **How to fix:** Roblox checks the capabilities of the running function and not only the identity of the thread. Give each Proto of the new function, also the nested ones, the same capabilities as your main script
+
+</details>
+<details>
+<summary>follows --!optimize</summary>
+
+**Expected:** with --!optimize 0 an inner function without upvalues is a new one each time, with 1 it is the same one, and with 2 a small local function is also built into its caller
+
+**How to fix:** Give the source to the compiler without a change. Luau reads the comment itself, and it comes before the optimizationLevel of your CompileOptions. Do not remove comments, and do not put code in front of the first line
 
 </details>
 <details>

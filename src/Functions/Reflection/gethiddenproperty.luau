@@ -185,6 +185,33 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "reads values that Roblox made itself",
+            Level = "Strict",
+            Expect = "BasePart.Color3uint8 is a Color3 with the color of the part, and Workspace.CollisionGroupData has the text Default, the name of the first collision group",
+            Fix = "Convert each type to its Luau value: Color3uint8 to a Color3, and a BinaryString to its raw bytes. Do not return the packed number, a pointer or Base64 text",
+            Run = function(Test: Test)
+                local Red: number, Green: number, Blue: number =
+                    Values.RandomNumber(1, 254), Values.RandomNumber(1, 254), Values.RandomNumber(1, 254)
+                local Part = Test:Make("Part", { Color = Color3.fromRGB(Red, Green, Blue) })
+                local Color, IsHidden: boolean = Test:Runs("the call for Color3uint8", Test.Target, Part, "Color3uint8")
+                local Read: Color3 = Test:Type(Color, "Color3", "result 1 for Color3uint8")
+                local Groups: unknown = Identity.Elevated(Test, function(): unknown
+                    return (Test:Runs("the call for CollisionGroupData", Test.Target, workspace, "CollisionGroupData"))
+                end)
+
+                Test:Same(
+                    { math.round(Read.R * 255), math.round(Read.G * 255), math.round(Read.B * 255) },
+                    { Red, Green, Blue },
+                    "the channels of Color3uint8"
+                )
+                Test:True(IsHidden, "result 2 for Color3uint8")
+                Test:True(
+                    type(Groups) == "string" and string.find(Groups, "Default", 1, true) ~= nil,
+                    "whether CollisionGroupData has the text Default"
+                )
+            end,
+        },
+        {
             Name = "returns the content of a SharedString",
             Level = "Strict",
             Expect = "Tags of a Folder with two tags gives both names with a zero byte between them",
@@ -305,21 +332,20 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "a property of another class gives no value",
+            Name = "a property of another class raises an error",
             Level = "Strict",
-            Expect = "size_xml belongs to Fire. With a Folder, the call gives nil, or it raises an error",
+            Expect = "size_xml belongs to Fire, and shape belongs to Part. With a Folder and a TrussPart, the call raises an error",
             Fix = "Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire",
             Run = function(Test: Test)
-                local Success: boolean, Result: unknown = pcall(Test.Target, Test:Make("Folder"), "size_xml")
-
-                Test:False(Success and Result ~= nil, "whether result 1 has a value for a property of another class")
+                Test:Rejects("size_xml of a Folder", Test.Target, Test:Make("Folder"), "size_xml")
+                Test:Rejects("shape of a TrussPart", Test.Target, Test:Make("TrussPart"), "shape")
             end,
         },
         {
-            Name = "a missing property has no value",
+            Name = "a missing property raises an error",
             Level = "Strict",
-            Expect = "an unknown name and the name of a child give nil, or the call raises an error",
-            Fix = "Look for the name in the class descriptor only. Do not index the Instance, because an index also finds children",
+            Expect = "an unknown name, the name of a child, a name in the wrong case and a number each raise an error",
+            Fix = "Look for the exact name in the class descriptor only, and raise an error if it is not there. Do not index the Instance, because an index also finds children. Check the type of the name with luaL_checktype, because luaL_checkstring accepts numbers",
             Run = function(Test: Test)
                 local Folder = Test:Make("Folder")
                 local Child = Test:Make("Folder", {
@@ -327,15 +353,21 @@ local Definition: Types.Definition = {
                     Parent = Folder,
                 })
 
-                for _, Name: string in { Test:Random(), Child.Name } do
-                    local Success: boolean, Value: unknown, Hidden: unknown = pcall(Test.Target, Folder, Name)
-
-                    Test:False(
-                        Success and Value ~= nil,
-                        "whether result 1 has a value for a name that is not a property"
-                    )
-                    Test:False(Success and Hidden == true, "whether result 2 is true for a name that is not a property")
-                end
+                Test:Rejects("a random name", Test.Target, Folder, Test:Random())
+                Test:Rejects("the name of a child", Test.Target, Folder, Child.Name)
+                Test:Rejects('"name" and not "Name"', Test.Target, Folder, "name")
+                Test:Rejects("the number 1 as name", Test.Target, Folder, 1)
+            end,
+        },
+        {
+            Name = "rejects a value that is not an Instance",
+            Level = "Strict",
+            OptIn = "Crash",
+            Expect = "nil and a signal each raise an error",
+            Fix = "lua_isuserdata is true for each Roblox type. Compare lua_userdatatag, or the metatable, with those of an Object before you read the pointer",
+            Run = function(Test: Test)
+                Test:Rejects("the call with nil", Test.Target, nil, "Name")
+                Test:Rejects("the call with a signal", Test.Target, game:GetService("RunService").Heartbeat, "Name")
             end,
         },
         {

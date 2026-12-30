@@ -51,7 +51,7 @@ Show("Ada", 36)
 | --- | --- |
 | The level is a C function | The function raises an error. This includes level 0, and level 1 in `pcall(debug.getstack, 1)`. |
 | The level does not exist | An error. Athena gives `nil`. |
-| The index is 0 or past the frame | `nil` or an error. |
+| The index is 0 or past the frame | An error |
 
 ## How to build it
 
@@ -147,11 +147,11 @@ shared.finalUNC = {Only = {"debug.getstack"}}
 
 </details>
 <details>
-<summary>slot 0 gives no value</summary>
+<summary>index out of range raises an error</summary>
 
-**Expected:** index 0 gives nil or an error, and never the function of the frame
+**Expected:** index 0 and an index past the frame each raise an error
 
-**How to fix:** Refuse an index below 1. In a normal frame, the slot before ci-\>base holds the running function
+**How to fix:** Compare index - 1 with L-\>top - ci-\>base as unsigned numbers, and call luaL\_argerror. In a normal frame, the slot before ci-\>base holds the running function
 
 </details>
 <details>

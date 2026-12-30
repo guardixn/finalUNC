@@ -46,6 +46,7 @@ print(Callback("World")) --> Hello World
 - The call does not run the function and does not change the property.
 - Each call reads the current value.
 - For a name that is not a callback, some executors raise an error and others return nil.
+- `RemoteFunction.OnServerInvoke` has its value on the client too, although only the server calls it.
 - A callback of another Luau state, for example of a script in an Actor, gives nil.
 - Volt has a third argument that also returns values that are not functions.
 
@@ -130,8 +131,16 @@ shared.finalUNC = {Only = {"getcallbackvalue"}}
 
 </details>
 
-**Edge cases (7)**
+**Edge cases (8)**
 
+<details>
+<summary>reads a callback that only the server calls</summary>
+
+**Expected:** RemoteFunction.OnServerInvoke gives nil before the assignment and the same function after it, also on the client
+
+**How to fix:** Read the member from its callback descriptor and do not ask if the client can call it. Roblox stores the function on both sides
+
+</details>
 <details>
 <summary>follows a new assignment</summary>
 

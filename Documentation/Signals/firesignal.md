@@ -37,6 +37,7 @@ firesignal(Part.Touched) --> Touched by nil
 - Each function runs in its own thread. A yield or an error in one does not stop the others.
 - A function from `Signal:Once()` runs one time, then its connection is gone.
 - A thread in `Signal:Wait()` continues with your values. Synapse X V3 skips it.
+- Functions that code in an `Actor` connected run too, with copies of the values.
 - Engine and CoreScript connections do not run. [cfiresignal](cfiresignal.md) runs those too.
 - For disabled connections executors differ. The order of the functions is not defined.
 
@@ -51,7 +52,7 @@ firesignal(Part.Touched) --> Touched by nil
 
 1. Check the type of argument 1, then find the slot list of the signal.
 2. Read the next slot before each call, because a function can disconnect its own slot.
-3. Skip slots of the engine and of other Luau states.
+3. Skip slots of the engine and of CoreScripts. For a slot of an Actor, copy the values to its Luau state, make the thread there and resume it. A function or a table of one state never goes on the stack of another one.
 4. For a `Once` slot, disconnect it first. For a `Wait` slot, resume its thread.
 5. For all others, make a thread with `lua_newthread`, give it the identity of the connected thread, move the function and the values to it, and resume it.
 
@@ -95,8 +96,16 @@ shared.finalUNC = {Only = {"firesignal"}}
 
 </details>
 
-**Edge cases (14)**
+**Edge cases (15)**
 
+<details>
+<summary>runs a function in an Actor</summary>
+
+**Expected:** code in an Actor connects to the event. It gets the values of BindableEvent:Fire, and then the values of firesignal
+
+**How to fix:** One signal holds the connections of all Luau states. For a slot of another state, copy each value to that state, make the thread there and resume it. Never push a function of one state on another one
+
+</details>
 <details>
 <summary>runs a Once function one time</summary>
 

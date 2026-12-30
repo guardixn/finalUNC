@@ -1,3 +1,4 @@
+local Actors = require("@finalUNC/Support/Actors/Actors")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Identity = require("@finalUNC/Support/Instances/Identity")
 local Signals = require("@finalUNC/Support/Instances/Signals")
@@ -30,6 +31,45 @@ local Definition: Types.Definition = {
             Fix = "Call each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game",
             Run = function(Test: Test)
                 Signals.CheckListener(Test, Test.Target)
+            end,
+        },
+        {
+            Name = "runs a function in an Actor",
+            Level = "Strict",
+            OptIn = "Crash",
+            Timeout = 20,
+            Expect = "code in an Actor connects to the event. It gets the values of BindableEvent:Fire, and then the values of firesignal",
+            Fix = "One signal holds the connections of all Luau states. For a slot of another state, copy each value to that state, make the thread there and resume it. Never push a function of one state on another one",
+            Run = function(Test: Test)
+                local First: string, Second: string = Test:Random(), Test:Random()
+                local Bindable = Test:Make("BindableEvent", {
+                    Name = Test:Random(),
+                    Parent = workspace,
+                })
+                local Report = Actors.Run(Test, {
+                    Hold = true,
+                    Values = {
+                        Bindable = Bindable.Name,
+                    },
+                    Body = [[workspace:WaitForChild(Report:GetAttribute("Bindable"), 5).Event:Connect(function(Text)
+        Report:SetAttribute("Got", Text)
+    end)]],
+                })
+
+                local function Arrives(Text: string): boolean
+                    return Test:Until(function(): boolean
+                        return Report:GetAttribute("Got") == Text
+                    end)
+                end
+
+                Bindable:Fire(First)
+
+                if not Arrives(First) then
+                    Test:Skip("the function in the Actor does not run for BindableEvent:Fire either")
+                end
+
+                Test.Target(Bindable.Event, Second)
+                Test:True(Arrives(Second), "the function in the Actor got the text of firesignal")
             end,
         },
         {

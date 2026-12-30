@@ -1,5 +1,6 @@
 local Env = require("@finalUNC/Shared/Env")
 local Instances = require("@finalUNC/Support/Instances/Instances")
+local Memory = require("@finalUNC/Support/Closures/Memory")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"cloneref">
@@ -187,6 +188,30 @@ local Definition: Types.Definition = {
                 Test:Rejects("a write to Parent of the destroyed original", function()
                     Part.Parent = Folder
                 end)
+            end,
+        },
+        {
+            Name = "clone does not keep the original reference",
+            Level = "Strict",
+            Expect = "after the script drops the original reference, the garbage collector frees it, although the clone still lives",
+            Fix = "Do not store the argument in a table or in the registry. The clone needs only the pointer of the Instance",
+            Run = function(Test: Test)
+                local Holder, Name: string = Test:Make("Folder"), Test:Random()
+                local Seen: { Instance } = setmetatable({}, {
+                    __mode = "v",
+                })
+                local Clone: Instance = Test:Runs("cloneref in a function that ends", function(): Instance
+                    local Part: Part = Instance.new("Part")
+
+                    Part.Name, Part.Parent = Name, Holder
+                    Seen[1] = Part
+
+                    return Test.Target(Part)
+                end)
+
+                Memory.Collect(Test)
+                Test:Equal(Clone.Name, Name, "the name that the clone reads")
+                Test:Equal(rawlen(Seen), 0, "the number of original references that are still in memory")
             end,
         },
         {

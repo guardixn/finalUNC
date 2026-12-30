@@ -55,7 +55,7 @@ print(debug.info(Real, "n")) --> Inner
 | When | What happens |
 | --- | --- |
 | `Target` is a C function | The function raises an error. |
-| The index is the first one after the end | An error in UNC, Athena and Real. finalUNC also accepts `nil`. |
+| The index is the first one after the end | An error, also in the active mode |
 | The index can never exist, or the function has no inner functions | An error, also in the active mode |
 
 ## How to build it
@@ -187,11 +187,11 @@ shared.finalUNC = {Only = {"debug.getproto"}}
 
 </details>
 <details>
-<summary>index out of range gives no proto</summary>
+<summary>index out of range raises an error</summary>
 
-**Expected:** index 3 of a function with 2 inner functions, and index 0, give nil or an error
+**Expected:** index 3 of a function with 2 inner functions, and index 0, each raise an error, with and without the active mode
 
-**How to fix:** Subtract 1 and compare with sizep as unsigned numbers. Count only the direct children, not the functions inside them
+**How to fix:** Subtract 1, compare with sizep as unsigned numbers, and call luaL\_argerror. Count only the direct children, not the functions inside them
 
 </details>
 <details>

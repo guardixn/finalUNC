@@ -2,7 +2,7 @@
 
 Old scripts know a function under an old name, and new scripts try several names in a row. Each name that the executor has must do the work of the main name.
 
-**Extended** | [Compatibility](../README.md#compatibility) | no global function
+**Standard** | [Compatibility](../README.md#compatibility) | no global function
 
 ## Syntax
 
@@ -45,7 +45,7 @@ The first name that exists. A script never tests if this function works, so a br
 | Copy of a function | `clonefunction`, `copyfunction`, `clonefunc` |
 | Instances without a parent | `getnilinstances`, `get_nil_instances` |
 
-- No name in this table is required here. A missing function costs points only on its own page.
+- No name in this table is required here. [Common other names exist](Common-other-names-exist.md) has the names that must be there.
 - If two names hold the same function, the check passes at once. If not, finalUNC does one small task with each name.
 - A name that sets the identity must also change the rights of the thread, not only the number.
 - If the main name does not work, the check is skipped, because its own page reports it. All checks are skipped for an executor that has neither the rights of a Roblox script nor real files.

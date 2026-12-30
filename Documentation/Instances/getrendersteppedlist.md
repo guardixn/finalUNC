@@ -2,12 +2,12 @@
 
 Lists the functions that scripts bound with `RunService:BindToRenderStep`. Roblox itself has no way to read them.
 
-**Extended** | [Instances](../README.md#instances) | Also named `get_render_stepped_list`, `get_renderstepped_list`
+**Standard** | [Instances](../README.md#instances) | Also named `get_render_stepped_list`, `get_renderstepped_list`
 
 ## Syntax
 
 ```luau
-getrendersteppedlist(): {{Name: string, Priority: number, Function: ((number) -> ())?, Thread: thread?}}
+getrendersteppedlist(): {{Name: string, Priority: number, Function: ((number) -> ())?, Thread: thread}}
 ```
 
 ## Example
@@ -40,7 +40,7 @@ RunService:UnbindFromRenderStep("MyUpdate")
 | `Name` | `string` | The name that the script gave to the binding |
 | `Priority` | `number` | The priority of the binding |
 | `Function` | `function?` | The bound function. Nil if it belongs to another Luau state |
-| `Thread` | `thread?` | The thread that made the binding, if the executor knows it |
+| `Thread` | `thread` | The thread that called `BindToRenderStep` |
 
 ## Behavior
 
@@ -54,7 +54,8 @@ RunService:UnbindFromRenderStep("MyUpdate")
 
 1. Find the map of bindings in `RunService`. It goes from a priority to a list of items with a name and a function reference.
 2. Walk it on each call and make one table for each item.
-3. Compare the Luau state of the reference with yours. If it is the same, push the function with `lua_getref`. If not, leave `Function` out.
+3. Push the thread of the reference with `lua_pushthread` as `Thread`. It is the one that made the binding, not the one that asks for the list.
+4. Compare the Luau state of the reference with yours. If it is the same, push the function with `lua_getref`. If not, leave `Function` out.
 
 Common mistakes:
 
@@ -121,11 +122,11 @@ shared.finalUNC = {Only = {"getrendersteppedlist"}}
 
 </details>
 <details>
-<summary>Thread is a thread or nil</summary>
+<summary>Thread is the thread that made the binding</summary>
 
-**Expected:** the field Thread of the entry is a thread, or it is not there
+**Expected:** two threads bind one function each, and the field Thread of each entry is its thread
 
-**How to fix:** Push the thread that owns the binding with lua\_pushthread, or leave the field out. Do not push a number or a light userdata
+**How to fix:** The binding holds a reference to the thread that called BindToRenderStep. Push this lua\_State with lua\_pushthread, not the thread that asks for the list
 
 </details>
 <!-- checks:end -->

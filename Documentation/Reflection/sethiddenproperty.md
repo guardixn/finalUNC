@@ -42,7 +42,7 @@ print(Fire.Heat) --> 20
 - A `BinaryString` accepts each byte, an enum property accepts an `EnumItem`, and `false` is a normal value.
 - The call does not change which properties a script can index.
 - Volcano, Krnl, Synapse X and Synapse V3 return nothing. sUNC and UNC want the boolean, so two checks notice that. Read the property again if you need to know that the write worked.
-- For a name that is not a property, the result is no value, `nil`, `false` or an error, but never `true`.
+- The name must be exact. `name` is not `Name`, and the number `1` is not a name.
 
 > [!NOTE]
 > The result does not say whether the write worked. It answers the same question as the second result of `gethiddenproperty`.
@@ -52,7 +52,9 @@ print(Fire.Heat) --> 20
 | When | What happens |
 | --- | --- |
 | The type of `Value` does not fit | An error, or nothing happens. The property keeps its value. |
-| The property is read-only or does not exist | Lynx raises an error. Other executors can do nothing. |
+| The class has no such property | An error |
+| The property is read-only | Lynx raises an error. Other executors can do nothing. |
+| The first argument is `nil`, a signal or another type | An error |
 
 ## How to build it
 
@@ -108,7 +110,7 @@ shared.finalUNC = {Only = {"sethiddenproperty"}}
 
 </details>
 
-**Edge cases (13)**
+**Edge cases (14)**
 
 <details>
 <summary>returns true for a hidden property</summary>
@@ -199,19 +201,27 @@ shared.finalUNC = {Only = {"sethiddenproperty"}}
 
 </details>
 <details>
-<summary>a property of another class is not written</summary>
+<summary>a property of another class raises an error</summary>
 
-**Expected:** size\_xml belongs to Fire. With a Folder, the call does not give true, or it raises an error
+**Expected:** size\_xml belongs to Fire, and shape belongs to Part. With a Folder and a TrussPart, the call raises an error
 
 **How to fix:** Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire
 
 </details>
 <details>
-<summary>a missing property does not give true</summary>
+<summary>a missing property raises an error</summary>
 
-**Expected:** a name that is not a property gives nil, false or no value, or the call raises an error
+**Expected:** a random name, a name in the wrong case and a number each raise an error
 
-**How to fix:** Test the result of the descriptor lookup before you use it. The value true says that a hidden property was written
+**How to fix:** Test the result of the descriptor lookup before you use it, and raise an error if there is none. Check the type of the name with luaL\_checktype, because luaL\_checkstring accepts numbers
+
+</details>
+<details>
+<summary>rejects a value that is not an Instance</summary>
+
+**Expected:** nil and a signal each raise an error
+
+**How to fix:** lua\_isuserdata is true for each Roblox type. Compare lua\_userdatatag, or the metatable, with those of an Object before you read the pointer
 
 </details>
 <!-- checks:end -->

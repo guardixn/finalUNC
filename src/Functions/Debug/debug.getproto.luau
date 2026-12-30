@@ -221,15 +221,16 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "index out of range gives no proto",
+            Name = "index out of range raises an error",
             Level = "Strict",
-            Expect = "index 3 of a function with 2 inner functions, and index 0, give nil or an error",
-            Fix = "Subtract 1 and compare with sizep as unsigned numbers. Count only the direct children, not the functions inside them",
+            Expect = "index 3 of a function with 2 inner functions, and index 0, each raise an error, with and without the active mode",
+            Fix = "Subtract 1, compare with sizep as unsigned numbers, and call luaL_argerror. Count only the direct children, not the functions inside them",
             Run = function(Test: Test)
                 local Nest = Debug.New(Test, "Nest")
 
                 for _, Index: number in { 3, 0 } do
-                    Test:GivesNone(`index {Index} of a function with 2 inner functions`, Test.Target, Nest, Index)
+                    Test:Rejects(`index {Index} of a function with 2 inner functions`, Test.Target, Nest, Index)
+                    Test:Rejects(`index {Index} with Active = true`, Test.Target, Nest, Index, true)
                 end
             end,
         },

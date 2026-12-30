@@ -50,7 +50,7 @@ Show("old")
 | --- | --- |
 | The level is a C function, also level 0 | The function raises an error. |
 | The level does not exist | An error is usual. |
-| The index is out of range | The call must not write. An error is usual. |
+| The index is 0 or past the frame | An error, and the frame stays the same |
 
 ## How to build it
 
@@ -155,11 +155,11 @@ shared.finalUNC = {Only = {"debug.setstack"}}
 
 </details>
 <details>
-<summary>index out of range writes nothing</summary>
+<summary>index out of range raises an error</summary>
 
-**Expected:** index 0 and an index past the frame raise an error or have no effect
+**Expected:** index 0 and an index past the frame each raise an error, and the frame stays the same
 
-**How to fix:** Compare index - 1 with the size of the frame as unsigned numbers. A write past the frame damages the stack of another function
+**How to fix:** Compare index - 1 with the size of the frame as unsigned numbers, and call luaL\_argerror. A write past the frame damages the stack of another function
 
 </details>
 <!-- checks:end -->

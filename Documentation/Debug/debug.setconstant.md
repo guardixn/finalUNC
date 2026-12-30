@@ -50,7 +50,7 @@ print(Greet()) --> goodbye
 | --- | --- |
 | `Target` is a C function | The function raises an error. |
 | `Value` is a table or a function | The function raises an error. |
-| The index is out of range | An error is usual. The call must not write. |
+| The index is out of range | An error, and the constants stay the same |
 
 ## How to build it
 
@@ -189,11 +189,11 @@ shared.finalUNC = {Only = {"debug.setconstant"}}
 
 </details>
 <details>
-<summary>index out of range writes nothing</summary>
+<summary>index out of range raises an error</summary>
 
-**Expected:** the index after the last constant raises an error or has no effect, and the constants stay the same
+**Expected:** the index after the last constant, 0 and -1 each raise an error, and the constants stay the same
 
-**How to fix:** Compare index - 1 with sizek as unsigned numbers before you write. A write after the array damages the heap
+**How to fix:** Compare index - 1 with sizek as unsigned numbers before you write, and call luaL\_argerror. A write after the array damages the heap, and a call that does nothing hides the mistake of the script
 
 </details>
 <details>

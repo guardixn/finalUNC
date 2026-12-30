@@ -46,7 +46,7 @@ print(List[1] == Items, List[2] == Owner) --> true true
 
 | When | What happens |
 | --- | --- |
-| `Target` is a C function | sUNC raises an error. Athena and Lynx return the upvalues of the C function. |
+| `Target` is a C function | An error. Its upvalues can be private objects of the engine |
 | `Target` is not a function and not a level | An error is usual. No document gives a rule. |
 
 ## How to build it
@@ -73,7 +73,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"debug.getupvalues"}}
 ```
 
-**Core checks (4)**
+**Core checks (5)**
 
 <details>
 <summary>returns every captured value</summary>
@@ -107,17 +107,17 @@ shared.finalUNC = {Only = {"debug.getupvalues"}}
 **How to fix:** Read the UpVal at each call. Do not keep a copy from the time when the closure was made
 
 </details>
-
-**Edge cases (6)**
-
 <details>
-<summary>C function gives no values</summary>
+<summary>C function raises an error</summary>
 
-**Expected:** debug.getupvalues(math.abs) raises an error (sUNC) or gives an empty table
+**Expected:** debug.getupvalues(math.abs) raises an error
 
 **How to fix:** Check isC first and raise an error. The upvalues of a C closure can hold private objects of the engine
 
 </details>
+
+**Edge cases (5)**
+
 <details>
 <summary>reads a variable while its owner runs</summary>
 

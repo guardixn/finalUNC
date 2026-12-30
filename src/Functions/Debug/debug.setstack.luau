@@ -199,15 +199,15 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "index out of range writes nothing",
+            Name = "index out of range raises an error",
             Level = "Strict",
             OptIn = "Crash",
-            Expect = "index 0 and an index past the frame raise an error or have no effect",
-            Fix = "Compare index - 1 with the size of the frame as unsigned numbers. A write past the frame damages the stack of another function",
+            Expect = "index 0 and an index past the frame each raise an error, and the frame stays the same",
+            Fix = "Compare index - 1 with the size of the frame as unsigned numbers, and call luaL_argerror. A write past the frame damages the stack of another function",
             Run = function(Test: Test)
                 local function Frame(Token: string, ...: any): string
                     for _, Index: number in { 0, 260 } do
-                        pcall(function(...: any): ()
+                        Test:Rejects(`index {Index} of the frame`, function(...: any): ()
                             Test.Target(3, Index, Values.RandomName())
                         end)
                     end

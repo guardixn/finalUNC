@@ -667,6 +667,9 @@ end)
 Add("Functions/Filesystem/renamefile", function(): Types.Definition
     return require("@finalUNC/Functions/Filesystem/renamefile")
 end)
+Add("Functions/Filesystem/savefiledialog", function(): Types.Definition
+    return require("@finalUNC/Functions/Filesystem/savefiledialog")
+end)
 Add("Functions/Filesystem/writecustomasset", function(): Types.Definition
     return require("@finalUNC/Functions/Filesystem/writecustomasset")
 end)
@@ -894,6 +897,9 @@ Add("Functions/Interface/messagebox", function(): Types.Definition
 end)
 Add("Functions/Interface/MessageBox.new", function(): Types.Definition
     return require("@finalUNC/Functions/Interface/MessageBox.new")
+end)
+Add("Functions/Compatibility/Common-other-names-exist", function(): Types.Definition
+    return require("@finalUNC/Functions/Compatibility/Common-other-names-exist")
 end)
 Add("Functions/Compatibility/Fallback-names-do-the-same-work", function(): Types.Definition
     return require("@finalUNC/Functions/Compatibility/Fallback-names-do-the-same-work")

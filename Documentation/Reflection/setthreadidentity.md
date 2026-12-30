@@ -60,7 +60,7 @@ Nothing. Seliware documents a number as the result, so do not depend on it.
 | When | What happens |
 | --- | --- |
 | `Identity` is not a number | An error is usual. The identity must not change. |
-| The number is outside of 1 to 8 | Not defined. Real accepts 0 to 12 and moves other numbers into this range. |
+| The number is outside of 0 to 8 | Not defined. Real accepts 0 to 12 and moves other numbers into this range. |
 
 ## How to build it
 
@@ -183,9 +183,9 @@ shared.finalUNC = {Only = {"setthreadidentity"}}
 
 </details>
 <details>
-<summary>keeps each number from 1 to 8</summary>
+<summary>keeps each number from 0 to 8</summary>
 
-**Expected:** getthreadidentity returns exactly the number that was set, for 1 to 8
+**Expected:** getthreadidentity returns exactly the number that was set, for 0 to 8
 
 **How to fix:** Store the number that you received. Do not replace it with the nearest number that has the same access
 

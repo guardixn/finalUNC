@@ -418,6 +418,7 @@ export type Functions = {
     readfile: (Path: string) -> string,
     readfileasync: (Path: string) -> string,
     renamefile: (Path: string, NewPath: string) -> (),
+    savefiledialog: (Options: FileDialogOptions?) -> any?,
     writecustomasset: (Path: string, Data: string) -> string,
     writefile: (Path: string, Data: string) -> (),
     writefileasync: (Path: string, Data: string) -> (),

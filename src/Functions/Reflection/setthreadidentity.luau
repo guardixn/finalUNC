@@ -324,16 +324,16 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "keeps each number from 1 to 8",
+            Name = "keeps each number from 0 to 8",
             Level = "Strict",
-            Expect = "getthreadidentity returns exactly the number that was set, for 1 to 8",
+            Expect = "getthreadidentity returns exactly the number that was set, for 0 to 8",
             Fix = "Store the number that you received. Do not replace it with the nearest number that has the same access",
             Run = function(Test: Test)
                 local Get = Test:Need("getthreadidentity")
                 local Numbers: { number } = Identity.Apart(Test, function(): { number }
                     local List: { number } = {}
 
-                    for Number = 1, 8 do
+                    for Number = 0, 8 do
                         Test.Target(Number)
                         table.insert(List, Get())
                     end
@@ -341,7 +341,7 @@ local Definition: Types.Definition = {
                     return List
                 end)
 
-                Test:Same(Numbers, { 1, 2, 3, 4, 5, 6, 7, 8 }, "the results of getthreadidentity")
+                Test:Same(Numbers, { 0, 1, 2, 3, 4, 5, 6, 7, 8 }, "the results of getthreadidentity")
             end,
         },
         {

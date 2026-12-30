@@ -45,6 +45,7 @@ print(Part.Name) --> Renamed
 - Lookups do not change. `FindFirstChild` and `Parent` still give the original reference.
 - If you write the clone to `ObjectValue.Value` and read it back, you get the original reference.
 - A clone of `game` finds the same services and has the functions that the executor added to `game`.
+- The clone does not keep `Object` alive. When no script holds the first reference, the garbage collector frees it.
 - Extra arguments are ignored. Remote spies such as SimpleSpy call `cloneref(...)` with all arguments of a remote.
 
 ## Errors
@@ -102,7 +103,7 @@ shared.finalUNC = {Only = {"cloneref"}}
 
 </details>
 
-**Edge cases (11)**
+**Edge cases (12)**
 
 <details>
 <summary>each call gives a new reference</summary>
@@ -174,6 +175,14 @@ shared.finalUNC = {Only = {"cloneref"}}
 **Expected:** after clone:Destroy(), the original has no parent and its Parent is locked
 
 **How to fix:** Give the clone the pointer of the original object. If the original stays alive, the clone is a copy
+
+</details>
+<details>
+<summary>clone does not keep the original reference</summary>
+
+**Expected:** after the script drops the original reference, the garbage collector frees it, although the clone still lives
+
+**How to fix:** Do not store the argument in a table or in the registry. The clone needs only the pointer of the Instance
 
 </details>
 <details>

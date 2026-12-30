@@ -49,7 +49,7 @@ print(Speed) --> 100
 | When | What happens |
 | --- | --- |
 | `Target` is a C function | The function raises an error. |
-| The index is after the last upvalue | An error is usual. The call must not write. |
+| The index is after the last upvalue | An error, and the upvalues stay the same |
 | The index can never exist, such as 0 or 2^31 | An error |
 | The stack level is 0 or does not exist | An error |
 
@@ -181,11 +181,11 @@ shared.finalUNC = {Only = {"debug.setupvalue"}}
 
 </details>
 <details>
-<summary>index out of range writes nothing</summary>
+<summary>index out of range raises an error</summary>
 
-**Expected:** index 0 and the index after the last one raise an error or have no effect
+**Expected:** index 0 and the index after the last one each raise an error, and the captured values stay the same
 
-**How to fix:** Compare the index with nupvalues before you write. A write after the array damages the next object in the heap
+**How to fix:** Compare the index with nupvalues before you write, and call luaL\_argerror. A write after the array damages the next object in the heap, and lua\_setupvalue only returns NULL
 
 </details>
 <details>

@@ -230,25 +230,37 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "a property of another class is not written",
+            Name = "a property of another class raises an error",
             Level = "Strict",
-            Expect = "size_xml belongs to Fire. With a Folder, the call does not give true, or it raises an error",
+            Expect = "size_xml belongs to Fire, and shape belongs to Part. With a Folder and a TrussPart, the call raises an error",
             Fix = "Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire",
             Run = function(Test: Test)
-                local Success: boolean, Result: unknown = pcall(Test.Target, Test:Make("Folder"), "size_xml", 5)
-
-                Test:False(Success and Result == true, "whether the call returned true for a property of another class")
+                Test:Rejects("size_xml of a Folder", Test.Target, Test:Make("Folder"), "size_xml", 5)
+                Test:Rejects("shape of a TrussPart", Test.Target, Test:Make("TrussPart"), "shape", Enum.PartType.Ball)
             end,
         },
         {
-            Name = "a missing property does not give true",
+            Name = "a missing property raises an error",
             Level = "Strict",
-            Expect = "a name that is not a property gives nil, false or no value, or the call raises an error",
-            Fix = "Test the result of the descriptor lookup before you use it. The value true says that a hidden property was written",
+            Expect = "a random name, a name in the wrong case and a number each raise an error",
+            Fix = "Test the result of the descriptor lookup before you use it, and raise an error if there is none. Check the type of the name with luaL_checktype, because luaL_checkstring accepts numbers",
             Run = function(Test: Test)
-                local Success: boolean, Result: unknown = pcall(Test.Target, Test:Make("Fire"), Test:Random(), 1)
+                local Fire = Test:Make("Fire")
 
-                Test:False(Success and Result == true, "whether the call returned true")
+                Test:Rejects("a random name", Test.Target, Fire, Test:Random(), 1)
+                Test:Rejects('"name" and not "Name"', Test.Target, Fire, "name", "text")
+                Test:Rejects("the number 1 as name", Test.Target, Fire, 1, 1)
+            end,
+        },
+        {
+            Name = "rejects a value that is not an Instance",
+            Level = "Strict",
+            OptIn = "Crash",
+            Expect = "nil and a signal each raise an error",
+            Fix = "lua_isuserdata is true for each Roblox type. Compare lua_userdatatag, or the metatable, with those of an Object before you read the pointer",
+            Run = function(Test: Test)
+                Test:Rejects("the call with nil", Test.Target, nil, "Name", "text")
+                Test:Rejects("the call with a signal", Test.Target, game:GetService("RunService").Heartbeat, "Name", "")
             end,
         },
     },

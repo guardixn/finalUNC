@@ -148,12 +148,14 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "slot 0 gives no value",
+            Name = "index out of range raises an error",
             Level = "Strict",
-            Expect = "index 0 gives nil or an error, and never the function of the frame",
-            Fix = "Refuse an index below 1. In a normal frame, the slot before ci->base holds the running function",
+            Expect = "index 0 and an index past the frame each raise an error",
+            Fix = "Compare index - 1 with L->top - ci->base as unsigned numbers, and call luaL_argerror. In a normal frame, the slot before ci->base holds the running function",
             Run = function(Test: Test)
-                Test:GivesNone("slot 0 of the function that runs this check", Test.Target, 3, 0)
+                for _, Index: number in { 0, 256 } do
+                    Test:Rejects(`slot {Index} of the function that runs this check`, Test.Target, 3, Index)
+                end
             end,
         },
         {

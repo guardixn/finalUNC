@@ -245,17 +245,23 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "index out of range writes nothing",
+            Name = "index out of range raises an error",
             Level = "Strict",
             OptIn = "Crash",
-            Expect = "index 0 and the index after the last one raise an error or have no effect",
-            Fix = "Compare the index with nupvalues before you write. A write after the array damages the next object in the heap",
+            Expect = "index 0 and the index after the last one each raise an error, and the captured values stay the same",
+            Fix = "Compare the index with nupvalues before you write, and call luaL_argerror. A write after the array damages the next object in the heap, and lua_setupvalue only returns NULL",
             Run = function(Test: Test)
                 local Number: number = Values.RandomNumber()
                 local Read, _, _, One = Debug.Capture(Number)
 
                 for _, Index: number in { 0, 5 } do
-                    pcall(Test.Target, Read, Index, Values.RandomName())
+                    Test:Rejects(
+                        `index {Index} of a function with 4 upvalues`,
+                        Test.Target,
+                        Read,
+                        Index,
+                        Values.RandomName()
+                    )
                 end
 
                 Test:Same(table.pack(Read()), table.pack(One, nil, Number, Number), "the captured values")

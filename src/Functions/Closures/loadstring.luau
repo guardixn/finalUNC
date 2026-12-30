@@ -322,12 +322,14 @@ local Definition: Types.Definition = {
             Name = "knows const",
             Level = "Strict",
             Expect = "const A = 2 and const function compile, and a new value for a const is a compile error",
-            Fix = "Update the Luau compiler library in the executor to release 0.727 or newer. An executor with an older compiler skips this check",
+            Fix = "Update the Luau compiler library in the executor to release 0.727 of June 2026 or newer. Roblox uses this syntax too",
             Run = function(Test: Test)
-                EvaluateRecent(Test, "0.727 of June 2026", {
-                    Name = "const",
-                    Source = "const A, B = 2, 5 const function F() return A * B end return F()",
-                    Want = 10,
+                Evaluate(Test, {
+                    {
+                        Name = "const",
+                        Source = "const A, B = 2, 5 const function F() return A * B end return F()",
+                        Want = 10,
+                    },
                 })
                 Test:Equal((Test.Target("const X = 1 X = 2")), nil, "the first return value for a write to a const")
             end,
@@ -506,6 +508,33 @@ local Definition: Types.Definition = {
                     "string",
                     "the name of a child of CoreGui"
                 )
+            end,
+        },
+        {
+            Name = "follows --!optimize",
+            Level = "Strict",
+            Expect = "with --!optimize 0 an inner function without upvalues is a new one each time, with 1 it is the same one, and with 2 a small local function is also built into its caller",
+            Fix = "Give the source to the compiler without a change. Luau reads the comment itself, and it comes before the optimizationLevel of your CompileOptions. Do not remove comments, and do not put code in front of the first line",
+            Run = function(Test: Test)
+                local Source: string = [[
+                    local function New() return function() return 1 end end
+                    local function Running() return debug.info(1, "f") end
+
+                    return New() == New(), Running() == debug.info(1, "f")
+                ]]
+                local Wanted: { [number]: { boolean } } = {
+                    [0] = { false, false },
+                    [1] = { true, false },
+                    [2] = { true, true },
+                }
+
+                for Level = 0, 2 do
+                    Test:Same(
+                        { Load(Test, `--!optimize {Level}\n{Source}`)() },
+                        Wanted[Level],
+                        `whether the inner functions are the same one, and whether the small function is built in, at level {Level}`
+                    )
+                end
             end,
         },
         {

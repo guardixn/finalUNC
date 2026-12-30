@@ -271,16 +271,22 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "index out of range writes nothing",
+            Name = "index out of range raises an error",
             Level = "Strict",
             OptIn = "Crash",
-            Expect = "the index after the last constant raises an error or has no effect, and the constants stay the same",
-            Fix = "Compare index - 1 with sizek as unsigned numbers before you write. A write after the array damages the heap",
+            Expect = "the index after the last constant, 0 and -1 each raise an error, and the constants stay the same",
+            Fix = "Compare index - 1 with sizek as unsigned numbers before you write, and call luaL_argerror. A write after the array damages the heap, and a call that does nothing hides the mistake of the script",
             Run = function(Test: Test)
                 local Reply, Words = Debug.New(Test, "Reply")
 
                 for _, Index: number in { 2, 0, -1 } do
-                    pcall(Test.Target, Reply, Index, Values.RandomName())
+                    Test:Rejects(
+                        `index {Index} of a function with 1 constant`,
+                        Test.Target,
+                        Reply,
+                        Index,
+                        Values.RandomName()
+                    )
                 end
 
                 Test:Equal(Reply(), Words.Text, "the return value of the function")

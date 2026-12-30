@@ -101,6 +101,16 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "a table raises an error",
+            Level = "Strict",
+            Expect = "two tables, and a part with a table, each raise an error",
+            Fix = "Call luaL_checkudata or luaL_argerror for both arguments. A plain false hides that the script passed a wrong value",
+            Run = function(Test: Test)
+                Test:Rejects("compareinstances with two tables", Test.Target, {}, {})
+                Test:Rejects("compareinstances with a part and a table", Test.Target, Test:Make("Part"), {})
+            end,
+        },
+        {
             Name = "other userdata is never an equal Instance",
             Level = "Strict",
             OptIn = "Crash",
