@@ -2,12 +2,23 @@
 
 Writes any property of an Instance, also one that Luau cannot index, and says whether it was hidden. Interface libraries use it for settings that need a higher identity.
 
-**Standard** | Reflection
+**Standard** | [Reflection](../README.md#reflection)
 
 ## Syntax
 
 ```luau
 sethiddenproperty(Object: Object, Property: string, Value: any): boolean
+```
+
+## Example
+
+```luau
+local Fire = Instance.new("Fire")
+
+print(sethiddenproperty(Fire, "size_xml", 12)) --> true
+print(Fire.Size) --> 12
+print(sethiddenproperty(Fire, "Heat", 20)) --> false
+print(Fire.Heat) --> 20
 ```
 
 ## Parameters
@@ -43,18 +54,7 @@ sethiddenproperty(Object: Object, Property: string, Value: any): boolean
 | The type of `Value` does not fit | An error, or nothing happens. The property keeps its value. |
 | The property is read-only or does not exist | Lynx raises an error. Other executors can do nothing. |
 
-## Example
-
-```luau
-local Fire = Instance.new("Fire")
-
-print(sethiddenproperty(Fire, "size_xml", 12)) --> true
-print(Fire.Size) --> 12
-print(sethiddenproperty(Fire, "Heat", 20)) --> false
-print(Fire.Heat) --> 20
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Find the property descriptor by its exact name and check that it has a setter.
 2. Check the type of the Luau value, then convert it to the type of the property.
@@ -75,23 +75,137 @@ print(Fire.Heat) --> 20
 finalUNC writes random numbers to a hidden property of three objects and clones them. The property has no visible twin, and `Clone` copies the value inside the engine, so only a real write gives each clone its number. A clone must look like a new object in everything that a script can read, so an attribute is not a place for the value.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| writes a hidden property | Core | Fire.Size shows the value that was written to Fire.size_xml | Call the setter of the property descriptor on the Instance. A table that only gethiddenproperty reads does not change the object |
-| writes into the object itself | Core | random numbers in a hidden property of three objects are also in a clone of each one. Nothing else in a clone may hold the number, such as an attribute | Call the setter of the property descriptor on the Instance. Clone copies the value inside the engine, so a table that only gethiddenproperty reads has no value for the clone |
-| returns true for a hidden property | Strict | the result is exactly true for Fire.size_xml | Return the inverted scriptable flag of the property descriptor after the write |
-| writes a normal property | Core | Part.Transparency changes to the new value | Accept scriptable properties too. Call the setter of the descriptor in both cases, without a check of the scriptable flag |
-| returns false for a normal property | Strict | the result is exactly false for Part.Transparency | The result says whether the property was hidden, not whether the write worked. Do not return true for each successful write |
-| gethiddenproperty reads the new value | Strict | gethiddenproperty gives the number that was written to Fire.heat_xml | Both functions must use the getter and the setter of the same property descriptor |
-| changes only the given Instance | Strict | a second Fire keeps the size 5 | Write to the Instance in argument 1. Do not change the default value or other data that the class shares |
-| writes all bytes of a BinaryString | Strict | BinaryStringValue.Value keeps text with a zero byte and bytes above 127 | Read the argument with luaL_checklstring and build the std::string with its length. A plain char pointer stops at the first zero byte |
-| writes an EnumItem | Strict | Part.Shape is Ball after a write of Enum.PartType.Ball to Part.shape | Convert an EnumItem to the value of the enum property, in the same way as a normal assignment does |
-| writes a false value | Strict | Part.Anchored changes from true to false | Test the number of arguments, not whether the value is true. Code such as if Value then ignores false |
-| writes a protected property | Strict | DefinesCapabilities on a Folder changes from false to true | Call the setter directly, so the security of the property does not matter. DefinesCapabilities needs RobloxSecurity for a normal write |
-| works at the identity of the script | Strict | ScreenGui.OnTopOfCoreBlur changes to true, and the script does not set a higher identity first | Do not check the write security of the property against the identity of the caller. Interface libraries set this property directly, so raise the identity inside the function or call the setter without the check |
-| does not change what a script can index | Strict | after the calls, an index of Smoke.riseVelocity_xml still fails and an index of Smoke.RiseVelocity still works | Do not build this function on setscriptable. If you do, set the flag back to the state that it had before, also after an error. A constant false hides a normal property from all scripts of the game |
-| a wrong type does not change the value | Strict | a table for Fire.size_xml raises an error or does nothing, and Fire.Size stays 5 | Check the Luau type before you convert the value. lua_tonumber gives 0 for a table, and that 0 must not reach the setter |
-| a missing property does not give true | Strict | a name that is not a property gives nil, false or no value, or the call raises an error | Test the result of the descriptor lookup before you use it. The value true says that a hidden property was written |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"sethiddenproperty"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>writes a hidden property</summary>
+
+**Expected:** Fire.Size shows the value that was written to Fire.size\_xml
+
+**How to fix:** Call the setter of the property descriptor on the Instance. A table that only gethiddenproperty reads does not change the object
+
+</details>
+<details>
+<summary>writes into the object itself</summary>
+
+**Expected:** random numbers in a hidden property of three objects are also in a clone of each one. Nothing else in a clone may hold the number, such as an attribute
+
+**How to fix:** Call the setter of the property descriptor on the Instance. Clone copies the value inside the engine, so a table that only gethiddenproperty reads has no value for the clone
+
+</details>
+<details>
+<summary>writes a normal property</summary>
+
+**Expected:** Part.Transparency changes to the new value
+
+**How to fix:** Accept scriptable properties too. Call the setter of the descriptor in both cases, without a check of the scriptable flag
+
+</details>
+
+**Edge cases (12)**
+
+<details>
+<summary>returns true for a hidden property</summary>
+
+**Expected:** the result is exactly true for Fire.size\_xml
+
+**How to fix:** Return the inverted scriptable flag of the property descriptor after the write
+
+</details>
+<details>
+<summary>returns false for a normal property</summary>
+
+**Expected:** the result is exactly false for Part.Transparency
+
+**How to fix:** The result says whether the property was hidden, not whether the write worked. Do not return true for each successful write
+
+</details>
+<details>
+<summary>gethiddenproperty reads the new value</summary>
+
+**Expected:** gethiddenproperty gives the number that was written to Fire.heat\_xml
+
+**How to fix:** Both functions must use the getter and the setter of the same property descriptor
+
+</details>
+<details>
+<summary>changes only the given Instance</summary>
+
+**Expected:** a second Fire keeps the size 5
+
+**How to fix:** Write to the Instance in argument 1. Do not change the default value or other data that the class shares
+
+</details>
+<details>
+<summary>writes all bytes of a BinaryString</summary>
+
+**Expected:** BinaryStringValue.Value keeps text with a zero byte and bytes above 127
+
+**How to fix:** Read the argument with luaL\_checklstring and build the std::string with its length. A plain char pointer stops at the first zero byte
+
+</details>
+<details>
+<summary>writes an EnumItem</summary>
+
+**Expected:** Part.Shape is Ball after a write of Enum.PartType.Ball to Part.shape
+
+**How to fix:** Convert an EnumItem to the value of the enum property, in the same way as a normal assignment does
+
+</details>
+<details>
+<summary>writes a false value</summary>
+
+**Expected:** Part.Anchored changes from true to false
+
+**How to fix:** Test the number of arguments, not whether the value is true. Code such as if Value then ignores false
+
+</details>
+<details>
+<summary>writes a protected property</summary>
+
+**Expected:** DefinesCapabilities on a Folder changes from false to true
+
+**How to fix:** Call the setter directly, so the security of the property does not matter. DefinesCapabilities needs RobloxSecurity for a normal write
+
+</details>
+<details>
+<summary>works at the identity of the script</summary>
+
+**Expected:** ScreenGui.OnTopOfCoreBlur changes to true, and the script does not set a higher identity first
+
+**How to fix:** Do not check the write security of the property against the identity of the caller. Interface libraries set this property directly, so raise the identity inside the function or call the setter without the check
+
+</details>
+<details>
+<summary>does not change what a script can index</summary>
+
+**Expected:** after the calls, an index of Smoke.riseVelocity\_xml still fails and an index of Smoke.RiseVelocity still works
+
+**How to fix:** Do not build this function on setscriptable. If you do, set the flag back to the state that it had before, also after an error. A constant false hides a normal property from all scripts of the game
+
+</details>
+<details>
+<summary>a wrong type does not change the value</summary>
+
+**Expected:** a table for Fire.size\_xml raises an error or does nothing, and Fire.Size stays 5
+
+**How to fix:** Check the Luau type before you convert the value. lua\_tonumber gives 0 for a table, and that 0 must not reach the setter
+
+</details>
+<details>
+<summary>a missing property does not give true</summary>
+
+**Expected:** a name that is not a property gives nil, false or no value, or the call raises an error
+
+**How to fix:** Test the result of the descriptor lookup before you use it. The value true says that a hidden property was written
+
+</details>
 <!-- checks:end -->
 
 ## See also

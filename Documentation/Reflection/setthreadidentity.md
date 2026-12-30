@@ -2,12 +2,31 @@
 
 Sets the identity of the running thread and the capabilities that belong to it. Scripts go down to 2 before they call `require`, and up again to use protected members.
 
-**Standard** | Reflection | Also: `setidentity`, `setthreadcontext`, `set_thread_identity`, `set_thread_context`, `setthreadcaps`
+**Standard** | [Reflection](../README.md#reflection) | Also named `setidentity`, `setthreadcontext`, `set_thread_identity`, `set_thread_context`, `setthreadcaps`
 
 ## Syntax
 
 ```luau
 setthreadidentity(Identity: number): ()
+```
+
+## Example
+
+```luau
+local Surface = Instance.new("SurfaceAppearance")
+local Old = getthreadidentity()
+
+local function Read()
+    return Surface.ColorMap
+end
+
+setthreadidentity(2)
+print((pcall(Read))) --> false
+
+setthreadidentity(8)
+print((pcall(Read))) --> true
+
+setthreadidentity(Old)
 ```
 
 ## Parameters
@@ -43,26 +62,7 @@ Nothing. Seliware documents a number as the result, so do not depend on it.
 | `Identity` is not a number | An error is usual. The identity must not change. |
 | The number is outside of 1 to 8 | Not defined. Real accepts 0 to 12 and moves other numbers into this range. |
 
-## Example
-
-```luau
-local Surface = Instance.new("SurfaceAppearance")
-local Old = getthreadidentity()
-
-local function Read()
-    return Surface.ColorMap
-end
-
-setthreadidentity(2)
-print((pcall(Read))) --> false
-
-setthreadidentity(8)
-print((pcall(Read))) --> true
-
-setthreadidentity(Old)
-```
-
-## Notes for executor developers
+## How to build it
 
 Two places matter: the data of the thread, and the security context that the engine uses for the current resume. Both have an identity and a capability mask. The names of these structures are not public, and their layout changes with Roblox updates.
 
@@ -83,19 +83,105 @@ Two places matter: the data of the thread, and the security context that the eng
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| changes the identity number | Core | getthreadidentity returns the number that was set, for 2, 3 and 8 in a random order | Write the number to the identity field in the engine data of the running lua_State, which getthreadidentity reads |
-| identity 2 removes access | Core | ColorMap, TexturePack and DataCost cannot be read at identity 2, on the line after the call | Also write the capability mask that belongs to the identity, for the thread and for the security context that is active now. The number alone changes nothing in the engine |
-| identity 8 gives access | Core | ColorMap, TexturePack and DataCost can be read at identity 8, on the line after the call | Take the capability mask for identity 8 from the engine's own table of identities, and write it to the thread and to the active security context |
-| goes down and up again | Core | one thread loses access at 2, gets it back at 8 and loses it again at 2 | Replace the whole capability mask at each call. A mask that is only combined with OR never loses access, and one that is only combined with AND never gets it back |
-| changes only the running thread | Core | the number of this thread stays the same when another thread sets a different one | Write to the data of the lua_State that calls you. A C++ global, or the main thread of the VM, changes every script |
-| a finished thread does not take access away | Strict | a thread at identity 8 keeps its access after it started a thread that set identity 2 | Change the active security context only for the current resume. The scheduler must restore the context of the parent when the child stops |
-| a deferred thread does not change its parent | Strict | a thread at identity 3 still has 3 after a thread from its task.defer set 2 | Give each new thread its own copy of the identity. task.defer runs the child later, when the parent waits, so a shared record changes the parent at a moment that no script expects |
-| keeps the access after a wait | Strict | a thread at identity 2 still has no access after task.wait(), and a thread at identity 8 still has it | Write the mask to the data of the thread too. The scheduler loads it at each resume, so a change of the active context alone is lost after a yield |
-| two waiting threads do not mix | Strict | a thread at 2 and a thread at 8 wait at the same time, and each one has its own access after the wait | Keep one mask for each thread. A shared mask gives the thread that runs first the access of the thread that called last |
-| keeps each number from 1 to 8 | Strict | getthreadidentity returns exactly the number that was set, for 1 to 8 | Store the number that you received. Do not replace it with the nearest number that has the same access |
-| a wrong argument changes nothing | Strict | a call with a table raises an error or does nothing, and the identity stays 3 | Read the argument with luaL_checkinteger. lua_tointeger gives 0 for a table, and identity 0 removes the access of the thread |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"setthreadidentity"}}
+```
+
+**Core checks (5)**
+
+<details>
+<summary>changes the identity number</summary>
+
+**Expected:** getthreadidentity returns the number that was set, for 2, 3 and 8 in a random order
+
+**How to fix:** Write the number to the identity field in the engine data of the running lua\_State, which getthreadidentity reads
+
+</details>
+<details>
+<summary>identity 2 removes access</summary>
+
+**Expected:** ColorMap, TexturePack and DataCost cannot be read at identity 2, on the line after the call
+
+**How to fix:** Also write the capability mask that belongs to the identity, for the thread and for the security context that is active now. The number alone changes nothing in the engine
+
+</details>
+<details>
+<summary>identity 8 gives access</summary>
+
+**Expected:** ColorMap, TexturePack and DataCost can be read at identity 8, on the line after the call
+
+**How to fix:** Take the capability mask for identity 8 from the engine's own table of identities, and write it to the thread and to the active security context
+
+</details>
+<details>
+<summary>goes down and up again</summary>
+
+**Expected:** one thread loses access at 2, gets it back at 8 and loses it again at 2
+
+**How to fix:** Replace the whole capability mask at each call. A mask that is only combined with OR never loses access, and one that is only combined with AND never gets it back
+
+</details>
+<details>
+<summary>changes only the running thread</summary>
+
+**Expected:** the number of this thread stays the same when another thread sets a different one
+
+**How to fix:** Write to the data of the lua\_State that calls you. A C++ global, or the main thread of the VM, changes every script
+
+</details>
+
+**Edge cases (6)**
+
+<details>
+<summary>a finished thread does not take access away</summary>
+
+**Expected:** a thread at identity 8 keeps its access after it started a thread that set identity 2
+
+**How to fix:** Change the active security context only for the current resume. The scheduler must restore the context of the parent when the child stops
+
+</details>
+<details>
+<summary>a deferred thread does not change its parent</summary>
+
+**Expected:** a thread at identity 3 still has 3 after a thread from its task.defer set 2
+
+**How to fix:** Give each new thread its own copy of the identity. task.defer runs the child later, when the parent waits, so a shared record changes the parent at a moment that no script expects
+
+</details>
+<details>
+<summary>keeps the access after a wait</summary>
+
+**Expected:** a thread at identity 2 still has no access after task.wait(), and a thread at identity 8 still has it
+
+**How to fix:** Write the mask to the data of the thread too. The scheduler loads it at each resume, so a change of the active context alone is lost after a yield
+
+</details>
+<details>
+<summary>two waiting threads do not mix</summary>
+
+**Expected:** a thread at 2 and a thread at 8 wait at the same time, and each one has its own access after the wait
+
+**How to fix:** Keep one mask for each thread. A shared mask gives the thread that runs first the access of the thread that called last
+
+</details>
+<details>
+<summary>keeps each number from 1 to 8</summary>
+
+**Expected:** getthreadidentity returns exactly the number that was set, for 1 to 8
+
+**How to fix:** Store the number that you received. Do not replace it with the nearest number that has the same access
+
+</details>
+<details>
+<summary>a wrong argument changes nothing</summary>
+
+**Expected:** a call with a table raises an error or does nothing, and the identity stays 3
+
+**How to fix:** Read the argument with luaL\_checkinteger. lua\_tointeger gives 0 for a table, and identity 0 removes the access of the thread
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,12 +2,27 @@
 
 Makes a property available or unavailable to normal indexing. After `setscriptable(Fire, "size_xml", true)`, each script can use `Fire.size_xml` like any other property.
 
-**Standard** | Reflection
+**Standard** | [Reflection](../README.md#reflection)
 
 ## Syntax
 
 ```luau
 setscriptable(Object: Object, Property: string, State: boolean): boolean?
+```
+
+## Example
+
+```luau
+local Fire = Instance.new("Fire")
+local Before = setscriptable(Fire, "size_xml", true)
+
+print(Before) --> false
+print(Fire["size_xml"]) --> 5
+
+setscriptable(Fire, "size_xml", false)
+print((pcall(function()
+    return Fire["size_xml"]
+end))) --> false
 ```
 
 ## Parameters
@@ -40,22 +55,7 @@ setscriptable(Object: Object, Property: string, State: boolean): boolean?
 | --- | --- |
 | The class has no such property | `false`, `nil` or an error. |
 
-## Example
-
-```luau
-local Fire = Instance.new("Fire")
-local Before = setscriptable(Fire, "size_xml", true)
-
-print(Before) --> false
-print(Fire["size_xml"]) --> 5
-
-setscriptable(Fire, "size_xml", false)
-print((pcall(function()
-    return Fire["size_xml"]
-end))) --> false
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Find the property descriptor in the class descriptor of the Instance.
 2. Save its scriptable bit, then write the new one.
@@ -72,15 +72,73 @@ end))) --> false
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| true makes a hidden property readable | Core | after the call, Fire.size_xml can be indexed and gives the size of the Fire | Set the scriptable bit in the flags of the property descriptor. A change of the isscriptable result alone does not change the index |
-| false hides it again | Core | an index of Fire.size_xml works after true and raises an error after false | Clear the same bit when State is false. If the property is readable only after false, your State argument is inverted |
-| true makes a hidden property writable | Strict | Fire.size_xml can be assigned, and Fire.Size shows the new value | Change the descriptor and not only the __index path. A hook on __index for one Instance does not make the assignment work |
-| turns off a normal property | Strict | after false, Smoke.RiseVelocity cannot be indexed or isscriptable gives false for it, and after true it gives 1 | Accept each property that exists, not only the ones that start as NotScriptable. The flag is the same for all of them |
-| accepts an Object that is not an Instance | Strict | IsReplicatedCopy of an EditableImage can be indexed after true and not after false | Check argument 1 for the Object type too, not only for Instance. An EditableImage has a class descriptor like each Instance, but typeof gives Object |
-| returns the old state | Strict | the first call with true gives false, and the second one gives true. nil is allowed too | Save the old bit before you write the new one, and return the old bit. The new state as the result tells the caller nothing |
-| a missing property does not give true | Strict | a name that is not a property gives false or nil, or the call raises an error | Test the result of the descriptor lookup before you use it. A missing property has no old state, so true is wrong |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"setscriptable"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>true makes a hidden property readable</summary>
+
+**Expected:** after the call, Fire.size\_xml can be indexed and gives the size of the Fire
+
+**How to fix:** Set the scriptable bit in the flags of the property descriptor. A change of the isscriptable result alone does not change the index
+
+</details>
+<details>
+<summary>false hides it again</summary>
+
+**Expected:** an index of Fire.size\_xml works after true and raises an error after false
+
+**How to fix:** Clear the same bit when State is false. If the property is readable only after false, your State argument is inverted
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>true makes a hidden property writable</summary>
+
+**Expected:** Fire.size\_xml can be assigned, and Fire.Size shows the new value
+
+**How to fix:** Change the descriptor and not only the \_\_index path. A hook on \_\_index for one Instance does not make the assignment work
+
+</details>
+<details>
+<summary>turns off a normal property</summary>
+
+**Expected:** after false, Smoke.RiseVelocity cannot be indexed or isscriptable gives false for it, and after true it gives 1
+
+**How to fix:** Accept each property that exists, not only the ones that start as NotScriptable. The flag is the same for all of them
+
+</details>
+<details>
+<summary>accepts an Object that is not an Instance</summary>
+
+**Expected:** IsReplicatedCopy of an EditableImage can be indexed after true and not after false
+
+**How to fix:** Check argument 1 for the Object type too, not only for Instance. An EditableImage has a class descriptor like each Instance, but typeof gives Object
+
+</details>
+<details>
+<summary>returns the old state</summary>
+
+**Expected:** the first call with true gives false, and the second one gives true. nil is allowed too
+
+**How to fix:** Save the old bit before you write the new one, and return the old bit. The new state as the result tells the caller nothing
+
+</details>
+<details>
+<summary>a missing property does not give true</summary>
+
+**Expected:** a name that is not a property gives false or nil, or the call raises an error
+
+**How to fix:** Test the result of the descriptor lookup before you use it. A missing property has no old state, so true is wrong
+
+</details>
 <!-- checks:end -->
 
 ## See also
