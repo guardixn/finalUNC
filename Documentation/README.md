@@ -1,8 +1,35 @@
-# finalUNC documentation
+# Documentation
 
-One page for each of the 320 functions and protections. A page has the syntax, the behavior, an example, notes for people who build an executor, and the checks that finalUNC runs (2373 in total).
+Every function that finalUNC tests has its own page: how to call it, an example that runs, how to build it, and each check with its fix. That is 320 pages and 2373 checks.
 
-A page is wrong or not clear? Open an [issue](https://github.com/sevenv1/finalUNC/issues) or ask on [Discord](https://discord.gg/nvvkcE4dfQ).
+| Start here | |
+| --- | --- |
+| [Guide](Guide.md) | Run the test, read a result, fix a failure, use the AI prompt |
+| [Settings](Settings.md) | Every option, and a snippet for each common case |
+| [Writing checks](Writing-checks.md) | The format of a check, the `Test` object and the helpers |
+
+## I want to...
+
+| Goal | Functions |
+| --- | --- |
+| Change what a function does | [hookfunction](Closures/hookfunction.md), [newcclosure](Closures/newcclosure.md), [restorefunction](Closures/restorefunction.md) |
+| See or change calls of the game, such as `:FireServer()` | [hookmetamethod](Closures/hookmetamethod.md), [getnamecallmethod](Metatable/getnamecallmethod.md), [checkcaller](Closures/checkcaller.md) |
+| Find a function or a table in memory | [filtergc](Environment/filtergc.md), [getgc](Environment/getgc.md) |
+| Read or change the inside of a function | [debug.getupvalues](Debug/debug.getupvalues.md), [debug.setupvalue](Debug/debug.setupvalue.md), [debug.getconstants](Debug/debug.getconstants.md), [debug.getprotos](Debug/debug.getprotos.md) |
+| Read the code of a script | [decompile](Scripts/decompile.md), [getscriptbytecode](Scripts/getscriptbytecode.md), [getscriptclosure](Scripts/getscriptclosure.md) |
+| Read the globals of a script | [getsenv](Environment/getsenv.md), [getrenv](Environment/getrenv.md), [getgenv](Environment/getgenv.md) |
+| Save and load files | [writefile](Filesystem/writefile.md), [readfile](Filesystem/readfile.md), [listfiles](Filesystem/listfiles.md), [makefolder](Filesystem/makefolder.md) |
+| Show my own image or sound | [getcustomasset](Filesystem/getcustomasset.md) |
+| Send a web request or open a socket | [request](Network/request.md), [WebSocket.connect](Network/WebSocket.connect.md) |
+| Fire an event or press a prompt | [firesignal](Signals/firesignal.md), [fireproximityprompt](Instances/fireproximityprompt.md), [fireclickdetector](Instances/fireclickdetector.md), [firetouchinterest](Instances/firetouchinterest.md) |
+| Look at the connections of a signal | [getconnections](Signals/getconnections.md) |
+| Read hidden properties | [gethiddenproperty](Reflection/gethiddenproperty.md), [setscriptable](Reflection/setscriptable.md) |
+| Hide my interface from the game | [gethui](Instances/gethui.md), [cloneref](Instances/cloneref.md) |
+| Draw on the screen | [Drawing.new](Drawing/Drawing.new.md) |
+| Run code after a teleport | [queueonteleport](Miscellaneous/queueonteleport.md) |
+| Protect the user | [Security](#security), [Vulnerabilities](#vulnerabilities) |
+
+## All functions
 
 | Tier | Meaning |
 | --- | --- |
@@ -10,8 +37,6 @@ A page is wrong or not clear? Open an [issue](https://github.com/sevenv1/finalUN
 | Extended | No standard describes it, but at least half of the executors that we compared have it |
 | Optional | Fewer executors have it. finalUNC tests it when it is there, and it never changes the score |
 | Security | A protection of the user, with its own score |
-
-## Find a page
 
 - **Closures and debug**: [Closures](#closures) (39), [Debug](#debug) (21), [Metatable](#metatable) (13), [Threads](#threads) (9)
 - **Environment and scripts**: [Environment](#environment) (9), [Scripts](#scripts) (21), [Reflection](#reflection) (9), [Actors](#actors) (15), [Miscellaneous](#miscellaneous) (15)
@@ -125,7 +150,7 @@ A page is wrong or not clear? Open an [issue](https://github.com/sevenv1/finalUN
 | [oth.unhook](Threads/oth.unhook.md) | Extended | Removes a hook that oth.hook made |
 | [runonthread](Threads/runonthread.md) | Optional | Compiles source text and runs it in the Lua state and the context of a given thread |
 
-[Back to the list](#find-a-page)
+[Back to the top](#documentation)
 
 ## Environment and scripts
 
@@ -223,7 +248,7 @@ A page is wrong or not clear? Open an [issue](https://github.com/sevenv1/finalUN
 | [setfpscap](Miscellaneous/setfpscap.md) | Standard | Sets the highest number of frames per second for the game |
 | [setrbxclipboard](Miscellaneous/setrbxclipboard.md) | Extended | Puts a Roblox model on the clipboard, so that the user can paste it in Roblox Studio |
 
-[Back to the list](#find-a-page)
+[Back to the top](#documentation)
 
 ## Instances and signals
 
@@ -289,7 +314,7 @@ A page is wrong or not clear? Open an [issue](https://github.com/sevenv1/finalUN
 
 More about this topic: [The Connection object](Signals/Connection.md)
 
-[Back to the list](#find-a-page)
+[Back to the top](#documentation)
 
 ## Files and data
 
@@ -356,7 +381,7 @@ More about this topic: [The Connection object](Signals/Connection.md)
 | [Regex.Escape](Regex/Regex.Escape.md) | Optional | Puts a backslash before each special character, so a pattern matches the text exactly |
 | [Regex.new](Regex/Regex.new.md) | Optional | Compiles a regular expression and returns an object that can match and replace text |
 
-[Back to the list](#find-a-page)
+[Back to the top](#documentation)
 
 ## Network and input
 
@@ -407,7 +432,7 @@ More about this topic: [The net library](RakNet/net.md), [RakNetPacket](RakNet/P
 | [mousemoverel](Input/mousemoverel.md) | Standard | Moves the cursor by an offset from its current position |
 | [mousescroll](Input/mousescroll.md) | Standard | Turns the mouse wheel at the current cursor position |
 
-[Back to the list](#find-a-page)
+[Back to the top](#documentation)
 
 ## Drawing and windows
 
@@ -450,7 +475,7 @@ More about this topic: [The net library](RakNet/net.md), [RakNetPacket](RakNet/P
 | [messagebox](Interface/messagebox.md) | Standard | Shows a Windows message box and returns the number of the button that the user clicked |
 | [MessageBox.new](Interface/MessageBox.new.md) | Optional | Makes a message box with your own buttons, and tells the script which one was clicked |
 
-[Back to the list](#find-a-page)
+[Back to the top](#documentation)
 
 ## Compatibility and security
 
@@ -496,4 +521,4 @@ More about this topic: [The net library](RakNet/net.md), [RakNetPacket](RakNet/P
 | [Rewritten paths stay closed](Vulnerabilities/Rewritten-paths-stay-closed.md) | Security | Stops scripts from leaving the workspace with a path that changes after the executor checked it |
 | [Web requests stay on the web](Vulnerabilities/Web-requests-stay-on-the-web.md) | Security | Stops scripts from reading files of the PC with an unusual form of a file address |
 
-[Back to the list](#find-a-page)
+[Back to the top](#documentation)

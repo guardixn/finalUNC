@@ -6,6 +6,7 @@ python tools/build.py line 1234             show which source file owns a line o
 
 The tools and their versions are in rokit.toml. Both commands write src/Definitions.luau and files in tools/.build.
 """
+import html
 import json
 import os
 import re
@@ -39,9 +40,8 @@ SWITCHES = (None, "Crash", "Teleport", "Prompt")
 FIELDS = {"Name", "Category", "Tier", "Purpose", "Signature", "Aliases", "Lane", "Timeout", "OptIn", "Virtual",
           "IsValue", "Blind", "Ordered", "Cases"}
 CASE_FIELDS = {"Name", "Level", "Expect", "Fix", "Run", "OptIn", "Timeout"}
-SECURITY_PAGE = ["What this protects", "Behavior", "Notes for executor developers", "What finalUNC checks"]
-FUNCTION_PAGE = ["Syntax", "Parameters", "Returns", "Behavior", "Errors", "Example", "Notes for executor developers",
-                 "What finalUNC checks"]
+SECURITY_PAGE = ["What this protects", "Behavior", "How to build it", "What finalUNC checks"]
+FUNCTION_PAGE = ["Syntax", "Example", "Behavior", "How to build it", "What finalUNC checks"]
 START, END = "<!-- checks:start -->", "<!-- checks:end -->"
 DELETES = re.compile(r'(Need|Has|Resolve|Find)\("(delfile|delfolder|deletefile|deletefolder)"')
 
@@ -275,8 +275,9 @@ def check_page(meta):
     for section in SECURITY_PAGE if meta.get("Tier") == "Security" else FUNCTION_PAGE:
         if f"## {section}" not in text:
             yield f"{where} has no '## {section}' section"
-    if f"**{meta.get('Tier')}** | {meta['Category']}" not in text:
-        yield f"{where} has no line '**{meta.get('Tier')}** | {meta['Category']}'"
+    line = f"**{meta.get('Tier')}** | [{meta['Category']}](../README.md#{meta['Category'].lower()})"
+    if line not in text:
+        yield f"{where} has no line '{line}'"
     if START not in text or END not in text:
         yield f"{where} has no checks markers"
 
@@ -353,19 +354,59 @@ def table(*rows):
     return [head, "| " + " | ".join("---" for _ in rows[0]) + " |", *body]
 
 
+def prose(text):
+    """A sentence of a check as Markdown: signs outside of code keep their normal meaning."""
+    parts = re.split(r"(`[^`]+`)", re.sub(r"\s+", " ", text).strip())
+    return "".join(part if part.startswith("`") else re.sub(r"([*_<>\[\]])", r"\\\1", part) for part in parts)
+
+
 def write_page(meta):
+    """Each check folds, so a page with forty checks is still a short list."""
     path = page_of(meta)
-    rows = [(cell(case["Name"]), case.get("Level", "Core"), cell(case["Expect"]), cell(case["Fix"])) for case in meta["Cases"]]
-    checks = table(("Check", "Level", "Expected result", "How to fix a failure"), *rows)
+    lines = ["Run only these checks:", "", "```lua", f'shared.finalUNC = {{Only = {{"{meta["Name"]}"}}}}', "```", ""]
+    for level, title in (("Core", "Core checks"), ("Strict", "Edge cases")):
+        own = [case for case in meta["Cases"] if case.get("Level", "Core") == level]
+        lines += [f"**{title} ({len(own)})**", ""] if own else []
+        for case in own:
+            lines += ["<details>", f"<summary>{html.escape(cell(case['Name']), quote=False)}</summary>", "",
+                      f"**Expected:** {prose(case['Expect'])}", "", f"**How to fix:** {prose(case['Fix'])}", "", "</details>"]
+        lines += [""] if own else []
     head, rest = read(path).split(START, 1)
-    write(path, "\n".join([head + START, *checks, END + rest.split(END, 1)[1]]))
+    write(path, "\n".join([head + START, *lines[:-1], END + rest.split(END, 1)[1]]))
 
 
-INTRO = """# finalUNC documentation
+INTRO = """# Documentation
 
-One page for each of the {entries} functions and protections. A page has the syntax, the behavior, an example, notes for people who build an executor, and the checks that finalUNC runs ({checks} in total).
+Every function that finalUNC tests has its own page: how to call it, an example that runs, how to build it, and each check with its fix. That is {entries} pages and {checks} checks.
 
-A page is wrong or not clear? Open an [issue](https://github.com/sevenv1/finalUNC/issues) or ask on [Discord](https://discord.gg/nvvkcE4dfQ).
+| Start here | |
+| --- | --- |
+| [Guide](Guide.md) | Run the test, read a result, fix a failure, use the AI prompt |
+| [Settings](Settings.md) | Every option, and a snippet for each common case |
+| [Writing checks](Writing-checks.md) | The format of a check, the `Test` object and the helpers |
+
+## I want to...
+
+| Goal | Functions |
+| --- | --- |
+| Change what a function does | [hookfunction](Closures/hookfunction.md), [newcclosure](Closures/newcclosure.md), [restorefunction](Closures/restorefunction.md) |
+| See or change calls of the game, such as `:FireServer()` | [hookmetamethod](Closures/hookmetamethod.md), [getnamecallmethod](Metatable/getnamecallmethod.md), [checkcaller](Closures/checkcaller.md) |
+| Find a function or a table in memory | [filtergc](Environment/filtergc.md), [getgc](Environment/getgc.md) |
+| Read or change the inside of a function | [debug.getupvalues](Debug/debug.getupvalues.md), [debug.setupvalue](Debug/debug.setupvalue.md), [debug.getconstants](Debug/debug.getconstants.md), [debug.getprotos](Debug/debug.getprotos.md) |
+| Read the code of a script | [decompile](Scripts/decompile.md), [getscriptbytecode](Scripts/getscriptbytecode.md), [getscriptclosure](Scripts/getscriptclosure.md) |
+| Read the globals of a script | [getsenv](Environment/getsenv.md), [getrenv](Environment/getrenv.md), [getgenv](Environment/getgenv.md) |
+| Save and load files | [writefile](Filesystem/writefile.md), [readfile](Filesystem/readfile.md), [listfiles](Filesystem/listfiles.md), [makefolder](Filesystem/makefolder.md) |
+| Show my own image or sound | [getcustomasset](Filesystem/getcustomasset.md) |
+| Send a web request or open a socket | [request](Network/request.md), [WebSocket.connect](Network/WebSocket.connect.md) |
+| Fire an event or press a prompt | [firesignal](Signals/firesignal.md), [fireproximityprompt](Instances/fireproximityprompt.md), [fireclickdetector](Instances/fireclickdetector.md), [firetouchinterest](Instances/firetouchinterest.md) |
+| Look at the connections of a signal | [getconnections](Signals/getconnections.md) |
+| Read hidden properties | [gethiddenproperty](Reflection/gethiddenproperty.md), [setscriptable](Reflection/setscriptable.md) |
+| Hide my interface from the game | [gethui](Instances/gethui.md), [cloneref](Instances/cloneref.md) |
+| Draw on the screen | [Drawing.new](Drawing/Drawing.new.md) |
+| Run code after a teleport | [queueonteleport](Miscellaneous/queueonteleport.md) |
+| Protect the user | [Security](#security), [Vulnerabilities](#vulnerabilities) |
+
+## All functions
 
 | Tier | Meaning |
 | --- | --- |
@@ -373,8 +414,6 @@ A page is wrong or not clear? Open an [issue](https://github.com/sevenv1/finalUN
 | Extended | No standard describes it, but at least half of the executors that we compared have it |
 | Optional | Fewer executors have it. finalUNC tests it when it is there, and it never changes the score |
 | Security | A protection of the user, with its own score |
-
-## Find a page
 """
 
 
@@ -398,7 +437,7 @@ def write_index(metas):
             jumps.append(f"[{category}](#{category.lower()}) ({len(own)})")
             sections += [f"### {category}", "", *table(("Name", "Tier", "What it does"), *rows), "", *other_pages(category, own)]
         lines.append(f"- **{group}**: {', '.join(jumps)}")
-        sections += ["[Back to the list](#find-a-page)", ""]
+        sections += ["[Back to the top](#documentation)", ""]
     write(DOCS / "README.md", "\n".join([*lines, "", *sections]).rstrip() + "\n")
 
 
