@@ -2,12 +2,33 @@
 
 Returns the functions that run now, from the inner one to the outer one. A hook uses it to see who called the hooked function.
 
-**Extended** | Debug | Also: `getcallstack`
+**Extended** | [Debug](../README.md#debug) | Also named `getcallstack`
 
 ## Syntax
 
 ```luau
 debug.getcallstack(Thread: thread?): {{func: (...any) -> ...any, currentline: number?}}
+```
+
+## Example
+
+```luau
+local function Inner(...)
+    local Stack = debug.getcallstack()
+
+    print(debug.info(Stack[1].func, "n")) --> Inner
+    print(debug.info(Stack[2].func, "n")) --> Outer
+
+    return Stack
+end
+
+local function Outer(...)
+    local Stack = Inner()
+
+    return Stack
+end
+
+Outer()
 ```
 
 ## Parameters
@@ -39,28 +60,7 @@ debug.getcallstack(Thread: thread?): {{func: (...any) -> ...any, currentline: nu
 
 Errors are not documented. Some executors refuse a thread as the argument.
 
-## Example
-
-```luau
-local function Inner(...)
-    local Stack = debug.getcallstack()
-
-    print(debug.info(Stack[1].func, "n")) --> Inner
-    print(debug.info(Stack[2].func, "n")) --> Outer
-
-    return Stack
-end
-
-local function Outer(...)
-    local Stack = Inner()
-
-    return Stack
-end
-
-Outer()
-```
-
-## Notes for executor developers
+## How to build it
 
 1. For the current thread, start at level 1, because level 0 is your own C function. For another thread, start at level 0.
 2. Go from `L->ci` down to `L->base_ci`. Read the function and the line with `lua_getinfo` and the options `lf`.
@@ -75,15 +75,73 @@ Outer()
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| starts at the caller | Core | entry 1 is the function that calls debug.getcallstack, and entry 2 is the function that called it | Start at level 1, because level 0 is your own C function. Go from L->ci down to L->base_ci |
-| entries have the running line | Strict | currentline of entry 1 is the line of the call | Call lua_getinfo with "l" and the level, and copy ar.currentline. Do not return linedefined |
-| contains C functions | Strict | below pcall, entry 1 is the function, entry 2 is pcall without a line, and entry 3 is the function that called pcall | Add C frames too, but leave currentline empty for them, because they have no savedpc |
-| coroutine has its own stack | Strict | in a new coroutine, the list has one entry, its body | Walk the CallInfo list of the thread that calls (L). Do not add the frames of the thread that resumed it |
-| handles a deep recursion | Strict | 50 calls deep, entries 1 to 51 are all the recursive function | Do not stop after a fixed number of levels, and set each entry in the table before you make the next one |
-| goes on through a hook of oth.hook | Strict | in a hook from oth.hook, the list has the hook and also the function that called the hooked target | The hook runs on its own thread, so L->ci ends at the hook. When you reach the end, continue with the thread that oth.get_original_thread gives |
-| reads a suspended thread | Strict | if the executor accepts a thread, the list has the body of that thread and not the function that makes the call | Walk the CallInfo list of the given thread. Its level 0 can be the C function that yielded |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"debug.getcallstack"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>starts at the caller</summary>
+
+**Expected:** entry 1 is the function that calls debug.getcallstack, and entry 2 is the function that called it
+
+**How to fix:** Start at level 1, because level 0 is your own C function. Go from L-\>ci down to L-\>base\_ci
+
+</details>
+
+**Edge cases (6)**
+
+<details>
+<summary>entries have the running line</summary>
+
+**Expected:** currentline of entry 1 is the line of the call
+
+**How to fix:** Call lua\_getinfo with "l" and the level, and copy ar.currentline. Do not return linedefined
+
+</details>
+<details>
+<summary>contains C functions</summary>
+
+**Expected:** below pcall, entry 1 is the function, entry 2 is pcall without a line, and entry 3 is the function that called pcall
+
+**How to fix:** Add C frames too, but leave currentline empty for them, because they have no savedpc
+
+</details>
+<details>
+<summary>coroutine has its own stack</summary>
+
+**Expected:** in a new coroutine, the list has one entry, its body
+
+**How to fix:** Walk the CallInfo list of the thread that calls (L). Do not add the frames of the thread that resumed it
+
+</details>
+<details>
+<summary>handles a deep recursion</summary>
+
+**Expected:** 50 calls deep, entries 1 to 51 are all the recursive function
+
+**How to fix:** Do not stop after a fixed number of levels, and set each entry in the table before you make the next one
+
+</details>
+<details>
+<summary>goes on through a hook of oth.hook</summary>
+
+**Expected:** in a hook from oth.hook, the list has the hook and also the function that called the hooked target
+
+**How to fix:** The hook runs on its own thread, so L-\>ci ends at the hook. When you reach the end, continue with the thread that oth.get\_original\_thread gives
+
+</details>
+<details>
+<summary>reads a suspended thread</summary>
+
+**Expected:** if the executor accepts a thread, the list has the body of that thread and not the function that makes the call
+
+**How to fix:** Walk the CallInfo list of the given thread. Its level 0 can be the C function that yielded
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,12 +2,24 @@
 
 Turns the `safeenv` flag of an environment table on or off. With the flag off, Luau looks up each global again, so a script sees changes of globals at once.
 
-**Optional** | Debug | Also: `debug.setuntouched`, `setuntouched`
+**Optional** | [Debug](../README.md#debug) | Also named `debug.setuntouched`, `setuntouched`
 
 ## Syntax
 
 ```luau
 debug.setsafeenv(Target: {[any]: any} | (...any) -> ...any | thread, Enabled: boolean): ()
+```
+
+## Example
+
+```luau
+local Space = {}
+
+debug.setsafeenv(Space, true)
+print(debug.getsafeenv(Space)) --> true
+
+setfenv(function() end, Space)
+print(debug.getsafeenv(Space)) --> false
 ```
 
 ## Parameters
@@ -16,10 +28,6 @@ debug.setsafeenv(Target: {[any]: any} | (...any) -> ...any | thread, Enabled: bo
 | --- | --- | --- |
 | `Target` | table, function or thread | A table is its own environment. A function stands for its environment, and a thread for its globals. Some executors accept only tables under the `untouched` names. |
 | `Enabled` | boolean | The new value of the flag. |
-
-## Returns
-
-Nothing.
 
 ## Behavior
 
@@ -36,19 +44,7 @@ Nothing.
 | --- | --- |
 | `Enabled` is not a boolean | The function raises an error. |
 
-## Example
-
-```luau
-local Space = {}
-
-debug.setsafeenv(Space, true)
-print(debug.getsafeenv(Space)) --> true
-
-setfenv(function() end, Space)
-print(debug.getsafeenv(Space)) --> false
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Find the table, as in `debug.getsafeenv`.
 2. Check argument 2 with `luaL_checktype(L, 2, LUA_TBOOLEAN)`. `lua_toboolean` alone accepts each value.
@@ -64,14 +60,65 @@ print(debug.getsafeenv(Space)) --> false
 finalUNC gives a function its own `math.abs` through `setfenv` and calls it. Luau uses its built-in `math.abs` only while the flag is on, so the result shows the real state of the flag.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| changes what Luau does with the table | Core | after true, a function with this environment calls the built-in math.abs, and after false it looks up math.abs in the environment | Write argument 2 to the safeenv field of the Luau table, for example with lua_setsafeenv. The VM reads this byte before it uses a built-in function without a lookup |
-| debug.getsafeenv gives the new state | Strict | debug.getsafeenv gives true after true, and false after false | Read and write the same byte in both functions |
-| each table has its own flag | Strict | a change of one table does not change another table | Write the flag of the table in argument 1. Do not write the flag of the global table |
-| function stands for its environment | Strict | a change through a function changes the flag of its environment table | If argument 1 is a function, write safeenv of cl->env. A closure has no flag of its own |
-| flag is the one that Luau uses | Strict | after debug.setsafeenv(Table, true), setfenv with that table turns the flag off again | Read and write the safeenv byte of the real table. Do not keep the flags in a list of your own |
-| value that is not a boolean raises an error | Strict | the text "yes" as argument 2 raises an error | Check argument 2 with luaL_checktype(L, 2, LUA_TBOOLEAN) |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"debug.setsafeenv"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>changes what Luau does with the table</summary>
+
+**Expected:** after true, a function with this environment calls the built-in math.abs, and after false it looks up math.abs in the environment
+
+**How to fix:** Write argument 2 to the safeenv field of the Luau table, for example with lua\_setsafeenv. The VM reads this byte before it uses a built-in function without a lookup
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>debug.getsafeenv gives the new state</summary>
+
+**Expected:** debug.getsafeenv gives true after true, and false after false
+
+**How to fix:** Read and write the same byte in both functions
+
+</details>
+<details>
+<summary>each table has its own flag</summary>
+
+**Expected:** a change of one table does not change another table
+
+**How to fix:** Write the flag of the table in argument 1. Do not write the flag of the global table
+
+</details>
+<details>
+<summary>function stands for its environment</summary>
+
+**Expected:** a change through a function changes the flag of its environment table
+
+**How to fix:** If argument 1 is a function, write safeenv of cl-\>env. A closure has no flag of its own
+
+</details>
+<details>
+<summary>flag is the one that Luau uses</summary>
+
+**Expected:** after debug.setsafeenv(Table, true), setfenv with that table turns the flag off again
+
+**How to fix:** Read and write the safeenv byte of the real table. Do not keep the flags in a list of your own
+
+</details>
+<details>
+<summary>value that is not a boolean raises an error</summary>
+
+**Expected:** the text "yes" as argument 2 raises an error
+
+**How to fix:** Check argument 2 with luaL\_checktype(L, 2, LUA\_TBOOLEAN)
+
+</details>
 <!-- checks:end -->
 
 ## See also

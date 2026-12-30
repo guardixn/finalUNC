@@ -2,7 +2,7 @@
 
 The library `debug` as executor scripts see it. An executor adds its own functions to it, and everything that Roblox put there must stay.
 
-**Standard** | Debug
+**Standard** | [Debug](../README.md#debug)
 
 ## Syntax
 
@@ -13,6 +13,24 @@ debug.profilebegin(Label: string): ()
 debug.profileend(): ()
 debug.setmemorycategory(Name: string): string
 debug.resetmemorycategory(): ()
+```
+
+## Example
+
+```luau
+local function Load()
+    error("no connection")
+end
+
+local _, Trace = xpcall(Load, function(Problem)
+    return debug.traceback(Problem, 2)
+end)
+
+print(string.find(Trace, "no connection") ~= nil) --> true
+
+debug.profilebegin("Load")
+debug.profileend()
+print(type(debug.getinfo)) --> function
 ```
 
 ## Parameters
@@ -44,25 +62,7 @@ debug.resetmemorycategory(): ()
 
 None of these calls raises an error with correct arguments.
 
-## Example
-
-```luau
-local function Load()
-    error("no connection")
-end
-
-local _, Trace = xpcall(Load, function(Problem)
-    return debug.traceback(Problem, 2)
-end)
-
-print(string.find(Trace, "no connection") ~= nil) --> true
-
-debug.profilebegin("Load")
-debug.profileend()
-print(type(debug.getinfo)) --> function
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Copy the `debug` table of the game globals with a loop or `table.clone`.
 2. Add your own functions to the copy.
@@ -80,13 +80,57 @@ print(type(debug.getinfo)) --> function
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| traceback and info still work | Core | debug.traceback() gives a string and debug.info(1, "l") gives a number | Start your debug table with table.clone of the table of Roblox and then add your own functions. Script hubs print debug.traceback() in their error handlers |
-| profiler labels work | Core | debug.profilebegin and debug.profileend raise no error | Copy both functions from the debug table of Roblox. A script that opens a label calls them on each frame, so a missing one stops the script |
-| memory categories work | Core | debug.setmemorycategory and debug.resetmemorycategory raise no error | Copy both functions from the debug table of Roblox. They work on the thread that calls, so do not run them in another thread |
-| keeps each function of the game library | Strict | each function name in getrenv().debug is also a function in debug | Copy the table with a loop and not from a list of names. Roblox adds functions, and a list becomes old |
-| the other libraries are complete too | Strict | each function in the libraries of the game, such as buffer and task, is also there for executor scripts | Let the executor globals inherit from the game globals. If you replace a library to add functions, start with a clone of the original table |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"debug"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>traceback and info still work</summary>
+
+**Expected:** debug.traceback() gives a string and debug.info(1, "l") gives a number
+
+**How to fix:** Start your debug table with table.clone of the table of Roblox and then add your own functions. Script hubs print debug.traceback() in their error handlers
+
+</details>
+<details>
+<summary>profiler labels work</summary>
+
+**Expected:** debug.profilebegin and debug.profileend raise no error
+
+**How to fix:** Copy both functions from the debug table of Roblox. A script that opens a label calls them on each frame, so a missing one stops the script
+
+</details>
+<details>
+<summary>memory categories work</summary>
+
+**Expected:** debug.setmemorycategory and debug.resetmemorycategory raise no error
+
+**How to fix:** Copy both functions from the debug table of Roblox. They work on the thread that calls, so do not run them in another thread
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>keeps each function of the game library</summary>
+
+**Expected:** each function name in getrenv().debug is also a function in debug
+
+**How to fix:** Copy the table with a loop and not from a list of names. Roblox adds functions, and a list becomes old
+
+</details>
+<details>
+<summary>the other libraries are complete too</summary>
+
+**Expected:** each function in the libraries of the game, such as buffer and task, is also there for executor scripts
+
+**How to fix:** Let the executor globals inherit from the game globals. If you replace a library to add functions, start with a clone of the original table
+
+</details>
 <!-- checks:end -->
 
 ## See also

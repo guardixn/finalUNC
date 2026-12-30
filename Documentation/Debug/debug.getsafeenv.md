@@ -2,12 +2,24 @@
 
 Tells if an environment table has the `safeenv` flag. While the flag is on, Luau may use saved values of globals and does not look them up again.
 
-**Optional** | Debug | Also: `debug.issafeenv`, `debug.isuntouched`, `isuntouched`
+**Optional** | [Debug](../README.md#debug) | Also named `debug.issafeenv`, `debug.isuntouched`, `isuntouched`
 
 ## Syntax
 
 ```luau
 debug.getsafeenv(Target: {[any]: any} | (...any) -> ...any | thread): boolean
+```
+
+## Example
+
+```luau
+local Space = {}
+
+debug.setsafeenv(Space, true)
+print(debug.getsafeenv(Space)) --> true
+
+debug.setsafeenv(Space, false)
+print(debug.getsafeenv(Space)) --> false
 ```
 
 ## Parameters
@@ -34,19 +46,7 @@ debug.getsafeenv(Target: {[any]: any} | (...any) -> ...any | thread): boolean
 
 Other types of targets are not documented. An error is usual.
 
-## Example
-
-```luau
-local Space = {}
-
-debug.setsafeenv(Space, true)
-print(debug.getsafeenv(Space)) --> true
-
-debug.setsafeenv(Space, false)
-print(debug.getsafeenv(Space)) --> false
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Find the table: argument 1 itself, `cl->env` for a function, or `gt` for a thread.
 2. Push its `safeenv` field with `lua_pushboolean`.
@@ -61,12 +61,49 @@ print(debug.getsafeenv(Space)) --> false
 finalUNC gives a function its own `math.abs` through `setfenv` and calls it. Luau uses its built-in `math.abs` only while the flag is on, so the result shows the real state of the flag. Another check needs no `debug.setsafeenv`: a new table has the flag off, and a module of the game that just loaded has it on.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| tells what Luau does with the table | Core | the result is true while a function with this environment calls the built-in math.abs, and false while it looks up math.abs in the environment | Return the safeenv field of the Luau table with lua_pushboolean. The VM reads this byte before it uses a built-in function without a lookup. Do not return a constant or a value from a list of your own |
-| knows the states that Luau gives | Core | exactly false for a new table, and exactly true for a function from a module of the game that just loaded | Push the safeenv field with lua_pushboolean, because it is a byte. Luau makes each table with 0 and turns the flag on for the globals of each new script, until something calls getfenv or setfenv |
-| each table has its own flag | Strict | a table with true and a table with false keep their own values | Read the flag of the table in argument 1. Do not read L->gt, the environment of the script that makes the call |
-| function stands for its environment | Strict | for a function, the result is the flag of its environment table | If argument 1 is a function, read safeenv of cl->env |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"debug.getsafeenv"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>tells what Luau does with the table</summary>
+
+**Expected:** the result is true while a function with this environment calls the built-in math.abs, and false while it looks up math.abs in the environment
+
+**How to fix:** Return the safeenv field of the Luau table with lua\_pushboolean. The VM reads this byte before it uses a built-in function without a lookup. Do not return a constant or a value from a list of your own
+
+</details>
+<details>
+<summary>knows the states that Luau gives</summary>
+
+**Expected:** exactly false for a new table, and exactly true for a function from a module of the game that just loaded
+
+**How to fix:** Push the safeenv field with lua\_pushboolean, because it is a byte. Luau makes each table with 0 and turns the flag on for the globals of each new script, until something calls getfenv or setfenv
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>each table has its own flag</summary>
+
+**Expected:** a table with true and a table with false keep their own values
+
+**How to fix:** Read the flag of the table in argument 1. Do not read L-\>gt, the environment of the script that makes the call
+
+</details>
+<details>
+<summary>function stands for its environment</summary>
+
+**Expected:** for a function, the result is the flag of its environment table
+
+**How to fix:** If argument 1 is a function, read safeenv of cl-\>env
+
+</details>
 <!-- checks:end -->
 
 ## See also

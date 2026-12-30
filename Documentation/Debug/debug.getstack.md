@@ -2,12 +2,25 @@
 
 Reads the local values of a function that runs now. In a hook, a script can read the variables of the game function that made the call.
 
-**Standard** | Debug | Also: `getstack`
+**Standard** | [Debug](../README.md#debug) | Also named `getstack`
 
 ## Syntax
 
 ```luau
 debug.getstack(Level: number, Index: number?): any
+```
+
+## Example
+
+```luau
+local function Show(Name, Age, ...)
+    print(debug.getstack(1, 1)) --> Ada
+    print(debug.getstack(1)[2]) --> 36
+
+    return Name, Age
+end
+
+Show("Ada", 36)
 ```
 
 ## Parameters
@@ -40,20 +53,7 @@ debug.getstack(Level: number, Index: number?): any
 | The level does not exist | An error. Athena gives `nil`. |
 | The index is 0 or past the frame | `nil` or an error. |
 
-## Example
-
-```luau
-local function Show(Name, Age, ...)
-    print(debug.getstack(1, 1)) --> Ada
-    print(debug.getstack(1)[2]) --> 36
-
-    return Name, Age
-end
-
-Show("Ada", 36)
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Compare the level with `L->ci - L->base_ci`, then take `L->ci - Level`.
 2. Check `isLua(ci)`. The slots of a C function are private values of the engine.
@@ -71,20 +71,113 @@ Show("Ada", 36)
 In the finalUNC lobby, a script of the game holds a random text in a local variable while it calls the check, and only the server can tell if your answer is right. In other games this check is skipped.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| reads a parameter by index | Core | slots 1 and 2 of level 1 are the first and the second parameter | Read ci->base + index - 1. ci->func + index is wrong in a variadic function, because Luau moves its parameters |
-| reads a secret text of the game | Core | in the finalUNC lobby, level 2 is a game function that calls this check, and one of its local values is the text that the server knows | Read the CallInfo of the level and copy its registers, whoever compiled the function. A value that you saved when the function was compiled is not on the stack of the game |
-| returns all slots without an index | Core | the result is a table, with parameter 1 at key 1 and parameter 2 at key 2 | If argument 2 is missing, make a table and copy each slot from ci->base to the end of the frame |
-| contains the local variables | Core | a table in a local variable is in the list, and it is the same table | Copy all registers of the frame, not only the numparams parameters. Do not clone the values |
-| reads the caller at level 2 | Core | slot 1 of level 2 is the first parameter of the function that called the current function | Use L->ci - level. Level 0 is your C function, level 1 is its caller and level 2 is the next one |
-| C function level raises an error | Core | level 0 raises an error, and level 1 raises an error when pcall calls the function | Check isLua(ci) before you read the frame. The slots of a C function are private values of the engine |
-| nil does not move the later slots | Strict | if parameter 1 is nil, key 1 is empty and key 2 is still parameter 2 | Use lua_rawseti with the real slot number. A list made with table.insert moves the later entries down |
-| level past the end has no values | Strict | level 10000 raises an error, or gives nil in some executors | Compare the level with L->ci - L->base_ci before you use it. Without the check you read memory before the CallInfo array |
-| slot 0 gives no value | Strict | index 0 gives nil or an error, and never the function of the frame | Refuse an index below 1. In a normal frame, the slot before ci->base holds the running function |
-| coroutine has its own levels | Strict | in a new coroutine, level 1 is its body, and level 2 raises an error or gives nil | Walk the CallInfo list of the thread that calls (L), not the list of the thread that resumed it |
-| each call of a recursion has its own values | Strict | three calls deep, levels 1, 2 and 3 give the arguments of the last three calls | Read the registers of the CallInfo at the level, and not the registers of the last call of the same function |
-| reads a suspended thread | Strict | if the executor accepts a thread as first argument, slot 1 of level 1 is the parameter of its suspended function | Read the CallInfo list of the given thread, and take the level and the index from arguments 2 and 3 |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"debug.getstack"}}
+```
+
+**Core checks (6)**
+
+<details>
+<summary>reads a parameter by index</summary>
+
+**Expected:** slots 1 and 2 of level 1 are the first and the second parameter
+
+**How to fix:** Read ci-\>base + index - 1. ci-\>func + index is wrong in a variadic function, because Luau moves its parameters
+
+</details>
+<details>
+<summary>reads a secret text of the game</summary>
+
+**Expected:** in the finalUNC lobby, level 2 is a game function that calls this check, and one of its local values is the text that the server knows
+
+**How to fix:** Read the CallInfo of the level and copy its registers, whoever compiled the function. A value that you saved when the function was compiled is not on the stack of the game
+
+</details>
+<details>
+<summary>returns all slots without an index</summary>
+
+**Expected:** the result is a table, with parameter 1 at key 1 and parameter 2 at key 2
+
+**How to fix:** If argument 2 is missing, make a table and copy each slot from ci-\>base to the end of the frame
+
+</details>
+<details>
+<summary>contains the local variables</summary>
+
+**Expected:** a table in a local variable is in the list, and it is the same table
+
+**How to fix:** Copy all registers of the frame, not only the numparams parameters. Do not clone the values
+
+</details>
+<details>
+<summary>reads the caller at level 2</summary>
+
+**Expected:** slot 1 of level 2 is the first parameter of the function that called the current function
+
+**How to fix:** Use L-\>ci - level. Level 0 is your C function, level 1 is its caller and level 2 is the next one
+
+</details>
+<details>
+<summary>C function level raises an error</summary>
+
+**Expected:** level 0 raises an error, and level 1 raises an error when pcall calls the function
+
+**How to fix:** Check isLua(ci) before you read the frame. The slots of a C function are private values of the engine
+
+</details>
+
+**Edge cases (6)**
+
+<details>
+<summary>nil does not move the later slots</summary>
+
+**Expected:** if parameter 1 is nil, key 1 is empty and key 2 is still parameter 2
+
+**How to fix:** Use lua\_rawseti with the real slot number. A list made with table.insert moves the later entries down
+
+</details>
+<details>
+<summary>level past the end has no values</summary>
+
+**Expected:** level 10000 raises an error, or gives nil in some executors
+
+**How to fix:** Compare the level with L-\>ci - L-\>base\_ci before you use it. Without the check you read memory before the CallInfo array
+
+</details>
+<details>
+<summary>slot 0 gives no value</summary>
+
+**Expected:** index 0 gives nil or an error, and never the function of the frame
+
+**How to fix:** Refuse an index below 1. In a normal frame, the slot before ci-\>base holds the running function
+
+</details>
+<details>
+<summary>coroutine has its own levels</summary>
+
+**Expected:** in a new coroutine, level 1 is its body, and level 2 raises an error or gives nil
+
+**How to fix:** Walk the CallInfo list of the thread that calls (L), not the list of the thread that resumed it
+
+</details>
+<details>
+<summary>each call of a recursion has its own values</summary>
+
+**Expected:** three calls deep, levels 1, 2 and 3 give the arguments of the last three calls
+
+**How to fix:** Read the registers of the CallInfo at the level, and not the registers of the last call of the same function
+
+</details>
+<details>
+<summary>reads a suspended thread</summary>
+
+**Expected:** if the executor accepts a thread as first argument, slot 1 of level 1 is the parameter of its suspended function
+
+**How to fix:** Read the CallInfo list of the given thread, and take the level and the index from arguments 2 and 3
+
+</details>
 <!-- checks:end -->
 
 ## See also

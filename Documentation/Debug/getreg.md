@@ -2,38 +2,13 @@
 
 Returns the registry of the Luau VM: the private table in which the engine keeps references to threads, functions and other values. Scripts search it for threads of the game that wait.
 
-**Standard** | Debug | Also: `debug.getregistry`, `getregistry`, `debug.getreg`
+**Standard** | [Debug](../README.md#debug) | Also named `debug.getregistry`, `getregistry`, `debug.getreg`
 
 ## Syntax
 
 ```luau
 getreg(): {[any]: any}
 ```
-
-## Parameters
-
-None.
-
-## Returns
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `Registry` | {[any]: any} | The registry, or a copy of it. See below. |
-
-## Behavior
-
-- A thread that waits in `task.wait` is a value in it.
-- Most keys are numbers. Free slots also hold numbers, so many values are plain numbers.
-- The order and the other contents are not defined.
-- Actors have their own VM, so their threads are in another registry.
-- Executors differ. Volt, Real and Lynx document the registry itself. Volcano and Synapse V3 return a read-only copy, and in Athena `getreg` gives a copy and `debug.getregistry` the live table. Call the function again to see new threads.
-
-> [!WARNING]
-> Do not write to the table and do not remove entries. The engine uses them, and a wrong value crashes the game.
-
-## Errors
-
-None.
 
 ## Example
 
@@ -52,7 +27,24 @@ end
 task.cancel(Thread)
 ```
 
-## Notes for executor developers
+## Returns
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `Registry` | {[any]: any} | The registry, or a copy of it. See below. |
+
+## Behavior
+
+- A thread that waits in `task.wait` is a value in it.
+- Most keys are numbers. Free slots also hold numbers, so many values are plain numbers.
+- The order and the other contents are not defined.
+- Actors have their own VM, so their threads are in another registry.
+- Executors differ. Volt, Real and Lynx document the registry itself. Volcano and Synapse V3 return a read-only copy, and in Athena `getreg` gives a copy and `debug.getregistry` the live table. Call the function again to see new threads.
+
+> [!WARNING]
+> Do not write to the table and do not remove entries. The engine uses them, and a wrong value crashes the game.
+
+## How to build it
 
 `lua_pushvalue(L, LUA_REGISTRYINDEX)` and `return 1` is the full function. If you prefer a copy, clone the table at each call.
 
@@ -67,12 +59,49 @@ task.cancel(Thread)
 One check starts a thread with the `task` library of a game script. Your own functions do not see that call, so only the real registry has the thread. In the finalUNC lobby, the check also looks for the thread of the script `Waiting`, which waits in `task.wait` since before your executor started.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| registry holds a waiting thread | Core | the result is a table, and a thread that waits in task.wait is a value in it | Push the value at LUA_REGISTRYINDEX, or a copy of it. Roblox keeps each waiting thread there with lua_ref, so an empty table is wrong |
-| registry holds a thread that the game started | Core | a thread that waits after task.spawn and task.wait of a game script is a value in it too. In the finalUNC lobby, so is the thread of the script Waiting, which runs since the player joined | Return the registry of the VM. A list of the threads that your own task library started does not have the threads of the game |
-| each call shows the current content | Strict | a thread that starts after the first call is in the result of a later call | Return the registry itself. If you return a copy to protect the engine, make a new copy for each call and never save one |
-| registry is not a table of globals | Strict | the result is not getgenv() and not shared | LUA_REGISTRYINDEX and LUA_GLOBALSINDEX are two different pseudo indexes. Use the first one |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getreg"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>registry holds a waiting thread</summary>
+
+**Expected:** the result is a table, and a thread that waits in task.wait is a value in it
+
+**How to fix:** Push the value at LUA\_REGISTRYINDEX, or a copy of it. Roblox keeps each waiting thread there with lua\_ref, so an empty table is wrong
+
+</details>
+<details>
+<summary>registry holds a thread that the game started</summary>
+
+**Expected:** a thread that waits after task.spawn and task.wait of a game script is a value in it too. In the finalUNC lobby, so is the thread of the script Waiting, which runs since the player joined
+
+**How to fix:** Return the registry of the VM. A list of the threads that your own task library started does not have the threads of the game
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>each call shows the current content</summary>
+
+**Expected:** a thread that starts after the first call is in the result of a later call
+
+**How to fix:** Return the registry itself. If you return a copy to protect the engine, make a new copy for each call and never save one
+
+</details>
+<details>
+<summary>registry is not a table of globals</summary>
+
+**Expected:** the result is not getgenv() and not shared
+
+**How to fix:** LUA\_REGISTRYINDEX and LUA\_GLOBALSINDEX are two different pseudo indexes. Use the first one
+
+</details>
 <!-- checks:end -->
 
 ## See also
