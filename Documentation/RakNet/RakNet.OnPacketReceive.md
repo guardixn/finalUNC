@@ -2,13 +2,27 @@
 
 A signal that passes each packet from the server. It does the work of [raknet.addreceivehook](raknet.addreceivehook.md), with a connection that you can close.
 
-**Optional** | RakNet | Aliases: `raknet.OnPacketReceive`, `net.on_receive`
+**Optional** | [RakNet](../README.md#raknet) | Also named `raknet.OnPacketReceive`, `net.on_receive`
 
 ## Syntax
 
 ```luau
 RakNet.OnPacketReceive:Connect(Callback: (Packet: RakNetPacket) -> ()): RakNetSignalConnection
 net.on_receive:Connect(Callback: (Packet: Packet) -> ()): VoltConnection
+```
+
+## Example
+
+```luau
+local Signal = net and net.on_receive or RakNet.OnPacketReceive
+local Count = 0
+local Connection = Signal:Connect(function(Packet)
+    Count += 1
+end)
+
+task.wait(2)
+Connection:Disconnect()
+print(Connection.Connected) --> false
 ```
 
 ## Parameters
@@ -35,21 +49,7 @@ net.on_receive:Connect(Callback: (Packet: Packet) -> ()): VoltConnection
 
 The docs name no error. Give `Connect` a function.
 
-## Example
-
-```luau
-local Signal = net and net.on_receive or RakNet.OnPacketReceive
-local Count = 0
-local Connection = Signal:Connect(function(Packet)
-    Count += 1
-end)
-
-task.wait(2)
-Connection:Disconnect()
-print(Connection.Connected) --> false
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Use the same native hook and the same list as `raknet.addreceivehook`.
 2. Give each connection its own id, and look for the entry when a script reads `Connected`.
@@ -63,15 +63,73 @@ The checks only watch. An executor that has only hook functions is skipped here,
 These checks count only in the finalUNC lobby, where the hook must see [the data of a remote](raknet.addsendhook.md#what-finalunc-checks). In other games they are skipped, and only a wrong result shows.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| passes the packets of the server | Core | at least 3 packets with 2 different payloads, if a callback of raknet.addreceivehook gets them too | Call the listeners of this signal from the same place as the callbacks of raknet.addreceivehook. With only the net library, call them from the function that gives a packet to the game |
-| sees the data of a remote | Core | in the finalUNC lobby, random bytes that a RemoteFunction brings back are in the packets | Hook the place where each decrypted message goes to the game. If only small packets arrive here, you hook one of several receive functions |
-| Disconnect stops the listener | Core | no packet after Disconnect, while a new listener still gets packets | Let the connection keep the id of its own entry, and erase that entry in Disconnect |
-| each packet has its bytes | Core | AsString gives a string with at least 1 byte. On the net library, GetData gives a buffer with at least 1 byte | Copy the payload with its length when the script reads it. An empty result means that you read the packet after its data was moved or freed |
-| GetChannel gives a ChannelId | Core | on the net library, the result is equal to one of the values in ChannelId:GetEnumItems() | Map the native channel number to your one ChannelId object for it. A number or a new object is never equal to ChannelId.Data |
-| Connected follows the connection | Strict | Connected is true after Connect and false after Disconnect | Look for the entry of the connection when a script reads Connected. A field that you set only in Connect stays true |
-| the listener has the rights of your script | Strict | checkcaller is true in the listener, and the listener can read each protected property that your script can read | Take the executor flag, the identity and the capabilities of the thread that called Connect, and set them on the thread that runs the listener |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"RakNet.OnPacketReceive"}}
+```
+
+**Core checks (5)**
+
+<details>
+<summary>passes the packets of the server</summary>
+
+**Expected:** at least 3 packets with 2 different payloads, if a callback of raknet.addreceivehook gets them too
+
+**How to fix:** Call the listeners of this signal from the same place as the callbacks of raknet.addreceivehook. With only the net library, call them from the function that gives a packet to the game
+
+</details>
+<details>
+<summary>sees the data of a remote</summary>
+
+**Expected:** in the finalUNC lobby, random bytes that a RemoteFunction brings back are in the packets
+
+**How to fix:** Hook the place where each decrypted message goes to the game. If only small packets arrive here, you hook one of several receive functions
+
+</details>
+<details>
+<summary>Disconnect stops the listener</summary>
+
+**Expected:** no packet after Disconnect, while a new listener still gets packets
+
+**How to fix:** Let the connection keep the id of its own entry, and erase that entry in Disconnect
+
+</details>
+<details>
+<summary>each packet has its bytes</summary>
+
+**Expected:** AsString gives a string with at least 1 byte. On the net library, GetData gives a buffer with at least 1 byte
+
+**How to fix:** Copy the payload with its length when the script reads it. An empty result means that you read the packet after its data was moved or freed
+
+</details>
+<details>
+<summary>GetChannel gives a ChannelId</summary>
+
+**Expected:** on the net library, the result is equal to one of the values in ChannelId:GetEnumItems()
+
+**How to fix:** Map the native channel number to your one ChannelId object for it. A number or a new object is never equal to ChannelId.Data
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>Connected follows the connection</summary>
+
+**Expected:** Connected is true after Connect and false after Disconnect
+
+**How to fix:** Look for the entry of the connection when a script reads Connected. A field that you set only in Connect stays true
+
+</details>
+<details>
+<summary>the listener has the rights of your script</summary>
+
+**Expected:** checkcaller is true in the listener, and the listener can read each protected property that your script can read
+
+**How to fix:** Take the executor flag, the identity and the capabilities of the thread that called Connect, and set them on the thread that runs the listener
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,7 +2,7 @@
 
 Makes the client handle data as if the server sent it. Lynx documents it, and Volt has it as `net.receive`.
 
-**Optional** | RakNet | Aliases: `RakNet.receive`, `net.receive`
+**Optional** | [RakNet](../README.md#raknet) | Also named `RakNet.receive`, `net.receive`
 
 > [!WARNING]
 > A packet that is not well formed disconnects the client. finalUNC never passes one in.
@@ -13,6 +13,14 @@ Makes the client handle data as if the server sent it. Lynx documents it, and Vo
 raknet.receive(Data: buffer | string): ()
 net.receive(Data: buffer, Channel: ChannelId): ()
 ```
+
+## Example
+
+```luau
+print(pcall(raknet.receive)) --> false invalid argument #1
+```
+
+The text of the error depends on the executor. The example passes no data on purpose.
 
 ## Parameters
 
@@ -37,15 +45,7 @@ Nothing on Volt. Lynx returns `true` when it accepts the data.
 | --- | --- |
 | `Data` is missing or has another type | An error |
 
-## Example
-
-```luau
-print(pcall(raknet.receive)) --> false invalid argument #1
-```
-
-The text of the error depends on the executor. The example passes no data on purpose.
-
-## Notes for executor developers
+## How to build it
 
 1. Check the type of argument 1 with `lua_type`, and refuse empty data. The client reads the first byte without a check for the length.
 2. Allocate the packet with the allocator of the peer, because the client frees it there.
@@ -58,10 +58,33 @@ The text of the error depends on the executor. The example passes no data on pur
 They count only in the finalUNC lobby, after a hook of the same library saw [the data of a remote](raknet.addsendhook.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| refuses a call with no data | Core | an error for no argument and for nil | Check that argument 1 holds bytes before you do any other work. An empty packet in the receive queue makes the client read a message id that does not exist |
-| refuses a function as the data | Strict | an error, because a function has no bytes | Use lua_type on argument 1 and accept only the types that hold bytes. luaL_tolstring turns each value into text, and the client would read that text as a packet |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"raknet.receive"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>refuses a call with no data</summary>
+
+**Expected:** an error for no argument and for nil
+
+**How to fix:** Check that argument 1 holds bytes before you do any other work. An empty packet in the receive queue makes the client read a message id that does not exist
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>refuses a function as the data</summary>
+
+**Expected:** an error, because a function has no bytes
+
+**How to fix:** Use lua\_type on argument 1 and accept only the types that hold bytes. luaL\_tolstring turns each value into text, and the client would read that text as a packet
+
+</details>
 <!-- checks:end -->
 
 ## See also

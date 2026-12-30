@@ -69,7 +69,7 @@ end
 
 The ids and the numbers depend on the game.
 
-## Notes for executor developers
+## How to build it
 
 | Field | How to build it | Common mistake |
 | --- | --- | --- |

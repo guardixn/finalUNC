@@ -2,7 +2,7 @@
 
 Sends raw packet data to the server. A script needs it only to speak the network protocol of Roblox directly.
 
-**Extended** | RakNet | Aliases: `raknet.Send`, `RakNet.send`, `RakNet.Send`, `net.send`
+**Extended** | [RakNet](../README.md#raknet) | Also named `raknet.Send`, `RakNet.send`, `RakNet.Send`, `net.send`
 
 > [!WARNING]
 > A wrong packet can disconnect the player or lead to a ban. finalUNC never sends one.
@@ -13,6 +13,14 @@ Sends raw packet data to the server. A script needs it only to speak the network
 raknet.send(Data: buffer | string | {number}, Priority: number?, Reliability: number?, OrderingChannel: number?): ()
 net.send(Data: buffer, Channel: ChannelId): ()
 ```
+
+## Example
+
+```luau
+print(pcall(raknet.send)) --> false invalid argument #1
+```
+
+The text of the error depends on the executor. The example sends nothing on purpose.
 
 ## Parameters
 
@@ -41,15 +49,7 @@ Nothing on most executors. Athena and Lynx return `true` when they accept the pa
 | --- | --- |
 | `Data` is missing or has another type | An error |
 
-## Example
-
-```luau
-print(pcall(raknet.send)) --> false invalid argument #1
-```
-
-The text of the error depends on the executor. The example sends nothing on purpose.
-
-## Notes for executor developers
+## How to build it
 
 1. Check the type of argument 1 with `lua_type`. `lua_tolstring` turns a number into text, so `raknet.send(5)` would send the character `5`.
 2. Refuse empty data, and refuse array entries that are not whole numbers from 0 to 255. A cast to `uint8_t` turns 256 into 0.
@@ -63,11 +63,41 @@ The text of the error depends on the executor. The example sends nothing on purp
 They count only in the finalUNC lobby, after a hook of the same library saw [the data of a remote](raknet.addsendhook.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| refuses a call with no data | Core | an error for no argument and for nil | Check that argument 1 holds bytes before you do any other work. A send with no data must not reach the peer |
-| refuses a function as the data | Strict | an error, because a function has no bytes | Use lua_type on argument 1 and accept only LUA_TSTRING, LUA_TBUFFER and LUA_TTABLE, or only LUA_TBUFFER for net.send. luaL_tolstring turns each value into text, and that text would go to the server |
-| ChannelId has every channel | Strict | on the net library, GetEnumItems of ChannelId lists the 14 documented channels, and ChannelId has a field with each name | Make one object for each channel of the transport and give it the Name of the docs. A script picks the channel for net.send by that name |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"raknet.send"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>refuses a call with no data</summary>
+
+**Expected:** an error for no argument and for nil
+
+**How to fix:** Check that argument 1 holds bytes before you do any other work. A send with no data must not reach the peer
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>refuses a function as the data</summary>
+
+**Expected:** an error, because a function has no bytes
+
+**How to fix:** Use lua\_type on argument 1 and accept only LUA\_TSTRING, LUA\_TBUFFER and LUA\_TTABLE, or only LUA\_TBUFFER for net.send. luaL\_tolstring turns each value into text, and that text would go to the server
+
+</details>
+<details>
+<summary>ChannelId has every channel</summary>
+
+**Expected:** on the net library, GetEnumItems of ChannelId lists the 14 documented channels, and ChannelId has a field with each name
+
+**How to fix:** Make one object for each channel of the transport and give it the Name of the docs. A script picks the channel for net.send by that name
+
+</details>
 <!-- checks:end -->
 
 ## See also
