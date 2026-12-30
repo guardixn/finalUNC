@@ -632,6 +632,62 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "an empty filter matches every function",
+            Level = "Strict",
+            Expect = "a call with an empty table gives a list that is not empty",
+            Fix = "Start with a match and let each given option remove it. If no option is there, nothing removes it",
+            Run = function(Test: Test)
+                local List = Test:Type(Test.Target("function", {}), "table", "the result for an empty filter")
+
+                Test:Differs(next(List), nil, "the first key of the list")
+            end,
+        },
+        {
+            Name = "finds a value that is not equal to itself",
+            Level = "Strict",
+            Expect = "a function with NaN as an upvalue, or as a constant, is found by Upvalues and Constants with NaN",
+            Fix = "Compare numbers by their bits, or treat two NaN values as equal. luaO_rawequalObj uses ==, and NaN == NaN is false",
+            Run = function(Test: Test)
+                local Zero: number, Secret: string = Values.RandomNumber(0, 0), Test:Random()
+                local Value: number = Zero / Zero
+                local function Hold(): (number, string)
+                    return Value, Secret
+                end
+
+                CheckFound(
+                    Test,
+                    "function",
+                    IncludeOwn(Test, Hold, {
+                        Name = Environment.CheckName(Test, Hold),
+                        Upvalues = { Value, Secret },
+                    }),
+                    Hold,
+                    "the list has the function with NaN as an upvalue"
+                )
+
+                local Name: string, Word: string = Values.RandomName(), Values.RandomName()
+                local Chunk = Compile.Need(Test, `local function {Name}() return 0 / 0, "{Word}" end return {Name}`)()
+                local GetConstants = Test:Find("debug.getconstants")
+                local HasNaN: boolean = false
+
+                for _, v: unknown in GetConstants and GetConstants(Chunk) or {} do
+                    HasNaN = HasNaN or v ~= v
+                end
+
+                if HasNaN then
+                    CheckFound(
+                        Test,
+                        "function",
+                        IncludeOwn(Test, Chunk, {
+                            Constants = { Value, Word },
+                        }),
+                        Chunk,
+                        "the list has the function with NaN as a constant"
+                    )
+                end
+            end,
+        },
+        {
             Name = "rejects wrong arguments",
             Level = "Strict",
             Expect = "an unknown filter type and options that are not a table raise an error",

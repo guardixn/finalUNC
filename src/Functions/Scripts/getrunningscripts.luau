@@ -115,6 +115,29 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "lists a running script without a parent",
+            Level = "Strict",
+            Expect = "a LocalScript that lost its parent while its thread waits is still in the list",
+            Fix = "Start from the threads and not from the descendants of game. A script keeps running after its parent becomes nil",
+            Run = function(Test: Test)
+                LiveScripts.CheckHidden(Test, function(Script): boolean
+                    return table.find(Test:Runs("getrunningscripts", Test.Target), Script) ~= nil
+                end, "the script is in the list after it lost its parent")
+            end,
+        },
+        {
+            Name = "leaves out a script of an Actor",
+            Level = "Strict",
+            Expect = "in the finalUNC lobby, a LocalScript that runs in the Luau state of an Actor is not in the list",
+            Fix = "Walk only the threads of the Luau state that calls the function. An Actor has its own state, and getactorthreads is the way to its scripts",
+            Run = function(Test: Test)
+                local Worker =
+                    Lobby.NeedFixture(Test, "Scripts", "Actors.Parallel.Worker", "a script that runs in an Actor")
+
+                Test:Lacks(Test:Runs("getrunningscripts", Test.Target), Worker, "the list of running scripts")
+            end,
+        },
+        {
             Name = "does not read the script global",
             Level = "Strict",
             Expect = "a running script stays in the list after it sets its script global to nil",

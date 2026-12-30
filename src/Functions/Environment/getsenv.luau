@@ -1,6 +1,7 @@
 local Environment = require("@finalUNC/Support/Environment")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Judge = require("@finalUNC/Support/Judge")
+local LiveScripts = require("@finalUNC/Support/LiveScripts")
 local Lobby = require("@finalUNC/Support/Lobby")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
@@ -113,6 +114,35 @@ local Definition: Types.Definition = {
                 Test:Equal(Result.game, game, "game in the environment")
                 Test:Equal(Result.getgenv, nil, "getgenv in the environment")
                 Test:Equal(Result.hookfunction, nil, "hookfunction in the environment")
+            end,
+        },
+        {
+            Name = "gives the environment of a running script without a parent",
+            Level = "Strict",
+            Expect = "a LocalScript that lost its parent while its thread waits still gives its environment",
+            Fix = "Find the thread that belongs to the script, and do not ask if the script is in the game. A script keeps running after its parent becomes nil",
+            Run = function(Test: Test)
+                LiveScripts.CheckHidden(Test, function(Script): boolean
+                    local Success: boolean, Space: any = pcall(Test.Target, Script)
+
+                    return Success and type(Space) == "table" and rawget(Space, "script") == Script
+                end, "the script gives its environment after it lost its parent")
+            end,
+        },
+        {
+            Name = "does not need the script global",
+            Level = "Strict",
+            Expect = "a running script gives its environment while its script global is nil",
+            Fix = "Compare the script reference that the engine keeps for each thread. The global script is a normal value that game code can change",
+            Run = function(Test: Test)
+                local Fixture = LiveScripts.New(Test)
+                local Space: unknown, Found: unknown = Test.Target(Fixture.Script), nil
+
+                Found = LiveScripts.WithScript(Test, Fixture, nil, function(): unknown
+                    return Test.Target(Fixture.Script)
+                end)
+                Test:Type(Space, "table", "the environment of the script")
+                Test:Equal(Found, Space, "the environment while the script global is nil")
             end,
         },
         {

@@ -19,6 +19,7 @@ local LiveScripts = {}
 
 local Poses: { string } = { "idle", "walk", "run", "jump", "fall", "climb", "sit", "toolnone" }
 local HasUnusualAnimate: boolean = false
+local TimeBetween: number, MostTries: number = 0.15, 5
 
 local function LobbyFixture(Test: Types.TestBase): Fixture
     return {
@@ -60,11 +61,7 @@ local function NeedContainer(Test: Types.TestBase): Instance
         or Test:Skip("this game has no PlayerScripts and no PlayerGui, so a script cannot run there")
 end
 
-function LiveScripts.New(Test: Types.TestBase): Fixture
-    if Lobby.Find("Scripts", "Waiting") then
-        return LobbyFixture(Test)
-    end
-
+function LiveScripts.NewCopy(Test: Types.TestBase): Fixture
     local Source: LocalScript, Name: string = NeedAnimate(Test), Test:Random()
     local LogService: LogService = game:GetService("LogService")
     local Folder = Test:Make("Folder", {
@@ -119,6 +116,40 @@ function LiveScripts.New(Test: Types.TestBase): Fixture
     return Fixture
 end
 
+function LiveScripts.New(Test: Types.TestBase): Fixture
+    if Lobby.Find("Scripts", "Waiting") then
+        return LobbyFixture(Test)
+    end
+
+    return LiveScripts.NewCopy(Test)
+end
+
+function LiveScripts.CheckHidden(Test: Types.TestBase, Finds: (Script: OwnedScript) -> boolean, What: string): ()
+    local Script: OwnedScript = LiveScripts.NewCopy(Test).Script
+
+    local function Try(): boolean
+        for _ = 1, MostTries do
+            if Finds(Script) then
+                return true
+            end
+
+            task.wait(TimeBetween)
+        end
+
+        return false
+    end
+
+    if not Try() then
+        Test:Skip("the function does not find this script while it has a parent either, see its other checks")
+    end
+
+    Test:Defer(function(): ()
+        Script:Destroy()
+    end)
+    Script.Parent = nil
+    Test:True(Try(), What)
+end
+
 local function OwnsThread(Test: Types.Test, Script: OwnedScript): boolean
     local GetThread, GetScript = Test:Find("getscriptthread"), Test:Find("getscriptfromthread")
 
@@ -142,9 +173,15 @@ function LiveScripts.Expect(
     What: string,
     Expected: string
 ): ()
-    local Got: string = "nothing"
+    local Got: string, Asked: number = "nothing", 0
 
     local function Check(): boolean
+        if os.clock() - Asked < TimeBetween then
+            return false
+        end
+
+        Asked = os.clock()
+
         local Success: boolean, Text: string = Condition()
 
         Got = Text

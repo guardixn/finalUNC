@@ -94,6 +94,22 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "lists a new script without code",
+            Level = "Strict",
+            Expect = "a new LocalScript and a new Script with the RunContext Client, both without a parent, are in the list",
+            Fix = "Decide by the class and the RunContext. Do not ask for bytecode or a thread, because this list has every script and not only the ones that run",
+            Run = function(Test: Test)
+                local Client = Test:Make("Script", {
+                    RunContext = Enum.RunContext.Client,
+                })
+                local Plain = Test:Make("LocalScript")
+                local List = Test:Type(Test:Runs("getscripts", Test.Target), "table", "the list of scripts")
+
+                Test:Contains(List, Plain, "the list of scripts, for a new LocalScript")
+                Test:Contains(List, Client, "the list of scripts, for a new Script with the RunContext Client")
+            end,
+        },
+        {
             Name = "leaves out CoreScripts",
             Level = "Strict",
             Expect = "no entry has the class CoreScript",

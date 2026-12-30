@@ -94,6 +94,17 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "is plain Luau bytecode",
+            Level = "Strict",
+            Expect = "the first byte is a version of Luau bytecode (3 to 31), and not the wrapped form that Roblox sends",
+            Fix = "Roblox compresses bytecode with Zstandard and mixes it with a hash (RSB1). Undo both steps before you return it, because each decompiler expects the plain form",
+            Run = function(Test: Test)
+                local Version: number = string.byte(Read(Test, Scripts.Fresh(Test), "a module")) or 0
+
+                Test:True(Version >= 3 and Version <= 31, `the first byte {Version} is a version of Luau bytecode`)
+            end,
+        },
+        {
             Name = "gives the same bytes again",
             Level = "Core",
             Expect = "two calls on one script give equal strings",
