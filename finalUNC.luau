@@ -34229,8 +34229,15 @@ end
 
 			function Question.NeedAnswer(Test, Function, Reason)
 				if not Answers[Function] then
+					local HowTo = Question.HowTo
+
+					if IsAway then
+						HowTo =
+							"A question was on the screen, and nobody answered it. Run this function again and answer it"
+					end
+
 					Test.NeedsUser = true
-					Test:Skip(`{Reason}. {Question.HowTo}`)
+					Test:Skip(`{Reason}. {HowTo}`)
 				end
 			end
 
@@ -69362,8 +69369,11 @@ end
 				},
 			}
 
+			local Repository = "https://github.com/sevenv1/finalUNC/blob/main"
+
 			local Report = {
 				Links = Links,
+				LoadLine = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()',
 			}
 
 			local Order = { "Broken", "Partial", "Missing", "Skipped", "Working" }
@@ -69460,6 +69470,75 @@ end
 				}
 			end
 
+			function Report.LinksOf(Record)
+				if Record.Category == "Custom" then
+					return {}
+				end
+
+				local File = string.gsub(string.gsub(Record.Name, "[^%w_%.%-]+", "-"), "%-+$", "")
+
+				return {
+					{
+						Name = "Documentation",
+						Address = `{Repository}/Documentation/{Record.Category}/{File}.md`,
+					},
+					{
+						Name = "Code of the checks",
+						Address = `{Repository}/src/Functions/{Record.Category}/{File}.luau`,
+					},
+				}
+			end
+
+			function Report.CaseText(Record, Case, Info)
+				local IsFailed, Lines = Case.State == "Failed", {}
+
+				local function Add(Caption, Value)
+					if Value and Value ~= "" then
+						table.insert(Lines, `{Caption}: {Value}`)
+					end
+				end
+
+				table.insert(Lines, `{Record.Name}: {Case.Name}`)
+				table.insert(
+					Lines,
+					`{Case.Level == "Core" and "Core check" or "Edge case"}, {IsFailed and "failed" or "not run"}`
+				)
+				table.insert(Lines, "")
+
+				if IsFailed then
+					Add("Problem", Case.What)
+					Add("Expected", Case.Expected)
+					Add("Got", Case.Got)
+					Add("Error", Case.Error)
+					Add("How to fix", Case.Fix)
+					Add("Stack", Case.Stack and `\n{Case.Stack}`)
+				else
+					Add("Reason", Case.Reason)
+					Add("Expected", Case.Expect)
+					Add("How to build it", Case.Fix)
+				end
+
+				for _, v in Case.Notes do
+					Add("Note", v)
+				end
+
+				table.insert(Lines, "")
+				Add("Signature", Record.Signature)
+
+				for _, v in Report.LinksOf(Record) do
+					Add(v.Name, v.Address)
+				end
+
+				Add("Executor", `{Info.Executor} {Info.ExecutorVersion}`)
+				Add("Roblox", Info.Roblox)
+
+				if Record.Category ~= "Custom" then
+					Add("Run only this", `shared.finalUNC = \{Only = \{"{Record.Name}"}, Seed = {Info.Seed}}`)
+				end
+
+				return table.concat(Lines, "\n")
+			end
+
 			function Report.CaseLines(Case)
 				local Lines = {}
 
@@ -69499,6 +69578,12 @@ end
 					`  what it does: {Record.Purpose}`,
 					`  signature: {Record.Signature}`,
 				}
+
+				for _, v in Report.LinksOf(Record) do
+					if v.Name == "Documentation" and Record.Status ~= "Working" then
+						table.insert(Lines, `  page: {v.Address}`)
+					end
+				end
 
 				if Record.Reason then
 					table.insert(Lines, `  reason: {Record.Reason}`)
@@ -69719,6 +69804,231 @@ end
 			return v.c
 		end
 	end
+	do -- src/Core/FixPrompt.luau
+		local function __modImpl()
+			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Report = __DARKLUA_BUNDLE_MODULES.fp()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local FixPrompt = {}
+
+			local LongestText = 120000
+			local MostNames = 40
+
+			local Statuses = { "Broken", "Partial", "Missing" }
+			local Tiers = { "Standard", "Extended", "Security", "Custom", "Optional" }
+
+			local Steps = {
+				"Find the function in the source and read how it works now. Then change it.",
+				"Start with the broken functions. Many failures often share one cause, so look for that cause before you fix them one by one.",
+				"Fix the real behavior. Do not return the expected value for these inputs only, do not detect finalUNC, and do not remove a function to hide its failure. Names, numbers and orders are random in each run.",
+				'"How to fix" is advice from the test. If the source shows another cause, trust the source.',
+				"Keep the checks that pass. They are listed under each function.",
+				"At the end, list for each function the cause, the file and the change. Say which ones you could not fix or could not test.",
+			}
+
+			local function Flat(Value)
+				return (string.gsub(Value or "", "%s*\n%s*", " "))
+			end
+
+			local function ToRaw(Address)
+				return (
+					string.gsub(Address, "^https://github%.com/(.-)/blob/", "https://raw.githubusercontent.com/%1/")
+				)
+			end
+
+			function FixPrompt.Failures(Records)
+				local Found = {}
+
+				for _, Status in Statuses do
+					for _, Tier in Tiers do
+						if Status == "Missing" and Tier == "Optional" then
+							continue
+						end
+
+						for _, v in Records do
+							if v.Status == Status and v.Tier == Tier then
+								Found[#Found + 1] = v
+							end
+						end
+					end
+				end
+
+				return Found
+			end
+
+			local function DescribeRun(Failures, Options)
+				local Lines, Names = {}, {}
+
+				for _, v in Failures do
+					if v.Tier ~= "Custom" then
+						table.insert(Names, `"{v.Name}"`)
+					end
+				end
+
+				if #Names > 0 and #Names <= MostNames then
+					table.insert(Lines, `    Only = \{{table.concat(Names, ", ")}},`)
+				end
+
+				if Options.Crash then
+					table.insert(Lines, "    Crash = true,")
+				end
+
+				if Options.Prompt then
+					table.insert(Lines, "    Prompt = true,")
+				end
+
+				if #Lines == 0 then
+					return Report.LoadLine
+				end
+
+				return `shared.finalUNC = \{\n{table.concat(Lines, "\n")}\n}\n\n{Report.LoadLine}`
+			end
+
+			local function AddFailedCheck(Lines, Case)
+				table.insert(Lines, "")
+				table.insert(Lines, `### {Case.Level == "Core" and "Core check" or "Edge case"} failed: {Case.Name}`)
+				table.insert(Lines, "")
+				table.insert(Lines, `- Problem: {Flat(Case.What)}`)
+				table.insert(Lines, `- Expected: {Flat(Case.Expected)}`)
+				table.insert(Lines, `- Got: {Flat(Case.Got)}`)
+
+				if Case.Error then
+					table.insert(Lines, `- Error: {Flat(Case.Error)}`)
+				end
+
+				for _, v in Case.Notes do
+					table.insert(Lines, `- Note: {Flat(v)}`)
+				end
+
+				table.insert(Lines, `- How to fix: {Flat(Case.Fix)}`)
+			end
+
+			local function AddChecks(Lines, Record)
+				local Passed = {}
+
+				if Record.Status == "Missing" then
+					table.insert(Lines, "")
+					table.insert(Lines, "The executor does not have this function. It must do this:")
+					table.insert(Lines, "")
+				end
+
+				for _, v in Record.Cases do
+					if v.State == "Failed" then
+						AddFailedCheck(Lines, v)
+					elseif v.State == "Passed" then
+						table.insert(Passed, v.Name)
+					elseif Record.Status == "Missing" then
+						table.insert(Lines, `- {v.Name}. Expected: {Flat(v.Expect)}. How to build it: {Flat(v.Fix)}`)
+					end
+				end
+
+				if #Passed > 0 then
+					table.insert(Lines, "")
+					table.insert(Lines, `These checks pass, keep them working: {table.concat(Passed, "; ")}`)
+				end
+			end
+
+			local function DescribeRecord(Record, Position)
+				local Status = string.lower(Record.Status)
+				local Lines, Others = {}, {}
+
+				if Record.Passed + Record.Failed > 0 then
+					Status = `{Status}, {Record.Passed} of {Record.Passed + Record.Failed} checks passed`
+				end
+
+				for _, v in Env.NamesOf(Record.Name) do
+					if v ~= Record.Name then
+						table.insert(Others, `\`{v}\``)
+					end
+				end
+
+				table.insert(Lines, `## {Position}. {Record.Name} ({Status})`)
+				table.insert(Lines, "")
+				table.insert(Lines, `{Flat(Record.Purpose)}.`)
+				table.insert(Lines, "")
+				table.insert(Lines, `- Signature: \`{Flat(Record.Signature)}\``)
+
+				if #Others > 0 then
+					table.insert(Lines, `- Other names: {table.concat(Others, ", ")}`)
+				end
+
+				if Record.Reason then
+					table.insert(Lines, `- Reason: {Flat(Record.Reason)}`)
+				end
+
+				for _, v in Report.LinksOf(Record) do
+					table.insert(Lines, `- {v.Name}: {ToRaw(v.Address)}`)
+				end
+
+				AddChecks(Lines, Record)
+
+				return table.concat(Lines, "\n")
+			end
+
+			function FixPrompt.Write(Records, Info, Options)
+				local Failures = FixPrompt.Failures(Records)
+				local Parts, Left, Length = {}, {}, 0
+
+				if #Failures == 0 then
+					return nil
+				end
+
+				local Executor = Info.ExecutorVersion ~= "" and `{Info.Executor} {Info.ExecutorVersion}`
+					or Info.Executor
+				local Count = `{#Failures} of {#Records} functions {#Failures == 1 and "has" or "have"} a problem`
+				local Rules = {}
+
+				table.insert(Parts, "# Fix the failed functions of my Roblox executor")
+				table.insert(
+					Parts,
+					`finalUNC {Info.Version} tested my executor ({Executor}) on Roblox {Info.Roblox}, and {Count}. Read the reason of each failure below, find its cause in the source code of my executor, and fix all of them.`
+				)
+
+				for Position, v in Steps do
+					Rules[Position] = `{Position}. {v}`
+				end
+
+				table.insert(Parts, `How to work:\n\n{table.concat(Rules, "\n")}`)
+
+				table.insert(
+					Parts,
+					`Run this in the executor to test again:\n\n\`\`\`lua\n{DescribeRun(Failures, Options)}\n\`\`\``
+				)
+
+				for Position, v in Failures do
+					local Text = DescribeRecord(v, Position)
+
+					if Length > 0 and Length + #Text > LongestText then
+						table.insert(Left, v.Name)
+						continue
+					end
+
+					Length += #Text
+					table.insert(Parts, Text)
+				end
+
+				if #Left > 0 then
+					table.insert(
+						Parts,
+						`## {#Left} more\n\nThe text would be too long with these functions: {table.concat(Left, ", ")}. Fix the ones above first. Then run finalUNC again and copy the new text.`
+					)
+				end
+
+				return table.concat(Parts, "\n\n") .. "\n"
+			end
+
+			return FixPrompt
+		end
+		function __DARKLUA_BUNDLE_MODULES.fq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fq
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fq = v
+			end
+			return v.c
+		end
+	end
 	do -- src/Core/TestFiles.luau
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.c()
@@ -69915,11 +70225,11 @@ end
 
 			return TestFiles
 		end
-		function __DARKLUA_BUNDLE_MODULES.fq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fq
+		function __DARKLUA_BUNDLE_MODULES.fr()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fr
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fq = v
+				__DARKLUA_BUNDLE_MODULES.cache.fr = v
 			end
 			return v.c
 		end
@@ -69927,7 +70237,7 @@ end
 	do -- src/Core/Check.luau
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.fq()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.fr()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.j()
 
@@ -70287,18 +70597,18 @@ end
 
 			return Check
 		end
-		function __DARKLUA_BUNDLE_MODULES.fr()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fr
+		function __DARKLUA_BUNDLE_MODULES.fs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fs
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fr = v
+				__DARKLUA_BUNDLE_MODULES.cache.fs = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Core/Runner.luau
 		local function __modImpl()
-			local Check = __DARKLUA_BUNDLE_MODULES.fr()
+			local Check = __DARKLUA_BUNDLE_MODULES.fs()
 			local Env = __DARKLUA_BUNDLE_MODULES.c()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.j()
@@ -70522,7 +70832,7 @@ end
 			end
 
 			local function DescribeSwitch(OptIn)
-				return `off by default, set {OptIn} = true in shared.finalUNC to run it`
+				return `off by default. Set {OptIn} = true in shared.finalUNC, or start "Every single test" in the window`
 			end
 
 			local function OrderOf(Definition)
@@ -70553,7 +70863,7 @@ end
 				for _, Position in OrderOf(Definition) do
 					local Case, Result = Definition.Cases[Position], Record.Cases[Position]
 
-					if Timeouts >= MostTimeouts then
+					if Timeouts >= MostTimeouts and not Options.All then
 						Record.NeverReturns = true
 						Settle(Result, "Skipped", {
 							Reason = `not run, because {MostTimeouts} other checks of this function never finished`,
@@ -70648,17 +70958,19 @@ end
 				Record.Reason = Reason
 			end
 
-			local function SettleMissing(Record)
+			local function SettleMissing(Record, IsShown)
+				local Status, Reason = "Missing", "this executor does not have this function"
+
 				if Record.Tier == "Optional" then
-					SettleAll(
-						Record,
-						"Skipped",
-						"NotRun",
+					Reason =
 						"this function is optional and this executor does not have it. That does not change the score"
-					)
-				else
-					SettleAll(Record, "Missing", "NotRun", "this executor does not have this function")
+
+					if not IsShown then
+						Status = "Skipped"
+					end
 				end
+
+				SettleAll(Record, Status, "NotRun", Reason)
 			end
 
 			local function RunDefinition(Definition, Record, Options, Listener)
@@ -70672,7 +70984,7 @@ end
 				end
 
 				if not Definition.Virtual and Target == nil then
-					SettleMissing(Record)
+					SettleMissing(Record, Options.All)
 				elseif Definition.OptIn and not IsOn(Options, Definition.OptIn) then
 					SettleAll(
 						Record,
@@ -70854,6 +71166,7 @@ end
 			}
 
 			local NoSwitches = {
+				All = false,
 				Debug = false,
 				Crash = false,
 				Prompt = false,
@@ -70877,11 +71190,11 @@ end
 
 			return Runner
 		end
-		function __DARKLUA_BUNDLE_MODULES.fs()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fs
+		function __DARKLUA_BUNDLE_MODULES.ft()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ft
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fs = v
+				__DARKLUA_BUNDLE_MODULES.cache.ft = v
 			end
 			return v.c
 		end
@@ -70890,7 +71203,7 @@ end
 		local function __modImpl()
 			local Definitions = __DARKLUA_BUNDLE_MODULES.fo()
 			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Runner = __DARKLUA_BUNDLE_MODULES.fs()
+			local Runner = __DARKLUA_BUNDLE_MODULES.ft()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.j()
 
@@ -71019,11 +71332,170 @@ end
 
 			return SelfTest
 		end
-		function __DARKLUA_BUNDLE_MODULES.ft()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ft
+		function __DARKLUA_BUNDLE_MODULES.fu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fu
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ft = v
+				__DARKLUA_BUNDLE_MODULES.cache.fu = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Core/Settings.luau
+		local function __modImpl()
+			local Runner = __DARKLUA_BUNDLE_MODULES.ft()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.j()
+
+			local Settings = {}
+
+			function Settings.WithEverything(Options)
+				return {
+					All = true,
+					Only = Options.Only,
+					Skip = Options.Skip,
+					Extra = Options.Extra,
+					Debug = Options.Debug,
+					Crash = true,
+					Prompt = true,
+					Teleport = true,
+					Seed = Options.Seed,
+					Save = Options.Save,
+					Window = Options.Window,
+				}
+			end
+
+			function Settings.Read()
+				local Given = shared.finalUNC
+				local Problems, Known = {}, {}
+
+				if type(Given) ~= "table" then
+					if Given ~= nil then
+						table.insert(Problems, "shared.finalUNC must be a table, so the default settings are used")
+					end
+
+					Given = {}
+				end
+
+				local function Read(Name, Default)
+					local Value = rawget(Given, Name)
+
+					Known[Name] = true
+
+					if Value == nil then
+						return Default
+					elseif type(Value) ~= type(Default) then
+						table.insert(
+							Problems,
+							`the setting {Name} must be a {type(Default)}, not a {type(Value)}, so its default is used`
+						)
+						return Default
+					end
+
+					return Value
+				end
+
+				local Options = {
+					All = Read("All", false),
+					Only = Read("Only", {}),
+					Skip = Read("Skip", {}),
+					Extra = Read("Extra", {}),
+					Debug = Read("Debug", false),
+					Crash = Read("Crash", false),
+					Prompt = Read("Prompt", false),
+					Teleport = Read("Teleport", false),
+					Seed = Read("Seed", 0),
+					Save = Read("Save", true),
+					Window = Read("Window", true),
+				}
+
+				if Options.All then
+					Options = Settings.WithEverything(Options)
+				end
+
+				for Key in next, Given do
+					if not Known[Key] then
+						table.insert(Problems, `there is no setting with the name {Values.Describe(Key)}`)
+					end
+				end
+
+				return Options, Problems
+			end
+
+			local function NewJob(Definition)
+				return {
+					Definition = Definition,
+					Record = Runner.NewRecord(Definition),
+				}
+			end
+
+			local function NewExtra(Name, Run)
+				return {
+					Name = Name,
+					Category = "Custom",
+					Tier = "Custom",
+					Purpose = "Your own check",
+					Signature = "custom check",
+					Virtual = true,
+					Cases = {
+						{
+							Name = "your check passes",
+							Expect = "your function finishes without an error",
+							Fix = "Read the error and correct the function that your check calls",
+							Run = function(Test)
+								Test:Type(Run, "function", "the value in Extra")(Test)
+							end,
+						},
+					},
+				}
+			end
+
+			local function IsListed(Definition, List)
+				return table.find(List, Definition.Name) ~= nil or table.find(List, Definition.Category) ~= nil
+			end
+
+			function Settings.Select(Options, Definitions, Problems)
+				local Jobs, Known = {}, {}
+
+				for _, v in Definitions do
+					Known[v.Name], Known[v.Category] = true, true
+
+					if (next(Options.Only) == nil or IsListed(v, Options.Only)) and not IsListed(v, Options.Skip) then
+						Jobs[#Jobs + 1] = NewJob(v)
+					end
+				end
+
+				for _, List in { Options.Only, Options.Skip } do
+					for _, v in next, List do
+						if not Known[v] then
+							table.insert(
+								Problems,
+								`there is no function or category with the name {Values.Describe(v)}`
+							)
+						end
+					end
+				end
+
+				for Key, Run in next, Options.Extra do
+					local Name = type(Key) == "string" and Key or `check {Values.Describe(Key)}`
+
+					Jobs[#Jobs + 1] = NewJob(NewExtra(Known[Name] and `{Name} (your check)` or Name, Run))
+				end
+
+				if #Jobs == 0 then
+					table.insert(Problems, "the settings Only and Skip leave no function to test")
+				end
+
+				return Jobs
+			end
+
+			return Settings
+		end
+		function __DARKLUA_BUNDLE_MODULES.fv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fv
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fv = v
 			end
 			return v.c
 		end
@@ -71032,11 +71504,11 @@ end
 		local function __modImpl()
 			return "1.0.0"
 		end
-		function __DARKLUA_BUNDLE_MODULES.fu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fu
+		function __DARKLUA_BUNDLE_MODULES.fw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fu = v
+				__DARKLUA_BUNDLE_MODULES.cache.fw = v
 			end
 			return v.c
 		end
@@ -71078,18 +71550,18 @@ end
 
 			return Categories
 		end
-		function __DARKLUA_BUNDLE_MODULES.fv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fv
+		function __DARKLUA_BUNDLE_MODULES.fx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fx
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fv = v
+				__DARKLUA_BUNDLE_MODULES.cache.fx = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Core/Window/Catalog.luau
 		local function __modImpl()
-			local Categories = __DARKLUA_BUNDLE_MODULES.fv()
+			local Categories = __DARKLUA_BUNDLE_MODULES.fx()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
@@ -71275,11 +71747,11 @@ end
 
 			return Catalog
 		end
-		function __DARKLUA_BUNDLE_MODULES.fw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fw
+		function __DARKLUA_BUNDLE_MODULES.fy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fy
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fw = v
+				__DARKLUA_BUNDLE_MODULES.cache.fy = v
 			end
 			return v.c
 		end
@@ -71423,6 +71895,14 @@ end
 					PaddingTop = UDim.new(0, Top),
 					PaddingBottom = UDim.new(0, Bottom),
 				})
+			end
+
+			function Widgets.SetPad(Object, Left, Right)
+				local Space = Object:FindFirstChildOfClass("UIPadding")
+
+				if Space then
+					Space.PaddingLeft, Space.PaddingRight = UDim.new(0, Left), UDim.new(0, Right)
+				end
 			end
 
 			function Widgets.StackDown(Object, Gap)
@@ -71625,10 +72105,19 @@ end
 				return Sign
 			end
 
-			function Widgets.DrawSign(Sign, IsOpen, X, Y)
+			function Widgets.DrawSign(Sign, IsOpen, X, Y, Move)
+				local Rotation = IsOpen and 90 or 0
+
 				Widgets.Place(Sign[1], X, Y + 4, 10, 2)
 				Widgets.Place(Sign[2], X + 4, Y, 2, 10)
-				Sign[2].Visible = not IsOpen
+
+				if Move then
+					Move(Sign[2], {
+						Rotation = Rotation,
+					})
+				else
+					Sign[2].Rotation = Rotation
+				end
 			end
 
 			function Widgets.NewBar(Parent, Properties)
@@ -71641,6 +72130,7 @@ end
 				return {
 					Object = Object,
 					Pieces = {},
+					Goals = {},
 				}
 			end
 
@@ -71655,7 +72145,22 @@ end
 				return Bar.Pieces[Index]
 			end
 
-			function Widgets.FillBar(Bar, Width, Height, Total, Shares)
+			local function MovePiece(Bar, Index, Left, Length, Height, Move)
+				local Goal = Left * 100000 + Length
+
+				if not Move then
+					Widgets.Place(Bar.Pieces[Index], Left, 0, Length, Height)
+				elseif Bar.Goals[Index] ~= Goal then
+					Move(Bar.Pieces[Index], {
+						Position = UDim2.fromOffset(Left, 0),
+						Size = UDim2.fromOffset(math.max(Length, 0), Height),
+					})
+				end
+
+				Bar.Goals[Index] = Goal
+			end
+
+			function Widgets.FillBar(Bar, Width, Height, Total, Shares, Move)
 				local Gap, Least = 2, math.min(Height, 8)
 				local Used, Sum, Left = 0, 0, 0
 
@@ -71688,12 +72193,13 @@ end
 
 					Piece.BackgroundColor3 = v.Color
 					Piece.Visible = true
-					Widgets.Place(Piece, Left, 0, Length, Height)
+					MovePiece(Bar, Index, Left, Length, Height, Move)
 					Left += Length + Gap
 				end
 
 				for Position = Used + 1, #Bar.Pieces do
 					Bar.Pieces[Position].Visible = false
+					Bar.Goals[Position] = -1
 				end
 			end
 
@@ -71718,11 +72224,11 @@ end
 
 			return Widgets
 		end
-		function __DARKLUA_BUNDLE_MODULES.fx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fx
+		function __DARKLUA_BUNDLE_MODULES.fz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fz
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fx = v
+				__DARKLUA_BUNDLE_MODULES.cache.fz = v
 			end
 			return v.c
 		end
@@ -71730,7 +72236,7 @@ end
 	do -- src/Core/Window/Mark.luau
 		local function __modImpl()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
 
 			local Mark = {
 				Size = Vector2.new(31, 19),
@@ -71793,22 +72299,22 @@ end
 
 			return Mark
 		end
-		function __DARKLUA_BUNDLE_MODULES.fy()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fy
+		function __DARKLUA_BUNDLE_MODULES.fA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fy = v
+				__DARKLUA_BUNDLE_MODULES.cache.fA = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Core/Window/Frame.luau
 		local function __modImpl()
-			local Mark = __DARKLUA_BUNDLE_MODULES.fy()
+			local Mark = __DARKLUA_BUNDLE_MODULES.fA()
 			local Report = __DARKLUA_BUNDLE_MODULES.fp()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
 
 			local Frame = {
@@ -72125,7 +72631,38 @@ end
 
 				View.X = math.clamp(View.X, Margin, math.max(Width - Wide - Margin, Margin))
 				View.Y = math.clamp(View.Y, Margin, math.max(Height - Tall - Margin, Margin))
-				Widgets.Place(View.Root, View.X, View.Y, Wide, Tall)
+
+				if View.IsFolding then
+					View.IsFolding = false
+					View:Animate(View.Root, 0.18, {
+						Position = UDim2.fromOffset(View.X, View.Y),
+						Size = UDim2.fromOffset(Wide, Tall),
+					})
+				else
+					Widgets.Place(View.Root, View.X, View.Y, Wide, Tall)
+				end
+			end
+
+			function Frame.Appear(View)
+				local First = 0.95
+				local Scale = Widgets.Make(Instance.new("UIScale"), View.Root, {
+					Scale = View.IsStill and 1 or First,
+				})
+
+				if View.IsStill then
+					return
+				end
+
+				View.Root.Position = UDim2.fromOffset(
+					View.X + math.floor(View.Width * (1 - First) / 2),
+					View.Y + math.floor(View.Height * (1 - First) / 2)
+				)
+				View:Animate(Scale, 0.22, {
+					Scale = 1,
+				})
+				View:Animate(View.Root, 0.22, {
+					Position = UDim2.fromOffset(View.X, View.Y),
+				})
 			end
 
 			function Frame.Arrange(View)
@@ -72216,43 +72753,194 @@ end
 				Toast.Size =
 					UDim2.fromOffset(math.clamp(Widgets.Measure(Text) + 40, 160, math.min(View.Width - 40, 460)), 0)
 				Toast.Visible = true
-				Toast.BackgroundTransparency, Toast.TextTransparency = 0.6, 0.6
-				View:Animate(Toast, 0.12, {
+				Toast.BackgroundTransparency, Toast.TextTransparency = 1, 1
+				Toast.Position = UDim2.new(0.5, 0, 1, -8)
+				View:Animate(Toast, 0.16, {
 					BackgroundTransparency = 0,
 					TextTransparency = 0,
+					Position = UDim2.new(0.5, 0, 1, -20),
 				})
 				task.delay(ToastSeconds, function()
-					if not View.IsDead and Current == View.Messages then
-						Toast.Visible = false
+					if View.IsDead or Current ~= View.Messages then
+						return
 					end
+
+					View:Animate(Toast, 0.2, {
+						BackgroundTransparency = 1,
+						TextTransparency = 1,
+					})
+					task.delay(0.2, function()
+						if not View.IsDead and Current == View.Messages then
+							Toast.Visible = false
+						end
+					end)
 				end)
 			end
 
 			return Frame
 		end
-		function __DARKLUA_BUNDLE_MODULES.fz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fz
+		function __DARKLUA_BUNDLE_MODULES.fB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fz = v
+				__DARKLUA_BUNDLE_MODULES.cache.fB = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Core/Window/Menu.luau
+		local function __modImpl()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+
+			local Menu = {}
+
+			local Colors = Theme.Colors
+			local Width, Edge = 372, 6
+			local ShortHeight, TallHeight = 54, 90
+
+			local Entries = {
+				{
+					Title = "Failed functions",
+					Text = "",
+					Action = function(View)
+						View:RunFailures()
+					end,
+				},
+				{
+					Title = "All functions",
+					Text = "The same settings as your first run.",
+					Action = function(View)
+						View:Rerun(View.Settings.Records, "Usual")
+					end,
+				},
+				{
+					Title = "Every single test",
+					Text = "No setting skips a check. A weak executor can crash, some checks ask you a question, and the last ones rejoin the game.",
+					Action = function(View)
+						View:Rerun(View.Settings.Records, "Everything")
+					end,
+				},
+			}
+
+			local function HeightOf(Entry)
+				return #Entry.Text > 60 and TallHeight or ShortHeight
+			end
+
+			function Menu.Close(View)
+				if View.Parts.Menu then
+					View.Parts.Menu.Object.Visible, View.Parts.Menu.Cover.Visible = false, false
+				end
+			end
+
+			function Menu.Build(View)
+				local Cover = Widgets.Button(View, View.Root, {
+					Name = "Menu cover",
+					Size = UDim2.fromScale(1, 1),
+					Selectable = false,
+					ZIndex = 7,
+					Visible = false,
+				}, function()
+					Menu.Close(View)
+				end)
+				local Object = Widgets.Box(View.Root, {
+					BackgroundColor3 = Colors.Raise,
+					ZIndex = 8,
+					Visible = false,
+				})
+				local Texts, Top = {}, Edge
+
+				Widgets.Round(Object, 8)
+				Widgets.Outline(Object, Colors.Scroll, 1)
+
+				for Order, v in Entries do
+					local Item = Widgets.Button(View, Object, {
+						Name = v.Title,
+						BackgroundColor3 = Colors.Raise,
+						Position = UDim2.fromOffset(Edge, Top),
+						Size = UDim2.new(1, -Edge * 2, 0, HeightOf(v)),
+					}, function()
+						Menu.Close(View)
+						v.Action(View)
+					end)
+
+					Widgets.Round(Item, 6)
+					Widgets.Hover(View, Item, Colors.Raise, Colors.Border)
+					Widgets.Text(Item, "Medium", Theme.Body, {
+						Text = v.Title,
+						Position = UDim2.fromOffset(10, 8),
+						Size = UDim2.new(1, -20, 0, 20),
+					})
+					Texts[Order] = Widgets.Text(Item, "Body", Theme.Small, {
+						Text = v.Text,
+						TextColor3 = Colors.Muted,
+						TextWrapped = true,
+						TextYAlignment = Enum.TextYAlignment.Top,
+						Position = UDim2.fromOffset(10, 29),
+						Size = UDim2.new(1, -20, 1, -33),
+					})
+					Top += HeightOf(v)
+				end
+
+				View.Parts.Menu = {
+					Object = Object,
+					Cover = Cover,
+					Texts = Texts,
+					Height = Top + Edge,
+				}
+			end
+
+			function Menu.Toggle(View)
+				local Parts, Actions = View.Parts.Menu, View.Parts.Actions
+
+				if not Parts or not Actions or Parts.Object.Visible then
+					Menu.Close(View)
+					return
+				end
+
+				local Place, Size = Actions.Object.Position, Actions.Object.Size
+				local Count = #View.Catalog:Failures()
+				local Wide = math.min(Width, View.Width - 16)
+				local Left = math.max(Place.X.Offset + Size.X.Offset - Wide, 8)
+				local Top = Place.Y.Offset + Size.Y.Offset + 6
+
+				Parts.Texts[1].Text = Count == 0 and "No function failed."
+					or `Only the {Count} that failed or are missing.`
+				Parts.Cover.Visible, Parts.Object.Visible = true, true
+				Widgets.Place(Parts.Object, Left, Top - 8, Wide, Parts.Height)
+				View:Animate(Parts.Object, 0.14, {
+					Position = UDim2.fromOffset(Left, Top),
+				})
+			end
+
+			return Menu
+		end
+		function __DARKLUA_BUNDLE_MODULES.fC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fC
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Core/Window/Header.luau
 		local function __modImpl()
-			local Frame = __DARKLUA_BUNDLE_MODULES.fz()
+			local Frame = __DARKLUA_BUNDLE_MODULES.fB()
+			local Menu = __DARKLUA_BUNDLE_MODULES.fC()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
 
 			local Header = {}
 
 			local Colors = Theme.Colors
 			local Small, Body = Theme.Small, Theme.Body
-			local FactCount = 6
-			local FactRoom = { 0, 0, 0, 1080, 0, 900 }
+			local FactCount, OfferWidth = 6, 104
+			local CountSeconds = 0.7
+			local FactRoom = { 0, 0, 0, 1130, 0, 950 }
 
 			local function BuildScore(View, Parent)
 				local Object = Widgets.Box(Parent, {
@@ -72302,18 +72990,33 @@ end
 				})
 				local Stack = Widgets.StackAcross(Object, 8, Enum.HorizontalAlignment.Right)
 
-				Widgets.Action(View, Object, 1, "Copy report", true, function()
-					View:Copy(View.Settings.FullText, "the full report")
+				local Run = Widgets.Action(View, Object, 3, "Run tests", false, function()
+					if View.IsRunning then
+						View:Say("Wait until the current run ends")
+					else
+						Menu.Toggle(View)
+					end
 				end)
+
+				if Widgets.HasIcons() then
+					Widgets.SetPad(Run, 12, 28)
+					Widgets.Text(Run, "Icon", 18, {
+						Text = "chevron-small-down",
+						Position = UDim2.new(1, 4, 0, 0),
+						Size = UDim2.new(0, 16, 1, 0),
+					})
+				end
+
 				View.Parts.Actions = {
 					Object = Object,
 					Stack = Stack,
-					RunFailed = Widgets.Action(View, Object, 2, "Run failed", false, function()
-						View:RunFailures()
+					CopyFix = Widgets.Action(View, Object, 1, "Copy for AI", true, function()
+						View:CopyFix()
 					end),
-					RunAll = Widgets.Action(View, Object, 3, "Run all", false, function()
-						View:Rerun(View.Settings.Records)
+					CopyReport = Widgets.Action(View, Object, 2, "Copy report", false, function()
+						View:Copy(View.Settings.FullText, "the full report")
 					end),
+					Run = Run,
 				}
 			end
 
@@ -72375,6 +73078,24 @@ end
 					Visible = false,
 				})
 
+				local Offer = Widgets.Button(View, Object, {
+					BackgroundColor3 = Colors.Accent,
+					TextXAlignment = Enum.TextXAlignment.Center,
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -92, 0.5, 0),
+					Size = UDim2.fromOffset(OfferWidth, 26),
+					Visible = false,
+				}, function()
+					local Notice = View.Notices[View.FirstNotice]
+
+					View.FirstNotice += 1
+					View.IsLayoutStale = true
+
+					if Notice and Notice.Action then
+						task.spawn(Notice.Action)
+					end
+				end)
+
 				Widgets.Round(Object, 6)
 				View.Parts.Strip = {
 					Object = Object,
@@ -72383,7 +73104,9 @@ end
 						TextWrapped = true,
 						TextTruncate = Enum.TextTruncate.AtEnd,
 					}),
+					Offer = Offer,
 				}
+				Widgets.Round(Offer, 6)
 				Widgets.Round(
 					Widgets.Button(View, Object, {
 						Text = "Dismiss",
@@ -72436,7 +73159,7 @@ end
 					return
 				end
 
-				Widgets.Place(Score.Object, 20, 40, View.Width - 330, 48)
+				Widgets.Place(Score.Object, 20, 40, View.Width - 380, 48)
 				Score.Note.Visible = IsWide
 
 				for Order, v in Score.Facts do
@@ -72459,9 +73182,9 @@ end
 				if View.IsNarrow then
 					Widgets.Place(Actions.Object, 12, 43, View.Width - 24, 30)
 				elseif View.IsCompact then
-					Widgets.Place(Actions.Object, View.Width - 454, 5, 310, 30)
+					Widgets.Place(Actions.Object, View.Width - 474, 5, 330, 30)
 				else
-					Widgets.Place(Actions.Object, View.Width - 330, 49, 310, 30)
+					Widgets.Place(Actions.Object, View.Width - 360, 49, 340, 30)
 				end
 			end
 
@@ -72506,13 +73229,16 @@ end
 				end
 
 				local Prefix = Total == 1 and "" or `{First} of {Total}: `
-				local Text = `{Prefix}{Widgets.Line(View.Notices[First])}`
-				local Lines = math.clamp(math.ceil(Widgets.Measure(Text) * 1.1 / (View.Width - 164)), 1, 6)
+				local Notice = View.Notices[First]
+				local Text = `{Prefix}{Widgets.Line(Notice.Text)}`
+				local Wide = View.Width - 164 - (Notice.Button and OfferWidth + 6 or 0)
+				local Lines = math.clamp(math.ceil(Widgets.Measure(Text) * 1.1 / Wide), 1, 6)
 				local Height = Lines * Small + 21
 
 				Strip.Text.Text = Text
+				Strip.Offer.Text, Strip.Offer.Visible = Notice.Button or "", Notice.Button ~= nil
 				Widgets.Place(Strip.Object, 12, View.Top, View.Width - 24, Height)
-				Widgets.Place(Strip.Text, 38, 0, View.Width - 164, Height)
+				Widgets.Place(Strip.Text, 38, 0, Wide, Height)
 				Widgets.DrawIcon(Strip.Icon, "Notice", 14, math.floor(Height / 2) - 7)
 				View.Top += Height + 8
 			end
@@ -72563,6 +73289,18 @@ end
 				}
 			end
 
+			local function CountUp(View, Score)
+				local Share = (os.clock() - View.Finished) / CountSeconds
+
+				if View.IsStill or Share >= 1 or Share < 0 then
+					return Score
+				end
+
+				View.IsHeadStale = true
+
+				return math.floor(Score * (1 - (1 - Share) ^ 3) * 10) / 10
+			end
+
 			local function ReadScore(View)
 				local Summary = View.Summary
 
@@ -72570,7 +73308,7 @@ end
 					return `{math.floor(View.Done / math.max(View.Total, 1) * 100)}%`
 				end
 
-				return Summary.HasScore and `{Summary.Score}%` or "-"
+				return Summary.HasScore and `{CountUp(View, Summary.Score)}%` or "-"
 			end
 
 			local function PaintScore(View)
@@ -72612,7 +73350,8 @@ end
 				local Transparency = View.IsRunning and 0.55 or 0
 
 				if Actions then
-					Actions.RunFailed.TextTransparency, Actions.RunAll.TextTransparency = Transparency, Transparency
+					Actions.Run.TextTransparency = Transparency
+					Actions.CopyFix.Visible = View:IsReady()
 				end
 
 				if Tools then
@@ -72621,10 +73360,17 @@ end
 			end
 
 			local function PaintProgress(View)
+				local Move = nil
 				local Progress, Summary = View.Parts.Progress, View.Summary
 
 				if not Progress then
 					return
+				end
+
+				if not View.Held and not View.IsMinimized then
+					Move = function(Object, Goal)
+						View:Animate(Object, 0.3, Goal)
+					end
 				end
 
 				if not Summary or not View:IsReady() then
@@ -72635,7 +73381,7 @@ end
 							Color = Colors.Accent,
 							Count = View.Done,
 						},
-					})
+					}, Move)
 					Progress.Now.Text = Name and `{Widgets.Line(Name)}: {Widgets.Line(Check)}` or ""
 					return
 				end
@@ -72644,7 +73390,7 @@ end
 					return View:IsLit(Status)
 				end)
 
-				Widgets.FillBar(Progress.Total, View.TotalWidth, View.TotalHeight, #View.Settings.Records, Shares)
+				Widgets.FillBar(Progress.Total, View.TotalWidth, View.TotalHeight, #View.Settings.Records, Shares, Move)
 				Progress.Now.Text = View.SavedPath and `Saved in workspace/{Widgets.Line(View.SavedPath)}` or ""
 
 				if View.Width < 900 then
@@ -72676,21 +73422,21 @@ end
 
 			return Header
 		end
-		function __DARKLUA_BUNDLE_MODULES.fA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fA
+		function __DARKLUA_BUNDLE_MODULES.fD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fA = v
+				__DARKLUA_BUNDLE_MODULES.cache.fD = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Core/Window/List.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fw()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fy()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
 
 			local List = {}
@@ -73118,21 +73864,21 @@ end
 
 			return List
 		end
-		function __DARKLUA_BUNDLE_MODULES.fB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fB
+		function __DARKLUA_BUNDLE_MODULES.fE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fB = v
+				__DARKLUA_BUNDLE_MODULES.cache.fE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Core/Window/Overview.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fw()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fy()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
 
 			local Overview = {}
@@ -73518,28 +74264,28 @@ end
 
 			return Overview
 		end
-		function __DARKLUA_BUNDLE_MODULES.fC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fC
+		function __DARKLUA_BUNDLE_MODULES.fF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fC = v
+				__DARKLUA_BUNDLE_MODULES.cache.fF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Core/Window/Details.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fw()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fy()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
 
 			local Details = {}
 
 			local Colors = Theme.Colors
 			local Small, Body = Theme.Small, Theme.Body
-			local CaptionWidth = 86
+			local CaptionWidth, CopyWidth = 86, 54
 			local Normal, Loud = "Body", "Strong"
 
 			local Sections = {
@@ -73697,7 +74443,7 @@ end
 					Size = UDim2.fromScale(1, 0),
 				}, function()
 					if New then
-						View.Opened[New.Position] = not New.IsOpen
+						View.Opened[New.Position], View.Toggled = not New.IsOpen, New.Position
 						View.IsPanelStale = true
 					end
 				end)
@@ -73718,12 +74464,26 @@ end
 						TextColor3 = Colors.Muted,
 						TextXAlignment = Enum.TextXAlignment.Right,
 					}),
+					Copy = Widgets.Button(View, Head, {
+						Name = "Copy check",
+						Text = "Copy",
+						BackgroundColor3 = Colors.Border,
+						TextXAlignment = Enum.TextXAlignment.Center,
+						Size = UDim2.fromOffset(CopyWidth, 22),
+						Visible = false,
+					}, function()
+						if New and New.Case then
+							View:CopyCase(New.Case)
+						end
+					end),
 					Blocks = {},
 					IsOpen = false,
 					Position = 0,
 				}
 
 				New = Check
+				Widgets.Round(Check.Copy, 5)
+				Widgets.Hover(View, Check.Copy, Colors.Border, Colors.Scroll)
 
 				return Check
 			end
@@ -73786,12 +74546,23 @@ end
 				return State == "Failed" or State == "NotRun" or State == "Skipped" and Case.Reason ~= Record.Reason
 			end
 
-			local function PaintCheck(Check, Case, State, IsOpen, Position, Order)
+			local function PaintCheck(View, Check, Case, State, IsOpen, Position, Order)
 				local IsLoud = State == "Failed" or State == "NotRun"
 				local IsEdgeCase = IsLoud and Case.Level == "Strict"
-				local Room, Side = IsEdgeCase and 112 or 28, IsOpen and 14 or 0
+				local HasCopy, Side = IsLoud and IsOpen, IsOpen and 14 or 0
+				local TagRoom = IsEdgeCase and 84 or 0
+				local Room = 28 + TagRoom + (HasCopy and CopyWidth + 10 or 0)
+				local Move = nil
 
-				Check.IsOpen, Check.Position = IsOpen, Position
+				if View.Toggled == Position then
+					Move = function(Object, Goal)
+						View:Animate(Object, 0.14, Goal)
+					end
+				end
+
+				Check.IsOpen, Check.Position, Check.Case = IsOpen, Position, Case
+				Check.Copy.Visible = HasCopy
+				Check.Copy.Position = UDim2.new(1, TagRoom + 10, 0, -2)
 				Check.Object.Visible = true
 				Check.Object.LayoutOrder = Order
 				Check.Object.BackgroundTransparency = IsOpen and 0 or 1
@@ -73805,13 +74576,20 @@ end
 				Check.Edge.PaddingRight = UDim.new(0, Room)
 				Widgets.SetFont(Check.Head, IsLoud and Loud or Normal)
 				Widgets.DrawIcon(Check.Icon, State, -24, IsLoud and 3 or 1)
-				Widgets.DrawSign(Check.Sign, IsOpen, 0, 4)
+				Widgets.DrawSign(Check.Sign, IsOpen, 0, 4, Move)
 
 				for _, v in Check.Sign do
 					v.Position = UDim2.new(1, Room - 11 + v.Position.X.Offset, 0, v.Position.Y.Offset)
 				end
 
 				FillCheck(Check, Case, State)
+
+				for _, v in Move and Check.Blocks or {} do
+					v.Value.TextTransparency = 0.8
+					View:Animate(v.Value, 0.2, {
+						TextTransparency = 0,
+					})
+				end
 			end
 
 			local function PaintTitle(View, Record)
@@ -73909,7 +74687,15 @@ end
 							Parts.Checks[Used] = NewCheck(View, Parts.Object)
 						end
 
-						PaintCheck(Parts.Checks[Used], Case, State, IsOpen == true, Position, Order * 1000 + Count)
+						PaintCheck(
+							View,
+							Parts.Checks[Used],
+							Case,
+							State,
+							IsOpen == true,
+							Position,
+							Order * 1000 + Count
+						)
 					end
 
 					Parts.Heads[Order].Visible = Count > 0
@@ -73919,6 +74705,8 @@ end
 				for Index = Used + 1, #Parts.Checks do
 					Parts.Checks[Index].Object.Visible = false
 				end
+
+				View.Toggled = nil
 			end
 
 			function Details.Paint(View)
@@ -73936,11 +74724,11 @@ end
 
 			return Details
 		end
-		function __DARKLUA_BUNDLE_MODULES.fD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fD
+		function __DARKLUA_BUNDLE_MODULES.fG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fD = v
+				__DARKLUA_BUNDLE_MODULES.cache.fG = v
 			end
 			return v.c
 		end
@@ -73950,14 +74738,33 @@ end
 			local Report = __DARKLUA_BUNDLE_MODULES.fp()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
 
 			local Guide = {}
 
 			local Colors = Theme.Colors
 			local Small = Theme.Small
-			local FirstLink = 10
+			local FirstTip, FirstLink = 11, 20
+
+			local Tips = {
+				{
+					Name = "Copy",
+					Text = "On a failed check. It copies the problem, the expected value, the error, the fix and a link to the code of the check.",
+				},
+				{
+					Name = "Copy for AI",
+					Text = "Copies all failures as one prompt. Paste it into your AI and let it fix your executor.",
+				},
+				{
+					Name = "Run tests",
+					Text = "Runs the failed functions, all functions, or every single test with nothing turned off.",
+				},
+				{
+					Name = "Up and Down",
+					Text = "Go to the next function while the mouse is over the window.",
+				},
+			}
 
 			local function AddLink(View, Parent, Order, Name, Address)
 				local Row = Widgets.Box(Parent, {
@@ -74006,7 +74813,23 @@ end
 					})
 				end
 
-				local Note = Widgets.Paragraph(Object, "Body", Small, 10, Colors.Muted)
+				for Position, v in Tips do
+					local Row = Widgets.Paragraph(Object, "Body", Small, FirstTip + Position, Colors.Muted)
+
+					Row.Text = v.Text
+					Widgets.Pad(Row, 104, 0, 5, 5)
+					Widgets.Text(Row, "Medium", Small, {
+						Text = v.Name,
+						Position = UDim2.fromOffset(-104, 0),
+						Size = UDim2.fromOffset(100, Small),
+					})
+				end
+
+				local Buttons = Widgets.Paragraph(Object, "Strong", Theme.Large, FirstTip, Colors.Text)
+				local Note = Widgets.Paragraph(Object, "Body", Small, FirstLink, Colors.Muted)
+
+				Buttons.Text = "Useful buttons"
+				Widgets.Pad(Buttons, 0, 0, 14, 6)
 
 				Widgets.Pad(Note, 0, 0, 14, 14)
 
@@ -74041,23 +74864,23 @@ end
 
 			return Guide
 		end
-		function __DARKLUA_BUNDLE_MODULES.fE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fE
+		function __DARKLUA_BUNDLE_MODULES.fH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fE = v
+				__DARKLUA_BUNDLE_MODULES.cache.fH = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Core/Window/Panel.luau
 		local function __modImpl()
-			local Details = __DARKLUA_BUNDLE_MODULES.fD()
-			local Guide = __DARKLUA_BUNDLE_MODULES.fE()
-			local Overview = __DARKLUA_BUNDLE_MODULES.fC()
+			local Details = __DARKLUA_BUNDLE_MODULES.fG()
+			local Guide = __DARKLUA_BUNDLE_MODULES.fH()
+			local Overview = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
 
 			local Panel = {}
@@ -74128,12 +74951,12 @@ end
 					Previous = Previous,
 					Next = Next,
 					Where = Where,
-					CopyOne = Widgets.Action(View, Right, 1, "Copy", false, function()
+					CopyOne = Widgets.Action(View, Right, 1, "Copy result", false, function()
 						View:CopySelected()
 					end),
 					RunOne = Widgets.Action(View, Right, 2, "Run again", false, function()
 						if View.Selected then
-							View:Rerun({ View.Selected })
+							View:Rerun({ View.Selected }, "Same")
 						end
 					end),
 					ToFailure = Widgets.Action(View, Right, 3, "Go to first failure", true, function()
@@ -74239,6 +75062,7 @@ end
 				Tools.ToFailure.Visible = IsOverview and HasFailures and View:IsReady()
 				Tools.ToFailure.Text = IsSmall and "First failure" or "Go to first failure"
 				Tools.RunOne.Text = IsSmall and "Run" or "Run again"
+				Tools.CopyOne.Text = IsSmall and "Copy" or "Copy result"
 				Tools.Where.Visible = View.Mode ~= "Guide"
 				Tools.Where.Text = DescribePlace(View)
 
@@ -74255,8 +75079,16 @@ end
 					if Page then
 						Page.Visible = View.Mode == v
 					end
+
+					if Page and Page.Visible and View.WantsSlide then
+						Page.Position = UDim2.fromOffset(12, ToolsHeight)
+						View:Animate(Page, 0.16, {
+							Position = UDim2.fromOffset(0, ToolsHeight),
+						})
+					end
 				end
 
+				View.WantsSlide = false
 				View:Guard("details bar", Panel.PaintTools)
 
 				if View.Mode == "Details" then
@@ -74268,27 +75100,28 @@ end
 
 			return Panel
 		end
-		function __DARKLUA_BUNDLE_MODULES.fF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fF
+		function __DARKLUA_BUNDLE_MODULES.fI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fF = v
+				__DARKLUA_BUNDLE_MODULES.cache.fI = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Core/Window/Window.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fw()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fy()
 			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Frame = __DARKLUA_BUNDLE_MODULES.fz()
-			local Header = __DARKLUA_BUNDLE_MODULES.fA()
-			local List = __DARKLUA_BUNDLE_MODULES.fB()
-			local Overview = __DARKLUA_BUNDLE_MODULES.fC()
-			local Panel = __DARKLUA_BUNDLE_MODULES.fF()
+			local Frame = __DARKLUA_BUNDLE_MODULES.fB()
+			local Header = __DARKLUA_BUNDLE_MODULES.fD()
+			local List = __DARKLUA_BUNDLE_MODULES.fE()
+			local Menu = __DARKLUA_BUNDLE_MODULES.fC()
+			local Overview = __DARKLUA_BUNDLE_MODULES.fF()
+			local Panel = __DARKLUA_BUNDLE_MODULES.fI()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fx()
+			local Widgets = __DARKLUA_BUNDLE_MODULES.fz()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
 
 			local Window = {}
@@ -74392,6 +75225,7 @@ end
 					Total = #Settings.Records,
 					Started = os.clock(),
 					Ticked = 0,
+					Finished = 0,
 					X = 0,
 					Y = 0,
 					Width = 0,
@@ -74418,7 +75252,9 @@ end
 					IsHeadStale = false,
 					IsListStale = false,
 					IsPanelStale = false,
+					IsFolding = false,
 					WantsReveal = false,
+					WantsSlide = false,
 				}
 				local View = setmetatable(Fields, Window)
 
@@ -74429,6 +75265,7 @@ end
 				View:Guard("header", Header.Build)
 				View:Guard("function list", List.Build)
 				View:Guard("panel", Panel.Build)
+				View:Guard("run menu", Menu.Build)
 
 				if not Mount(View.Gui, Homes) then
 					View:Destroy()
@@ -74437,6 +75274,7 @@ end
 
 				View:Arrange()
 				View:Flush()
+				View:Guard("first animation", Frame.Appear)
 				View:Listen(View.Gui:GetPropertyChangedSignal("AbsoluteSize"), function()
 					View.IsLayoutStale = true
 				end)
@@ -74508,6 +75346,7 @@ end
 
 			function Window.Arrange(self)
 				self.IsLayoutStale = false
+				Menu.Close(self)
 				Frame.Fit(self)
 				self:Guard("title bar", Frame.Arrange)
 				Header.Arrange(self)
@@ -74631,6 +75470,8 @@ end
 			end
 
 			function Window.Open(self, Page, Mode, Record)
+				self.WantsSlide = self.WantsSlide or self.Selected ~= Record or self.Mode ~= Mode
+
 				if self.Selected ~= Record then
 					table.clear(self.Opened)
 
@@ -74708,7 +75549,7 @@ end
 
 			function Window.Toggle(self)
 				self.IsMinimized = not self.IsMinimized
-				self.IsLayoutStale = true
+				self.IsLayoutStale, self.IsFolding = true, true
 			end
 
 			function Window.Say(self, Text)
@@ -74747,11 +75588,34 @@ end
 				end, Record.Name)
 			end
 
-			function Window.Rerun(self, Records)
+			function Window.CopyCase(self, Case)
+				local Record = self.Selected
+
+				if Record then
+					self:Copy(function()
+						return self.Settings.CaseText(Record, Case)
+					end, Case.State == "Failed" and "this failed check" or "this check")
+				end
+			end
+
+			function Window.CopyFix(self)
+				local Success, Text = pcall(self.Settings.FixText)
+
+				if Success and not Text then
+					self:Say("Nothing failed, so there is nothing to fix")
+					return
+				end
+
+				self:Copy(function()
+					return Success and Text or error(Text, 0)
+				end, "the failures as a prompt. Paste it into your AI")
+			end
+
+			function Window.Rerun(self, Records, Choice)
 				local Success, Started = not self.IsRunning, false
 
 				if Success then
-					Success, Started = pcall(self.Settings.Rerun, Records)
+					Success, Started = pcall(self.Settings.Rerun, Records, Choice)
 				end
 
 				if not Success and Started then
@@ -74769,7 +75633,7 @@ end
 					return
 				end
 
-				self:Rerun(Failed)
+				self:Rerun(Failed, "Same")
 			end
 
 			function Window.Update(self, Record)
@@ -74822,6 +75686,7 @@ end
 				local IsFirst = self.Summary == nil
 
 				self.IsRunning, self.Summary, self.SavedPath = false, Summary, SavedPath
+				self.Finished = os.clock()
 				table.clear(self.Tests)
 
 				for _, v in self.Settings.Records do
@@ -74849,8 +75714,12 @@ end
 				self.WantsReveal = true
 			end
 
-			function Window.Notice(self, Text)
-				table.insert(self.Notices, tostring(Text))
+			function Window.Notice(self, Text, Button, Action)
+				table.insert(self.Notices, {
+					Text = tostring(Text),
+					Button = Button,
+					Action = Action,
+				})
 				self.IsLayoutStale = true
 			end
 
@@ -74874,11 +75743,11 @@ end
 
 			return Window
 		end
-		function __DARKLUA_BUNDLE_MODULES.fG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fG
+		function __DARKLUA_BUNDLE_MODULES.fJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fG = v
+				__DARKLUA_BUNDLE_MODULES.cache.fJ = v
 			end
 			return v.c
 		end
@@ -74886,14 +75755,17 @@ end
 	do -- src/Core/Session.luau
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local FixPrompt = __DARKLUA_BUNDLE_MODULES.fq()
 			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
 			local Report = __DARKLUA_BUNDLE_MODULES.fp()
-			local Runner = __DARKLUA_BUNDLE_MODULES.fs()
-			local SelfTest = __DARKLUA_BUNDLE_MODULES.ft()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.fq()
+			local Runner = __DARKLUA_BUNDLE_MODULES.ft()
+			local SelfTest = __DARKLUA_BUNDLE_MODULES.fu()
+			local Settings = __DARKLUA_BUNDLE_MODULES.fv()
+			local Teleport = __DARKLUA_BUNDLE_MODULES.b0()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.fr()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Version = __DARKLUA_BUNDLE_MODULES.fu()
-			local Window = __DARKLUA_BUNDLE_MODULES.fG()
+			local Version = __DARKLUA_BUNDLE_MODULES.fw()
+			local Window = __DARKLUA_BUNDLE_MODULES.fJ()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
 
 			local Session = {}
@@ -74901,6 +75773,7 @@ end
 			local Print, Warn = print, warn
 			local StaleAfter = 180
 			local FilesShown = 5
+			local FixPath = "finalUNC/finalUNC-fix-prompt.md"
 
 			function Session.IsRunning()
 				local Last = shared.finalUNCRunning
@@ -74938,8 +75811,14 @@ end
 						RecordText = function(Record)
 							return table.concat(Report.RecordLines(Record), "\n")
 						end,
-						Rerun = function(Records)
-							return self:Rerun(Records)
+						CaseText = function(Record, Case)
+							return Report.CaseText(Record, Case, self.Info)
+						end,
+						FixText = function()
+							return self:FixText()
+						end,
+						Rerun = function(Records, Choice)
+							return self:Rerun(Records, Choice)
 						end,
 					})
 				end)
@@ -75013,6 +75892,10 @@ end
 				return Report.FullText(self.Records, self.Summary or Report.Summarize(self.Records, 0), self.Info)
 			end
 
+			function Session.FixText(self)
+				return FixPrompt.Write(self.Records, self.Info, self.Options)
+			end
+
 			function Session.Publish(self)
 				local Functions = {}
 
@@ -75052,6 +75935,26 @@ end
 				return IsSaved(Path, Text) and Path or nil
 			end
 
+			function Session.SaveFixPrompt(self)
+				local Text = self:FixText()
+
+				if not Text then
+					local CanAsk, Found = Env.Call(Env.Resolve("isfile"), FixPath)
+
+					if CanAsk and Found == true then
+						Env.Call(Env.Resolve("writefile"), FixPath, "Nothing failed in the last run of finalUNC.\n")
+					end
+
+					return nil
+				end
+
+				if not Env.Call(Env.Resolve("writefile"), FixPath, Text) then
+					return nil
+				end
+
+				return IsSaved(FixPath, Text) and FixPath or nil
+			end
+
 			local function PrintLeftFiles(Files)
 				if #Files == 0 then
 					return
@@ -75081,7 +75984,13 @@ end
 				Print(table.concat(Report.ConsoleLines(self.Records, Summary, self.Info), "\n"))
 
 				if Saved then
+					local SavedPrompt = self:SaveFixPrompt()
+
 					Print(`The full report with details is in workspace/{Saved}`)
+
+					if SavedPrompt then
+						Print(`The failures as a prompt for an AI are in workspace/{SavedPrompt}`)
+					end
 				elseif self.Options.Save then
 					Print(
 						"The full report is not saved, because this executor cannot write a file that it can read again. Use Copy report in the window, or read shared.finalUNCResults"
@@ -75145,12 +76054,43 @@ end
 				shared.finalUNCRunning = nil
 			end
 
-			function Session.Rerun(self, Records)
+			function Session.Teleport(self)
+				local function Launch()
+					local Success, Started, Reason = pcall(Teleport.Launch)
+
+					if not Success then
+						Warn(`finalUNC could not start the teleport check: {tostring(Started)}`)
+					elseif not Started then
+						Print(`finalUNC did not teleport: {tostring(Reason)}`)
+					end
+				end
+
+				if not self.Options.All or not self.View or self.View.IsDead then
+					Launch()
+					return
+				end
+
+				self:Show("Notice", function(View)
+					View:Notice(
+						"Only the teleport checks are left. They rejoin the game and close this window, so copy what you need first. Then run finalUNC again to see their result",
+						"Rejoin now",
+						Launch
+					)
+				end)
+			end
+
+			function Session.Rerun(self, Records, Choice)
 				if Session.IsRunning() or #Records == 0 then
 					return false
 				end
 
 				local Jobs = {}
+
+				if Choice == "Usual" then
+					self.Options = self.Usual
+				elseif Choice == "Everything" then
+					self.Options = Settings.WithEverything(self.Usual)
+				end
 
 				KeepRunning()
 
@@ -75161,6 +76101,10 @@ end
 
 				task.spawn(function()
 					self:Run(Jobs)
+
+					if Choice == "Everything" then
+						self:Teleport()
+					end
 				end)
 
 				return true
@@ -75177,6 +76121,7 @@ end
 
 				return {
 					Options = Options,
+					Usual = Options,
 					JobOf = JobOf,
 					Records = Records,
 					Done = 0,
@@ -75198,159 +76143,24 @@ end
 					CaseFinished = Session.CaseFinished,
 					Finished = Session.Finished,
 					FullText = Session.FullText,
+					FixText = Session.FixText,
 					Publish = Session.Publish,
 					Save = Session.Save,
+					SaveFixPrompt = Session.SaveFixPrompt,
 					Conclude = Session.Conclude,
 					Run = Session.Run,
 					Rerun = Session.Rerun,
+					Teleport = Session.Teleport,
 				}
 			end
 
 			return Session
 		end
-		function __DARKLUA_BUNDLE_MODULES.fH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fH
+		function __DARKLUA_BUNDLE_MODULES.fK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fH = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/Settings.luau
-		local function __modImpl()
-			local Runner = __DARKLUA_BUNDLE_MODULES.fs()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-
-			local Settings = {}
-
-			function Settings.Read()
-				local Given = shared.finalUNC
-				local Problems, Known = {}, {}
-
-				if type(Given) ~= "table" then
-					if Given ~= nil then
-						table.insert(Problems, "shared.finalUNC must be a table, so the default settings are used")
-					end
-
-					Given = {}
-				end
-
-				local function Read(Name, Default)
-					local Value = rawget(Given, Name)
-
-					Known[Name] = true
-
-					if Value == nil then
-						return Default
-					elseif type(Value) ~= type(Default) then
-						table.insert(
-							Problems,
-							`the setting {Name} must be a {type(Default)}, not a {type(Value)}, so its default is used`
-						)
-						return Default
-					end
-
-					return Value
-				end
-
-				local Options = {
-					Only = Read("Only", {}),
-					Skip = Read("Skip", {}),
-					Extra = Read("Extra", {}),
-					Debug = Read("Debug", false),
-					Crash = Read("Crash", false),
-					Prompt = Read("Prompt", false),
-					Teleport = Read("Teleport", false),
-					Seed = Read("Seed", 0),
-					Save = Read("Save", true),
-					Window = Read("Window", true),
-				}
-
-				for Key in next, Given do
-					if not Known[Key] then
-						table.insert(Problems, `there is no setting with the name {Values.Describe(Key)}`)
-					end
-				end
-
-				return Options, Problems
-			end
-
-			local function NewJob(Definition)
-				return {
-					Definition = Definition,
-					Record = Runner.NewRecord(Definition),
-				}
-			end
-
-			local function NewExtra(Name, Run)
-				return {
-					Name = Name,
-					Category = "Custom",
-					Tier = "Custom",
-					Purpose = "Your own check",
-					Signature = "custom check",
-					Virtual = true,
-					Cases = {
-						{
-							Name = "your check passes",
-							Expect = "your function finishes without an error",
-							Fix = "Read the error and correct the function that your check calls",
-							Run = function(Test)
-								Test:Type(Run, "function", "the value in Extra")(Test)
-							end,
-						},
-					},
-				}
-			end
-
-			local function IsListed(Definition, List)
-				return table.find(List, Definition.Name) ~= nil or table.find(List, Definition.Category) ~= nil
-			end
-
-			function Settings.Select(Options, Definitions, Problems)
-				local Jobs, Known = {}, {}
-
-				for _, v in Definitions do
-					Known[v.Name], Known[v.Category] = true, true
-
-					if (next(Options.Only) == nil or IsListed(v, Options.Only)) and not IsListed(v, Options.Skip) then
-						Jobs[#Jobs + 1] = NewJob(v)
-					end
-				end
-
-				for _, List in { Options.Only, Options.Skip } do
-					for _, v in next, List do
-						if not Known[v] then
-							table.insert(
-								Problems,
-								`there is no function or category with the name {Values.Describe(v)}`
-							)
-						end
-					end
-				end
-
-				for Key, Run in next, Options.Extra do
-					local Name = type(Key) == "string" and Key or `check {Values.Describe(Key)}`
-
-					Jobs[#Jobs + 1] = NewJob(NewExtra(Known[Name] and `{Name} (your check)` or Name, Run))
-				end
-
-				if #Jobs == 0 then
-					table.insert(Problems, "the settings Only and Skip leave no function to test")
-				end
-
-				return Jobs
-			end
-
-			return Settings
-		end
-		function __DARKLUA_BUNDLE_MODULES.fI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fI
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fI = v
+				__DARKLUA_BUNDLE_MODULES.cache.fK = v
 			end
 			return v.c
 		end
@@ -75360,10 +76170,9 @@ end
 			local Definitions = __DARKLUA_BUNDLE_MODULES.fo()
 			local Env = __DARKLUA_BUNDLE_MODULES.c()
 			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
-			local Session = __DARKLUA_BUNDLE_MODULES.fH()
-			local Settings = __DARKLUA_BUNDLE_MODULES.fI()
-			local Teleport = __DARKLUA_BUNDLE_MODULES.b0()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.fq()
+			local Session = __DARKLUA_BUNDLE_MODULES.fK()
+			local Settings = __DARKLUA_BUNDLE_MODULES.fv()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.fr()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.j()
 
@@ -75371,7 +76180,7 @@ end
 				Definitions = Definitions,
 			}
 
-			local Print, Warn = print, warn
+			local Warn = warn
 
 			local function DescribeCrash(Names)
 				if #Names == 1 then
@@ -75379,16 +76188,6 @@ end
 				end
 
 				return `the last run stopped while these functions ran: {table.concat(Names, ", ")}. One of them can crash Roblox, unless you closed the game yourself. Set Debug = true to run them one at a time`
-			end
-
-			local function StartTeleport()
-				local Success, Started, Reason = pcall(Teleport.Launch)
-
-				if not Success then
-					Warn(`finalUNC could not start the teleport check: {tostring(Started)}`)
-				elseif not Started then
-					Print(`finalUNC did not teleport: {tostring(Reason)}`)
-				end
 			end
 
 			local function Run()
@@ -75424,7 +76223,7 @@ end
 				Current:Run(Jobs)
 
 				if Options.Teleport then
-					StartTeleport()
+					Current:Teleport()
 				end
 			end
 
@@ -75451,16 +76250,16 @@ end
 
 			return Main
 		end
-		function __DARKLUA_BUNDLE_MODULES.fJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fJ
+		function __DARKLUA_BUNDLE_MODULES.fL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.fL = v
 			end
 			return v.c
 		end
 	end
 end
-local Main = __DARKLUA_BUNDLE_MODULES.fJ()
+local Main = __DARKLUA_BUNDLE_MODULES.fL()
 
 Main.Start()
