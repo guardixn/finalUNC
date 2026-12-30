@@ -98,6 +98,25 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "changes a function through its inactive proto",
+            Level = "Strict",
+            Expect = "a new constant in the result of debug.getproto changes each inner function that runs later",
+            Fix = "The inactive closure must share the Proto with the real function. If you copy the Proto to make it, a script changes only the copy",
+            Run = function(Test: Test)
+                local Shell, Words = Debug.New(Test, "Shell")
+                local Proto: any = Test:Need("debug.getproto")(Shell, 1)
+                local Text: string = Values.RandomName()
+
+                for Index: number, v: unknown in Test:Need("debug.getconstants")(Proto) do
+                    if v == Words.Text then
+                        Test:Runs("debug.setconstant with an inactive proto", Test.Target, Proto, Index, Text)
+                    end
+                end
+
+                Test:Equal(Shell()(), Text, "the result of the inner function that was made later")
+            end,
+        },
+        {
             Name = "C function raises an error",
             Level = "Core",
             Expect = 'debug.setconstant(math.abs, 1, "text") raises an error',

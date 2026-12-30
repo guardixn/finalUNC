@@ -83,6 +83,19 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "refuses a frame with a wrong checksum (RFC 8878 section 3.1.1)",
+            Level = "Strict",
+            Expect = "the same frame with one other bit in the checksum raises an error or gives nil",
+            Fix = "Check the result with ZSTD_isError. ZSTD_decompress finds the wrong checksum itself, but the output buffer already has the data at that moment",
+            Run = function(Test: Test)
+                Test:GivesNone(
+                    "zstddecompress of a frame with a wrong checksum",
+                    Test.Target,
+                    "\x28\xB5\x2F\xFD\x24\5\x29\0\0hello\xA3\x6D\x9F\x89"
+                )
+            end,
+        },
+        {
             Name = "decompresses 41 bytes to 1 MiB (RFC 8878, eight RLE blocks)",
             Level = "Strict",
             Expect = "eight RLE blocks of 128 KiB give 1048576 letters a",

@@ -238,6 +238,21 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "a signal without connections is fine",
+            Level = "Strict",
+            Expect = "firesignal on a signal that nobody listens to raises no error",
+            Fix = "The list of slots is empty then, and its first pointer is null. Test it before you walk the list",
+            Run = function(Test: Test)
+                Test:Runs(
+                    "firesignal on a signal without connections",
+                    Test.Target,
+                    Test:Make("NumberValue").Changed,
+                    1
+                )
+                Test:True(true, "the call returned")
+            end,
+        },
+        {
             Name = "changes nothing else",
             Level = "Strict",
             Expect = "the property keeps its value, and the same event of a second instance does not fire",

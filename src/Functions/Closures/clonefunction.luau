@@ -278,6 +278,21 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "copies a copy and a method of the engine",
+            Level = "Strict",
+            Expect = "a copy of a copy gives the results of the first function, and a copy of game.IsA works as the method",
+            Fix = "Read what the closure is now and not what your list of copies says. A method of the engine is a C closure with a continuation, so copy c.cont too",
+            Run = function(Test: Test)
+                local Label: string = Test:Random()
+                local First = Test:Type(Test.Target(Closures.Echo(Label)), "function", "the first copy")
+                local Second = Test:Type(Test.Target(First), "function", "the copy of the copy")
+                local IsA: any = Test:Type(Test.Target(game.IsA), "function", "the copy of game.IsA")
+
+                Closures.Gives(Test, "the results of the copy of the copy", table.pack(Label, 5), Second, 5)
+                Closures.Gives(Test, "the result of the copy of game.IsA", table.pack(true), IsA, game, "DataModel")
+            end,
+        },
+        {
             Name = "copies a function of the executor",
             Level = "Strict",
             Expect = "a copy of isfolder gives false for a folder that does not exist",

@@ -122,6 +122,35 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "an error in the file reaches the caller",
+            Level = "Strict",
+            Expect = "pcall around dofile gets the error of the file",
+            Fix = "Call the loaded function on the thread of the caller with lua_call. If you start it on a new thread, the error goes to the console and the script goes on as if the file worked",
+            Run = function(Test: Test)
+                local Text: string = Test:Random()
+                local Problem: unknown = Test:Rejects(
+                    "dofile on a file that raises an error",
+                    Test.Target,
+                    Filesystem.File(Test, `error("{Text}", 0)`, ".lua")
+                )
+
+                Test:True(string.find(tostring(Problem), Text, 1, true) ~= nil, "the error has the text of the file")
+            end,
+        },
+        {
+            Name = "a missing file raises an error",
+            Level = "Strict",
+            Expect = "dofile on a path that does not exist raises an error",
+            Fix = "Check that the file opened before you compile. An empty text compiles without a problem, so the script never sees that its file is gone",
+            Run = function(Test: Test)
+                Test:Rejects(
+                    "dofile on a missing file",
+                    Test.Target,
+                    Filesystem.Inside(Filesystem.Folder(Test), "none.lua")
+                )
+            end,
+        },
+        {
             Name = "reads the file again on each call",
             Level = "Strict",
             Expect = "after the file changes, the next call runs the new code",

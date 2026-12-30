@@ -125,6 +125,43 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "never loses data without an error",
+            Level = "Strict",
+            Expect = "a name of 300 characters, which is too long for Windows, raises an error or makes the file",
+            Fix = "Check is_open() after the open and good() after the write, and raise an error. The usual limit for one name is 255 characters",
+            Run = function(Test: Test)
+                local Path: string = Filesystem.Inside(Filesystem.Folder(Test), `{string.rep("a", 300)}.txt`)
+
+                if pcall(Test.Target, Path, "content") then
+                    Filesystem.Holds(Test, Path, "content", "the content after a call without an error")
+                else
+                    Test:False(Filesystem.Sees(Test:Need("isfile"), Path), "isfile after writefile raised an error")
+                end
+            end,
+        },
+        {
+            Name = "each write is there at once",
+            Level = "Strict",
+            Expect = "100 writes to one file, each one followed by readfile, give the new text each time",
+            Fix = "Close the file before you return. A buffer that a worker writes later gives the old text to the next line of the script",
+            Run = function(Test: Test)
+                local Path: string, Old: { string } = Filesystem.File(Test, "start"), {}
+                local Read = Test:Need("readfile")
+
+                for Round = 1, 100 do
+                    local Text: string = `{Round} {Values.RandomName()}`
+
+                    Test.Target(Path, Text)
+
+                    if Read(Path) ~= Text then
+                        table.insert(Old, tostring(Round))
+                    end
+                end
+
+                Test:Equal(table.concat(Old, ", "), "", "the rounds in which readfile gave other text")
+            end,
+        },
+        {
             Name = "blocks dangerous extensions",
             Level = "Strict",
             Expect = "the call raises an error and makes no file for each of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip",

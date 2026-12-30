@@ -116,6 +116,33 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "a new thread starts with the identity of its maker",
+            Level = "Strict",
+            Expect = "after setthreadidentity(5), threads from task.spawn, task.defer and coroutine.create have identity 5",
+            Fix = "The engine copies the data of the parent thread in its userthread callback. Write the identity where this callback reads it, and not into a map of your own",
+            Run = function(Test: Test)
+                local Get = Test:Need("getthreadidentity")
+                local Seen: { [string]: number } = {}
+
+                Identity.Apart(Test, function(): ()
+                    Test:Runs("setthreadidentity(5)", Test.Target, 5)
+                    task.spawn(function(): ()
+                        Seen.spawn = Get()
+                    end)
+                    task.defer(function(): ()
+                        Seen.defer = Get()
+                    end)
+                    coroutine.resume(coroutine.create(function(): ()
+                        Seen.create = Get()
+                    end))
+                end)
+                Test:Until(function(): boolean
+                    return Seen.defer ~= nil
+                end)
+                Test:Same(Seen, { spawn = 5, defer = 5, create = 5 }, "the identity of each new thread")
+            end,
+        },
+        {
             Name = "identity 6 has fewer rights than identity 8",
             Level = "Strict",
             Expect = "Instance.new makes a Player at identity 8, and raises an error at identity 6",

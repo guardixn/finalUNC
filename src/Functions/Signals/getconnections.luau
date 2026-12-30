@@ -1,5 +1,6 @@
 local Env = require("@finalUNC/Core/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Hooks = require("@finalUNC/Support/Hooks")
 local Identity = require("@finalUNC/Support/Identity")
 local Judge = require("@finalUNC/Support/Judge")
 local Lobby = require("@finalUNC/Support/Lobby")
@@ -627,6 +628,27 @@ local Definition: Types.Definition = {
                 local Entry = Signals.Only(Test, Test.Target, Object:GetPropertyChangedSignal("Name"))
 
                 Test:Equal(Entry.Function, Record.Action, "the function of the only entry")
+            end,
+        },
+        {
+            Name = "a hook on Function changes the event",
+            Level = "Strict",
+            Expect = "after hookfunction on the field Function, the next event runs the hook",
+            Fix = "Push the closure that the slot holds. A copy or a wrapper is another function, so a hook on it never runs for a real event",
+            Run = function(Test: Test)
+                local Object, Heard: string? = Test:Make("NumberValue"), nil
+
+                Object.Changed:Connect(function(): ()
+                    Heard = "the old function"
+                end)
+                local Entry = Signals.Only(Test, Test.Target, Object.Changed)
+
+                Hooks.Replace(Test, Test:Type(Entry.Function, "function", "Connection.Function"), function(): ()
+                    Heard = "the hook"
+                end)
+                Object.Value = 1
+                Signals.Settle(Test)
+                Test:Equal(Heard, "the hook", "the function that ran for the event")
             end,
         },
         {

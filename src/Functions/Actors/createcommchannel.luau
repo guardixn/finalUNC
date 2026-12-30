@@ -105,6 +105,32 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "reaches a listener in the Actor",
+            Level = "Strict",
+            Expect = "code in the Actor connects to the channel, and it gets a text that the main state fires",
+            Fix = "Keep a list of listeners for each Luau state. When a state fires, copy the values to every other state and run the listeners there, not only the ones of the state that made the channel",
+            Run = function(Test: Test)
+                Test:Need("getcommchannel")
+
+                local Id, Channel = Test:Runs("createcommchannel", Test.Target)
+                local Text: string = Test:Random()
+                local Report = Actors.Run(Test, {
+                    Channel = Id,
+                    Body = [[Channel.Event:Connect(function(Value)
+            Report:SetAttribute("Heard", Value)
+        end)
+        Report:SetAttribute("Ready", true)]],
+                })
+
+                Test:True(Report:GetAttribute("Ready"), "the Actor connected its listener")
+                Channel:Fire(Text)
+                Test:Until(function(): boolean
+                    return Report:GetAttribute("Heard") ~= nil
+                end, 4)
+                Test:Equal(Report:GetAttribute("Heard"), Text, "the text that the listener in the Actor got")
+            end,
+        },
+        {
             Name = "carries an Instance and a nil",
             Level = "Strict",
             Expect = "workspace arrives as the same Instance, and a nil after it keeps its position",

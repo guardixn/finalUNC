@@ -392,6 +392,51 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "pcall works in the function",
+            Level = "Strict",
+            Expect = "a wrapped function catches an error with pcall, also after task.wait, and returns it",
+            Fix = "Run the function with lua_call on the thread of the caller. Do not add an error guard of your own between the wrapper and the function",
+            Run = function(Test: Test)
+                local Catch: () -> ...any = Wrap(Test, function(): (unknown, unknown)
+                    local _, First: unknown = pcall(error, "one", 0)
+
+                    task.wait()
+
+                    local _, Second: unknown = pcall(error, "two", 0)
+
+                    return First, Second
+                end)
+
+                Test:Same(
+                    table.pack(Test:Runs("the wrapper", Catch)),
+                    table.pack("one", "two"),
+                    "the errors that it caught"
+                )
+            end,
+        },
+        {
+            Name = "wraps a wrapper",
+            Level = "Strict",
+            Expect = "a wrapper around a wrapper passes its values and can yield",
+            Fix = "The function that you wrap can be a C closure of your own. Give each wrapper its own entry, and return -1 when the inner call yields",
+            Run = function(Test: Test)
+                local Outer: any = Wrap(
+                    Test,
+                    Wrap(Test, function(Value: unknown): (unknown, unknown)
+                        return Value, coroutine.yield("waits")
+                    end)
+                )
+                local Thread: thread = coroutine.create(Outer)
+
+                Test:Same(table.pack(coroutine.resume(Thread, 1)), table.pack(true, "waits"), "the values of the yield")
+                Test:Same(
+                    table.pack(coroutine.resume(Thread, 2)),
+                    table.pack(true, 1, 2),
+                    "the results after the yield"
+                )
+            end,
+        },
+        {
             Name = "rejects values that are not functions",
             Level = "Strict",
             Expect = "a number, a string, a table and nil raise an error",

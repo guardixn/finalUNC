@@ -755,6 +755,38 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "pcall works in the hook",
+            Level = "Strict",
+            Expect = "a __namecall hook catches its own error with pcall, and the method call still gives its result",
+            Fix = "Run the hook with lua_call on the thread of the caller. If the handler enters the hook with its own error guard, or without a C call in the VM, the error jumps over the pcall in the hook",
+            Run = function(Test: Test)
+                local Folder, Caught: unknown = Test:Make("Folder"), nil
+
+                Folder:SetAttribute("Key", 25)
+
+                local Restore: () -> () = Metamethods.HookGame(
+                    Test,
+                    "__namecall",
+                    Folder,
+                    function(Original: Function, ...: any): ...any
+                        local _, Problem: unknown = pcall(error, "caught", 0)
+
+                        Caught = Problem
+
+                        return Original(...)
+                    end
+                )
+                local Success: boolean, Result: unknown = pcall(function(): unknown
+                    return Folder:GetAttribute("Key")
+                end)
+
+                Restore()
+                Test:Equal(Caught, "caught", "the error that pcall caught in the hook")
+                Test:True(Success, "the method call finishes without an error")
+                Test:Equal(Result, 25, "the result of the method")
+            end,
+        },
+        {
             Name = "refuses a hook that it cannot install",
             Level = "Strict",
             Expect = "an object without a metatable or a hook that is not a function gives an error or nil, never a function",

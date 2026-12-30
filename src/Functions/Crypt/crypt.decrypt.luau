@@ -228,6 +228,22 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "refuses a short key",
+            Level = "Strict",
+            OptIn = "Crash",
+            Expect = "a key of 5 bytes raises an error or gives nil",
+            Fix = "Check that the decoded key has 32 bytes before you give it to AES. Without this check the cipher reads past the end of the key",
+            Run = function(Test: Test)
+                Test:GivesNone(
+                    "crypt.decrypt with a key of 5 bytes",
+                    Test.Target,
+                    "3dbL59a+gemmDOZk15LVkQ==",
+                    "YWJjZGU=",
+                    Crypt.IV
+                )
+            end,
+        },
+        {
             Name = "refuses bad padding (computed AES-256 CBC blocks)",
             Level = "Strict",
             Expect = "a block that ends with a zero byte, and a block that ends with the bytes 3 and 2, raise an error or give nil",

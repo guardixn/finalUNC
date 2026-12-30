@@ -378,6 +378,42 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "hookmetamethod works in the source",
+            Level = "Strict",
+            Expect = "in the Actor, a __namecall hook on game sees a method call, and after the original is back it does not",
+            Fix = "Each Luau state has its own metatable for Instances. Read it from the state of the caller, and not from the main state",
+            Run = function(Test: Test)
+                local Report = Actors.Run(Test, {
+                    Body = [[Report:SetAttribute("Exists", type(hookmetamethod) == "function")
+        if hookmetamethod then
+            local Count, Original = 0, nil
+            Original = hookmetamethod(game, "__namecall", function(Self, ...)
+                if rawequal(Self, Report) and checkcaller() then
+                    Count += 1
+                end
+
+                return Original(Self, ...)
+            end)
+            Report:GetFullName()
+            local Seen = Count
+            hookmetamethod(game, "__namecall", Original)
+            Report:GetFullName()
+            Report:SetAttribute("Seen", Seen)
+            Report:SetAttribute("After", Count)
+        end]],
+                })
+
+                if not Report:GetAttribute("Exists") then
+                    Test:Skip(
+                        "this check also needs hookmetamethod in the Actor, which this executor does not have there"
+                    )
+                end
+
+                Test:Equal(Report:GetAttribute("Seen"), 1, "the number of calls that the hook saw")
+                Test:Equal(Report:GetAttribute("After"), 1, "the number of calls after the original was back")
+            end,
+        },
+        {
             Name = "refuses a wrong target or source",
             Level = "Strict",
             Expect = "an error for nil or a Folder as the Actor, and for nil or a table as the source",
