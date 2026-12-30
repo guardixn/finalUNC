@@ -2,7 +2,7 @@
 
 Tells if [replicatesignal](replicatesignal.md) can send a signal to the server.
 
-**Extended** | [Signals](../README.md#signals) | Also named `can_signal_replicate`, `issignalreplicateable`, `is_signal_replicateable`
+**Standard** | [Signals](../README.md#signals) | Also named `can_signal_replicate`, `issignalreplicateable`, `is_signal_replicateable`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Compiles source text and runs it in the Lua state and the context of a given thread. Scripts use it to run code inside an Actor, which has a Lua state of its own.
 
-**Optional** | [Threads](../README.md#threads) | Also named `run_on_thread`
+**Extra** | [Threads](../README.md#threads) | Also named `run_on_thread`
 
 ## Syntax
 

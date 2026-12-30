@@ -2,7 +2,7 @@
 
 Loads a model from a content ID and returns its instances in a table. Interface libraries load their windows with it, in the form `game:GetObjects(Id)[1]`.
 
-**Extended** | [Scripts](../README.md#scripts) | Also named `getobjects`, `GetObjects`, `getobjectsasync`, `get_objects`
+**Standard** | [Scripts](../README.md#scripts) | Also named `getobjects`, `GetObjects`, `getobjectsasync`, `get_objects`
 
 ## Syntax
 

@@ -57,7 +57,7 @@ end
 local Definition: Types.Definition = {
     Name = "setstackhidden",
     Category = "Closures",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "sethiddenstack" },
     Purpose = "Hides a function from the call stack, so stack functions skip it",
     Signature = "setstackhidden(Target: ((...any) -> ...any) | number, Hidden: boolean): ()",

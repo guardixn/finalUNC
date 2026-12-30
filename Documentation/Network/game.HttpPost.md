@@ -2,7 +2,7 @@
 
 Sends a POST request with a body and returns the body of the reply as a string. The name and the parameters follow the engine method `HttpPostAsync`.
 
-**Extended** | [Network](../README.md#network) | Also named `game.HttpPostAsync`
+**Standard** | [Network](../README.md#network) | Also named `game.HttpPostAsync`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. For a new script, [request](request.md) is the better choice, because it also gives the status.

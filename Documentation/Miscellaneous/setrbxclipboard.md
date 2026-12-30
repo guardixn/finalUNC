@@ -2,7 +2,7 @@
 
 Puts a Roblox model on the clipboard, so that the user can paste it in Roblox Studio. Explorer tools use it for their "copy" command.
 
-**Extended** | [Miscellaneous](../README.md#miscellaneous) | Also named `set_rbx_clipboard`
+**Standard** | [Miscellaneous](../README.md#miscellaneous) | Also named `set_rbx_clipboard`
 
 ## Syntax
 

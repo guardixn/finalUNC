@@ -55,7 +55,7 @@ end
 local Definition: Types.Definition = {
     Name = "getscriptthread",
     Category = "Scripts",
-    Tier = "Extended",
+    Tier = "Extra",
     Timeout = 20,
     Purpose = "Returns the live thread that a running script uses",
     Signature = "getscriptthread(Script: BaseScript | ModuleScript): thread?",

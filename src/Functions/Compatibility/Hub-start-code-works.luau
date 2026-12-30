@@ -109,7 +109,7 @@ end
 local Definition: Types.Definition = {
     Name = "Hub start code works",
     Category = "Compatibility",
-    Tier = "Extended",
+    Tier = "Standard",
     Virtual = true,
     Timeout = 20,
     Purpose = "Runs the first lines of a typical script hub, which loads a library, opens a window and reads its settings",

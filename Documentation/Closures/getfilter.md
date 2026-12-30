@@ -2,7 +2,7 @@
 
 Makes a function that sends each call to one of two functions. A call filter decides, in native code, before any Luau code runs. Use it to test a filter, or to give a filter to a function that does not accept one.
 
-**Optional** | [Closures](../README.md#closures)
+**Extra** | [Closures](../README.md#closures)
 
 ## Syntax
 

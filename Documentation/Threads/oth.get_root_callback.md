@@ -2,7 +2,7 @@
 
 Inside a hook from `oth.hook`, returns a function that runs the unhooked original. It skips all other hooks on the same target.
 
-**Extended** | [Threads](../README.md#threads) | Also named `oth.getrootcallback`
+**Extra** | [Threads](../README.md#threads) | Also named `oth.getrootcallback`
 
 ## Syntax
 

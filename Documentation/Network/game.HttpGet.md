@@ -2,7 +2,7 @@
 
 Sends a GET request and returns the body of the reply as a string. Nearly every script loader uses it: `loadstring(game:HttpGet(Url))()`.
 
-**Extended** | [Network](../README.md#network) | Also named `game.HttpGetAsync`
+**Standard** | [Network](../README.md#network) | Also named `game.HttpGetAsync`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Its behavior comes from the docs of the executors and from the scripts that use it.

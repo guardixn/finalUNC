@@ -2,7 +2,7 @@
 
 Tells whether `setstackhidden` hides a function from the call stack.
 
-**Optional** | [Closures](../README.md#closures) | Also named `ishiddenstack`
+**Extra** | [Closures](../README.md#closures) | Also named `ishiddenstack`
 
 ## Syntax
 

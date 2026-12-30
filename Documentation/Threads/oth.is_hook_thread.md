@@ -2,7 +2,7 @@
 
 Tells whether the current thread runs a hook from `oth.hook`. A function that both a hook and normal code use can ask it where it runs.
 
-**Extended** | [Threads](../README.md#threads) | Also named `oth.ishookthread`
+**Extra** | [Threads](../README.md#threads) | Also named `oth.ishookthread`
 
 ## Syntax
 

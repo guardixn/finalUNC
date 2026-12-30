@@ -2,7 +2,7 @@
 
 Sends raw packet data to the server. A script needs it only to speak the network protocol of Roblox directly.
 
-**Extended** | [RakNet](../README.md#raknet) | Also named `raknet.Send`, `RakNet.send`, `RakNet.Send`, `net.send`
+**Extra** | [RakNet](../README.md#raknet) | Also named `raknet.Send`, `RakNet.send`, `RakNet.Send`, `net.send`
 
 > [!WARNING]
 > A wrong packet can disconnect the player or lead to a ban. finalUNC never sends one.

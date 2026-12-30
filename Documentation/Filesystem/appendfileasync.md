@@ -2,7 +2,7 @@
 
 Does the work of `appendfile`, but only the calling thread waits.
 
-**Optional** | [Filesystem](../README.md#filesystem)
+**Extra** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 

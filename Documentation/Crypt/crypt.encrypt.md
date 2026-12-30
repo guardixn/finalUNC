@@ -2,7 +2,7 @@
 
 Encrypts a string with AES-256 and returns the ciphertext and the initialization vector (IV) as Base64. Use it to keep a file unreadable for people who do not have the key.
 
-**Extended** | [Crypt](../README.md#crypt)
+**Standard** | [Crypt](../README.md#crypt)
 
 > [!NOTE]
 > UNC documents the `crypt` library, but sUNC left it out: another script can replace these functions and read the data that you give to them. An executor without `crypt` has no defect. Do not trust these functions with a secret while unknown scripts run.

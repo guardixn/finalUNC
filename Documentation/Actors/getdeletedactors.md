@@ -2,7 +2,7 @@
 
 Returns Actors that are gone from the game but still have a Luau state. Some games destroy an Actor right after its scripts start, and then no search of the game finds that code.
 
-**Optional** | [Actors](../README.md#actors) | Also named `get_deleted_actors`
+**Extra** | [Actors](../README.md#actors) | Also named `get_deleted_actors`
 
 ## Syntax
 

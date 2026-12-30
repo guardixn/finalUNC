@@ -2,7 +2,7 @@
 
 Reads the value of a Roblox fast flag. Fast flags are internal settings of the client, and scripts read one before they change it.
 
-**Extended** | [Miscellaneous](../README.md#miscellaneous) | Also named `getfastflag`
+**Extra** | [Miscellaneous](../README.md#miscellaneous) | Also named `getfastflag`
 
 > [!NOTE]
 > UNC and sUNC do not describe the fast flag functions. The form of the name differs: Volt uses the full name, such as `DFIntTaskSchedulerTargetFps`, and Athena and Potassium leave out the type at the start. Lynx accepts both.

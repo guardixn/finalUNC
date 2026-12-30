@@ -2,7 +2,7 @@
 
 Writes a line to the output view in the executor's own interface. This is not the `rconsole` window and not the developer console of Roblox.
 
-**Optional** | [Console](../README.md#console)
+**Extra** | [Console](../README.md#console)
 
 ## Syntax
 

@@ -17,7 +17,7 @@ end
 local Definition: Types.Definition = {
     Name = "isfunctionhooked",
     Category = "Closures",
-    Tier = "Extended",
+    Tier = "Standard",
     Lane = "Hooks",
     Purpose = "Tells whether a function has a hook at this moment",
     Signature = "isfunctionhooked(Target: (...any) -> ...any): boolean",

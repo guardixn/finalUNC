@@ -2,7 +2,7 @@
 
 Gives a file in the workspace folder another name.
 
-**Optional** | [Filesystem](../README.md#filesystem)
+**Extra** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Calls a function for each packet before the client sends it. A script uses it to study what the client tells the server.
 
-**Extended** | [RakNet](../README.md#raknet) | Also named `raknet.add_send_hook`, `RakNet.add_send_hook`
+**Extra** | [RakNet](../README.md#raknet) | Also named `raknet.add_send_hook`, `RakNet.add_send_hook`
 
 ## Syntax
 

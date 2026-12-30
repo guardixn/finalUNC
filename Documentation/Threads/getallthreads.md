@@ -2,7 +2,7 @@
 
 Returns every Luau thread that is alive in the current Lua state. Scripts use it to find threads that no script object shows, such as a coroutine of a script that was destroyed.
 
-**Optional** | [Threads](../README.md#threads) | Also named `get_all_threads`
+**Extra** | [Threads](../README.md#threads) | Also named `get_all_threads`
 
 ## Syntax
 

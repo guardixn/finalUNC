@@ -14,7 +14,7 @@ end
 local Definition: Types.Definition = {
     Name = "getmetafield",
     Category = "Metatable",
-    Tier = "Optional",
+    Tier = "Extra",
     Purpose = "Reads one field of the metatable of a value, even when a __metatable field locks it",
     Signature = "getmetafield(Target: any, Field: string): any",
     Cases = {

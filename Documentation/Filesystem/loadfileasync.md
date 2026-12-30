@@ -2,7 +2,7 @@
 
 Does the work of `loadfile`, but only the calling thread waits while the file is read.
 
-**Optional** | [Filesystem](../README.md#filesystem)
+**Extra** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 

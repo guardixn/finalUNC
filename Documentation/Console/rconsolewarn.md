@@ -2,7 +2,7 @@
 
 Writes a warning to the console window. Use it for a problem that does not stop your script.
 
-**Extended** | [Console](../README.md#console) | Also named `consolewarn`
+**Standard** | [Console](../README.md#console) | Also named `consolewarn`
 
 ## Syntax
 

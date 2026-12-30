@@ -2,7 +2,7 @@
 
 Makes a call filter that matches when one argument is a userdata of the same kind as an example. Use it for Roblox types such as `CFrame`, `UDim2` or `Color3`.
 
-**Optional** | [Closures](../README.md#closures)
+**Extra** | [Closures](../README.md#closures)
 
 ## Syntax
 

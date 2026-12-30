@@ -36,7 +36,7 @@ end
 local Definition: Types.Definition = {
     Name = "restoresignal",
     Category = "Signals",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = { "restore_signal", "unhooksignal" },
     Lane = "Hooks",
     Purpose = "Removes the hook that hooksignal put on a signal",

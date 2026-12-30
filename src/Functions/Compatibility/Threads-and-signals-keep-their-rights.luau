@@ -97,7 +97,7 @@ end
 local Definition: Types.Definition = {
     Name = "Threads and signals keep their rights",
     Category = "Compatibility",
-    Tier = "Extended",
+    Tier = "Standard",
     Virtual = true,
     Purpose = "Makes sure that code which starts later, in a thread or for an event, has the same rights as the script that made it",
     Signature = "Signal:Connect(Function), task.spawn(Function), Bindable.OnInvoke = Function",

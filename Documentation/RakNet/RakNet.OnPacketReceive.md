@@ -2,7 +2,7 @@
 
 A signal that passes each packet from the server. It does the work of [raknet.addreceivehook](raknet.addreceivehook.md), with a connection that you can close.
 
-**Optional** | [RakNet](../README.md#raknet) | Also named `raknet.OnPacketReceive`, `net.on_receive`
+**Extra** | [RakNet](../README.md#raknet) | Also named `raknet.OnPacketReceive`, `net.on_receive`
 
 ## Syntax
 

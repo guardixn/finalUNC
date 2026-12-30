@@ -58,7 +58,7 @@ end
 local Definition: Types.Definition = {
     Name = "setfflag",
     Category = "Miscellaneous",
-    Tier = "Extended",
+    Tier = "Extra",
     Aliases = { "setfastflag" },
     Lane = "FastFlags",
     Purpose = "Changes the value of a Roblox fast flag until the game closes",

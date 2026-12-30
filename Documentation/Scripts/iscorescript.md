@@ -2,7 +2,7 @@
 
 Says if a script belongs to Roblox and not to the game. Use it to skip the scripts of Roblox in a list.
 
-**Optional** | [Scripts](../README.md#scripts)
+**Extra** | [Scripts](../README.md#scripts)
 
 ## Syntax
 

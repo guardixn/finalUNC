@@ -14,7 +14,7 @@ end
 local Definition: Types.Definition = {
     Name = "wrapclosure",
     Category = "Closures",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = { "wrap_closure" },
     Purpose = "Wraps a function in a new function of the same type, C for C and Luau for Luau",
     Signature = "wrapclosure<A..., R...>(Target: (A...) -> R...): (A...) -> R...",

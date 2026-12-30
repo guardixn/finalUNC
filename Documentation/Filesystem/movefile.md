@@ -2,7 +2,7 @@
 
 Moves a file to another path in the workspace folder.
 
-**Optional** | [Filesystem](../README.md#filesystem)
+**Extra** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 

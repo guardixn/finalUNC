@@ -18,7 +18,7 @@ end
 local Definition: Types.Definition = {
     Name = "raknet.addsendhook",
     Category = "RakNet",
-    Tier = "Extended",
+    Tier = "Extra",
     Aliases = { "raknet.add_send_hook", "RakNet.add_send_hook", "net.on_send" },
     IsValue = true,
     Purpose = "Calls a function for each packet before the client sends it",

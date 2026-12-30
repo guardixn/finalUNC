@@ -2,7 +2,7 @@
 
 Stops one callback that [raknet.addsendhook](raknet.addsendhook.md) added. Call it when your script ends, because a hook costs time for each packet.
 
-**Extended** | [RakNet](../README.md#raknet) | Also named `raknet.remove_send_hook`, `RakNet.remove_send_hook`
+**Extra** | [RakNet](../README.md#raknet) | Also named `raknet.remove_send_hook`, `RakNet.remove_send_hook`
 
 ## Syntax
 

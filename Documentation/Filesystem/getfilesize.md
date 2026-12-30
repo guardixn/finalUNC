@@ -2,7 +2,7 @@
 
 Returns the size of a file in bytes without reading the file.
 
-**Optional** | [Filesystem](../README.md#filesystem)
+**Extra** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 

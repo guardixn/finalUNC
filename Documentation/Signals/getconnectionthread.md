@@ -2,7 +2,7 @@
 
 Returns the thread of a Luau connection. The field `Thread` of the [Connection object](Connection.md) has the same value.
 
-**Optional** | [Signals](../README.md#signals) | Also named `get_connection_thread`
+**Extra** | [Signals](../README.md#signals) | Also named `get_connection_thread`
 
 ## Syntax
 

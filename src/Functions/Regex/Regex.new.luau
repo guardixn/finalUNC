@@ -18,7 +18,7 @@ end
 local Definition: Types.Definition = {
     Name = "Regex.new",
     Category = "Regex",
-    Tier = "Optional",
+    Tier = "Extra",
     Purpose = "Compiles a regular expression and returns an object that can match and replace text",
     Signature = "Regex.new(Pattern: string): Regex",
     Cases = {

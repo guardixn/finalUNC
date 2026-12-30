@@ -2,7 +2,7 @@
 
 Says if a `ModuleScript` already ran through `require`. Ask before you call `require`, so you do not run a module that the game has not started yet.
 
-**Optional** | [Scripts](../README.md#scripts)
+**Extra** | [Scripts](../README.md#scripts)
 
 ## Syntax
 

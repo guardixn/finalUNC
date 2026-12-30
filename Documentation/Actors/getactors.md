@@ -2,7 +2,7 @@
 
 Returns the Actors that have a Luau state, which means that a script ran in them. It is the usual first step before [runonactor](runonactor.md).
 
-**Extended** | [Actors](../README.md#actors) | Also named `get_actors`, `actor.getactors`
+**Standard** | [Actors](../README.md#actors) | Also named `get_actors`, `actor.getactors`
 
 ## Syntax
 

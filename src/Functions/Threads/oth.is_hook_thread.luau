@@ -13,7 +13,7 @@ end
 local Definition: Types.Definition = {
     Name = "oth.is_hook_thread",
     Category = "Threads",
-    Tier = "Extended",
+    Tier = "Extra",
     Aliases = { "oth.ishookthread" },
     Lane = "Hooks",
     Purpose = "Tells if the current thread runs a hook from oth.hook",

@@ -11,7 +11,7 @@ end
 local Definition: Types.Definition = {
     Name = "getconnection",
     Category = "Signals",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = { "get_connection" },
     Purpose = "Returns one Connection object of a signal by its position",
     Signature = "getconnection(Signal: RBXScriptSignal, Index: number): Connection?",

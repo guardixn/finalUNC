@@ -2,7 +2,7 @@
 
 Returns the globals without the hooks that scripts installed later. A script that needs the real `string.reverse` can take it from here.
 
-**Optional** | [Environment](../README.md#environment)
+**Extra** | [Environment](../README.md#environment)
 
 ## Syntax
 

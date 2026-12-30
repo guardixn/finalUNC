@@ -21,7 +21,7 @@ end
 local Definition: Types.Definition = {
     Name = "on_actor_added",
     Category = "Actors",
-    Tier = "Optional",
+    Tier = "Extra",
     IsValue = true,
     Purpose = "An event that passes each new Actor when its Luau state is ready",
     Signature = "on_actor_added: BindableEvent",

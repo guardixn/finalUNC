@@ -13,7 +13,7 @@ end
 local Definition: Types.Definition = {
     Name = "oth.get_root_callback",
     Category = "Threads",
-    Tier = "Extended",
+    Tier = "Extra",
     Aliases = { "oth.getrootcallback" },
     Lane = "Hooks",
     Purpose = "Inside a hook from oth.hook, returns a function that runs the unhooked original",

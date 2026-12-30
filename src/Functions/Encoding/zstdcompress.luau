@@ -23,7 +23,7 @@ end
 local Definition: Types.Definition = {
     Name = "zstdcompress",
     Category = "Encoding",
-    Tier = "Optional",
+    Tier = "Standard",
     Aliases = { "crypt.zstdcompress", "crypt.zstd.compress" },
     Purpose = "Compresses a string to one Zstandard frame",
     Signature = "zstdcompress(Data: string, Level: number?): string",

@@ -113,7 +113,7 @@ end
 local Definition: Types.Definition = {
     Name = "isnetworkowner",
     Category = "Instances",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "is_network_owner" },
     Timeout = 20,
     Purpose = "Tells if this client simulates the physics of a part",

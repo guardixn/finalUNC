@@ -2,7 +2,7 @@
 
 Returns raw random bytes from a secure generator. Use it for tokens and salts. To print or store the bytes as text, use [crypt.generatebytes](crypt.generatebytes.md).
 
-**Extended** | [Crypt](../README.md#crypt) | Also named `syn.crypt.random`
+**Standard** | [Crypt](../README.md#crypt) | Also named `syn.crypt.random`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Volt, Real, Potassium, Saiko and others document it.

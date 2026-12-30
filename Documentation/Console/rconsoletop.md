@@ -2,7 +2,7 @@
 
 Keeps the console window above all other windows, or stops that. Use it when the user must see the output while the game is in front.
 
-**Optional** | [Console](../README.md#console) | Also named `consoletop`
+**Extra** | [Console](../README.md#console) | Also named `consoletop`
 
 ## Syntax
 

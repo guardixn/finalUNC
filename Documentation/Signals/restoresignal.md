@@ -2,7 +2,7 @@
 
 Removes the hook that [hooksignal](hooksignal.md) put on a signal, so the connections work as before.
 
-**Optional** | [Signals](../README.md#signals) | Also named `restore_signal`, `unhooksignal`
+**Extra** | [Signals](../README.md#signals) | Also named `restore_signal`, `unhooksignal`
 
 ## Syntax
 

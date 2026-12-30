@@ -41,7 +41,7 @@ end
 local Definition: Types.Definition = {
     Name = "setsimulationradius",
     Category = "Instances",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "set_simulation_radius" },
     Lane = "Simulation",
     Purpose = "Asks for a new physics simulation radius for the local player. Some executors keep only the name",

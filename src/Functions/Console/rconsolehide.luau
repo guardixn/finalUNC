@@ -14,7 +14,7 @@ end)
 local Definition: Types.Definition = {
     Name = "rconsolehide",
     Category = "Console",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "consolehide" },
     Purpose = "Hides the console window and keeps its text",
     Signature = "rconsolehide(): ()",

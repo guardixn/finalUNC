@@ -2,7 +2,7 @@
 
 Shows the window of the system to choose a folder and returns the folder that the user chose.
 
-**Optional** | [Filesystem](../README.md#filesystem)
+**Standard** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 

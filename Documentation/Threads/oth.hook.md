@@ -2,7 +2,7 @@
 
 Hooks a C function and runs the hook on its own thread. The stack of the caller does not show the hook, so a function that inspects the stack does not find it.
 
-**Extended** | [Threads](../README.md#threads)
+**Extra** | [Threads](../README.md#threads)
 
 ## Syntax
 

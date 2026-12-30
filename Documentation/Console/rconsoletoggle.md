@@ -2,7 +2,7 @@
 
 Hides a visible console window and shows a hidden one. It suits a key bind that opens and closes the console.
 
-**Optional** | [Console](../README.md#console) | Also named `consoletoggle`
+**Extra** | [Console](../README.md#console) | Also named `consoletoggle`
 
 ## Syntax
 

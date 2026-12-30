@@ -2,7 +2,7 @@
 
 Hides the console window without closing it. Use it when the user wants the window out of the way, but still needs its text later.
 
-**Extended** | [Console](../README.md#console) | Also named `consolehide`
+**Standard** | [Console](../README.md#console) | Also named `consolehide`
 
 ## Syntax
 

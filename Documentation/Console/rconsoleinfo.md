@@ -2,7 +2,7 @@
 
 Writes an information line to the console window, with a label or a color that sets it apart from normal text.
 
-**Extended** | [Console](../README.md#console) | Also named `consoleinfo`
+**Standard** | [Console](../README.md#console) | Also named `consoleinfo`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Calculates an authentication code (HMAC, RFC 2104) for a string with a secret key. Only somebody with the same key can make or check the code, so web services use it to sign requests.
 
-**Extended** | [Crypt](../README.md#crypt)
+**Standard** | [Crypt](../README.md#crypt)
 
 > [!WARNING]
 > The argument order is not the same everywhere. Volt, Real, Solara and Lynx take the key first and return Base64. Athena and Velocity take the data first and return hexadecimal text. Potassium and Wave take the key first, and their docs do not name the encoding.

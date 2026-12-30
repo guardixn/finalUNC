@@ -16,7 +16,7 @@ end
 local Definition: Types.Definition = {
     Name = "getfunctionbytecode",
     Category = "Closures",
-    Tier = "Extended",
+    Tier = "Extra",
     Aliases = { "get_function_bytecode", "dumpbytecode", "dumpfunction" },
     Purpose = "Returns the Luau bytecode of a function as a binary string",
     Signature = "getfunctionbytecode(Target: (...any) -> ...any): string",

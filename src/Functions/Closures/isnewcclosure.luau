@@ -15,7 +15,7 @@ end
 local Definition: Types.Definition = {
     Name = "isnewcclosure",
     Category = "Closures",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "iscustomcclosure", "is_new_c_closure" },
     Purpose = "Tells whether newcclosure made the function",
     Signature = "isnewcclosure(Target: (...any) -> ...any): boolean",

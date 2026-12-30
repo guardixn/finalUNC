@@ -2,7 +2,7 @@
 
 Returns the frame rate limit that is set now. A script needs it to restore the limit of the user after a change.
 
-**Extended** | [Miscellaneous](../README.md#miscellaneous) | Also named `get_fps_cap`
+**Standard** | [Miscellaneous](../README.md#miscellaneous) | Also named `get_fps_cap`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Volt, Real, Athena, Lynx, Solara, Potassium and Wave have it.

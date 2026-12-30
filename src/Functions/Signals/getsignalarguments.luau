@@ -27,7 +27,7 @@ end
 local Definition: Types.Definition = {
     Name = "getsignalarguments",
     Category = "Signals",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "get_signal_arguments", "getreplicatesignalarguments" },
     Purpose = "Returns the type name of each value that an event passes to its functions",
     Signature = "getsignalarguments(Signal: RBXScriptSignal): {string}",

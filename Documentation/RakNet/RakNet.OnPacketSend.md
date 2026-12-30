@@ -2,7 +2,7 @@
 
 A signal that passes each packet before the client sends it. It does the work of [raknet.addsendhook](raknet.addsendhook.md), with a connection that you can close.
 
-**Extended** | [RakNet](../README.md#raknet) | Also named `raknet.OnPacketSend`, `net.on_send`
+**Extra** | [RakNet](../README.md#raknet) | Also named `raknet.OnPacketSend`, `net.on_send`
 
 ## Syntax
 

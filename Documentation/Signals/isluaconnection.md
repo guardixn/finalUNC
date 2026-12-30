@@ -2,7 +2,7 @@
 
 Tells if Luau code made a connection. The field `LuaConnection` of the [Connection object](Connection.md) has the same answer.
 
-**Optional** | [Signals](../README.md#signals) | Also named `is_lua_connection`
+**Extra** | [Signals](../README.md#signals) | Also named `is_lua_connection`
 
 ## Syntax
 

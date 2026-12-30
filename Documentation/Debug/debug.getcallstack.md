@@ -2,7 +2,7 @@
 
 Returns the functions that run now, from the inner one to the outer one. A hook uses it to see who called the hooked function.
 
-**Extended** | [Debug](../README.md#debug) | Also named `getcallstack`
+**Standard** | [Debug](../README.md#debug) | Also named `getcallstack`
 
 ## Syntax
 

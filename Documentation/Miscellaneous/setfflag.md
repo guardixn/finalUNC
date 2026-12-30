@@ -2,7 +2,7 @@
 
 Changes the value of a Roblox fast flag until the game closes. Scripts use it to change internal settings of the client that have no menu.
 
-**Extended** | [Miscellaneous](../README.md#miscellaneous) | Also named `setfastflag`
+**Extra** | [Miscellaneous](../README.md#miscellaneous) | Also named `setfastflag`
 
 > [!WARNING]
 > A wrong value can close the client. Read the old value with [getfflag](getfflag.md) first, and put it back.

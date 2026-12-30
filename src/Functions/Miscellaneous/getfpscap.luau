@@ -43,7 +43,7 @@ end
 local Definition: Types.Definition = {
     Name = "getfpscap",
     Category = "Miscellaneous",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "get_fps_cap" },
     Lane = "Solo",
     Purpose = "Returns the frame rate cap that is set now",

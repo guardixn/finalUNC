@@ -26,7 +26,7 @@ end
 local Definition: Types.Definition = {
     Name = "crypt.decrypt",
     Category = "Crypt",
-    Tier = "Extended",
+    Tier = "Standard",
     Purpose = "Decrypts the Base64 ciphertext of crypt.encrypt and returns the original text",
     Signature = "crypt.decrypt(Data: string, Key: string, IV: string, Mode: string?): string",
     Cases = {

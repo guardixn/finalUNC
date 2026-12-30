@@ -19,7 +19,7 @@ end
 local Definition: Types.Definition = {
     Name = "getfflag",
     Category = "Miscellaneous",
-    Tier = "Extended",
+    Tier = "Extra",
     Aliases = { "getfastflag" },
     Lane = "FastFlags",
     Purpose = "Reads the value of a Roblox fast flag",

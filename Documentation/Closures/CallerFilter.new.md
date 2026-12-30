@@ -2,7 +2,7 @@
 
 Makes a call filter that asks who makes the call: the executor or the game. It is `checkcaller` as a filter, so a hook can ignore the calls of your own scripts.
 
-**Optional** | [Closures](../README.md#closures)
+**Extra** | [Closures](../README.md#closures)
 
 ## Syntax
 

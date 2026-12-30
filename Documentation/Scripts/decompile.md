@@ -2,7 +2,7 @@
 
 Rebuilds readable Luau source from the bytecode of a script. It is the usual way to read what a script of the game does.
 
-**Extended** | [Scripts](../README.md#scripts)
+**Standard** | [Scripts](../README.md#scripts)
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Presses a key and holds it down. Scripts use it to walk, to charge a tool, or to open a menu of the game that reads real input.
 
-**Extended** | [Input](../README.md#input)
+**Standard** | [Input](../README.md#input)
 
 ## Syntax
 

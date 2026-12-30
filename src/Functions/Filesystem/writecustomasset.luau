@@ -11,7 +11,7 @@ end
 local Definition: Types.Definition = {
     Name = "writecustomasset",
     Category = "Filesystem",
-    Tier = "Optional",
+    Tier = "Extra",
     Purpose = "Writes data to a file and returns a content ID for it in one step",
     Signature = "writecustomasset(Path: string, Data: string): string",
     Cases = {

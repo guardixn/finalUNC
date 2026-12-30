@@ -2,7 +2,7 @@
 
 Tells whether the console window is hidden. It is the only way for a script to know the state of the console.
 
-**Optional** | [Console](../README.md#console) | Also named `consolehidden`
+**Extra** | [Console](../README.md#console) | Also named `consolehidden`
 
 ## Syntax
 

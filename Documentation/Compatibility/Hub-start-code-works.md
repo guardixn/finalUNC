@@ -2,7 +2,7 @@
 
 A script hub starts in the same way almost every time: it loads a library, finds the executor functions, opens a window and reads its settings. This page tests these steps together, in code that `loadstring` loaded.
 
-**Extended** | [Compatibility](../README.md#compatibility) | no global function
+**Standard** | [Compatibility](../README.md#compatibility) | no global function
 
 ## Syntax
 

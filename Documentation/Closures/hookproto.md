@@ -2,7 +2,7 @@
 
 Replaces the code of a nested Luau function. The change reaches every closure that comes from this function, also when the game makes a new closure for each call.
 
-**Optional** | [Closures](../README.md#closures) | Also named `hook_proto`
+**Extra** | [Closures](../README.md#closures) | Also named `hook_proto`
 
 ## Syntax
 

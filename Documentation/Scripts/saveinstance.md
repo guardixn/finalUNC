@@ -2,7 +2,7 @@
 
 Writes an instance and all its descendants to a Roblox model file in the workspace folder. Use it to open a part of a game in Studio.
 
-**Extended** | [Scripts](../README.md#scripts) | Also named `SaveInstance`, `save_instance`, `synsaveinstance`
+**Standard** | [Scripts](../README.md#scripts) | Also named `SaveInstance`, `save_instance`, `synsaveinstance`
 
 ## Syntax
 

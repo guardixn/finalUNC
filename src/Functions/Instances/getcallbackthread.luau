@@ -62,7 +62,7 @@ end
 local Definition: Types.Definition = {
     Name = "getcallbackthread",
     Category = "Instances",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = { "get_callback_thread" },
     Purpose = "Returns the thread that owns the function of a callback property, such as OnInvoke",
     Signature = "getcallbackthread(Object: Instance, Property: string): thread?",

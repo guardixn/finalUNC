@@ -47,7 +47,7 @@ end
 local Definition: Types.Definition = {
     Name = "runonthread",
     Category = "Threads",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = { "run_on_thread", "actor.runonthread" },
     Purpose = "Compiles source text and runs it in the Lua state and the context of a given thread",
     Signature = "runonthread(Thread: thread | LuaStateProxy | userdata, Source: string, ...: any): ()",

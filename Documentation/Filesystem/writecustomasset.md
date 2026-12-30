@@ -2,7 +2,7 @@
 
 Writes data to a file and returns a content ID for it in one call. It saves a step after a download of an image or a sound.
 
-**Optional** | [Filesystem](../README.md#filesystem)
+**Extra** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 

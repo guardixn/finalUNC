@@ -29,7 +29,7 @@ end
 local Definition: Types.Definition = {
     Name = "getactors",
     Category = "Actors",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "get_actors", "actor.getactors" },
     Purpose = "Returns the active Actors, so that you can run code in them",
     Signature = "getactors(): {Actor}",

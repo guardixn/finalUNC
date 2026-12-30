@@ -62,7 +62,7 @@ end
 local Definition: Types.Definition = {
     Name = "decompile",
     Category = "Scripts",
-    Tier = "Extended",
+    Tier = "Standard",
     Timeout = 60,
     Purpose = "Rebuilds readable Luau source from the bytecode of a script",
     Signature = "decompile(Script: LuaSourceContainer): string",

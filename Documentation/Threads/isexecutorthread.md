@@ -2,7 +2,7 @@
 
 Tells whether a thread belongs to the executor. `checkcaller` answers this only for the running thread. This function answers it for any thread.
 
-**Optional** | [Threads](../README.md#threads) | Also named `is_executor_thread`, `isourthread`, `is_our_thread`
+**Extra** | [Threads](../README.md#threads) | Also named `is_executor_thread`, `isourthread`, `is_our_thread`
 
 ## Syntax
 

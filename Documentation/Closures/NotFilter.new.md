@@ -2,7 +2,7 @@
 
 Makes a call filter that matches when another filter does not match. Use it to leave out one kind of call and hook all others.
 
-**Optional** | [Closures](../README.md#closures)
+**Extra** | [Closures](../README.md#closures)
 
 ## Syntax
 

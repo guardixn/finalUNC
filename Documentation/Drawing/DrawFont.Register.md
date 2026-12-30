@@ -2,7 +2,7 @@
 
 Loads a font from the bytes of a font file. A script uses it to draw text in its own font, or to measure a text before it draws it.
 
-**Optional** | [Drawing](../README.md#drawing)
+**Extra** | [Drawing](../README.md#drawing)
 
 ## Syntax
 

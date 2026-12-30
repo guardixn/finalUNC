@@ -2,7 +2,7 @@
 
 Lets a key go that `keypress` holds down. Always call it, because the key is down for the full computer and not only for Roblox.
 
-**Extended** | [Input](../README.md#input)
+**Standard** | [Input](../README.md#input)
 
 ## Syntax
 

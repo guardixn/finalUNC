@@ -2,7 +2,7 @@
 
 Removes all code that waits for the next teleport. Use it before you queue a new version of a script, so that the old version does not run too.
 
-**Extended** | [Miscellaneous](../README.md#miscellaneous) | Also named `clearteleportqueue`, `clear_teleport_queue`, `syn.clear_teleport_queue`, `clear_queue_on_teleport`, `clear_tp_queue`, `cleartpqueue`, `clearteleportscript`
+**Standard** | [Miscellaneous](../README.md#miscellaneous) | Also named `clearteleportqueue`, `clear_teleport_queue`, `syn.clear_teleport_queue`, `clear_queue_on_teleport`, `clear_tp_queue`, `cleartpqueue`, `clearteleportscript`
 
 ## Syntax
 

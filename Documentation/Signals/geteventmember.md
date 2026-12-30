@@ -2,7 +2,7 @@
 
 Returns the signal of any event of an Instance by its name, also of a protected or hidden event.
 
-**Optional** | [Signals](../README.md#signals) | Also named `get_event_member`
+**Extra** | [Signals](../README.md#signals) | Also named `get_event_member`
 
 ## Syntax
 

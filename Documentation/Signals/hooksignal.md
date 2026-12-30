@@ -2,7 +2,7 @@
 
 Puts your function between a signal and its connections. It sees each call first and decides if the connected function runs.
 
-**Optional** | [Signals](../README.md#signals) | Also named `hook_signal`
+**Extra** | [Signals](../README.md#signals) | Also named `hook_signal`
 
 ## Syntax
 

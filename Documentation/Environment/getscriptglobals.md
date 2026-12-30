@@ -2,7 +2,7 @@
 
 Returns a small new table with the `_G` and `shared` of the current global environment. It is a short way to pass both tables to other code.
 
-**Optional** | [Environment](../README.md#environment)
+**Extra** | [Environment](../README.md#environment)
 
 ## Syntax
 

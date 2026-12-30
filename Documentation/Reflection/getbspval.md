@@ -2,7 +2,7 @@
 
 Returns the bytes of a `BinaryString` property, such as the attributes of an Instance in their saved form. New scripts can use `gethiddenproperty`, which reads the same data.
 
-**Optional** | [Reflection](../README.md#reflection)
+**Extra** | [Reflection](../README.md#reflection)
 
 ## Syntax
 

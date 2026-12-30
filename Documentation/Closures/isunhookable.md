@@ -2,7 +2,7 @@
 
 Tells whether `makeunhookable` protects a function. Ask it before `hookfunction`, so your script can show a clear message.
 
-**Optional** | [Closures](../README.md#closures)
+**Extra** | [Closures](../README.md#closures)
 
 ## Syntax
 

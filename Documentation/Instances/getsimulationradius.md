@@ -2,7 +2,7 @@
 
 Returns the physics simulation radius of the local player. The client can simulate loose parts inside this radius.
 
-**Optional** | [Instances](../README.md#instances) | Also named `get_simulation_radius`
+**Extra** | [Instances](../README.md#instances) | Also named `get_simulation_radius`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Tells whether `newcclosure` made the function. It separates the wrappers of your scripts from real native functions, which `iscclosure` cannot do.
 
-**Extended** | [Closures](../README.md#closures) | Also named `iscustomcclosure`, `is_new_c_closure`
+**Standard** | [Closures](../README.md#closures) | Also named `iscustomcclosure`, `is_new_c_closure`
 
 ## Syntax
 

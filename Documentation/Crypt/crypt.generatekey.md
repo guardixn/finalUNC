@@ -2,7 +2,7 @@
 
 Makes a random AES-256 key as Base64 text. [crypt.encrypt](crypt.encrypt.md) and [crypt.decrypt](crypt.decrypt.md) take this text without a change.
 
-**Extended** | [Crypt](../README.md#crypt)
+**Standard** | [Crypt](../README.md#crypt)
 
 ## Syntax
 

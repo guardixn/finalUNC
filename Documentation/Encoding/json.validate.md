@@ -2,7 +2,7 @@
 
 Tells if a text is exactly one complete JSON value. Use it before you save or send a text that a person wrote.
 
-**Optional** | [Encoding](../README.md#encoding)
+**Extra** | [Encoding](../README.md#encoding)
 
 ## Syntax
 

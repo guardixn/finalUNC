@@ -2,7 +2,7 @@
 
 Does the work of `readfile`, but only the calling thread waits. Use it for large files, so the game does not freeze.
 
-**Optional** | [Filesystem](../README.md#filesystem)
+**Extra** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 

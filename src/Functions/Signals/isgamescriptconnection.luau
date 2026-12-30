@@ -31,7 +31,7 @@ end
 local Definition: Types.Definition = {
     Name = "isgamescriptconnection",
     Category = "Signals",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = { "is_game_script_connection" },
     Purpose = "Tells you if a game script made a connection, and not a CoreScript",
     Signature = "isgamescriptconnection(Connection: Connection): boolean",

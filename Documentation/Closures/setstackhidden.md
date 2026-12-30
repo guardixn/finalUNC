@@ -2,7 +2,7 @@
 
 Hides a function from the call stack. `debug.info`, `debug.traceback` and error positions skip it, so a function that looks at its callers does not find your hook.
 
-**Extended** | [Closures](../README.md#closures) | Also named `sethiddenstack`
+**Standard** | [Closures](../README.md#closures) | Also named `sethiddenstack`
 
 ## Syntax
 

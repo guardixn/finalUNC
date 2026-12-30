@@ -2,7 +2,7 @@
 
 A script can call `getfenv` with a function of the executor. This check makes sure that it gets nothing private back. An executor that runs parts of itself in Luau can leak its internal functions this way.
 
-**Extended** | [Closures](../README.md#closures)
+**Standard** | [Closures](../README.md#closures)
 
 ## Syntax
 

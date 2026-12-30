@@ -16,7 +16,7 @@ end
 local Definition: Types.Definition = {
     Name = "Fallback names do the same work",
     Category = "Compatibility",
-    Tier = "Extended",
+    Tier = "Standard",
     Virtual = true,
     Lane = "Solo",
     Timeout = 90,

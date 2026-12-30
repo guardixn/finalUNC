@@ -7,7 +7,7 @@ type Test = Types.TestOf<"getactorfromthread">
 local Definition: Types.Definition = {
     Name = "getactorfromthread",
     Category = "Actors",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = {
         "get_actor_from_thread",
         "getthreadactor",

@@ -2,7 +2,7 @@
 
 Decrypts a ciphertext of [crypt.encrypt](crypt.encrypt.md) and returns the original bytes. The key, the IV and the mode must be the ones of the encryption.
 
-**Extended** | [Crypt](../README.md#crypt)
+**Standard** | [Crypt](../README.md#crypt)
 
 ## Syntax
 

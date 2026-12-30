@@ -2,7 +2,7 @@
 
 Stops the events for one connection and keeps it connected. Only Wave documents it. `Disable()` of the [Connection object](Connection.md) does the same in all executors.
 
-**Optional** | [Signals](../README.md#signals)
+**Extra** | [Signals](../README.md#signals)
 
 ## Syntax
 

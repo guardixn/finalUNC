@@ -6,7 +6,7 @@ type Test = Types.TestOf<"clearqueueonteleport">
 local Definition: Types.Definition = {
     Name = "clearqueueonteleport",
     Category = "Miscellaneous",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = {
         "clearteleportqueue",
         "clear_teleport_queue",

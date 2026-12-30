@@ -2,7 +2,7 @@
 
 Stops a callback that [raknet.addreceivehook](raknet.addreceivehook.md) added.
 
-**Optional** | [RakNet](../README.md#raknet) | Also named `raknet.remove_receive_hook`, `raknet.remove_recv_hook`, `RakNet.remove_receive_hook`
+**Extra** | [RakNet](../README.md#raknet) | Also named `raknet.remove_receive_hook`, `raknet.remove_recv_hook`, `RakNet.remove_receive_hook`
 
 ## Syntax
 

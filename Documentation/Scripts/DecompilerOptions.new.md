@@ -2,7 +2,7 @@
 
 Makes an options object for `decompile`. It starts with the settings of the user, so you change only the fields that you need.
 
-**Optional** | [Scripts](../README.md#scripts)
+**Extra** | [Scripts](../README.md#scripts)
 
 ## Syntax
 

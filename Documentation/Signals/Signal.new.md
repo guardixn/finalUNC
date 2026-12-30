@@ -2,7 +2,7 @@
 
 Makes a signal that scripts can connect to and fire. It works like a `BindableEvent`, but it needs no Instance.
 
-**Extended** | [Signals](../README.md#signals) | Also named `VoltSignal.new`, `PsmSignal.new`, `MadiumSignal.new`, `SynSignal.new`
+**Standard** | [Signals](../README.md#signals) | Also named `VoltSignal.new`, `PsmSignal.new`, `MadiumSignal.new`, `SynSignal.new`
 
 ## Syntax
 

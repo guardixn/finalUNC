@@ -2,7 +2,7 @@
 
 Returns every `ModuleScript` that the client has, required or not. Use it to find a module before the game loads it.
 
-**Optional** | [Scripts](../README.md#scripts)
+**Extra** | [Scripts](../README.md#scripts)
 
 ## Syntax
 

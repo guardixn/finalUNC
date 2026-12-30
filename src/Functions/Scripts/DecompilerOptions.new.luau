@@ -34,7 +34,7 @@ end
 local Definition: Types.Definition = {
     Name = "DecompilerOptions.new",
     Category = "Scripts",
-    Tier = "Optional",
+    Tier = "Extra",
     Timeout = 60,
     Purpose = "Makes an object with the current settings for decompile",
     Signature = "DecompilerOptions.new(): DecompilerOptions",

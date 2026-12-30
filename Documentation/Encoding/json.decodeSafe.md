@@ -2,7 +2,7 @@
 
 Converts JSON text like [json.decode](json.decode.md), but returns false for bad text in place of an error. Use it for data that you do not control, such as a file that the user can edit.
 
-**Optional** | [Encoding](../README.md#encoding) | Also named `json.tryDecode`
+**Extra** | [Encoding](../README.md#encoding) | Also named `json.tryDecode`
 
 ## Syntax
 

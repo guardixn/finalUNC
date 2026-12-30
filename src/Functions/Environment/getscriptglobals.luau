@@ -15,7 +15,7 @@ end
 local Definition: Types.Definition = {
     Name = "getscriptglobals",
     Category = "Environment",
-    Tier = "Optional",
+    Tier = "Extra",
     Purpose = "Returns a new table with the _G and shared of the current global environment",
     Signature = "getscriptglobals(): {_G: any, shared: any}",
     Cases = {

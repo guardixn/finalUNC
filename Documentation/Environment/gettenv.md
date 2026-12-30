@@ -2,7 +2,7 @@
 
 Returns the global table of one thread. Use it when you have a thread, for example from `getallthreads`, and want to see the globals that its code reads.
 
-**Extended** | [Environment](../README.md#environment) | Also named `getstateenv`
+**Standard** | [Environment](../README.md#environment) | Also named `getstateenv`
 
 ## Syntax
 

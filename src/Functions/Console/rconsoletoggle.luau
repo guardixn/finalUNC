@@ -26,7 +26,7 @@ end)
 local Definition: Types.Definition = {
     Name = "rconsoletoggle",
     Category = "Console",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = { "consoletoggle" },
     Purpose = "Hides a visible console window and shows a hidden one",
     Signature = "rconsoletoggle(): ()",

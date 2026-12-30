@@ -19,7 +19,7 @@ end
 local Definition: Types.Definition = {
     Name = "gethwid",
     Category = "Miscellaneous",
-    Tier = "Extended",
+    Tier = "Extra",
     Aliases = { "get_hwid", "get_user_identifier" },
     Purpose = "Returns a private text that identifies this computer or this user",
     Signature = "gethwid(): string",

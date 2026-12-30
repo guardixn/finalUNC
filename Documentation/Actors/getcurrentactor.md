@@ -2,7 +2,7 @@
 
 Returns the Actor that the current code runs in, or `nil` on the main state. Source that you send with [runonactor](runonactor.md) uses it to find its own Actor.
 
-**Optional** | [Actors](../README.md#actors) | Also named `get_current_actor`, `actor.getcurrentactor`
+**Extra** | [Actors](../README.md#actors) | Also named `get_current_actor`, `actor.getcurrentactor`
 
 ## Syntax
 

@@ -9,7 +9,7 @@ type Test = Types.TestOf<"RakNet.OnPacketSend">
 local Definition: Types.Definition = {
     Name = "RakNet.OnPacketSend",
     Category = "RakNet",
-    Tier = "Extended",
+    Tier = "Extra",
     Aliases = {
         "raknet.OnPacketSend",
         "net.on_send",

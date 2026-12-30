@@ -2,7 +2,7 @@
 
 Runs a `ModuleScript` once and returns its value. Roblox has this global too, but in an executor it must also accept the modules of the game.
 
-**Extended** | [Scripts](../README.md#scripts)
+**Standard** | [Scripts](../README.md#scripts)
 
 ## Syntax
 

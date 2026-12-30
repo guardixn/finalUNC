@@ -20,7 +20,7 @@ end
 local Definition: Types.Definition = {
     Name = "createcommchannel",
     Category = "Actors",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "create_comm_channel", "actor.createcommchannel", "syn.create_comm_channel" },
     Purpose = "Makes a channel that carries values from an Actor to the main state",
     Signature = "createcommchannel(): (number | string, CommChannel)",

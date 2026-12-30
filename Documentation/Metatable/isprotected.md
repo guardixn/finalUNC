@@ -2,7 +2,7 @@
 
 Says whether a table has a metatable that is locked with a `__metatable` field. For such a table, `getmetatable` gives the field and `setmetatable` raises an error, so a script needs `getrawmetatable`.
 
-**Optional** | [Metatable](../README.md#metatable)
+**Extra** | [Metatable](../README.md#metatable)
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Returns a [LuaStateProxy](LuaStateProxy.new.md) for the state of an Actor, of a script, or of the current code. Use it to compare two states or to run source in one.
 
-**Optional** | [Actors](../README.md#actors) | Also named `get_lua_state`
+**Extra** | [Actors](../README.md#actors) | Also named `get_lua_state`
 
 ## Syntax
 

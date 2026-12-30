@@ -12,7 +12,7 @@ end
 local Definition: Types.Definition = {
     Name = "Regex.Escape",
     Category = "Regex",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = { "Regex.escape" },
     Purpose = "Puts a backslash before each special character, so a pattern matches the text exactly",
     Signature = "Regex.Escape(Text: string): string",

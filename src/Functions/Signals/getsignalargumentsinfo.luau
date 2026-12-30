@@ -29,7 +29,7 @@ end
 local Definition: Types.Definition = {
     Name = "getsignalargumentsinfo",
     Category = "Signals",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "get_signal_arguments_info" },
     Purpose = "Returns the name and the type of each value that an event passes to its functions",
     Signature = "getsignalargumentsinfo(Signal: RBXScriptSignal): {{Name: string, Type: string}}",

@@ -23,7 +23,7 @@ end
 local Definition: Types.Definition = {
     Name = "getcommchannel",
     Category = "Actors",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "get_comm_channel", "actor.getcommchannel", "syn.get_comm_channel" },
     Purpose = "Finds a channel by its id, from any state, so that code can fire it",
     Signature = "getcommchannel(Id: number | string): CommChannel?",

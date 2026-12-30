@@ -2,7 +2,7 @@
 
 Makes random bytes and returns them as Base64 text. Its main use is a fresh IV for [crypt.encrypt](crypt.encrypt.md).
 
-**Extended** | [Crypt](../README.md#crypt)
+**Standard** | [Crypt](../README.md#crypt)
 
 ## Syntax
 

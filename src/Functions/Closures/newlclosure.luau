@@ -17,7 +17,7 @@ end
 local Definition: Types.Definition = {
     Name = "newlclosure",
     Category = "Closures",
-    Tier = "Extended",
+    Tier = "Extra",
     Aliases = { "new_l_closure", "newlc" },
     Purpose = "Wraps any function in a new Luau closure that calls it",
     Signature = "newlclosure<A..., R...>(Target: (A...) -> R..., Name: string?): (A...) -> R...",

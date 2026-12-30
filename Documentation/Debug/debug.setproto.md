@@ -2,7 +2,7 @@
 
 Replaces a function that is defined inside another function. The next call of the outer function makes the new one.
 
-**Optional** | [Debug](../README.md#debug)
+**Extra** | [Debug](../README.md#debug)
 
 ## Syntax
 

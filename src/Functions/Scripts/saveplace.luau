@@ -25,7 +25,7 @@ end
 local Definition: Types.Definition = {
     Name = "saveplace",
     Category = "Scripts",
-    Tier = "Optional",
+    Tier = "Extra",
     Lane = "Solo",
     Ordered = true,
     Timeout = 180,

@@ -2,7 +2,7 @@
 
 Tells whether a function has a hook at this moment. Call it before `restorefunction`, which raises an error for a function without a hook.
 
-**Extended** | [Closures](../README.md#closures)
+**Standard** | [Closures](../README.md#closures)
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Tells if a level of the call stack exists. Use it to walk the stack without an error at the end.
 
-**Extended** | [Debug](../README.md#debug) | Also named `debug.validlevel`, `isvalidlevel`, `validlevel`
+**Standard** | [Debug](../README.md#debug) | Also named `debug.validlevel`, `isvalidlevel`, `validlevel`
 
 ## Syntax
 

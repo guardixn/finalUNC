@@ -2,7 +2,7 @@
 
 Makes a table read-only. It is the short form of `setreadonly(Table, true)`, usually the last line of a hook on a metatable.
 
-**Extended** | [Metatable](../README.md#metatable)
+**Standard** | [Metatable](../README.md#metatable)
 
 ## Syntax
 

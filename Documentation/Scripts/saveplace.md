@@ -2,7 +2,7 @@
 
 Writes the complete place to a Roblox place file in the workspace folder. It is the same as `saveinstance(game, Options)`.
 
-**Optional** | [Scripts](../README.md#scripts)
+**Extra** | [Scripts](../README.md#scripts)
 
 ## Syntax
 

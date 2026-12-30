@@ -76,7 +76,7 @@ end
 local Definition: Types.Definition = {
     Name = "crypt.hmac",
     Category = "Crypt",
-    Tier = "Extended",
+    Tier = "Standard",
     Purpose = "Calculates a keyed authentication code (HMAC) of a string and returns it as text",
     Signature = "crypt.hmac(Key: string, Data: string, Algorithm: string): string",
     Cases = {

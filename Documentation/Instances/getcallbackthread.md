@@ -2,7 +2,7 @@
 
 Returns the thread that owns the function of a callback property, such as `OnInvoke`. With it you can find the script behind a callback.
 
-**Optional** | [Instances](../README.md#instances) | Also named `get_callback_thread`
+**Extra** | [Instances](../README.md#instances) | Also named `get_callback_thread`
 
 ## Syntax
 

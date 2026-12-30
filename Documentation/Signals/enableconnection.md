@@ -2,7 +2,7 @@
 
 Starts the events again for a connection that was disabled. Only Wave documents it. `Enable()` of the [Connection object](Connection.md) does the same in all executors.
 
-**Optional** | [Signals](../README.md#signals)
+**Extra** | [Signals](../README.md#signals)
 
 ## Syntax
 

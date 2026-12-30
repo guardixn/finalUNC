@@ -20,7 +20,7 @@ end
 local Definition: Types.Definition = {
     Name = "isunhookable",
     Category = "Closures",
-    Tier = "Optional",
+    Tier = "Extra",
     Purpose = "Tells whether makeunhookable protects a function from hooks",
     Signature = "isunhookable(Target: (...any) -> ...any): boolean",
     Cases = Proof.BeforeEach(Hooks.Prove, {

@@ -2,7 +2,7 @@
 
 Returns the signals of all instances in the game that the client can send to the server. Only Wave documents it.
 
-**Optional** | [Signals](../README.md#signals)
+**Extra** | [Signals](../README.md#signals)
 
 ## Syntax
 

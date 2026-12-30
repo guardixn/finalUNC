@@ -2,7 +2,7 @@
 
 Makes a channel that carries values from an Actor to your script. Give the id to code in the Actor, and let it fire the channel with [getcommchannel](getcommchannel.md).
 
-**Extended** | [Actors](../README.md#actors) | Also named `create_comm_channel`, `actor.createcommchannel`, `syn.create_comm_channel`
+**Standard** | [Actors](../README.md#actors) | Also named `create_comm_channel`, `actor.createcommchannel`, `syn.create_comm_channel`
 
 ## Syntax
 

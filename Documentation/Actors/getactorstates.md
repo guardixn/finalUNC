@@ -2,7 +2,7 @@
 
 Returns one [LuaStateProxy](LuaStateProxy.new.md) for each Actor state. Use it to run the same setup in every Actor of the game.
 
-**Optional** | [Actors](../README.md#actors) | Also named `get_actor_states`
+**Extra** | [Actors](../README.md#actors) | Also named `get_actor_states`
 
 ## Syntax
 

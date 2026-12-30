@@ -2,7 +2,7 @@
 
 Returns the global table of one loaded ModuleScript. It is `getsenv` for modules only, so a script gets an error for a wrong object and not a wrong table.
 
-**Optional** | [Environment](../README.md#environment)
+**Extra** | [Environment](../README.md#environment)
 
 ## Syntax
 

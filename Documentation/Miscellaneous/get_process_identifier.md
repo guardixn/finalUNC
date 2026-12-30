@@ -2,7 +2,7 @@
 
 Returns the process id (PID) that Windows gave to the game. Use it to tell two open clients apart, for example in the name of a file.
 
-**Optional** | [Miscellaneous](../README.md#miscellaneous) | Also named `getprocessidentifier`, `getpid`
+**Extra** | [Miscellaneous](../README.md#miscellaneous) | Also named `getprocessidentifier`, `getpid`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Volt, Athena, Lynx, Madium and Opiumware have it. Seliware has only the name `getpid`.

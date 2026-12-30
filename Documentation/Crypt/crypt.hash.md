@@ -2,7 +2,7 @@
 
 Calculates the digest of a string and returns it as hexadecimal text. Use it to see if a file changed, or to make a short fixed name for a long text. It is not suitable for passwords.
 
-**Extended** | [Crypt](../README.md#crypt)
+**Standard** | [Crypt](../README.md#crypt)
 
 ## Syntax
 

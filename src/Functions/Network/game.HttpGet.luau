@@ -28,7 +28,7 @@ end
 local Definition: Types.Definition = {
     Name = "game.HttpGet",
     Category = "Network",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "game.HttpGetAsync" },
     Lane = "HttpGet",
     Timeout = 120,

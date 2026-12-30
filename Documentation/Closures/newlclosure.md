@@ -2,7 +2,7 @@
 
 Wraps any function in a new Luau closure that calls it. Scripts use it to get a hook with few upvalues, or a Luau function where only a native one exists.
 
-**Extended** | [Closures](../README.md#closures) | Also named `new_l_closure`, `newlc`
+**Extra** | [Closures](../README.md#closures) | Also named `new_l_closure`, `newlc`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Returns the type of a Roblox fast flag as text. A script needs it to build a correct value for [setfflag](setfflag.md).
 
-**Optional** | [Miscellaneous](../README.md#miscellaneous) | Also named `getfastflagtype`
+**Extra** | [Miscellaneous](../README.md#miscellaneous) | Also named `getfastflagtype`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Potassium, Real, Lynx, Madium and Athena have it.

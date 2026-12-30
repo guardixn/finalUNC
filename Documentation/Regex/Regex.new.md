@@ -2,7 +2,7 @@
 
 Compiles a regular expression and returns an object that finds and replaces text. Use it when Luau patterns are not enough, for example for alternatives with `|` or for counts such as `{3}`.
 
-**Optional** | [Regex](../README.md#regex)
+**Extra** | [Regex](../README.md#regex)
 
 > [!NOTE]
 > UNC and sUNC do not describe this library. Potassium, Saiko, Ninja and Orion have it, and they agree on the names but not on all results.

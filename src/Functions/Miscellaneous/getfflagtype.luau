@@ -45,7 +45,7 @@ end
 local Definition: Types.Definition = {
     Name = "getfflagtype",
     Category = "Miscellaneous",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = { "getfastflagtype" },
     Lane = "FastFlags",
     Purpose = "Returns the type of a Roblox fast flag as a text",

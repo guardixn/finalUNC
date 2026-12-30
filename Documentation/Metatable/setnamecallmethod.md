@@ -2,7 +2,7 @@
 
 Changes the method name of the `__namecall` call that runs now. A hook can turn one method into another before it calls the original.
 
-**Extended** | [Metatable](../README.md#metatable) | Also named `set_namecall_method`
+**Standard** | [Metatable](../README.md#metatable) | Also named `set_namecall_method`
 
 ## Syntax
 

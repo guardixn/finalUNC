@@ -2,7 +2,7 @@
 
 Inside a hook from `oth.hook`, returns the thread that called the hooked function. The hook runs on a thread of its own, so this is the only way to find the caller and its script.
 
-**Extended** | [Threads](../README.md#threads) | Also named `oth.getoriginalthread`
+**Extra** | [Threads](../README.md#threads) | Also named `oth.getoriginalthread`
 
 ## Syntax
 

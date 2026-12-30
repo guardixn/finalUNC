@@ -83,7 +83,7 @@ end
 local Definition: Types.Definition = {
     Name = "Environments stay hidden",
     Category = "Closures",
-    Tier = "Extended",
+    Tier = "Standard",
     Virtual = true,
     Purpose = "Checks that getfenv and setfenv do not open the private environment of the executor",
     Signature = "getfenv(ExecutorFunction): {[string]: any}",

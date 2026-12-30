@@ -28,7 +28,7 @@ end
 local Definition: Types.Definition = {
     Name = "crypt.encrypt",
     Category = "Crypt",
-    Tier = "Extended",
+    Tier = "Standard",
     Purpose = "Encrypts a string with AES-256 and returns the ciphertext and the IV as Base64",
     Signature = "crypt.encrypt(Data: string, Key: string, IV: string?, Mode: string?): (string, string)",
     Cases = {

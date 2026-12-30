@@ -26,7 +26,7 @@ end
 local Definition: Types.Definition = {
     Name = "gettenv",
     Category = "Environment",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "getstateenv" },
     Purpose = "Returns the global table of one thread",
     Signature = "gettenv(Thread: thread?): {[any]: any}?",

@@ -2,7 +2,7 @@
 
 A `BindableEvent` that fires for each new Actor when its Luau state is ready. Connect to it to run setup code in each Actor that the game adds. Volt and Madium have this form.
 
-**Optional** | [Actors](../README.md#actors)
+**Extra** | [Actors](../README.md#actors)
 
 ## Syntax
 

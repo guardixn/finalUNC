@@ -11,7 +11,7 @@ end
 local Definition: Types.Definition = {
     Name = "ismoduleloaded",
     Category = "Scripts",
-    Tier = "Optional",
+    Tier = "Extra",
     Purpose = "Says if a ModuleScript ran through require",
     Signature = "ismoduleloaded(Module: ModuleScript): boolean",
     Cases = {

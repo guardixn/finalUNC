@@ -2,7 +2,7 @@
 
 A signal that fires when a new Actor state appears, and passes its Actor. Use it to install hooks in an Actor early. Volt, Saiko, Athena, Lynx and Synapse X V3 document it.
 
-**Optional** | [Actors](../README.md#actors) | Also named `syn.on_actor_state_created`
+**Extra** | [Actors](../README.md#actors) | Also named `syn.on_actor_state_created`
 
 ## Syntax
 

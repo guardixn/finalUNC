@@ -238,7 +238,7 @@ end
 local Definition: Types.Definition = {
     Name = "saveinstance",
     Category = "Scripts",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "SaveInstance", "save_instance", "synsaveinstance" },
     Lane = "Solo",
     Ordered = true,

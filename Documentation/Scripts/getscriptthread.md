@@ -2,7 +2,7 @@
 
 Returns the live thread that a running script uses. Use it to read the stack or the environment of the script.
 
-**Extended** | [Scripts](../README.md#scripts)
+**Extra** | [Scripts](../README.md#scripts)
 
 ## Syntax
 

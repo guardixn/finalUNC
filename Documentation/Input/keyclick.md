@@ -2,7 +2,7 @@
 
 Presses a key and lets it go in one call. It suits actions that need only one press, such as a tool slot or a chat key.
 
-**Extended** | [Input](../README.md#input) | Also named `keytap`
+**Standard** | [Input](../README.md#input) | Also named `keytap`
 
 ## Syntax
 

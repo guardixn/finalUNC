@@ -2,7 +2,7 @@
 
 Tells if a connection belongs to a thread that waits in `Signal:Wait()`. Such a connection has no function that you could read or hook.
 
-**Optional** | [Signals](../README.md#signals) | Also named `is_waiting_connection`
+**Extra** | [Signals](../README.md#signals) | Also named `is_waiting_connection`
 
 ## Syntax
 

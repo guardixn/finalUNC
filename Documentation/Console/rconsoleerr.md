@@ -2,7 +2,7 @@
 
 Writes an error message to the console window. It only reports: your script continues after the call.
 
-**Extended** | [Console](../README.md#console) | Also named `rconsoleerror`, `consoleerr`, `consoleerror`
+**Standard** | [Console](../README.md#console) | Also named `rconsoleerror`, `consoleerr`, `consoleerror`
 
 ## Syntax
 

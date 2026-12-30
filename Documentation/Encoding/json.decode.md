@@ -2,7 +2,7 @@
 
 Converts JSON text to a Luau value. Use it for replies of web services and for saved settings.
 
-**Optional** | [Encoding](../README.md#encoding) | Also named `json.parse`
+**Extra** | [Encoding](../README.md#encoding) | Also named `json.parse`
 
 > [!NOTE]
 > Real documents this library, and Kawaii has the same names. In other executors, use `HttpService:JSONDecode`.

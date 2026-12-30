@@ -2,7 +2,7 @@
 
 Finds a channel of [createcommchannel](createcommchannel.md) by its id. Code in an Actor calls it to get an object that it can fire.
 
-**Extended** | [Actors](../README.md#actors) | Also named `get_comm_channel`, `actor.getcommchannel`, `syn.get_comm_channel`
+**Standard** | [Actors](../README.md#actors) | Also named `get_comm_channel`, `actor.getcommchannel`, `syn.get_comm_channel`
 
 ## Syntax
 

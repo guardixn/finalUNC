@@ -2,7 +2,7 @@
 
 Says whether a table can be changed. It is the opposite of `isreadonly`, and it exists so that a condition reads better.
 
-**Optional** | [Metatable](../README.md#metatable) | Also named `iswriteable`
+**Extra** | [Metatable](../README.md#metatable) | Also named `iswriteable`
 
 ## Syntax
 

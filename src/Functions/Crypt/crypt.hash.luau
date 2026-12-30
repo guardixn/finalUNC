@@ -147,7 +147,7 @@ end
 local Definition: Types.Definition = {
     Name = "crypt.hash",
     Category = "Crypt",
-    Tier = "Extended",
+    Tier = "Standard",
     Purpose = "Calculates a cryptographic digest of a string and returns it as hexadecimal text",
     Signature = "crypt.hash(Data: string, Algorithm: string): string",
     Cases = {

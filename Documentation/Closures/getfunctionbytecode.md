@@ -2,7 +2,7 @@
 
 Returns the Luau bytecode of one function as a binary string. Disassemblers and decompilers use it when there is no script object for the code.
 
-**Extended** | [Closures](../README.md#closures) | Also named `get_function_bytecode`, `dumpbytecode`, `dumpfunction`
+**Extra** | [Closures](../README.md#closures) | Also named `get_function_bytecode`, `dumpbytecode`, `dumpfunction`
 
 ## Syntax
 

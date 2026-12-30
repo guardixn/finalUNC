@@ -22,7 +22,7 @@ end
 local Definition: Types.Definition = {
     Name = "zstddecompress",
     Category = "Encoding",
-    Tier = "Optional",
+    Tier = "Standard",
     Aliases = { "crypt.zstddecompress", "crypt.zstd.decompress" },
     Purpose = "Decompresses one Zstandard frame to the original data",
     Signature = "zstddecompress(Data: string): string",

@@ -2,7 +2,7 @@
 
 Returns the type names of the values that an event passes to its functions. Use it to build a correct call of [replicatesignal](replicatesignal.md).
 
-**Extended** | [Signals](../README.md#signals) | Also named `get_signal_arguments`, `getreplicatesignalarguments`
+**Standard** | [Signals](../README.md#signals) | Also named `get_signal_arguments`, `getreplicatesignalarguments`
 
 ## Syntax
 

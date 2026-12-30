@@ -2,7 +2,7 @@
 
 Tells if your client simulates the physics of a part. If it does, the position and the velocity that you write go to the server and to the other players.
 
-**Extended** | [Instances](../README.md#instances) | Also named `is_network_owner`
+**Standard** | [Instances](../README.md#instances) | Also named `is_network_owner`
 
 ## Syntax
 

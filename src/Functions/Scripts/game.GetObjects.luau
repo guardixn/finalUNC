@@ -41,7 +41,7 @@ end
 local Definition: Types.Definition = {
     Name = "game.GetObjects",
     Category = "Scripts",
-    Tier = "Extended",
+    Tier = "Standard",
     Aliases = { "getobjects", "GetObjects", "getobjectsasync", "get_objects" },
     Timeout = 30,
     Purpose = "Loads a model from a content ID and returns its instances in a table",

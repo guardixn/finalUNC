@@ -2,7 +2,7 @@
 
 Gives a signal that fires in each drawn frame. Inside a connected function, the other `DrawingImmediate` functions draw shapes for this one frame. It suits overlays that change all the time, because there are no objects to create, move or destroy.
 
-**Optional** | [Drawing](../README.md#drawing)
+**Extra** | [Drawing](../README.md#drawing)
 
 ## Syntax
 

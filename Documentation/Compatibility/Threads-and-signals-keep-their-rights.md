@@ -2,7 +2,7 @@
 
 Code of a script often starts later, in a new thread or for an event. It must have the same identity and the same access to Roblox methods as the script that made it.
 
-**Extended** | [Compatibility](../README.md#compatibility) | no global function
+**Standard** | [Compatibility](../README.md#compatibility) | no global function
 
 ## Syntax
 

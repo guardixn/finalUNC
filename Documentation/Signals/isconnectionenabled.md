@@ -2,7 +2,7 @@
 
 Tells if a connection gets events. The field `Enabled` of the [Connection object](Connection.md) has the same answer.
 
-**Optional** | [Signals](../README.md#signals) | Also named `is_connection_enabled`
+**Extra** | [Signals](../README.md#signals) | Also named `is_connection_enabled`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Runs Luau source in the Luau state of an Actor. An Actor has its own VM, so hooks, modules and upvalues from your script do not exist there. Use this function to put code where the scripts of the Actor run.
 
-**Extended** | [Actors](../README.md#actors) | Also named `run_on_actor`, `actor.runonactor`, `syn.run_on_actor`
+**Standard** | [Actors](../README.md#actors) | Also named `run_on_actor`, `actor.runonactor`, `syn.run_on_actor`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Returns the names of the events that the client can send to the server with [replicatesignal](replicatesignal.md).
 
-**Extended** | [Signals](../README.md#signals) | Also named `get_signal_whitelist`
+**Standard** | [Signals](../README.md#signals) | Also named `get_signal_whitelist`
 
 ## Syntax
 

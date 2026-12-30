@@ -8,7 +8,7 @@ type Test = Types.TestOf<"RakNet.OnPacketReceive">
 local Definition: Types.Definition = {
     Name = "RakNet.OnPacketReceive",
     Category = "RakNet",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = {
         "raknet.OnPacketReceive",
         "net.on_receive",

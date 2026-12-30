@@ -20,7 +20,7 @@ end
 local Definition: Types.Definition = {
     Name = "getfilter",
     Category = "Closures",
-    Tier = "Optional",
+    Tier = "Extra",
     Purpose = "Makes a function that sends each call to one of two functions, as a call filter decides",
     Signature = "getfilter(Filter: Filter, Original: (...any) -> ...any, Hook: (...any) -> ...any): (...any) -> ...any",
     Cases = {

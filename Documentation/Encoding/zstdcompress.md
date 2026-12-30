@@ -2,7 +2,7 @@
 
 Compresses a string to one Zstandard frame (RFC 8878). Use it for data that must be small, such as a saved map or a large log.
 
-**Optional** | [Encoding](../README.md#encoding) | Also named `crypt.zstdcompress`, `crypt.zstd.compress`
+**Standard** | [Encoding](../README.md#encoding) | Also named `crypt.zstdcompress`, `crypt.zstd.compress`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Volt, Lynx, Madium, Opiumware and Solara document it.

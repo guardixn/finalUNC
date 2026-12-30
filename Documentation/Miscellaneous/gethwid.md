@@ -2,7 +2,7 @@
 
 Returns a private text that identifies this computer or this user. Script authors use it to bind a license to one person.
 
-**Extended** | [Miscellaneous](../README.md#miscellaneous) | Also named `get_hwid`, `get_user_identifier`
+**Extra** | [Miscellaneous](../README.md#miscellaneous) | Also named `get_hwid`, `get_user_identifier`
 
 > [!WARNING]
 > The value is private. Do not print it, save it in a shared file, or send it to a server that the user does not know.

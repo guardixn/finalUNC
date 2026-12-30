@@ -2,7 +2,7 @@
 
 Makes the client handle data as if the server sent it. Lynx documents it, and Volt has it as `net.receive`.
 
-**Optional** | [RakNet](../README.md#raknet) | Also named `RakNet.receive`, `net.receive`
+**Extra** | [RakNet](../README.md#raknet) | Also named `RakNet.receive`, `net.receive`
 
 > [!WARNING]
 > A packet that is not well formed disconnects the client. finalUNC never passes one in.

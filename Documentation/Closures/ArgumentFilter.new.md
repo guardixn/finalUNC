@@ -2,7 +2,7 @@
 
 Makes a call filter that matches when one argument is equal to a value. Use it to hook a function only for one key, one object or one string.
 
-**Optional** | [Closures](../README.md#closures)
+**Extra** | [Closures](../README.md#closures)
 
 ## Syntax
 

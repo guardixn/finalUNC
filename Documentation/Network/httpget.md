@@ -2,7 +2,7 @@
 
 Sends a GET request like [game.HttpGet](game.HttpGet.md), but as a global function that needs no method call on `game`.
 
-**Extended** | [Network](../README.md#network) | Also named `HttpGet`, `http_get`
+**Standard** | [Network](../README.md#network) | Also named `HttpGet`, `http_get`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Athena, Lynx, Velocity, Madium, Potassium and Wave have it.

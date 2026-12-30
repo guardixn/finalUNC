@@ -55,7 +55,7 @@ end
 local Definition: Types.Definition = {
     Name = "hooksignal",
     Category = "Signals",
-    Tier = "Optional",
+    Tier = "Extra",
     Aliases = { "hook_signal" },
     Lane = "Hooks",
     Purpose = "Calls your function before each Luau connection of a signal, and lets it decide if that connection runs",

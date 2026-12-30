@@ -2,7 +2,7 @@
 
 Returns the function that a script gave to `Connect`. The field `Function` of the [Connection object](Connection.md) has the same value.
 
-**Optional** | [Signals](../README.md#signals) | Also named `get_connection_function`
+**Extra** | [Signals](../README.md#signals) | Also named `get_connection_function`
 
 ## Syntax
 

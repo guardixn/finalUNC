@@ -2,7 +2,7 @@
 
 Watches a folder in the workspace and fires a signal when a file in it changes. Use it to load a script again as soon as you save it in an editor.
 
-**Optional** | [Filesystem](../README.md#filesystem)
+**Extra** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 

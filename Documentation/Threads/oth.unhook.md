@@ -2,7 +2,7 @@
 
 Removes a hook that `oth.hook` made. `restorefunction` does not know these hooks on every executor, so use this function for them.
 
-**Extended** | [Threads](../README.md#threads)
+**Extra** | [Threads](../README.md#threads)
 
 ## Syntax
 

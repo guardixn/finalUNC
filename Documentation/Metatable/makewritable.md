@@ -2,7 +2,7 @@
 
 Makes a read-only table writable again. It is the short form of `setreadonly(Table, false)`, and scripts call it before they change the metatable of `game`.
 
-**Extended** | [Metatable](../README.md#metatable) | Also named `makewriteable`
+**Standard** | [Metatable](../README.md#metatable) | Also named `makewriteable`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Executors add functions to `debug` and other libraries. The functions of Roblox in the same tables must stay, because scripts use them for errors, profiling and copies.
 
-**Extended** | [Compatibility](../README.md#compatibility) | no global function
+**Standard** | [Compatibility](../README.md#compatibility) | no global function
 
 ## Syntax
 

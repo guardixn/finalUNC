@@ -2,7 +2,7 @@
 
 Returns a `LuaStateProxy` for the Luau state that runs the code. It is the same as `getluastate()` without an argument. This page also describes the members of the object.
 
-**Optional** | [Actors](../README.md#actors)
+**Extra** | [Actors](../README.md#actors)
 
 ## Syntax
 

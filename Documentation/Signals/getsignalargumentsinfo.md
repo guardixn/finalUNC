@@ -2,7 +2,7 @@
 
 Returns the name and the type of each value that an event passes to its functions.
 
-**Extended** | [Signals](../README.md#signals) | Also named `get_signal_arguments_info`
+**Standard** | [Signals](../README.md#signals) | Also named `get_signal_arguments_info`
 
 ## Syntax
 

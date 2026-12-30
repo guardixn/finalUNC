@@ -2,7 +2,7 @@
 
 Tells if [hooksignal](hooksignal.md) has a hook on a signal.
 
-**Optional** | [Signals](../README.md#signals) | Also named `is_signal_hooked`
+**Extra** | [Signals](../README.md#signals) | Also named `is_signal_hooked`
 
 ## Syntax
 

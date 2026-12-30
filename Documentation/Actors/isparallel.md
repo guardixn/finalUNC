@@ -2,7 +2,7 @@
 
 Tells if the current code runs in a parallel phase. In that phase, code must not change Instances, so check it before you do.
 
-**Extended** | [Actors](../README.md#actors) | Also named `is_parallel`, `checkparallel`, `check_parallel`
+**Standard** | [Actors](../README.md#actors) | Also named `is_parallel`, `checkparallel`, `check_parallel`
 
 ## Syntax
 

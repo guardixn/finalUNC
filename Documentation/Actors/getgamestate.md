@@ -2,7 +2,7 @@
 
 Returns the [LuaStateProxy](LuaStateProxy.new.md) of the main Luau state. Code in an Actor uses it to run source outside the Actor.
 
-**Optional** | [Actors](../README.md#actors) | Also named `get_game_state`
+**Extra** | [Actors](../README.md#actors) | Also named `get_game_state`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Asks for a new physics simulation radius for the local player. Older scripts call it on each frame to own more loose parts. Some executors keep only the name, so that these scripts do not stop with an error.
 
-**Extended** | [Instances](../README.md#instances) | Also named `set_simulation_radius`
+**Standard** | [Instances](../README.md#instances) | Also named `set_simulation_radius`
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Returns every living table, function and thread that holds an object. Use it to find out who keeps a table alive, or where a script stores its data.
 
-**Optional** | [Closures](../README.md#closures) | Also named `get_object_references`
+**Extra** | [Closures](../README.md#closures) | Also named `get_object_references`
 
 ## Syntax
 

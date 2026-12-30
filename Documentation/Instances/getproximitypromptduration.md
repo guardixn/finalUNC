@@ -2,7 +2,7 @@
 
 Returns how many seconds a player must hold the key of a `ProximityPrompt`. `Prompt.HoldDuration` gives the same value in each executor.
 
-**Optional** | [Instances](../README.md#instances) | Also named `get_proximity_prompt_duration`
+**Extra** | [Instances](../README.md#instances) | Also named `get_proximity_prompt_duration`
 
 ## Syntax
 

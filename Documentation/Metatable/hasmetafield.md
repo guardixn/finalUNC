@@ -2,7 +2,7 @@
 
 Says whether the metatable of a value has a field, such as `__namecall`. Scripts use it to check an object before they hook it.
 
-**Optional** | [Metatable](../README.md#metatable)
+**Extra** | [Metatable](../README.md#metatable)
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 
 Returns the readable properties of an Instance with their current values. Explorer and inspector scripts use it to fill a property list without an API dump.
 
-**Extended** | [Reflection](../README.md#reflection)
+**Extra** | [Reflection](../README.md#reflection)
 
 ## Syntax
 
