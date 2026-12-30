@@ -2,12 +2,27 @@
 
 Shows the window of the system to open a file and returns the file that the user chose. It is the only way for a script to get a file from outside of the workspace, because the user decides.
 
-**Optional** | Filesystem
+**Optional** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 
 ```luau
 openfiledialog(Options: any?): any?
+```
+
+## Example
+
+```luau
+local File = openfiledialog({
+    title = "Choose a config",
+    extensionFilter = {"json", "txt"}
+})
+
+if File then
+    warn("the user chose a file")
+end
+
+print("done") -- done
 ```
 
 ## Parameters
@@ -37,22 +52,7 @@ openfiledialog(Options: any?): any?
 | The user clicks Cancel | No error. The result is `nil` or an empty table |
 | The system cannot show the window | An error in Real |
 
-## Example
-
-```luau
-local File = openfiledialog({
-    title = "Choose a config",
-    extensionFilter = {"json", "txt"}
-})
-
-if File then
-    warn("the user chose a file")
-end
-
-print("done") -- done
-```
-
-## Notes for executor developers
+## How to build it
 
 On Windows:
 
@@ -74,11 +74,41 @@ finalUNC does not test `savefiledialog`. One wrong click would write a file outs
 A check counts only if the Roblox window lost the focus during the call, because only a real window takes it. Click into the game before you start.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| Cancel gives nothing | Core | the call waits for the user, and a click on Cancel gives nil or an empty table | On Windows, show IFileOpenDialog and wait for it. Show returns HRESULT_FROM_WIN32(ERROR_CANCELLED) after Cancel: return nil then, and do not raise an error |
-| a chosen file gives a result | Core | after you choose a file, the result is not nil and not an empty table | Read the path with GetResult and GetDisplayName(SIGDN_FILESYSPATH) after Show returns S_OK, and give the script an object or the path |
-| the game continues while the window is open | Strict | only the calling thread waits, and at least 5 frames run in one second | Call Show on a worker thread that called CoInitializeEx with COINIT_APARTMENTTHREADED. Yield the Luau thread and resume it on the scheduler with the result |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"openfiledialog"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>Cancel gives nothing</summary>
+
+**Expected:** the call waits for the user, and a click on Cancel gives nil or an empty table
+
+**How to fix:** On Windows, show IFileOpenDialog and wait for it. Show returns HRESULT\_FROM\_WIN32(ERROR\_CANCELLED) after Cancel: return nil then, and do not raise an error
+
+</details>
+<details>
+<summary>a chosen file gives a result</summary>
+
+**Expected:** after you choose a file, the result is not nil and not an empty table
+
+**How to fix:** Read the path with GetResult and GetDisplayName(SIGDN\_FILESYSPATH) after Show returns S\_OK, and give the script an object or the path
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>the game continues while the window is open</summary>
+
+**Expected:** only the calling thread waits, and at least 5 frames run in one second
+
+**How to fix:** Call Show on a worker thread that called CoInitializeEx with COINIT\_APARTMENTTHREADED. Yield the Luau thread and resume it on the scheduler with the result
+
+</details>
 <!-- checks:end -->
 
 ## See also

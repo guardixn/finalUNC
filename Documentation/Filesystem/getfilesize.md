@@ -2,12 +2,20 @@
 
 Returns the size of a file in bytes without reading the file.
 
-**Optional** | Filesystem
+**Optional** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 
 ```luau
 getfilesize(Path: string): number
+```
+
+## Example
+
+```luau
+writefile("example-size.txt", "12345")
+print(getfilesize("example-size.txt")) -- 5
+delfile("example-size.txt")
 ```
 
 ## Parameters
@@ -35,15 +43,7 @@ getfilesize(Path: string): number
 | The file does not exist | An error |
 | The path leaves the workspace | An error |
 
-## Example
-
-```luau
-writefile("example-size.txt", "12345")
-print(getfilesize("example-size.txt")) -- 5
-delfile("example-size.txt")
-```
-
-## Notes for executor developers
+## How to build it
 
 Push `std::filesystem::file_size(Full, Error)` with `lua_pushnumber`.
 
@@ -58,13 +58,57 @@ Push `std::filesystem::file_size(Full, Error)` with `lua_pushnumber`.
 These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| gives the size in bytes | Core | a file with 12345 as its text has a size of 5 | Return std::filesystem::file_size of the resolved path with lua_pushnumber. Do not return the space that the file uses on the disk |
-| empty file has size 0 | Core | the number 0, not nil and not an error | A size of 0 is a correct result. Use the error code to find a failure, not the size |
-| counts bytes on the disk | Core | 525 for a file with 525 binary bytes | A larger number means that writefile uses text mode and stores each line break as two bytes, so repair writefile. A smaller number means that getfilesize counts UTF-8 letters or stops at a zero byte |
-| sees a longer file | Strict | the size grows from 5 to 8 after an append of 3 bytes | Ask the file system on each call. FindFirstFileW can give an old size from the folder entry, so open the file and use GetFileSizeEx |
-| missing file raises an error | Strict | an error if the file does not exist, not 0 and not -1 | file_size with std::error_code returns the largest number if it fails. Check the error code and call luaL_error |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getfilesize"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>gives the size in bytes</summary>
+
+**Expected:** a file with 12345 as its text has a size of 5
+
+**How to fix:** Return std::filesystem::file\_size of the resolved path with lua\_pushnumber. Do not return the space that the file uses on the disk
+
+</details>
+<details>
+<summary>empty file has size 0</summary>
+
+**Expected:** the number 0, not nil and not an error
+
+**How to fix:** A size of 0 is a correct result. Use the error code to find a failure, not the size
+
+</details>
+<details>
+<summary>counts bytes on the disk</summary>
+
+**Expected:** 525 for a file with 525 binary bytes
+
+**How to fix:** A larger number means that writefile uses text mode and stores each line break as two bytes, so repair writefile. A smaller number means that getfilesize counts UTF-8 letters or stops at a zero byte
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>sees a longer file</summary>
+
+**Expected:** the size grows from 5 to 8 after an append of 3 bytes
+
+**How to fix:** Ask the file system on each call. FindFirstFileW can give an old size from the folder entry, so open the file and use GetFileSizeEx
+
+</details>
+<details>
+<summary>missing file raises an error</summary>
+
+**Expected:** an error if the file does not exist, not 0 and not -1
+
+**How to fix:** file\_size with std::error\_code returns the largest number if it fails. Check the error code and call luaL\_error
+
+</details>
 <!-- checks:end -->
 
 ## See also

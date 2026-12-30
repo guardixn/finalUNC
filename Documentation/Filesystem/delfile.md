@@ -2,7 +2,7 @@
 
 Deletes one file from the workspace folder.
 
-**Standard** | Filesystem | Alias: `deletefile`
+**Standard** | [Filesystem](../README.md#filesystem) | Also named `deletefile`
 
 ## Syntax
 
@@ -10,15 +10,19 @@ Deletes one file from the workspace folder.
 delfile(Path: string): ()
 ```
 
+## Example
+
+```luau
+writefile("example-old.txt", "text")
+delfile("example-old.txt")
+print(isfile("example-old.txt")) -- false
+```
+
 ## Parameters
 
 | Name | Type | Description |
 | --- | --- | --- |
 | `Path` | `string` | The file. The path starts at the workspace folder |
-
-## Returns
-
-Nothing.
 
 ## Behavior
 
@@ -34,15 +38,7 @@ Nothing.
 | The path leaves the workspace | An error |
 | The file does not exist, or the path is a folder | An error on some executors |
 
-## Example
-
-```luau
-writefile("example-old.txt", "text")
-delfile("example-old.txt")
-print(isfile("example-old.txt")) -- false
-```
-
-## Notes for executor developers
+## How to build it
 
 Resolve the path with the shared function, check `is_regular_file`, then call `DeleteFileW` or `unlink` and check the result.
 
@@ -59,13 +55,57 @@ finalUNC deletes only files that it made in its own folder. If the first call de
 These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| file is gone at once | Core | after delfile returns, isfile gives false and readfile raises an error | Call DeleteFileW or unlink on the resolved path before you return, and check the result. Do not start the delete on another thread. If it deleted more than the path, the resolve step loses the last part of the path or does not find it and gives the workspace. Raise an error instead |
-| deletes only that file | Core | delfile on a.txt keeps ab.txt in the same folder | Use the exact path. Do not search with a wildcard or with the start of the name |
-| does not delete a folder | Strict | delfile with the path of an empty folder keeps the folder | std::filesystem::remove and the C function remove also delete an empty folder. Check is_regular_file first, or use DeleteFileW or unlink |
-| deletes a file right after it was read | Strict | a file can be deleted directly after readfile and listfiles used it | Close each file handle and each FindFirstFileW handle before the function returns. Windows refuses or delays the delete of a file that is still open |
-| path can be used again | Strict | a new file at the same path has only the new content | Delete the file itself. A mark in memory that says deleted, or a rename to a hidden name, leaves the old content or blocks the path |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"delfile"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>file is gone at once</summary>
+
+**Expected:** after delfile returns, isfile gives false and readfile raises an error
+
+**How to fix:** Call DeleteFileW or unlink on the resolved path before you return, and check the result. Do not start the delete on another thread. If it deleted more than the path, the resolve step loses the last part of the path or does not find it and gives the workspace. Raise an error instead
+
+</details>
+<details>
+<summary>deletes only that file</summary>
+
+**Expected:** delfile on a.txt keeps ab.txt in the same folder
+
+**How to fix:** Use the exact path. Do not search with a wildcard or with the start of the name
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>does not delete a folder</summary>
+
+**Expected:** delfile with the path of an empty folder keeps the folder
+
+**How to fix:** std::filesystem::remove and the C function remove also delete an empty folder. Check is\_regular\_file first, or use DeleteFileW or unlink
+
+</details>
+<details>
+<summary>deletes a file right after it was read</summary>
+
+**Expected:** a file can be deleted directly after readfile and listfiles used it
+
+**How to fix:** Close each file handle and each FindFirstFileW handle before the function returns. Windows refuses or delays the delete of a file that is still open
+
+</details>
+<details>
+<summary>path can be used again</summary>
+
+**Expected:** a new file at the same path has only the new content
+
+**How to fix:** Delete the file itself. A mark in memory that says deleted, or a rename to a hidden name, leaves the old content or blocks the path
+
+</details>
 <!-- checks:end -->
 
 ## See also

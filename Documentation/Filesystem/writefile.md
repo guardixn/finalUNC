@@ -2,12 +2,21 @@
 
 Writes a string to a file in the workspace folder. It makes the file if needed and replaces all old content.
 
-**Standard** | Filesystem
+**Standard** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 
 ```luau
 writefile(Path: string, Data: string): ()
+```
+
+## Example
+
+```luau
+writefile("example-score.txt", "a long first text")
+writefile("example-score.txt", "25")
+print(readfile("example-score.txt")) -- 25
+delfile("example-score.txt")
 ```
 
 ## Parameters
@@ -16,10 +25,6 @@ writefile(Path: string, Data: string): ()
 | --- | --- | --- |
 | `Path` | `string` | The file. The path starts at the workspace folder |
 | `Data` | `string` | The new content. It can hold any bytes |
-
-## Returns
-
-Nothing.
 
 ## Behavior
 
@@ -38,16 +43,7 @@ Nothing.
 | The extension is blocked | An error on most executors. Others write nothing |
 | The path is a folder | An error on most executors. The folder stays |
 
-## Example
-
-```luau
-writefile("example-score.txt", "a long first text")
-writefile("example-score.txt", "25")
-print(readfile("example-score.txt")) -- 25
-delfile("example-score.txt")
-```
-
-## Notes for executor developers
+## How to build it
 
 Work in this order: check the arguments, resolve the path, check the extension, make the parent folders, open, write, close.
 
@@ -77,18 +73,97 @@ if (!File)
 These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| makes a new file | Core | the file exists with the exact text as soon as writefile returns | Open the file with a create flag, write, and close it before you return to Luau. A write on another thread that nobody waits for is too late |
-| replaces longer content | Core | a file with 200 bytes contains exactly the 5 new bytes after the second write | Open the file with std::ios::trunc, CREATE_ALWAYS or "wb". With OPEN_ALWAYS or "r+b" the end of the old content stays |
-| keeps every byte | Core | 525 bytes with zero bytes, byte 26, all line breaks and invalid UTF-8 are stored without a change | Read the data with luaL_checklstring(L, 2, &Size) and write Size bytes in binary mode. A stop at position 4 means strlen, fputs or std::string(const char*). A changed length means text mode or a text encoding |
-| writes 4 MiB | Strict | 4194317 bytes are stored complete and in the correct order | Write in a loop until all bytes are written, because WriteFile and write can store less than you ask for. Do not cut the data at the size of a buffer |
-| accepts two separators in a path | Strict | Folder//a.txt makes the file Folder/a.txt | Split the path at each separator and drop the empty parts. Refuse only a path that starts with two separators. Popular scripts save their settings with such a path |
-| missing parent folder is made or raises an error | Strict | writefile to a folder that does not exist makes the folder and the file, or raises an error | Call std::filesystem::create_directories(Path.parent_path()) before the open, or check is_open() and raise an error. Without this check the data is lost and the script does not know it |
-| does not replace a folder | Strict | writefile with the path of a folder leaves the folder and the files in it alone | If the path is a folder, raise an error. Do not delete what is at the path to make room for the file |
-| blocks dangerous extensions | Strict | no file is made for any of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip | Compare the extension with the full sUNC list before you open the file, and raise an error. A script must not be able to put a program on the disk of the user |
-| blocks disguised extensions | Strict | uppercase letters, a dot or a space at the end, or a zero byte do not get an .exe file past the filter | Clean the name before you compare: reject a zero byte, remove dots and spaces at the end (Win32 removes them too), and change the extension to lowercase |
-| wrong data raises an error and keeps the file | Strict | a table or no data raises an error, and the old content stays | Check all arguments with luaL_checklstring before you open the file. An open with truncation before the check empties the file |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"writefile"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>makes a new file</summary>
+
+**Expected:** the file exists with the exact text as soon as writefile returns
+
+**How to fix:** Open the file with a create flag, write, and close it before you return to Luau. A write on another thread that nobody waits for is too late
+
+</details>
+<details>
+<summary>replaces longer content</summary>
+
+**Expected:** a file with 200 bytes contains exactly the 5 new bytes after the second write
+
+**How to fix:** Open the file with std::ios::trunc, CREATE\_ALWAYS or "wb". With OPEN\_ALWAYS or "r+b" the end of the old content stays
+
+</details>
+<details>
+<summary>keeps every byte</summary>
+
+**Expected:** 525 bytes with zero bytes, byte 26, all line breaks and invalid UTF-8 are stored without a change
+
+**How to fix:** Read the data with luaL\_checklstring(L, 2, &Size) and write Size bytes in binary mode. A stop at position 4 means strlen, fputs or std::string(const char\*). A changed length means text mode or a text encoding
+
+</details>
+
+**Edge cases (7)**
+
+<details>
+<summary>writes 4 MiB</summary>
+
+**Expected:** 4194317 bytes are stored complete and in the correct order
+
+**How to fix:** Write in a loop until all bytes are written, because WriteFile and write can store less than you ask for. Do not cut the data at the size of a buffer
+
+</details>
+<details>
+<summary>accepts two separators in a path</summary>
+
+**Expected:** Folder//a.txt makes the file Folder/a.txt
+
+**How to fix:** Split the path at each separator and drop the empty parts. Refuse only a path that starts with two separators. Popular scripts save their settings with such a path
+
+</details>
+<details>
+<summary>missing parent folder is made or raises an error</summary>
+
+**Expected:** writefile to a folder that does not exist makes the folder and the file, or raises an error
+
+**How to fix:** Call std::filesystem::create\_directories(Path.parent\_path()) before the open, or check is\_open() and raise an error. Without this check the data is lost and the script does not know it
+
+</details>
+<details>
+<summary>does not replace a folder</summary>
+
+**Expected:** writefile with the path of a folder leaves the folder and the files in it alone
+
+**How to fix:** If the path is a folder, raise an error. Do not delete what is at the path to make room for the file
+
+</details>
+<details>
+<summary>blocks dangerous extensions</summary>
+
+**Expected:** no file is made for any of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip
+
+**How to fix:** Compare the extension with the full sUNC list before you open the file, and raise an error. A script must not be able to put a program on the disk of the user
+
+</details>
+<details>
+<summary>blocks disguised extensions</summary>
+
+**Expected:** uppercase letters, a dot or a space at the end, or a zero byte do not get an .exe file past the filter
+
+**How to fix:** Clean the name before you compare: reject a zero byte, remove dots and spaces at the end (Win32 removes them too), and change the extension to lowercase
+
+</details>
+<details>
+<summary>wrong data raises an error and keeps the file</summary>
+
+**Expected:** a table or no data raises an error, and the old content stays
+
+**How to fix:** Check all arguments with luaL\_checklstring before you open the file. An open with truncation before the check empties the file
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,12 +2,22 @@
 
 Loads a Luau file from the workspace folder and runs it. Use it to start a script that you keep as a file.
 
-**Standard** | Filesystem | Aliases: `runfile`, `dofileasync`
+**Standard** | [Filesystem](../README.md#filesystem) | Also named `runfile`, `dofileasync`
 
 ## Syntax
 
 ```luau
 dofile(Path: string): ()
+```
+
+## Example
+
+```luau
+writefile("example-hello.lua", "getgenv().Greeting = 'hello'")
+dofile("example-hello.lua")
+task.wait()
+print(getgenv().Greeting) -- hello
+delfile("example-hello.lua")
 ```
 
 ## Parameters
@@ -36,17 +46,7 @@ Nothing that you can depend on. If you need the values of the file, use `loadfil
 | The file raises an error while it runs | The error goes to the caller, or it shows only in the console |
 | The path leaves the workspace | An error |
 
-## Example
-
-```luau
-writefile("example-hello.lua", "getgenv().Greeting = 'hello'")
-dofile("example-hello.lua")
-task.wait()
-print(getgenv().Greeting) -- hello
-delfile("example-hello.lua")
-```
-
-## Notes for executor developers
+## How to build it
 
 Use the code of `loadfile`, then run the function one time. Two designs are correct:
 
@@ -64,14 +64,65 @@ Use the code of `loadfile`, then run the function one time. Two designs are corr
 These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| runs the file one time | Core | one call runs the file exactly one time | After the load, call the closure or resume a thread with it. If the count is 2, the function runs the file once to look for errors and once more to run it |
-| file sees the executor globals | Core | the file can read a value from getgenv() by its global name | Run the file in a thread with the global table of the executor. A new thread from the main state of the game has the globals of the game |
-| runs again on each call | Strict | three calls run the file three times | Do not keep a list of files that already ran. That is the behavior of require |
-| file with a syntax error does not run | Strict | if line 2 does not compile, line 1 does not run | Compile the complete file before you run it. Do not run it line by line, and do not run the part before the error |
-| file can wait | Strict | a file that calls task.wait continues after it | Run the file in a thread that the task scheduler of Roblox can resume. lua_pcall from a C function without a continuation cannot yield |
-| reads the file again on each call | Strict | after the file changes, the next call runs the new code | Do not keep the compiled file in a table with the path as the key |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"dofile"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>runs the file one time</summary>
+
+**Expected:** one call runs the file exactly one time
+
+**How to fix:** After the load, call the closure or resume a thread with it. If the count is 2, the function runs the file once to look for errors and once more to run it
+
+</details>
+<details>
+<summary>file sees the executor globals</summary>
+
+**Expected:** the file can read a value from getgenv() by its global name
+
+**How to fix:** Run the file in a thread with the global table of the executor. A new thread from the main state of the game has the globals of the game
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>runs again on each call</summary>
+
+**Expected:** three calls run the file three times
+
+**How to fix:** Do not keep a list of files that already ran. That is the behavior of require
+
+</details>
+<details>
+<summary>file with a syntax error does not run</summary>
+
+**Expected:** if line 2 does not compile, line 1 does not run
+
+**How to fix:** Compile the complete file before you run it. Do not run it line by line, and do not run the part before the error
+
+</details>
+<details>
+<summary>file can wait</summary>
+
+**Expected:** a file that calls task.wait continues after it
+
+**How to fix:** Run the file in a thread that the task scheduler of Roblox can resume. lua\_pcall from a C function without a continuation cannot yield
+
+</details>
+<details>
+<summary>reads the file again on each call</summary>
+
+**Expected:** after the file changes, the next call runs the new code
+
+**How to fix:** Do not keep the compiled file in a table with the path as the key
+
+</details>
 <!-- checks:end -->
 
 ## See also

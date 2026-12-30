@@ -2,12 +2,23 @@
 
 Compiles a Luau file from the workspace folder and returns it as a function. The file does not run until you call the function.
 
-**Standard** | Filesystem
+**Standard** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 
 ```luau
 loadfile(Path: string, ChunkName: string?): (((...any) -> ...any)?, string?)
+```
+
+## Example
+
+```luau
+writefile("example-add.lua", "local A, B = ... return A + B")
+
+local Add = loadfile("example-add.lua")
+
+print(Add(2, 3)) -- 5
+delfile("example-add.lua")
 ```
 
 ## Parameters
@@ -40,18 +51,7 @@ loadfile(Path: string, ChunkName: string?): (((...any) -> ...any)?, string?)
 | The file does not exist | An error, or `nil` and a message |
 | The path leaves the workspace | An error |
 
-## Example
-
-```luau
-writefile("example-add.lua", "local A, B = ... return A + B")
-
-local Add = loadfile("example-add.lua")
-
-print(Add(2, 3)) -- 5
-delfile("example-add.lua")
-```
-
-## Notes for executor developers
+## How to build it
 
 Read the file with the code of `readfile`, then do the same as `loadstring`:
 
@@ -83,18 +83,97 @@ return 1;
 These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| function gets its arguments and returns the result | Core | a file with return 10 + ... gives 11 for the argument 1 and 15 for the argument 5 | Compile the text with luau_compile, load it with luau_load, and return the closure that is on the stack. Do not call it and return its result |
-| does not run the file | Core | no line of the file runs before the script calls the returned function | Return the closure that luau_load pushes, and do not call it. Only dofile runs the file |
-| file sees the executor globals | Core | the file can read a value from getgenv() by its global name | Load the closure in the lua_State of the caller, or in a thread with the same global table. The env argument 0 of luau_load means the globals of that thread |
-| missing file gives no function | Core | an error, or nil and a message, if the file does not exist | Check the result of the read before you compile. The compiler accepts an empty text and gives a function that does nothing |
-| keeps nil arguments and all results | Strict | three arguments with nil at the ends arrive as three, and three results with a nil in the middle come back | Return the closure itself. If you wrap it, forward lua_gettop(L) arguments and use LUA_MULTRET for the results |
-| syntax error gives no function | Strict | an error, or nil and a message that is not empty, for a file that does not compile | luau_load returns 1 and leaves the message on the stack. Push nil before the message and return 2 values, or call lua_error. Do not return the message as the first value |
-| reads the file again on each call | Strict | after the file changes, a new loadfile gives the new code, and the old function keeps the old code | Do not keep compiled files in a table with the path as the key |
-| empty file gives a function without results | Strict | a file with zero bytes gives a function that returns nothing | An empty text is a correct Luau program. Do not treat a size of 0 as a failed read |
-| second argument names the chunk | Strict | with =Settings as argument 2, the function works and its source name is Settings | Pass argument 2 as the chunk name of luau_load. Errors and debug.info then show this name and not the path |
-| error in the file reaches the caller | Strict | loadfile succeeds, and the call of the function raises the error from the file | Return the closure without a wrapper that hides errors. The error belongs to the thread that calls the function |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"loadfile"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>function gets its arguments and returns the result</summary>
+
+**Expected:** a file with return 10 + ... gives 11 for the argument 1 and 15 for the argument 5
+
+**How to fix:** Compile the text with luau\_compile, load it with luau\_load, and return the closure that is on the stack. Do not call it and return its result
+
+</details>
+<details>
+<summary>does not run the file</summary>
+
+**Expected:** no line of the file runs before the script calls the returned function
+
+**How to fix:** Return the closure that luau\_load pushes, and do not call it. Only dofile runs the file
+
+</details>
+<details>
+<summary>file sees the executor globals</summary>
+
+**Expected:** the file can read a value from getgenv() by its global name
+
+**How to fix:** Load the closure in the lua\_State of the caller, or in a thread with the same global table. The env argument 0 of luau\_load means the globals of that thread
+
+</details>
+<details>
+<summary>missing file gives no function</summary>
+
+**Expected:** an error, or nil and a message, if the file does not exist
+
+**How to fix:** Check the result of the read before you compile. The compiler accepts an empty text and gives a function that does nothing
+
+</details>
+
+**Edge cases (6)**
+
+<details>
+<summary>keeps nil arguments and all results</summary>
+
+**Expected:** three arguments with nil at the ends arrive as three, and three results with a nil in the middle come back
+
+**How to fix:** Return the closure itself. If you wrap it, forward lua\_gettop(L) arguments and use LUA\_MULTRET for the results
+
+</details>
+<details>
+<summary>syntax error gives no function</summary>
+
+**Expected:** an error, or nil and a message that is not empty, for a file that does not compile
+
+**How to fix:** luau\_load returns 1 and leaves the message on the stack. Push nil before the message and return 2 values, or call lua\_error. Do not return the message as the first value
+
+</details>
+<details>
+<summary>reads the file again on each call</summary>
+
+**Expected:** after the file changes, a new loadfile gives the new code, and the old function keeps the old code
+
+**How to fix:** Do not keep compiled files in a table with the path as the key
+
+</details>
+<details>
+<summary>empty file gives a function without results</summary>
+
+**Expected:** a file with zero bytes gives a function that returns nothing
+
+**How to fix:** An empty text is a correct Luau program. Do not treat a size of 0 as a failed read
+
+</details>
+<details>
+<summary>second argument names the chunk</summary>
+
+**Expected:** with =Settings as argument 2, the function works and its source name is Settings
+
+**How to fix:** Pass argument 2 as the chunk name of luau\_load. Errors and debug.info then show this name and not the path
+
+</details>
+<details>
+<summary>error in the file reaches the caller</summary>
+
+**Expected:** loadfile succeeds, and the call of the function raises the error from the file
+
+**How to fix:** Return the closure without a wrapper that hides errors. The error belongs to the thread that calls the function
+
+</details>
 <!-- checks:end -->
 
 ## See also

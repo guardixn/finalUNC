@@ -2,12 +2,36 @@
 
 Watches a folder in the workspace and fires a signal when a file in it changes. Use it to load a script again as soon as you save it in an editor.
 
-**Optional** | Filesystem
+**Optional** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 
 ```luau
 DirectoryWatcher.new(Path: string, Recursive: boolean?): DirectoryWatcher
+```
+
+## Example
+
+```luau
+makefolder("example-Watched")
+writefile("example-Watched/a.txt", "1")
+
+local Watcher = DirectoryWatcher.new("example-Watched")
+local Fired = false
+
+Watcher.OnChanged:Connect(function()
+    Fired = true
+end)
+task.wait(0.5)
+writefile("example-Watched/a.txt", "a longer text")
+task.wait(1)
+print(Fired) -- true
+
+if Watcher.Destroy then
+    Watcher:Destroy()
+end
+
+delfolder("example-Watched")
 ```
 
 ## Parameters
@@ -41,31 +65,7 @@ DirectoryWatcher.new(Path: string, Recursive: boolean?): DirectoryWatcher
 
 No source defines the errors. A missing folder usually gives an error.
 
-## Example
-
-```luau
-makefolder("example-Watched")
-writefile("example-Watched/a.txt", "1")
-
-local Watcher = DirectoryWatcher.new("example-Watched")
-local Fired = false
-
-Watcher.OnChanged:Connect(function()
-    Fired = true
-end)
-task.wait(0.5)
-writefile("example-Watched/a.txt", "a longer text")
-task.wait(1)
-print(Fired) -- true
-
-if Watcher.Destroy then
-    Watcher:Destroy()
-end
-
-delfolder("example-Watched")
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Open the folder with `CreateFileW`, `FILE_LIST_DIRECTORY`, all three share flags and `FILE_FLAG_BACKUP_SEMANTICS`.
 2. Call `ReadDirectoryChangesW` in a loop on a worker thread. One call gives only one group of events.
@@ -87,17 +87,89 @@ delfolder("example-Watched")
 These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| OnChanged fires for new content | Core | OnChanged fires in less than 4 seconds after a file in the folder gets new content | Pass FILE_NOTIFY_CHANGE_LAST_WRITE and FILE_NOTIFY_CHANGE_SIZE to ReadDirectoryChangesW. Put each event in a queue and fire the signal from the Luau thread, not from the watcher thread |
-| other folder does not fire | Core | a change in another folder fires only the watcher of that folder | Open the exact folder with CreateFileW and FILE_FLAG_BACKUP_SEMANTICS. If you watch the whole workspace, compare the folder of each event first |
-| fires again for a second change | Strict | a change after the first event fires the signal again | Call ReadDirectoryChangesW again after each result. One call gives only one group of events |
-| new file fires | Strict | OnChanged or OnCreated fires after a new file appears in the folder | Pass FILE_NOTIFY_CHANGE_FILE_NAME too, and fire OnCreated (or OnChanged, if there is no OnCreated) for FILE_ACTION_ADDED |
-| true as argument 2 watches the inner folders | Strict | with true, a change two levels down fires the signal, if the watcher has the member Recursive | Give the argument to ReadDirectoryChangesW as bWatchSubtree |
-| event names the changed file | Strict | if the event has a string as its first argument, it is the path of the changed file | FileNameLength is the size in bytes and the name has no zero at its end. Make the text from FileNameLength / 2 UTF-16 units, change it to UTF-8, and put the watched folder before it |
-| old files do not fire | Strict | a new watcher fires nothing for the files that were already in the folder | If you compare two lists of the folder, make the first list inside of DirectoryWatcher.new. Do not start with an empty list |
-| callback has the rights of the script | Strict | in the callback checkcaller gives true, and Instance:GetDebugId() works if the script can call it | Resume the callback on an executor thread with the identity of the script that connected it. A thread from the pool of the game has the rights of a game script |
-| Destroy stops one watcher only | Strict | after Destroy the watcher is silent, and a second watcher on the same folder still fires | Cancel the read with CancelIoEx, close the handle, and drop the events in the queue that belong to this watcher. Do not share one handle between watchers without a count |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"DirectoryWatcher.new"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>OnChanged fires for new content</summary>
+
+**Expected:** OnChanged fires in less than 4 seconds after a file in the folder gets new content
+
+**How to fix:** Pass FILE\_NOTIFY\_CHANGE\_LAST\_WRITE and FILE\_NOTIFY\_CHANGE\_SIZE to ReadDirectoryChangesW. Put each event in a queue and fire the signal from the Luau thread, not from the watcher thread
+
+</details>
+<details>
+<summary>other folder does not fire</summary>
+
+**Expected:** a change in another folder fires only the watcher of that folder
+
+**How to fix:** Open the exact folder with CreateFileW and FILE\_FLAG\_BACKUP\_SEMANTICS. If you watch the whole workspace, compare the folder of each event first
+
+</details>
+
+**Edge cases (7)**
+
+<details>
+<summary>fires again for a second change</summary>
+
+**Expected:** a change after the first event fires the signal again
+
+**How to fix:** Call ReadDirectoryChangesW again after each result. One call gives only one group of events
+
+</details>
+<details>
+<summary>new file fires</summary>
+
+**Expected:** OnChanged or OnCreated fires after a new file appears in the folder
+
+**How to fix:** Pass FILE\_NOTIFY\_CHANGE\_FILE\_NAME too, and fire OnCreated (or OnChanged, if there is no OnCreated) for FILE\_ACTION\_ADDED
+
+</details>
+<details>
+<summary>true as argument 2 watches the inner folders</summary>
+
+**Expected:** with true, a change two levels down fires the signal, if the watcher has the member Recursive
+
+**How to fix:** Give the argument to ReadDirectoryChangesW as bWatchSubtree
+
+</details>
+<details>
+<summary>event names the changed file</summary>
+
+**Expected:** if the event has a string as its first argument, it is the path of the changed file
+
+**How to fix:** FileNameLength is the size in bytes and the name has no zero at its end. Make the text from FileNameLength / 2 UTF-16 units, change it to UTF-8, and put the watched folder before it
+
+</details>
+<details>
+<summary>old files do not fire</summary>
+
+**Expected:** a new watcher fires nothing for the files that were already in the folder
+
+**How to fix:** If you compare two lists of the folder, make the first list inside of DirectoryWatcher.new. Do not start with an empty list
+
+</details>
+<details>
+<summary>callback has the rights of the script</summary>
+
+**Expected:** in the callback checkcaller gives true, and Instance:GetDebugId() works if the script can call it
+
+**How to fix:** Resume the callback on an executor thread with the identity of the script that connected it. A thread from the pool of the game has the rights of a game script
+
+</details>
+<details>
+<summary>Destroy stops one watcher only</summary>
+
+**Expected:** after Destroy the watcher is silent, and a second watcher on the same folder still fires
+
+**How to fix:** Cancel the read with CancelIoEx, close the handle, and drop the events in the queue that belong to this watcher. Do not share one handle between watchers without a count
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,12 +2,21 @@
 
 Tells if a path exists and is a file. Call it before `readfile` when a file can be missing.
 
-**Standard** | Filesystem
+**Standard** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 
 ```luau
 isfile(Path: string): boolean
+```
+
+## Example
+
+```luau
+print(isfile("example-data.txt")) -- false
+writefile("example-data.txt", "")
+print(isfile("example-data.txt")) -- true
+delfile("example-data.txt")
 ```
 
 ## Parameters
@@ -37,16 +46,7 @@ isfile(Path: string): boolean
 | The path does not exist | No error. The result is `false` |
 | The path leaves the workspace | `false` or an error |
 
-## Example
-
-```luau
-print(isfile("example-data.txt")) -- false
-writefile("example-data.txt", "")
-print(isfile("example-data.txt")) -- true
-delfile("example-data.txt")
-```
-
-## Notes for executor developers
+## How to build it
 
 ```cpp
 std::error_code Error;
@@ -65,16 +65,81 @@ lua_pushboolean(L, std::filesystem::is_regular_file(Full, Error));
 These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| true for a file | Core | exactly true for a file that writefile made | Return std::filesystem::is_regular_file with lua_pushboolean. A return of 1 or of the file size is not a boolean |
-| false for a missing path | Core | exactly false, with no error, if nothing exists at the path | Use the overload of is_regular_file with std::error_code, because the other one can throw. Push false, not nil |
-| false for a folder | Core | exactly false if the path is a folder | std::filesystem::exists and GetFileAttributesW also succeed for folders. Use is_regular_file, or check FILE_ATTRIBUTE_DIRECTORY |
-| true for an empty file | Core | a file with zero bytes is a file | Do not use the size of the file, or a read of its first byte, to decide if it exists |
-| cannot see files outside of the workspace | Core | a path to a system file gives false or an error, never true | Send the path through the same resolve function as readfile. Many executors protect readfile and writefile but forget isfile, and then a script can find out which programs are installed |
-| false inside of a missing folder | Strict | false, with no error, if the parent folder does not exist | Windows gives ERROR_PATH_NOT_FOUND here and not ERROR_FILE_NOT_FOUND. Treat both, and ENOTDIR on other systems, as false |
-| accepts two separators in a path | Strict | true for Folder//a.txt if Folder/a.txt exists | Split the path at each separator and drop the empty parts. A script that gets false here writes its settings again and loses the old ones |
-| does not guess from the extension | Strict | false for a folder with a name that ends with .txt | Ask the file system for the type. Do not decide from a dot in the name |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"isfile"}}
+```
+
+**Core checks (5)**
+
+<details>
+<summary>true for a file</summary>
+
+**Expected:** exactly true for a file that writefile made
+
+**How to fix:** Return std::filesystem::is\_regular\_file with lua\_pushboolean. A return of 1 or of the file size is not a boolean
+
+</details>
+<details>
+<summary>false for a missing path</summary>
+
+**Expected:** exactly false, with no error, if nothing exists at the path
+
+**How to fix:** Use the overload of is\_regular\_file with std::error\_code, because the other one can throw. Push false, not nil
+
+</details>
+<details>
+<summary>false for a folder</summary>
+
+**Expected:** exactly false if the path is a folder
+
+**How to fix:** std::filesystem::exists and GetFileAttributesW also succeed for folders. Use is\_regular\_file, or check FILE\_ATTRIBUTE\_DIRECTORY
+
+</details>
+<details>
+<summary>true for an empty file</summary>
+
+**Expected:** a file with zero bytes is a file
+
+**How to fix:** Do not use the size of the file, or a read of its first byte, to decide if it exists
+
+</details>
+<details>
+<summary>cannot see files outside of the workspace</summary>
+
+**Expected:** a path to a system file gives false or an error, never true
+
+**How to fix:** Send the path through the same resolve function as readfile. Many executors protect readfile and writefile but forget isfile, and then a script can find out which programs are installed
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>false inside of a missing folder</summary>
+
+**Expected:** false, with no error, if the parent folder does not exist
+
+**How to fix:** Windows gives ERROR\_PATH\_NOT\_FOUND here and not ERROR\_FILE\_NOT\_FOUND. Treat both, and ENOTDIR on other systems, as false
+
+</details>
+<details>
+<summary>accepts two separators in a path</summary>
+
+**Expected:** true for Folder//a.txt if Folder/a.txt exists
+
+**How to fix:** Split the path at each separator and drop the empty parts. A script that gets false here writes its settings again and loses the old ones
+
+</details>
+<details>
+<summary>does not guess from the extension</summary>
+
+**Expected:** false for a folder with a name that ends with .txt
+
+**How to fix:** Ask the file system for the type. Do not decide from a dot in the name
+
+</details>
 <!-- checks:end -->
 
 ## See also

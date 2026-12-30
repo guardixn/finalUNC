@@ -2,12 +2,20 @@
 
 Does the work of `writefile`, but only the calling thread waits. Use it for large files, so the game does not freeze.
 
-**Optional** | Filesystem
+**Optional** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 
 ```luau
 writefileasync(Path: string, Data: string): ()
+```
+
+## Example
+
+```luau
+writefileasync("example-big.txt", string.rep("a", 100000))
+print(#readfile("example-big.txt")) -- 100000
+delfile("example-big.txt")
 ```
 
 ## Parameters
@@ -16,10 +24,6 @@ writefileasync(Path: string, Data: string): ()
 | --- | --- | --- |
 | `Path` | `string` | The file. The path starts at the workspace folder |
 | `Data` | `string` | The new content. It can hold any bytes |
-
-## Returns
-
-Nothing.
 
 ## Behavior
 
@@ -37,15 +41,7 @@ Nothing.
 | The path leaves the workspace | An error |
 | The extension is blocked | The same as for `writefile` |
 
-## Example
-
-```luau
-writefileasync("example-big.txt", string.rep("a", 100000))
-print(#readfile("example-big.txt")) -- 100000
-delfile("example-big.txt")
-```
-
-## Notes for executor developers
+## How to build it
 
 Use the queue of `readfileasync`. Check the arguments, the path and the extension before you start the worker, and resume the caller after the file is closed.
 
@@ -59,12 +55,49 @@ Send write errors, such as a full disk, back to the caller.
 These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| file is complete when the call returns | Core | readfile directly after the call gives all 525 binary bytes | Resume the calling thread only after the file is closed. Write with the size from luaL_checklstring in binary mode |
-| replaces longer content | Core | a file with 200 bytes contains exactly the 5 new bytes after the second write | Open the file with std::ios::trunc, CREATE_ALWAYS or "wb" |
-| data stays alive during the write | Strict | 1 MiB of data that nothing else refers to is stored correctly while another thread makes garbage | Copy the bytes into a std::string before you yield, or keep the Luau string alive with lua_ref. The pointer from lua_tolstring is not valid after the garbage collector frees the string |
-| wrong data raises an error and keeps the file | Strict | a table or no data raises an error in the calling thread, and the old content stays | Check all arguments with luaL_checklstring before you start the worker. A worker thread cannot raise a Luau error |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"writefileasync"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>file is complete when the call returns</summary>
+
+**Expected:** readfile directly after the call gives all 525 binary bytes
+
+**How to fix:** Resume the calling thread only after the file is closed. Write with the size from luaL\_checklstring in binary mode
+
+</details>
+<details>
+<summary>replaces longer content</summary>
+
+**Expected:** a file with 200 bytes contains exactly the 5 new bytes after the second write
+
+**How to fix:** Open the file with std::ios::trunc, CREATE\_ALWAYS or "wb"
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>data stays alive during the write</summary>
+
+**Expected:** 1 MiB of data that nothing else refers to is stored correctly while another thread makes garbage
+
+**How to fix:** Copy the bytes into a std::string before you yield, or keep the Luau string alive with lua\_ref. The pointer from lua\_tolstring is not valid after the garbage collector frees the string
+
+</details>
+<details>
+<summary>wrong data raises an error and keeps the file</summary>
+
+**Expected:** a table or no data raises an error in the calling thread, and the old content stays
+
+**How to fix:** Check all arguments with luaL\_checklstring before you start the worker. A worker thread cannot raise a Luau error
+
+</details>
 <!-- checks:end -->
 
 ## See also

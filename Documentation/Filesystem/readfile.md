@@ -2,12 +2,21 @@
 
 Returns all bytes of a file in the workspace folder as one string. Scripts load their settings with it.
 
-**Standard** | Filesystem
+**Standard** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 
 ```luau
 readfile(Path: string): string
+```
+
+## Example
+
+```luau
+writefile("example-notes.txt", "line 1")
+print(readfile("example-notes.txt")) -- line 1
+print(pcall(readfile, "example-missing.txt") == false) -- true
+delfile("example-notes.txt")
 ```
 
 ## Parameters
@@ -38,16 +47,7 @@ readfile(Path: string): string
 | The path leaves the workspace | An error |
 | `Path` is missing or a table | An error. A number is valid on many executors |
 
-## Example
-
-```luau
-writefile("example-notes.txt", "line 1")
-print(readfile("example-notes.txt")) -- line 1
-print(pcall(readfile, "example-missing.txt") == false) -- true
-delfile("example-notes.txt")
-```
-
-## Notes for executor developers
+## How to build it
 
 Write one resolve function and use it in all file functions:
 
@@ -83,20 +83,113 @@ lua_pushlstring(L, Data.data(), Data.size());
 These checks count only after finalUNC has proven that the files are on the disk. See [how it proves this](getcustomasset.md#what-finalunc-checks).
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns the content of the file | Core | the text that writefile stored comes back | Open the file below the workspace folder, read all of it, and push it with lua_pushlstring. If the writefile checks fail too, repair writefile first |
-| missing file raises an error | Core | readfile raises an error if the file does not exist, and does not return nil or an empty string | Check the result of the open call. If it failed, call luaL_error. Scripts use pcall(readfile, Path) to find out if a file exists |
-| keeps every byte | Core | 525 bytes with a byte order mark, zero bytes, byte 26, all line breaks and invalid UTF-8 come back without a change | A stop at position 4 means a C string: use lua_pushlstring with the size. A stop at position 30 or a lost byte 13 means text mode: use std::ios::binary. A difference at position 1 means that the reader removes the byte order mark. More bytes than 525 mean a text encoding: use byte arrays |
-| empty file gives an empty string | Core | a file with zero bytes gives an empty string, not nil and not an error | Do not treat a size of 0 or a read of 0 bytes as a failure. Push an empty string |
-| sees new content | Core | after the file changes, the next readfile returns the new content | Read the disk on each call. Remove a cache that uses the path as its key |
-| cannot read outside of the workspace | Core | a path to a system file gives an error, never the content of that file | Use one resolve function for all file functions. Reject absolute paths, drive letters and paths that start with two separators, then split on both / and \ and reject a .. that leaves the workspace. With std::filesystem, Workspace / Path drops the workspace if Path is absolute |
-| folder raises an error | Strict | readfile raises an error if the path is a folder | Check std::filesystem::is_regular_file first. On Linux and Android, std::ifstream opens a folder without an error and then reads nothing |
-| reads past the usual buffer sizes | Strict | files of 4095, 4096, 4097, 65535, 65536 and 65537 bytes come back complete | Read in a loop until the size of the file is reached, and use the count that each read returns. One fixed buffer of 4096 or 65536 bytes is too small |
-| accepts ./ at the start | Strict | ./Folder/a.txt gives the same content as Folder/a.txt | Ignore each path component that is a single dot when you resolve the path. Do not reject every path with a dot at the start |
-| accepts two separators in a path | Strict | Folder//a.txt gives the same content as Folder/a.txt | Split the path at each separator and drop the empty parts. Refuse only a path that starts with two separators |
-| resolves .. correctly inside of the workspace | Strict | Folder/../Folder/a.txt gives the content of Folder/a.txt or an error, never other content | Resolve .. by removing the component before it, or reject each path with a .. component. Do not delete the text .. from the path, because the result is a different path |
-| wrong arguments raise an error | Strict | readfile raises an error for a table and for a missing path | Read the path with luaL_checklstring(L, 1, &Size). lua_tolstring returns a null pointer for these values, and that crashes or gives an empty path |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"readfile"}}
+```
+
+**Core checks (6)**
+
+<details>
+<summary>returns the content of the file</summary>
+
+**Expected:** the text that writefile stored comes back
+
+**How to fix:** Open the file below the workspace folder, read all of it, and push it with lua\_pushlstring. If the writefile checks fail too, repair writefile first
+
+</details>
+<details>
+<summary>missing file raises an error</summary>
+
+**Expected:** readfile raises an error if the file does not exist, and does not return nil or an empty string
+
+**How to fix:** Check the result of the open call. If it failed, call luaL\_error. Scripts use pcall(readfile, Path) to find out if a file exists
+
+</details>
+<details>
+<summary>keeps every byte</summary>
+
+**Expected:** 525 bytes with a byte order mark, zero bytes, byte 26, all line breaks and invalid UTF-8 come back without a change
+
+**How to fix:** A stop at position 4 means a C string: use lua\_pushlstring with the size. A stop at position 30 or a lost byte 13 means text mode: use std::ios::binary. A difference at position 1 means that the reader removes the byte order mark. More bytes than 525 mean a text encoding: use byte arrays
+
+</details>
+<details>
+<summary>empty file gives an empty string</summary>
+
+**Expected:** a file with zero bytes gives an empty string, not nil and not an error
+
+**How to fix:** Do not treat a size of 0 or a read of 0 bytes as a failure. Push an empty string
+
+</details>
+<details>
+<summary>sees new content</summary>
+
+**Expected:** after the file changes, the next readfile returns the new content
+
+**How to fix:** Read the disk on each call. Remove a cache that uses the path as its key
+
+</details>
+<details>
+<summary>cannot read outside of the workspace</summary>
+
+**Expected:** a path to a system file gives an error, never the content of that file
+
+**How to fix:** Use one resolve function for all file functions. Reject absolute paths, drive letters and paths that start with two separators, then split on both / and \ and reject a .. that leaves the workspace. With std::filesystem, Workspace / Path drops the workspace if Path is absolute
+
+</details>
+
+**Edge cases (6)**
+
+<details>
+<summary>folder raises an error</summary>
+
+**Expected:** readfile raises an error if the path is a folder
+
+**How to fix:** Check std::filesystem::is\_regular\_file first. On Linux and Android, std::ifstream opens a folder without an error and then reads nothing
+
+</details>
+<details>
+<summary>reads past the usual buffer sizes</summary>
+
+**Expected:** files of 4095, 4096, 4097, 65535, 65536 and 65537 bytes come back complete
+
+**How to fix:** Read in a loop until the size of the file is reached, and use the count that each read returns. One fixed buffer of 4096 or 65536 bytes is too small
+
+</details>
+<details>
+<summary>accepts ./ at the start</summary>
+
+**Expected:** ./Folder/a.txt gives the same content as Folder/a.txt
+
+**How to fix:** Ignore each path component that is a single dot when you resolve the path. Do not reject every path with a dot at the start
+
+</details>
+<details>
+<summary>accepts two separators in a path</summary>
+
+**Expected:** Folder//a.txt gives the same content as Folder/a.txt
+
+**How to fix:** Split the path at each separator and drop the empty parts. Refuse only a path that starts with two separators
+
+</details>
+<details>
+<summary>resolves .. correctly inside of the workspace</summary>
+
+**Expected:** Folder/../Folder/a.txt gives the content of Folder/a.txt or an error, never other content
+
+**How to fix:** Resolve .. by removing the component before it, or reject each path with a .. component. Do not delete the text .. from the path, because the result is a different path
+
+</details>
+<details>
+<summary>wrong arguments raise an error</summary>
+
+**Expected:** readfile raises an error for a table and for a missing path
+
+**How to fix:** Read the path with luaL\_checklstring(L, 1, &Size). lua\_tolstring returns a null pointer for these values, and that crashes or gives an empty path
+
+</details>
 <!-- checks:end -->
 
 ## See also

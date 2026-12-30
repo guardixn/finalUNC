@@ -2,12 +2,26 @@
 
 Shows the window of the system to choose a folder and returns the folder that the user chose.
 
-**Optional** | Filesystem
+**Optional** | [Filesystem](../README.md#filesystem)
 
 ## Syntax
 
 ```luau
 openfolderdialog(Options: any?): any?
+```
+
+## Example
+
+```luau
+local Folder = openfolderdialog({
+    title = "Choose a folder"
+})
+
+if Folder then
+    warn("the user chose a folder")
+end
+
+print("done") -- done
 ```
 
 ## Parameters
@@ -35,21 +49,7 @@ openfolderdialog(Options: any?): any?
 | The user clicks Cancel | No error. The result is `nil`. finalUNC also accepts an empty table |
 | The system cannot show the window | An error in Real |
 
-## Example
-
-```luau
-local Folder = openfolderdialog({
-    title = "Choose a folder"
-})
-
-if Folder then
-    warn("the user chose a folder")
-end
-
-print("done") -- done
-```
-
-## Notes for executor developers
+## How to build it
 
 On Windows, use the code of `openfiledialog` with two more flags: `FOS_PICKFOLDERS` shows folders, and `FOS_FORCEFILESYSTEM` refuses places without a path, such as This PC.
 
@@ -64,11 +64,41 @@ On Windows, use the code of `openfiledialog` with two more flags: `FOS_PICKFOLDE
 A check counts only if the Roblox window lost the focus during the call, because only a real window takes it. Click into the game before you start.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| Cancel gives nothing | Core | the call waits for the user, and a click on Cancel gives nil or an empty table | On Windows, show IFileOpenDialog with FOS_PICKFOLDERS and wait for it. After Cancel, return nil and do not raise an error |
-| a chosen folder gives a result | Core | after you choose a folder, the result is not nil and not an empty table | Set FOS_PICKFOLDERS and FOS_FORCEFILESYSTEM with SetOptions before Show. Without the second flag, the user can choose a place without a path, such as This PC |
-| the game continues while the window is open | Strict | only the calling thread waits, and at least 5 frames run in one second | Run the window on its own thread, not on the thread that draws the game. Yield the Luau thread and resume it on the scheduler with the result |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"openfolderdialog"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>Cancel gives nothing</summary>
+
+**Expected:** the call waits for the user, and a click on Cancel gives nil or an empty table
+
+**How to fix:** On Windows, show IFileOpenDialog with FOS\_PICKFOLDERS and wait for it. After Cancel, return nil and do not raise an error
+
+</details>
+<details>
+<summary>a chosen folder gives a result</summary>
+
+**Expected:** after you choose a folder, the result is not nil and not an empty table
+
+**How to fix:** Set FOS\_PICKFOLDERS and FOS\_FORCEFILESYSTEM with SetOptions before Show. Without the second flag, the user can choose a place without a path, such as This PC
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>the game continues while the window is open</summary>
+
+**Expected:** only the calling thread waits, and at least 5 frames run in one second
+
+**How to fix:** Run the window on its own thread, not on the thread that draws the game. Yield the Luau thread and resume it on the scheduler with the result
+
+</details>
 <!-- checks:end -->
 
 ## See also
