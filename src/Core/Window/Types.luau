@@ -23,6 +23,15 @@ export type Icon = {
 export type Bar = {
     Object: Frame,
     Pieces: { Frame },
+    Goals: { number },
+}
+
+export type Move = (Object: GuiObject, Goal: Properties) -> ()
+
+export type Notice = {
+    Text: string,
+    Button: string?,
+    Action: (() -> ())?,
 }
 
 export type Share = {
@@ -45,6 +54,8 @@ export type Check = {
     Icon: Icon,
     Sign: { Frame },
     Tag: TextLabel,
+    Copy: TextButton,
+    Case: Types.CaseResult?,
     Blocks: { Block },
     IsOpen: boolean,
     Position: number,
@@ -162,8 +173,15 @@ export type Parts = {
     Actions: {
         Object: Frame,
         Stack: UIListLayout,
-        RunFailed: TextButton,
-        RunAll: TextButton,
+        CopyFix: TextButton,
+        CopyReport: TextButton,
+        Run: TextButton,
+    }?,
+    Menu: {
+        Object: Frame,
+        Cover: TextButton,
+        Texts: { TextLabel },
+        Height: number,
     }?,
     Progress: {
         Total: Bar,
@@ -176,6 +194,7 @@ export type Parts = {
         Object: Frame,
         Icon: Icon,
         Text: TextLabel,
+        Offer: TextButton,
     }?,
     Search: TextBox?,
     Tabs: {
@@ -244,7 +263,9 @@ export type Settings = {
     Copy: (Text: string) -> boolean,
     FullText: () -> string,
     RecordText: (Record: Types.Record) -> string,
-    Rerun: (Records: { Types.Record }) -> boolean,
+    CaseText: (Record: Types.Record, Case: Types.CaseResult) -> string,
+    FixText: () -> string?,
+    Rerun: (Records: { Types.Record }, Choice: Types.Choice) -> boolean,
 }
 
 export type ViewFields = {
@@ -258,12 +279,13 @@ export type ViewFields = {
     Faults: { [string]: number },
 
     Items: { ListItem },
-    Notices: { string },
+    Notices: { Notice },
     Tests: { [Types.Record]: Types.CaseResult },
     Dirty: { [Types.Record]: boolean },
     Closed: { [Group]: boolean },
     ClosedNow: { [Group]: boolean },
     Opened: { [number]: boolean },
+    Toggled: number?,
     Selected: Types.Record?,
     Newest: Types.Record?,
     Summary: Types.Summary?,
@@ -279,6 +301,7 @@ export type ViewFields = {
     Total: number,
     Started: number,
     Ticked: number,
+    Finished: number,
     Held: Held?,
 
     X: number,
@@ -308,13 +331,15 @@ export type ViewFields = {
     IsHeadStale: boolean,
     IsListStale: boolean,
     IsPanelStale: boolean,
+    IsFolding: boolean,
     WantsReveal: boolean,
+    WantsSlide: boolean,
 }
 
 export type View = ViewFields & {
     read Listen: <A...>(self: View, Signal: RBXScriptSignal<A...>, Action: (A...) -> ()) -> (),
     read Guard: <A...>(self: View, Name: string, Action: (View, A...) -> (), A...) -> (),
-    read Animate: (self: View, Object: GuiObject, Seconds: number, Goal: Properties) -> (),
+    read Animate: (self: View, Object: Instance, Seconds: number, Goal: Properties) -> (),
     read IsReady: (self: View) -> boolean,
     read IsLit: (self: View, Status: Types.Status) -> boolean,
     read Shows: (self: View, Page: Page) -> boolean,
@@ -341,7 +366,9 @@ export type View = ViewFields & {
     read Say: (self: View, Text: string) -> (),
     read Copy: (self: View, Read: () -> string, What: string) -> (),
     read CopySelected: (self: View) -> (),
-    read Rerun: (self: View, Records: { Types.Record }) -> (),
+    read CopyCase: (self: View, Case: Types.CaseResult) -> (),
+    read CopyFix: (self: View) -> (),
+    read Rerun: (self: View, Records: { Types.Record }, Choice: Types.Choice) -> (),
     read RunFailures: (self: View) -> (),
     read Update: (self: View, Record: Types.Record) -> (),
     read Testing: (self: View, Record: Types.Record, Case: Types.CaseResult) -> (),
@@ -349,7 +376,7 @@ export type View = ViewFields & {
     read Progress: (self: View, Done: number, Total: number) -> (),
     read CloseFinishedGroups: (self: View) -> (),
     read Finish: (self: View, Summary: Types.Summary, SavedPath: string?) -> (),
-    read Notice: (self: View, Text: string) -> (),
+    read Notice: (self: View, Text: string, Button: string?, Action: (() -> ())?) -> (),
     read Destroy: (self: View) -> (),
 }
 

@@ -1,8 +1,11 @@
 local Env = require("@finalUNC/Core/Env")
+local FixPrompt = require("@finalUNC/Core/FixPrompt")
 local Flight = require("@finalUNC/Core/Flight")
 local Report = require("@finalUNC/Core/Report")
 local Runner = require("@finalUNC/Core/Runner")
 local SelfTest = require("@finalUNC/Core/SelfTest")
+local Settings = require("@finalUNC/Core/Settings")
+local Teleport = require("@finalUNC/Support/Teleport")
 local TestFiles = require("@finalUNC/Core/TestFiles")
 local Types = require("@finalUNC/Types")
 local Version = require("@finalUNC/Version")
@@ -11,6 +14,7 @@ local WindowTypes = require("@finalUNC/Core/Window/Types")
 
 export type Session = {
     Options: Types.Options,
+    Usual: Types.Options,
     JobOf: { [Types.Record]: Types.Job },
     Records: { Types.Record },
     Done: number,
@@ -28,11 +32,14 @@ export type Session = {
     read CaseFinished: (self: Session, Record: Types.Record) -> (),
     read Finished: (self: Session, Record: Types.Record) -> (),
     read FullText: (self: Session) -> string,
+    read FixText: (self: Session) -> string?,
     read Publish: (self: Session) -> (),
     read Save: (self: Session) -> string?,
+    read SaveFixPrompt: (self: Session) -> string?,
     read Conclude: (self: Session, Seconds: number) -> (),
     read Run: (self: Session, Jobs: { Types.Job }) -> (),
-    read Rerun: (self: Session, Records: { Types.Record }) -> boolean,
+    read Rerun: (self: Session, Records: { Types.Record }, Choice: Types.Choice) -> boolean,
+    read Teleport: (self: Session) -> (),
 }
 
 local Session = {}
@@ -40,6 +47,7 @@ local Session = {}
 local Print: (...any) -> (), Warn: (...any) -> () = print, warn
 local StaleAfter: number = 180
 local FilesShown: number = 5
+local FixPath: string = "finalUNC/finalUNC-fix-prompt.md"
 
 function Session.IsRunning(): boolean
     local Last: unknown = shared.finalUNCRunning
@@ -77,8 +85,14 @@ function Session.OpenWindow(self: Session): ()
             RecordText = function(Record: Types.Record): string
                 return table.concat(Report.RecordLines(Record), "\n")
             end,
-            Rerun = function(Records: { Types.Record }): boolean
-                return self:Rerun(Records)
+            CaseText = function(Record: Types.Record, Case: Types.CaseResult): string
+                return Report.CaseText(Record, Case, self.Info)
+            end,
+            FixText = function(): string?
+                return self:FixText()
+            end,
+            Rerun = function(Records: { Types.Record }, Choice: Types.Choice): boolean
+                return self:Rerun(Records, Choice)
             end,
         })
     end)
@@ -152,6 +166,10 @@ function Session.FullText(self: Session): string
     return Report.FullText(self.Records, self.Summary or Report.Summarize(self.Records, 0), self.Info)
 end
 
+function Session.FixText(self: Session): string?
+    return FixPrompt.Write(self.Records, self.Info, self.Options)
+end
+
 function Session.Publish(self: Session): ()
     local Functions: { [string]: Types.Record } = {}
 
@@ -191,6 +209,26 @@ function Session.Save(self: Session): string?
     return IsSaved(Path, Text) and Path or nil
 end
 
+function Session.SaveFixPrompt(self: Session): string?
+    local Text: string? = self:FixText()
+
+    if not Text then
+        local CanAsk: boolean, Found: unknown = Env.Call(Env.Resolve("isfile"), FixPath)
+
+        if CanAsk and Found == true then
+            Env.Call(Env.Resolve("writefile"), FixPath, "Nothing failed in the last run of finalUNC.\n")
+        end
+
+        return nil
+    end
+
+    if not Env.Call(Env.Resolve("writefile"), FixPath, Text) then
+        return nil
+    end
+
+    return IsSaved(FixPath, Text) and FixPath or nil
+end
+
 local function PrintLeftFiles(Files: { string }): ()
     if #Files == 0 then
         return
@@ -220,7 +258,13 @@ function Session.Conclude(self: Session, Seconds: number): ()
     Print(table.concat(Report.ConsoleLines(self.Records, Summary, self.Info), "\n"))
 
     if Saved then
+        local SavedPrompt: string? = self:SaveFixPrompt()
+
         Print(`The full report with details is in workspace/{Saved}`)
+
+        if SavedPrompt then
+            Print(`The failures as a prompt for an AI are in workspace/{SavedPrompt}`)
+        end
     elseif self.Options.Save then
         Print(
             "The full report is not saved, because this executor cannot write a file that it can read again. Use Copy report in the window, or read shared.finalUNCResults"
@@ -284,12 +328,43 @@ function Session.Run(self: Session, Jobs: { Types.Job }): ()
     shared.finalUNCRunning = nil
 end
 
-function Session.Rerun(self: Session, Records: { Types.Record }): boolean
+function Session.Teleport(self: Session): ()
+    local function Launch(): ()
+        local Success: boolean, Started: boolean, Reason: string = pcall(Teleport.Launch)
+
+        if not Success then
+            Warn(`finalUNC could not start the teleport check: {tostring(Started)}`)
+        elseif not Started then
+            Print(`finalUNC did not teleport: {tostring(Reason)}`)
+        end
+    end
+
+    if not self.Options.All or not self.View or self.View.IsDead then
+        Launch()
+        return
+    end
+
+    self:Show("Notice", function(View: WindowTypes.View): ()
+        View:Notice(
+            "Only the teleport checks are left. They rejoin the game and close this window, so copy what you need first. Then run finalUNC again to see their result",
+            "Rejoin now",
+            Launch
+        )
+    end)
+end
+
+function Session.Rerun(self: Session, Records: { Types.Record }, Choice: Types.Choice): boolean
     if Session.IsRunning() or #Records == 0 then
         return false
     end
 
     local Jobs: { Types.Job } = {}
+
+    if Choice == "Usual" then
+        self.Options = self.Usual
+    elseif Choice == "Everything" then
+        self.Options = Settings.WithEverything(self.Usual)
+    end
 
     KeepRunning()
 
@@ -300,6 +375,10 @@ function Session.Rerun(self: Session, Records: { Types.Record }): boolean
 
     task.spawn(function(): ()
         self:Run(Jobs)
+
+        if Choice == "Everything" then
+            self:Teleport()
+        end
     end)
 
     return true
@@ -316,6 +395,7 @@ function Session.New(Options: Types.Options, Jobs: { Types.Job }): Session
 
     return {
         Options = Options,
+        Usual = Options,
         JobOf = JobOf,
         Records = Records,
         Done = 0,
@@ -337,11 +417,14 @@ function Session.New(Options: Types.Options, Jobs: { Types.Job }): Session
         CaseFinished = Session.CaseFinished,
         Finished = Session.Finished,
         FullText = Session.FullText,
+        FixText = Session.FixText,
         Publish = Session.Publish,
         Save = Session.Save,
+        SaveFixPrompt = Session.SaveFixPrompt,
         Conclude = Session.Conclude,
         Run = Session.Run,
         Rerun = Session.Rerun,
+        Teleport = Session.Teleport,
     }
 end
 

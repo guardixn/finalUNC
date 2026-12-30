@@ -3,7 +3,6 @@ local Env = require("@finalUNC/Core/Env")
 local Flight = require("@finalUNC/Core/Flight")
 local Session = require("@finalUNC/Core/Session")
 local Settings = require("@finalUNC/Core/Settings")
-local Teleport = require("@finalUNC/Support/Teleport")
 local TestFiles = require("@finalUNC/Core/TestFiles")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
@@ -12,7 +11,7 @@ local Main = {
     Definitions = Definitions,
 }
 
-local Print: (...any) -> (), Warn: (...any) -> () = print, warn
+local Warn: (...any) -> () = warn
 
 local function DescribeCrash(Names: { string }): string
     if #Names == 1 then
@@ -20,16 +19,6 @@ local function DescribeCrash(Names: { string }): string
     end
 
     return `the last run stopped while these functions ran: {table.concat(Names, ", ")}. One of them can crash Roblox, unless you closed the game yourself. Set Debug = true to run them one at a time`
-end
-
-local function StartTeleport(): ()
-    local Success: boolean, Started: boolean, Reason: string = pcall(Teleport.Launch)
-
-    if not Success then
-        Warn(`finalUNC could not start the teleport check: {tostring(Started)}`)
-    elseif not Started then
-        Print(`finalUNC did not teleport: {tostring(Reason)}`)
-    end
 end
 
 local function Run(): ()
@@ -65,7 +54,7 @@ local function Run(): ()
     Current:Run(Jobs)
 
     if Options.Teleport then
-        StartTeleport()
+        Current:Teleport()
     end
 end
 

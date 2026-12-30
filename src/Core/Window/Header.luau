@@ -1,4 +1,5 @@
 local Frame = require("@finalUNC/Core/Window/Frame")
+local Menu = require("@finalUNC/Core/Window/Menu")
 local Theme = require("@finalUNC/Core/Window/Theme")
 local Types = require("@finalUNC/Types")
 local Widgets = require("@finalUNC/Core/Window/Widgets")
@@ -15,8 +16,9 @@ local Header = {}
 
 local Colors = Theme.Colors
 local Small: number, Body: number = Theme.Small, Theme.Body
-local FactCount: number = 6
-local FactRoom: { number } = { 0, 0, 0, 1080, 0, 900 }
+local FactCount: number, OfferWidth: number = 6, 104
+local CountSeconds: number = 0.7
+local FactRoom: { number } = { 0, 0, 0, 1130, 0, 950 }
 
 local function BuildScore(View: View, Parent: Frame): ()
     local Object: Frame = Widgets.Box(Parent, {
@@ -66,18 +68,33 @@ local function BuildActions(View: View, Parent: Frame): ()
     })
     local Stack: UIListLayout = Widgets.StackAcross(Object, 8, Enum.HorizontalAlignment.Right)
 
-    Widgets.Action(View, Object, 1, "Copy report", true, function(): ()
-        View:Copy(View.Settings.FullText, "the full report")
+    local Run: TextButton = Widgets.Action(View, Object, 3, "Run tests", false, function(): ()
+        if View.IsRunning then
+            View:Say("Wait until the current run ends")
+        else
+            Menu.Toggle(View)
+        end
     end)
+
+    if Widgets.HasIcons() then
+        Widgets.SetPad(Run, 12, 28)
+        Widgets.Text(Run, "Icon", 18, {
+            Text = "chevron-small-down",
+            Position = UDim2.new(1, 4, 0, 0),
+            Size = UDim2.new(0, 16, 1, 0),
+        })
+    end
+
     View.Parts.Actions = {
         Object = Object,
         Stack = Stack,
-        RunFailed = Widgets.Action(View, Object, 2, "Run failed", false, function(): ()
-            View:RunFailures()
+        CopyFix = Widgets.Action(View, Object, 1, "Copy for AI", true, function(): ()
+            View:CopyFix()
         end),
-        RunAll = Widgets.Action(View, Object, 3, "Run all", false, function(): ()
-            View:Rerun(View.Settings.Records)
+        CopyReport = Widgets.Action(View, Object, 2, "Copy report", false, function(): ()
+            View:Copy(View.Settings.FullText, "the full report")
         end),
+        Run = Run,
     }
 end
 
@@ -139,6 +156,24 @@ local function BuildStrip(View: View): ()
         Visible = false,
     })
 
+    local Offer: TextButton = Widgets.Button(View, Object, {
+        BackgroundColor3 = Colors.Accent,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -92, 0.5, 0),
+        Size = UDim2.fromOffset(OfferWidth, 26),
+        Visible = false,
+    }, function(): ()
+        local Notice: WindowTypes.Notice? = View.Notices[View.FirstNotice]
+
+        View.FirstNotice += 1
+        View.IsLayoutStale = true
+
+        if Notice and Notice.Action then
+            task.spawn(Notice.Action)
+        end
+    end)
+
     Widgets.Round(Object, 6)
     View.Parts.Strip = {
         Object = Object,
@@ -147,7 +182,9 @@ local function BuildStrip(View: View): ()
             TextWrapped = true,
             TextTruncate = Enum.TextTruncate.AtEnd,
         }),
+        Offer = Offer,
     }
+    Widgets.Round(Offer, 6)
     Widgets.Round(
         Widgets.Button(View, Object, {
             Text = "Dismiss",
@@ -200,7 +237,7 @@ local function ArrangeScore(View: View): ()
         return
     end
 
-    Widgets.Place(Score.Object, 20, 40, View.Width - 330, 48)
+    Widgets.Place(Score.Object, 20, 40, View.Width - 380, 48)
     Score.Note.Visible = IsWide
 
     for Order: number, v in Score.Facts do
@@ -223,9 +260,9 @@ local function ArrangeActions(View: View): ()
     if View.IsNarrow then
         Widgets.Place(Actions.Object, 12, 43, View.Width - 24, 30)
     elseif View.IsCompact then
-        Widgets.Place(Actions.Object, View.Width - 454, 5, 310, 30)
+        Widgets.Place(Actions.Object, View.Width - 474, 5, 330, 30)
     else
-        Widgets.Place(Actions.Object, View.Width - 330, 49, 310, 30)
+        Widgets.Place(Actions.Object, View.Width - 360, 49, 340, 30)
     end
 end
 
@@ -270,13 +307,16 @@ local function ArrangeStrip(View: View): ()
     end
 
     local Prefix: string = Total == 1 and "" or `{First} of {Total}: `
-    local Text: string = `{Prefix}{Widgets.Line(View.Notices[First])}`
-    local Lines: number = math.clamp(math.ceil(Widgets.Measure(Text) * 1.1 / (View.Width - 164)), 1, 6)
+    local Notice: WindowTypes.Notice = View.Notices[First]
+    local Text: string = `{Prefix}{Widgets.Line(Notice.Text)}`
+    local Wide: number = View.Width - 164 - (Notice.Button and OfferWidth + 6 or 0)
+    local Lines: number = math.clamp(math.ceil(Widgets.Measure(Text) * 1.1 / Wide), 1, 6)
     local Height: number = Lines * Small + 21
 
     Strip.Text.Text = Text
+    Strip.Offer.Text, Strip.Offer.Visible = Notice.Button or "", Notice.Button ~= nil
     Widgets.Place(Strip.Object, 12, View.Top, View.Width - 24, Height)
-    Widgets.Place(Strip.Text, 38, 0, View.Width - 164, Height)
+    Widgets.Place(Strip.Text, 38, 0, Wide, Height)
     Widgets.DrawIcon(Strip.Icon, "Notice", 14, math.floor(Height / 2) - 7)
     View.Top += Height + 8
 end
@@ -324,6 +364,18 @@ local function ReadFacts(View: View): { Fact }
     }
 end
 
+local function CountUp(View: View, Score: number): number
+    local Share: number = (os.clock() - View.Finished) / CountSeconds
+
+    if View.IsStill or Share >= 1 or Share < 0 then
+        return Score
+    end
+
+    View.IsHeadStale = true
+
+    return math.floor(Score * (1 - (1 - Share) ^ 3) * 10) / 10
+end
+
 local function ReadScore(View: View): string
     local Summary: Types.Summary? = View.Summary
 
@@ -331,7 +383,7 @@ local function ReadScore(View: View): string
         return `{math.floor(View.Done / math.max(View.Total, 1) * 100)}%`
     end
 
-    return Summary.HasScore and `{Summary.Score}%` or "-"
+    return Summary.HasScore and `{CountUp(View, Summary.Score)}%` or "-"
 end
 
 local function PaintScore(View: View): ()
@@ -373,7 +425,8 @@ local function PaintRunButtons(View: View): ()
     local Transparency: number = View.IsRunning and 0.55 or 0
 
     if Actions then
-        Actions.RunFailed.TextTransparency, Actions.RunAll.TextTransparency = Transparency, Transparency
+        Actions.Run.TextTransparency = Transparency
+        Actions.CopyFix.Visible = View:IsReady()
     end
 
     if Tools then
@@ -382,10 +435,17 @@ local function PaintRunButtons(View: View): ()
 end
 
 local function PaintProgress(View: View): ()
+    local Move: WindowTypes.Move? = nil
     local Progress, Summary: Types.Summary? = View.Parts.Progress, View.Summary
 
     if not Progress then
         return
+    end
+
+    if not View.Held and not View.IsMinimized then
+        Move = function(Object: GuiObject, Goal: WindowTypes.Properties): ()
+            View:Animate(Object, 0.3, Goal)
+        end
     end
 
     if not Summary or not View:IsReady() then
@@ -396,7 +456,7 @@ local function PaintProgress(View: View): ()
                 Color = Colors.Accent,
                 Count = View.Done,
             },
-        })
+        }, Move)
         Progress.Now.Text = Name and `{Widgets.Line(Name)}: {Widgets.Line(Check)}` or ""
         return
     end
@@ -405,7 +465,7 @@ local function PaintProgress(View: View): ()
         return View:IsLit(Status)
     end)
 
-    Widgets.FillBar(Progress.Total, View.TotalWidth, View.TotalHeight, #View.Settings.Records, Shares)
+    Widgets.FillBar(Progress.Total, View.TotalWidth, View.TotalHeight, #View.Settings.Records, Shares, Move)
     Progress.Now.Text = View.SavedPath and `Saved in workspace/{Widgets.Line(View.SavedPath)}` or ""
 
     if View.Width < 900 then

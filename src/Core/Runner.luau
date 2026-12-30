@@ -11,6 +11,7 @@ export type Listener = {
 }
 
 type Switches = {
+    All: boolean,
     Debug: boolean,
     Crash: boolean,
     Prompt: boolean,
@@ -268,7 +269,7 @@ local function IsOn(Options: Switches, Switch: Types.Switch): boolean
 end
 
 local function DescribeSwitch(OptIn: Types.Switch): string
-    return `off by default, set {OptIn} = true in shared.finalUNC to run it`
+    return `off by default. Set {OptIn} = true in shared.finalUNC, or start "Every single test" in the window`
 end
 
 local function OrderOf(Definition: Types.Definition): { number }
@@ -305,7 +306,7 @@ local function RunCases(
     for _, Position: number in OrderOf(Definition) do
         local Case: Types.Case, Result: Types.CaseResult = Definition.Cases[Position], Record.Cases[Position]
 
-        if Timeouts >= MostTimeouts then
+        if Timeouts >= MostTimeouts and not Options.All then
             Record.NeverReturns = true
             Settle(Result, "Skipped", {
                 Reason = `not run, because {MostTimeouts} other checks of this function never finished`,
@@ -406,17 +407,18 @@ local function SettleAll(
     Record.Reason = Reason
 end
 
-local function SettleMissing(Record: Types.Record): ()
+local function SettleMissing(Record: Types.Record, IsShown: boolean): ()
+    local Status: Types.Status, Reason: string = "Missing", "this executor does not have this function"
+
     if Record.Tier == "Optional" then
-        SettleAll(
-            Record,
-            "Skipped",
-            "NotRun",
-            "this function is optional and this executor does not have it. That does not change the score"
-        )
-    else
-        SettleAll(Record, "Missing", "NotRun", "this executor does not have this function")
+        Reason = "this function is optional and this executor does not have it. That does not change the score"
+
+        if not IsShown then
+            Status = "Skipped"
+        end
     end
+
+    SettleAll(Record, Status, "NotRun", Reason)
 end
 
 local function RunDefinition(
@@ -435,7 +437,7 @@ local function RunDefinition(
     end
 
     if not Definition.Virtual and Target == nil then
-        SettleMissing(Record)
+        SettleMissing(Record, Options.All)
     elseif Definition.OptIn and not IsOn(Options, Definition.OptIn) then
         SettleAll(Record, "Skipped", "Skipped", DescribeSwitch(Definition.OptIn), Definition.OptIn == "Prompt")
         Record.Skipped = #Record.Cases
@@ -621,6 +623,7 @@ local Silent: Listener = {
 }
 
 local NoSwitches: Switches = {
+    All = false,
     Debug = false,
     Crash = false,
     Prompt = false,

@@ -319,7 +319,38 @@ function Frame.Anchor(View: View): ()
 
     View.X = math.clamp(View.X, Margin, math.max(Width - Wide - Margin, Margin))
     View.Y = math.clamp(View.Y, Margin, math.max(Height - Tall - Margin, Margin))
-    Widgets.Place(View.Root, View.X, View.Y, Wide, Tall)
+
+    if View.IsFolding then
+        View.IsFolding = false
+        View:Animate(View.Root, 0.18, {
+            Position = UDim2.fromOffset(View.X, View.Y),
+            Size = UDim2.fromOffset(Wide, Tall),
+        })
+    else
+        Widgets.Place(View.Root, View.X, View.Y, Wide, Tall)
+    end
+end
+
+function Frame.Appear(View: View): ()
+    local First: number = 0.95
+    local Scale: UIScale = Widgets.Make(Instance.new("UIScale"), View.Root, {
+        Scale = View.IsStill and 1 or First,
+    })
+
+    if View.IsStill then
+        return
+    end
+
+    View.Root.Position = UDim2.fromOffset(
+        View.X + math.floor(View.Width * (1 - First) / 2),
+        View.Y + math.floor(View.Height * (1 - First) / 2)
+    )
+    View:Animate(Scale, 0.22, {
+        Scale = 1,
+    })
+    View:Animate(View.Root, 0.22, {
+        Position = UDim2.fromOffset(View.X, View.Y),
+    })
 end
 
 function Frame.Arrange(View: View): ()
@@ -406,15 +437,27 @@ function Frame.Say(View: View, Text: string): ()
     Toast.Text = Widgets.Plain(Text)
     Toast.Size = UDim2.fromOffset(math.clamp(Widgets.Measure(Text) + 40, 160, math.min(View.Width - 40, 460)), 0)
     Toast.Visible = true
-    Toast.BackgroundTransparency, Toast.TextTransparency = 0.6, 0.6
-    View:Animate(Toast, 0.12, {
+    Toast.BackgroundTransparency, Toast.TextTransparency = 1, 1
+    Toast.Position = UDim2.new(0.5, 0, 1, -8)
+    View:Animate(Toast, 0.16, {
         BackgroundTransparency = 0,
         TextTransparency = 0,
+        Position = UDim2.new(0.5, 0, 1, -20),
     })
     task.delay(ToastSeconds, function(): ()
-        if not View.IsDead and Current == View.Messages then
-            Toast.Visible = false
+        if View.IsDead or Current ~= View.Messages then
+            return
         end
+
+        View:Animate(Toast, 0.2, {
+            BackgroundTransparency = 1,
+            TextTransparency = 1,
+        })
+        task.delay(0.2, function(): ()
+            if not View.IsDead and Current == View.Messages then
+                Toast.Visible = false
+            end
+        end)
     end)
 end
 

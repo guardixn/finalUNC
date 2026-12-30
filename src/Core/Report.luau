@@ -1,6 +1,6 @@
 local Types = require("@finalUNC/Types")
 
-type Link = {
+export type Link = {
     Name: string,
     Address: string,
 }
@@ -16,8 +16,11 @@ local Links: { Link } = {
     },
 }
 
+local Repository: string = "https://github.com/sevenv1/finalUNC/blob/main"
+
 local Report = {
     Links = Links,
+    LoadLine = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()',
 }
 
 local Order: { Types.Status } = { "Broken", "Partial", "Missing", "Skipped", "Working" }
@@ -114,6 +117,72 @@ function Report.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
     }
 end
 
+function Report.LinksOf(Record: Types.Record): { Link }
+    if Record.Category == "Custom" then
+        return {}
+    end
+
+    local File: string = string.gsub(string.gsub(Record.Name, "[^%w_%.%-]+", "-"), "%-+$", "")
+
+    return {
+        {
+            Name = "Documentation",
+            Address = `{Repository}/Documentation/{Record.Category}/{File}.md`,
+        },
+        {
+            Name = "Code of the checks",
+            Address = `{Repository}/src/Functions/{Record.Category}/{File}.luau`,
+        },
+    }
+end
+
+function Report.CaseText(Record: Types.Record, Case: Types.CaseResult, Info: Types.Info): string
+    local IsFailed: boolean, Lines: { string } = Case.State == "Failed", {}
+
+    local function Add(Caption: string, Value: string?): ()
+        if Value and Value ~= "" then
+            table.insert(Lines, `{Caption}: {Value}`)
+        end
+    end
+
+    table.insert(Lines, `{Record.Name}: {Case.Name}`)
+    table.insert(Lines, `{Case.Level == "Core" and "Core check" or "Edge case"}, {IsFailed and "failed" or "not run"}`)
+    table.insert(Lines, "")
+
+    if IsFailed then
+        Add("Problem", Case.What)
+        Add("Expected", Case.Expected)
+        Add("Got", Case.Got)
+        Add("Error", Case.Error)
+        Add("How to fix", Case.Fix)
+        Add("Stack", Case.Stack and `\n{Case.Stack}`)
+    else
+        Add("Reason", Case.Reason)
+        Add("Expected", Case.Expect)
+        Add("How to build it", Case.Fix)
+    end
+
+    for _, v: string in Case.Notes do
+        Add("Note", v)
+    end
+
+    table.insert(Lines, "")
+    Add("Signature", Record.Signature)
+
+    for _, v: Link in Report.LinksOf(Record) do
+        Add(v.Name, v.Address)
+    end
+
+    Add("Executor", `{Info.Executor} {Info.ExecutorVersion}`)
+    Add("Roblox", Info.Roblox)
+
+    if Record.Category ~= "Custom" then
+        Add("Run only this", `shared.finalUNC = \{Only = \{"{Record.Name}"}, Seed = {Info.Seed}}`)
+    end
+
+    return table.concat(Lines, "\n")
+end
+
 function Report.CaseLines(Case: Types.CaseResult): { string }
     local Lines: { string } = {}
 
@@ -153,6 +222,12 @@ function Report.RecordLines(Record: Types.Record): { string }
         `  what it does: {Record.Purpose}`,
         `  signature: {Record.Signature}`,
     }
+
+    for _, v: Link in Report.LinksOf(Record) do
+        if v.Name == "Documentation" and Record.Status ~= "Working" then
+            table.insert(Lines, `  page: {v.Address}`)
+        end
+    end
 
     if Record.Reason then
         table.insert(Lines, `  reason: {Record.Reason}`)

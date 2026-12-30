@@ -10,7 +10,26 @@ local Guide = {}
 
 local Colors = Theme.Colors
 local Small: number = Theme.Small
-local FirstLink: number = 10
+local FirstTip: number, FirstLink: number = 11, 20
+
+local Tips: { { Name: string, Text: string } } = {
+    {
+        Name = "Copy",
+        Text = "On a failed check. It copies the problem, the expected value, the error, the fix and a link to the code of the check.",
+    },
+    {
+        Name = "Copy for AI",
+        Text = "Copies all failures as one prompt. Paste it into your AI and let it fix your executor.",
+    },
+    {
+        Name = "Run tests",
+        Text = "Runs the failed functions, all functions, or every single test with nothing turned off.",
+    },
+    {
+        Name = "Up and Down",
+        Text = "Go to the next function while the mouse is over the window.",
+    },
+}
 
 local function AddLink(View: View, Parent: Instance, Order: number, Name: string, Address: string): ()
     local Row: Frame = Widgets.Box(Parent, {
@@ -59,7 +78,23 @@ function Guide.Build(View: View, Parent: Frame): ()
         })
     end
 
-    local Note: TextLabel = Widgets.Paragraph(Object, "Body", Small, 10, Colors.Muted)
+    for Position: number, v in Tips do
+        local Row: TextLabel = Widgets.Paragraph(Object, "Body", Small, FirstTip + Position, Colors.Muted)
+
+        Row.Text = v.Text
+        Widgets.Pad(Row, 104, 0, 5, 5)
+        Widgets.Text(Row, "Medium", Small, {
+            Text = v.Name,
+            Position = UDim2.fromOffset(-104, 0),
+            Size = UDim2.fromOffset(100, Small),
+        })
+    end
+
+    local Buttons: TextLabel = Widgets.Paragraph(Object, "Strong", Theme.Large, FirstTip, Colors.Text)
+    local Note: TextLabel = Widgets.Paragraph(Object, "Body", Small, FirstLink, Colors.Muted)
+
+    Buttons.Text = "Useful buttons"
+    Widgets.Pad(Buttons, 0, 0, 14, 6)
 
     Widgets.Pad(Note, 0, 0, 14, 14)
 

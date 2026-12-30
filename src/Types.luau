@@ -270,7 +270,10 @@ export type Job = {
     Record: Record,
 }
 
+export type Choice = "Same" | "Usual" | "Everything"
+
 export type Options = {
+    All: boolean,
     Only: { string },
     Skip: { string },
     Extra: { [unknown]: unknown },

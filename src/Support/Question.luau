@@ -249,8 +249,14 @@ end
 
 function Question.NeedAnswer(Test: Types.TestBase, Function: unknown, Reason: string): ()
     if not Answers[Function] then
+        local HowTo: string = Question.HowTo
+
+        if IsAway then
+            HowTo = "A question was on the screen, and nobody answered it. Run this function again and answer it"
+        end
+
         Test.NeedsUser = true
-        Test:Skip(`{Reason}. {Question.HowTo}`)
+        Test:Skip(`{Reason}. {HowTo}`)
     end
 end
 

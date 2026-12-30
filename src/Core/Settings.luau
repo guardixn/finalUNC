@@ -4,6 +4,22 @@ local Values = require("@finalUNC/Core/Values")
 
 local Settings = {}
 
+function Settings.WithEverything(Options: Types.Options): Types.Options
+    return {
+        All = true,
+        Only = Options.Only,
+        Skip = Options.Skip,
+        Extra = Options.Extra,
+        Debug = Options.Debug,
+        Crash = true,
+        Prompt = true,
+        Teleport = true,
+        Seed = Options.Seed,
+        Save = Options.Save,
+        Window = Options.Window,
+    }
+end
+
 function Settings.Read(): (Types.Options, { string })
     local Given: any = shared.finalUNC
     local Problems: { string }, Known: { [unknown]: boolean } = {}, {}
@@ -35,6 +51,7 @@ function Settings.Read(): (Types.Options, { string })
     end
 
     local Options: Types.Options = {
+        All = Read("All", false),
         Only = Read("Only", {}),
         Skip = Read("Skip", {}),
         Extra = Read("Extra", {}),
@@ -46,6 +63,10 @@ function Settings.Read(): (Types.Options, { string })
         Save = Read("Save", true),
         Window = Read("Window", true),
     }
+
+    if Options.All then
+        Options = Settings.WithEverything(Options)
+    end
 
     for Key: unknown in next, Given do
         if not Known[Key] then

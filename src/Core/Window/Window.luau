@@ -3,6 +3,7 @@ local Env = require("@finalUNC/Core/Env")
 local Frame = require("@finalUNC/Core/Window/Frame")
 local Header = require("@finalUNC/Core/Window/Header")
 local List = require("@finalUNC/Core/Window/List")
+local Menu = require("@finalUNC/Core/Window/Menu")
 local Overview = require("@finalUNC/Core/Window/Overview")
 local Panel = require("@finalUNC/Core/Window/Panel")
 local Theme = require("@finalUNC/Core/Window/Theme")
@@ -114,6 +115,7 @@ function Window.New(Settings: WindowTypes.Settings): View
         Total = #Settings.Records,
         Started = os.clock(),
         Ticked = 0,
+        Finished = 0,
         X = 0,
         Y = 0,
         Width = 0,
@@ -140,7 +142,9 @@ function Window.New(Settings: WindowTypes.Settings): View
         IsHeadStale = false,
         IsListStale = false,
         IsPanelStale = false,
+        IsFolding = false,
         WantsReveal = false,
+        WantsSlide = false,
     }
     local View: View = setmetatable(Fields, Window)
 
@@ -151,6 +155,7 @@ function Window.New(Settings: WindowTypes.Settings): View
     View:Guard("header", Header.Build)
     View:Guard("function list", List.Build)
     View:Guard("panel", Panel.Build)
+    View:Guard("run menu", Menu.Build)
 
     if not Mount(View.Gui, Homes) then
         View:Destroy()
@@ -159,6 +164,7 @@ function Window.New(Settings: WindowTypes.Settings): View
 
     View:Arrange()
     View:Flush()
+    View:Guard("first animation", Frame.Appear)
     View:Listen(View.Gui:GetPropertyChangedSignal("AbsoluteSize"), function(): ()
         View.IsLayoutStale = true
     end)
@@ -191,7 +197,7 @@ function Window.Guard<A...>(self: View, Name: string, Action: (View, A...) -> ()
     end
 end
 
-function Window.Animate(self: View, Object: GuiObject, Seconds: number, Goal: WindowTypes.Properties): ()
+function Window.Animate(self: View, Object: Instance, Seconds: number, Goal: WindowTypes.Properties): ()
     local Success: boolean = not self.IsStill
         and pcall(function(): ()
             local Info: TweenInfo = TweenInfo.new(Seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -230,6 +236,7 @@ end
 
 function Window.Arrange(self: View): ()
     self.IsLayoutStale = false
+    Menu.Close(self)
     Frame.Fit(self)
     self:Guard("title bar", Frame.Arrange)
     Header.Arrange(self)
@@ -353,6 +360,8 @@ function Window.Fold(self: View, Group: Group, IsClosed: boolean): ()
 end
 
 function Window.Open(self: View, Page: WindowTypes.Page, Mode: WindowTypes.Mode, Record: Types.Record?): ()
+    self.WantsSlide = self.WantsSlide or self.Selected ~= Record or self.Mode ~= Mode
+
     if self.Selected ~= Record then
         table.clear(self.Opened)
 
@@ -430,7 +439,7 @@ end
 
 function Window.Toggle(self: View): ()
     self.IsMinimized = not self.IsMinimized
-    self.IsLayoutStale = true
+    self.IsLayoutStale, self.IsFolding = true, true
 end
 
 function Window.Say(self: View, Text: string): ()
@@ -469,11 +478,34 @@ function Window.CopySelected(self: View): ()
     end, Record.Name)
 end
 
-function Window.Rerun(self: View, Records: { Types.Record }): ()
+function Window.CopyCase(self: View, Case: Types.CaseResult): ()
+    local Record: Types.Record? = self.Selected
+
+    if Record then
+        self:Copy(function(): string
+            return self.Settings.CaseText(Record, Case)
+        end, Case.State == "Failed" and "this failed check" or "this check")
+    end
+end
+
+function Window.CopyFix(self: View): ()
+    local Success: boolean, Text: string? = pcall(self.Settings.FixText)
+
+    if Success and not Text then
+        self:Say("Nothing failed, so there is nothing to fix")
+        return
+    end
+
+    self:Copy(function(): string
+        return Success and Text or error(Text, 0)
+    end, "the failures as a prompt. Paste it into your AI")
+end
+
+function Window.Rerun(self: View, Records: { Types.Record }, Choice: Types.Choice): ()
     local Success: boolean, Started: unknown = not self.IsRunning, false
 
     if Success then
-        Success, Started = pcall(self.Settings.Rerun, Records)
+        Success, Started = pcall(self.Settings.Rerun, Records, Choice)
     end
 
     if not Success and Started then
@@ -491,7 +523,7 @@ function Window.RunFailures(self: View): ()
         return
     end
 
-    self:Rerun(Failed)
+    self:Rerun(Failed, "Same")
 end
 
 function Window.Update(self: View, Record: Types.Record): ()
@@ -544,6 +576,7 @@ function Window.Finish(self: View, Summary: Types.Summary, SavedPath: string?): 
     local IsFirst: boolean = self.Summary == nil
 
     self.IsRunning, self.Summary, self.SavedPath = false, Summary, SavedPath
+    self.Finished = os.clock()
     table.clear(self.Tests)
 
     for _, v: Types.Record in self.Settings.Records do
@@ -571,8 +604,12 @@ function Window.Finish(self: View, Summary: Types.Summary, SavedPath: string?): 
     self.WantsReveal = true
 end
 
-function Window.Notice(self: View, Text: string): ()
-    table.insert(self.Notices, tostring(Text))
+function Window.Notice(self: View, Text: string, Button: string?, Action: (() -> ())?): ()
+    table.insert(self.Notices, {
+        Text = tostring(Text),
+        Button = Button,
+        Action = Action,
+    })
     self.IsLayoutStale = true
 end
 

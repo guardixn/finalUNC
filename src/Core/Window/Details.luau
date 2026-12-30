@@ -35,7 +35,7 @@ local Details = {}
 
 local Colors = Theme.Colors
 local Small: number, Body: number = Theme.Small, Theme.Body
-local CaptionWidth: number = 86
+local CaptionWidth: number, CopyWidth: number = 86, 54
 local Normal: WindowTypes.Weight, Loud: WindowTypes.Weight = "Body", "Strong"
 
 local Sections: { Section } = {
@@ -201,7 +201,7 @@ local function NewCheck(View: View, Parent: Instance): Check
         Size = UDim2.fromScale(1, 0),
     }, function(): ()
         if New then
-            View.Opened[New.Position] = not New.IsOpen
+            View.Opened[New.Position], View.Toggled = not New.IsOpen, New.Position
             View.IsPanelStale = true
         end
     end)
@@ -222,12 +222,26 @@ local function NewCheck(View: View, Parent: Instance): Check
             TextColor3 = Colors.Muted,
             TextXAlignment = Enum.TextXAlignment.Right,
         }),
+        Copy = Widgets.Button(View, Head, {
+            Name = "Copy check",
+            Text = "Copy",
+            BackgroundColor3 = Colors.Border,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            Size = UDim2.fromOffset(CopyWidth, 22),
+            Visible = false,
+        }, function(): ()
+            if New and New.Case then
+                View:CopyCase(New.Case)
+            end
+        end),
         Blocks = {},
         IsOpen = false,
         Position = 0,
     }
 
     New = Check
+    Widgets.Round(Check.Copy, 5)
+    Widgets.Hover(View, Check.Copy, Colors.Border, Colors.Scroll)
 
     return Check
 end
@@ -291,6 +305,7 @@ local function OpensByItself(Record: Types.Record, Case: Types.CaseResult, State
 end
 
 local function PaintCheck(
+    View: View,
     Check: Check,
     Case: Types.CaseResult,
     State: Types.State,
@@ -300,9 +315,20 @@ local function PaintCheck(
 ): ()
     local IsLoud: boolean = State == "Failed" or State == "NotRun"
     local IsEdgeCase: boolean = IsLoud and Case.Level == "Strict"
-    local Room: number, Side: number = IsEdgeCase and 112 or 28, IsOpen and 14 or 0
+    local HasCopy: boolean, Side: number = IsLoud and IsOpen, IsOpen and 14 or 0
+    local TagRoom: number = IsEdgeCase and 84 or 0
+    local Room: number = 28 + TagRoom + (HasCopy and CopyWidth + 10 or 0)
+    local Move: WindowTypes.Move? = nil
 
-    Check.IsOpen, Check.Position = IsOpen, Position
+    if View.Toggled == Position then
+        Move = function(Object: GuiObject, Goal: WindowTypes.Properties): ()
+            View:Animate(Object, 0.14, Goal)
+        end
+    end
+
+    Check.IsOpen, Check.Position, Check.Case = IsOpen, Position, Case
+    Check.Copy.Visible = HasCopy
+    Check.Copy.Position = UDim2.new(1, TagRoom + 10, 0, -2)
     Check.Object.Visible = true
     Check.Object.LayoutOrder = Order
     Check.Object.BackgroundTransparency = IsOpen and 0 or 1
@@ -316,13 +342,20 @@ local function PaintCheck(
     Check.Edge.PaddingRight = UDim.new(0, Room)
     Widgets.SetFont(Check.Head, IsLoud and Loud or Normal)
     Widgets.DrawIcon(Check.Icon, State, -24, IsLoud and 3 or 1)
-    Widgets.DrawSign(Check.Sign, IsOpen, 0, 4)
+    Widgets.DrawSign(Check.Sign, IsOpen, 0, 4, Move)
 
     for _, v: Frame in Check.Sign do
         v.Position = UDim2.new(1, Room - 11 + v.Position.X.Offset, 0, v.Position.Y.Offset)
     end
 
     FillCheck(Check, Case, State)
+
+    for _, v: Block in Move and Check.Blocks or {} do
+        v.Value.TextTransparency = 0.8
+        View:Animate(v.Value, 0.2, {
+            TextTransparency = 0,
+        })
+    end
 end
 
 local function PaintTitle(View: View, Record: Types.Record): ()
@@ -420,7 +453,7 @@ local function PaintChecks(View: View, Record: Types.Record): ()
                 Parts.Checks[Used] = NewCheck(View, Parts.Object)
             end
 
-            PaintCheck(Parts.Checks[Used], Case, State, IsOpen == true, Position, Order * 1000 + Count)
+            PaintCheck(View, Parts.Checks[Used], Case, State, IsOpen == true, Position, Order * 1000 + Count)
         end
 
         Parts.Heads[Order].Visible = Count > 0
@@ -430,6 +463,8 @@ local function PaintChecks(View: View, Record: Types.Record): ()
     for Index: number = Used + 1, #Parts.Checks do
         Parts.Checks[Index].Object.Visible = false
     end
+
+    View.Toggled = nil
 end
 
 function Details.Paint(View: View): ()

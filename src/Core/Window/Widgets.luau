@@ -144,6 +144,14 @@ function Widgets.Pad(Object: Instance, Left: number, Right: number, Top: number,
     })
 end
 
+function Widgets.SetPad(Object: Instance, Left: number, Right: number): ()
+    local Space: UIPadding? = Object:FindFirstChildOfClass("UIPadding")
+
+    if Space then
+        Space.PaddingLeft, Space.PaddingRight = UDim.new(0, Left), UDim.new(0, Right)
+    end
+end
+
 function Widgets.StackDown(Object: Instance, Gap: number): ()
     Widgets.Make(Instance.new("UIListLayout"), Object, {
         FillDirection = Enum.FillDirection.Vertical,
@@ -352,10 +360,19 @@ function Widgets.NewSign(Parent: Instance): { Frame }
     return Sign
 end
 
-function Widgets.DrawSign(Sign: { Frame }, IsOpen: boolean, X: number, Y: number): ()
+function Widgets.DrawSign(Sign: { Frame }, IsOpen: boolean, X: number, Y: number, Move: WindowTypes.Move?): ()
+    local Rotation: number = IsOpen and 90 or 0
+
     Widgets.Place(Sign[1], X, Y + 4, 10, 2)
     Widgets.Place(Sign[2], X + 4, Y, 2, 10)
-    Sign[2].Visible = not IsOpen
+
+    if Move then
+        Move(Sign[2], {
+            Rotation = Rotation,
+        })
+    else
+        Sign[2].Rotation = Rotation
+    end
 end
 
 function Widgets.NewBar(Parent: Instance, Properties: Properties): WindowTypes.Bar
@@ -368,6 +385,7 @@ function Widgets.NewBar(Parent: Instance, Properties: Properties): WindowTypes.B
     return {
         Object = Object,
         Pieces = {},
+        Goals = {},
     }
 end
 
@@ -382,12 +400,35 @@ local function PieceOf(Bar: WindowTypes.Bar, Index: number, Color: Color3): Fram
     return Bar.Pieces[Index]
 end
 
+local function MovePiece(
+    Bar: WindowTypes.Bar,
+    Index: number,
+    Left: number,
+    Length: number,
+    Height: number,
+    Move: WindowTypes.Move?
+): ()
+    local Goal: number = Left * 100000 + Length
+
+    if not Move then
+        Widgets.Place(Bar.Pieces[Index], Left, 0, Length, Height)
+    elseif Bar.Goals[Index] ~= Goal then
+        Move(Bar.Pieces[Index], {
+            Position = UDim2.fromOffset(Left, 0),
+            Size = UDim2.fromOffset(math.max(Length, 0), Height),
+        })
+    end
+
+    Bar.Goals[Index] = Goal
+end
+
 function Widgets.FillBar(
     Bar: WindowTypes.Bar,
     Width: number,
     Height: number,
     Total: number,
-    Shares: { WindowTypes.Share }
+    Shares: { WindowTypes.Share },
+    Move: WindowTypes.Move?
 ): ()
     local Gap: number, Least: number = 2, math.min(Height, 8)
     local Used: number, Sum: number, Left: number = 0, 0, 0
@@ -421,12 +462,13 @@ function Widgets.FillBar(
 
         Piece.BackgroundColor3 = v.Color
         Piece.Visible = true
-        Widgets.Place(Piece, Left, 0, Length, Height)
+        MovePiece(Bar, Index, Left, Length, Height, Move)
         Left += Length + Gap
     end
 
     for Position: number = Used + 1, #Bar.Pieces do
         Bar.Pieces[Position].Visible = false
+        Bar.Goals[Position] = -1
     end
 end
 

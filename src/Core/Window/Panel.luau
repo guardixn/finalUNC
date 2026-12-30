@@ -76,12 +76,12 @@ local function BuildTools(View: View, Parent: Frame): ()
         Previous = Previous,
         Next = Next,
         Where = Where,
-        CopyOne = Widgets.Action(View, Right, 1, "Copy", false, function(): ()
+        CopyOne = Widgets.Action(View, Right, 1, "Copy result", false, function(): ()
             View:CopySelected()
         end),
         RunOne = Widgets.Action(View, Right, 2, "Run again", false, function(): ()
             if View.Selected then
-                View:Rerun({ View.Selected })
+                View:Rerun({ View.Selected }, "Same")
             end
         end),
         ToFailure = Widgets.Action(View, Right, 3, "Go to first failure", true, function(): ()
@@ -185,6 +185,7 @@ function Panel.PaintTools(View: View): ()
     Tools.ToFailure.Visible = IsOverview and HasFailures and View:IsReady()
     Tools.ToFailure.Text = IsSmall and "First failure" or "Go to first failure"
     Tools.RunOne.Text = IsSmall and "Run" or "Run again"
+    Tools.CopyOne.Text = IsSmall and "Copy" or "Copy result"
     Tools.Where.Visible = View.Mode ~= "Guide"
     Tools.Where.Text = DescribePlace(View)
 
@@ -201,8 +202,16 @@ function Panel.Paint(View: View): ()
         if Page then
             Page.Visible = View.Mode == v
         end
+
+        if Page and Page.Visible and View.WantsSlide then
+            Page.Position = UDim2.fromOffset(12, ToolsHeight)
+            View:Animate(Page, 0.16, {
+                Position = UDim2.fromOffset(0, ToolsHeight),
+            })
+        end
     end
 
+    View.WantsSlide = false
     View:Guard("details bar", Panel.PaintTools)
 
     if View.Mode == "Details" then
