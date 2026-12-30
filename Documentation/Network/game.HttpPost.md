@@ -2,7 +2,7 @@
 
 Sends a POST request with a body and returns the body of the reply as a string. The name and the parameters follow the engine method `HttpPostAsync`.
 
-**Extended** | Network | Aliases: `game.HttpPostAsync`
+**Extended** | [Network](../README.md#network) | Also named `game.HttpPostAsync`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. For a new script, [request](request.md) is the better choice, because it also gives the status.
@@ -11,6 +11,16 @@ Sends a POST request with a body and returns the body of the reply as a string. 
 
 ```luau
 game:HttpPost(Url: string, Data: string, ContentType: string?): string
+```
+
+## Example
+
+```luau
+local HttpService = game:GetService("HttpService")
+local Text = game:HttpPost("https://httpbin.org/anything", "Hello", "text/plain")
+local Data = HttpService:JSONDecode(Text)
+
+print(Data.method, Data.data) --> POST Hello
 ```
 
 ## Parameters
@@ -41,17 +51,7 @@ game:HttpPost(Url: string, Data: string, ContentType: string?): string
 | The URL is missing, or is not a string | An error |
 | The server cannot be reached | An error in most executors |
 
-## Example
-
-```luau
-local HttpService = game:GetService("HttpService")
-local Text = game:HttpPost("https://httpbin.org/anything", "Hello", "text/plain")
-local Data = HttpService:JSONDecode(Text)
-
-print(Data.method, Data.data) --> POST Hello
-```
-
-## Notes for executor developers
+## How to build it
 
 Share the code with `request` and return only the `Body` field. The stack has `game` at index 1, the URL at 2, the data at 3 and the type at 4.
 
@@ -64,15 +64,73 @@ A script can write the reply to a POST request itself. So the checks count only 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| sends the data and returns the reply | Core | the server receives the method POST and the data, and the result is the body as a string | Set the method to POST, send the third argument of the C function as the body (game is the first), and return only the body of the reply |
-| works as a method of game | Core | game:HttpPost(Url, Data, Type) gives the same kind of result as game.HttpPost(game, Url, Data, Type) | A method call uses __namecall and a read of the field uses __index. Answer the name HttpPost in both metamethods of game |
-| does not stop the game while it waits | Core | the game runs more frames while the server waits for half a second | Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete |
-| sends the content type | Strict | the server receives the third argument as the Content-Type header | Add a Content-Type header with the third argument. When the script gives none, any type is correct, and the engine method uses */* |
-| keeps binary data | Strict | all 256 byte values arrive without a change | Read the data with lua_tolstring and give its length to the HTTP library. A C string ends at the first zero byte |
-| sends large data | Strict | 200000 bytes arrive complete, and the large reply is complete too | Do not copy the data into a buffer with a fixed size, and append each part of the reply until the transfer ends |
-| rejects a missing URL | Strict | game:HttpPost(nil, Data) raises an error | Check the URL with luaL_checkstring(L, 2) before you start the request. Without the check, the script waits for a request that never starts |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"game.HttpPost"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>sends the data and returns the reply</summary>
+
+**Expected:** the server receives the method POST and the data, and the result is the body as a string
+
+**How to fix:** Set the method to POST, send the third argument of the C function as the body (game is the first), and return only the body of the reply
+
+</details>
+<details>
+<summary>works as a method of game</summary>
+
+**Expected:** game:HttpPost(Url, Data, Type) gives the same kind of result as game.HttpPost(game, Url, Data, Type)
+
+**How to fix:** A method call uses \_\_namecall and a read of the field uses \_\_index. Answer the name HttpPost in both metamethods of game
+
+</details>
+<details>
+<summary>does not stop the game while it waits</summary>
+
+**Expected:** the game runs more frames while the server waits for half a second
+
+**How to fix:** Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>sends the content type</summary>
+
+**Expected:** the server receives the third argument as the Content-Type header
+
+**How to fix:** Add a Content-Type header with the third argument. When the script gives none, any type is correct, and the engine method uses \*/\*
+
+</details>
+<details>
+<summary>keeps binary data</summary>
+
+**Expected:** all 256 byte values arrive without a change
+
+**How to fix:** Read the data with lua\_tolstring and give its length to the HTTP library. A C string ends at the first zero byte
+
+</details>
+<details>
+<summary>sends large data</summary>
+
+**Expected:** 200000 bytes arrive complete, and the large reply is complete too
+
+**How to fix:** Do not copy the data into a buffer with a fixed size, and append each part of the reply until the transfer ends
+
+</details>
+<details>
+<summary>rejects a missing URL</summary>
+
+**Expected:** game:HttpPost(nil, Data) raises an error
+
+**How to fix:** Check the URL with luaL\_checkstring(L, 2) before you start the request. Without the check, the script waits for a request that never starts
+
+</details>
 <!-- checks:end -->
 
 ## See also

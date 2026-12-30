@@ -2,7 +2,7 @@
 
 Sends one HTTP request, waits for the reply and returns it as a table. It is the general function for web services: you select the method, the headers and the body, and you see the status.
 
-**Standard** | Network | Aliases: `http_request`, `http.request`, `syn.request`, `httprequest`, `httpRequest`
+**Standard** | [Network](../README.md#network) | Also named `http_request`, `http.request`, `syn.request`, `httprequest`, `httpRequest`
 
 ## Syntax
 
@@ -24,6 +24,27 @@ type Reply = {
 }
 
 request(Options: RequestOptions): Reply
+```
+
+## Example
+
+```luau
+local HttpService = game:GetService("HttpService")
+
+local Success, Reply = pcall(request, {
+    Url = "https://httpbin.org/anything",
+    Method = "POST",
+    Headers = {
+        ["Content-Type"] = "application/json"
+    },
+    Body = HttpService:JSONEncode({score = 100})
+})
+
+if Success and type(Reply) == "table" and Reply.Success then
+    local Data = HttpService:JSONDecode(Reply.Body)
+
+    print(Reply.StatusCode, Data.method, Data.data) --> 200 POST {"score":100}
+end
 ```
 
 ## Parameters
@@ -74,28 +95,7 @@ Executors differ in these points:
 | The argument is not a table, or it has no `Url` | An error |
 | The server cannot be reached | An error, `Success = false`, or a text |
 
-## Example
-
-```luau
-local HttpService = game:GetService("HttpService")
-
-local Success, Reply = pcall(request, {
-    Url = "https://httpbin.org/anything",
-    Method = "POST",
-    Headers = {
-        ["Content-Type"] = "application/json"
-    },
-    Body = HttpService:JSONEncode({score = 100})
-})
-
-if Success and type(Reply) == "table" and Reply.Success then
-    local Data = HttpService:JSONDecode(Reply.Body)
-
-    print(Reply.StatusCode, Data.method, Data.data) --> 200 POST {"score":100}
-end
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Check the table and copy all fields. Read `Body` with `lua_tolstring` and its length.
 2. Yield the Luau thread with `lua_yield`, and do the transfer on a worker thread.
@@ -120,33 +120,217 @@ The checks use the public echo services httpbin.io, httpbingo.org and httpbin.or
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns a complete reply table | Core | a table with Success = true, StatusCode = 200, a StatusMessage string, a Body string and the reply headers as strings | Fill all five fields before you resume the thread. Push the status with lua_pushinteger, not as text, and put each reply header into the Headers table under its name |
-| sends the query and the headers | Core | the server receives the query of the URL and the header that the script gave | Send the URL with its query string, and add each entry of Headers to the request (CURLOPT_HTTPHEADER or WinHttpAddRequestHeaders). Read the value of each entry, not only its name |
-| receives a file from the web | Core | Body has all 8090 bytes of a picture on the server, which no script can make up | Send the request to the server. Push Body with lua_pushlstring and its length, because a picture has zero bytes, and append each part that the write callback gets |
-| sends the body of a POST request | Core | the server receives the method POST and the same UTF-8 text | Pass Method to the HTTP library and send Body with its real length. In libcurl, set CURLOPT_POSTFIELDSIZE_LARGE before CURLOPT_COPYPOSTFIELDS |
-| returns a 404 as a normal reply | Core | no error, and StatusCode = 404 | Raise an error only when there is no HTTP reply. An error status is a reply too, and the script reads it from StatusCode |
-| does not stop the game while it waits | Core | the game runs more frames while the server waits for half a second | Do the transfer on a worker thread. Yield the Luau thread with lua_yield, and resume it from the Roblox task scheduler when the reply is complete |
-| a waiting thread can be cancelled | Strict | task.cancel ends three threads that wait for a reply. They never continue, and the next request gets its own reply | Keep a reference to the waiting thread, and check its state before you resume it. If the script cancelled it, drop the reply. Script hubs cancel a slow download after some seconds, and a resume of a dead thread can close the client |
-| runs coroutine.finally of a waiting thread | Strict | a callback from coroutine.finally gets finished and the result of a thread that waited in request | Resume the thread through the task scheduler of Roblox. If you call lua_resume yourself, ask lua_hasfinalizers when the thread has ended, then run the function from lua_pushfinalizerfunction |
-| Success is false for a 404 | Strict | Success is false when the status is not from 200 to 299 | Set Success = StatusCode >= 200 and StatusCode < 300, as Real and Volcano document it. The result of the transfer (CURLE_OK) tells only that a reply arrived |
-| StatusMessage is the text of the status | Strict | StatusMessage has OK for 200 and Not Found for 404, in any letter case | HTTP/2 sends no reason phrase. When the wire has none, take the text from a table of the standard phrases, such as 404 = Not Found |
-| adds a User-Agent header | Strict | the server receives a User-Agent header that is not empty | Set a default User-Agent such as ExecutorName/1.0 (CURLOPT_USERAGENT or the first argument of WinHttpOpen). Some servers refuse a request that has none |
-| uses GET when Method is missing | Strict | a table with only Url sends a GET request, or it raises an error, because sUNC and UNC require Method | Set the method to GET before you read the options table, and replace it only if the Method field is not nil. Never send another method |
-| supports PUT, PATCH and DELETE | Strict | the server receives each method, and the body of PUT and PATCH | Set CURLOPT_CUSTOMREQUEST to the method, and send the body also for PUT and PATCH, not only for POST |
-| supports HEAD | Strict | HEAD gives the status 200 with an empty Body | Accept the method, because sUNC lists it, and set CURLOPT_NOBODY for it. Without this option the client waits for a body that never comes |
-| supports OPTIONS | Strict | OPTIONS gives the list of methods that the server allows | Accept the method, because sUNC lists it, and send it with CURLOPT_CUSTOMREQUEST. Do not replace it with GET |
-| keeps binary data | Strict | all 256 byte values arrive at the server without a change | Read Body with lua_tolstring and give its length to the HTTP library, because a C string ends at the first zero byte |
-| sends large data | Strict | 200000 bytes arrive complete, and the large reply is complete too | Do not copy Body into a buffer with a fixed size. In the write callback, append each part and do not keep only the last one |
-| sends a body without a type as plain data | Strict | a POST request with a Body and no Content-Type header is not sent as a form | libcurl adds the type application/x-www-form-urlencoded to each POST body, and the server then reads the text as a form. When the script gives no Content-Type, remove this default with the header line Content-Type: and no value |
-| decompresses the reply | Strict | Body has the plain text of a reply that the server sent with gzip | Turn on automatic decompression: CURLOPT_ACCEPT_ENCODING with an empty string, or WINHTTP_OPTION_DECOMPRESSION. The raw data starts with the bytes 1F 8B |
-| follows redirects | Strict | two 302 replies lead to the last page | Turn on redirects (CURLOPT_FOLLOWLOCATION, or keep the WinHTTP default). Many download links depend on this |
-| a 307 redirect repeats the request | Strict | after a 307 reply, the new address gets the same method and the same body | After a 307 or 308, send the method and the body again. Only a 301, 302 or 303 can change a POST into a GET |
-| sends the Cookies field | Strict | the server receives each entry of Cookies in the Cookie header | Join the entries of the Cookies table as name=value with a semicolon and a space between them, and send them as one Cookie header (CURLOPT_COOKIE) |
-| two requests at the same time get their own replies | Strict | each thread receives the reply to its own request | Keep the reply buffer, the headers and the waiting thread in one object for each request. A static buffer or one global waiting thread mixes the replies |
-| rejects missing options | Strict | request(nil) raises an error | Check the argument with luaL_checktype(L, 1, LUA_TTABLE) before you start the request |
-| a server that does not exist is not a success | Strict | an error, a text with the reason, or Success = false | When the transfer fails, raise an error in the waiting thread or return Success = false. Never return Success = true without a status from a server |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"request"}}
+```
+
+**Core checks (6)**
+
+<details>
+<summary>returns a complete reply table</summary>
+
+**Expected:** a table with Success = true, StatusCode = 200, a StatusMessage string, a Body string and the reply headers as strings
+
+**How to fix:** Fill all five fields before you resume the thread. Push the status with lua\_pushinteger, not as text, and put each reply header into the Headers table under its name
+
+</details>
+<details>
+<summary>sends the query and the headers</summary>
+
+**Expected:** the server receives the query of the URL and the header that the script gave
+
+**How to fix:** Send the URL with its query string, and add each entry of Headers to the request (CURLOPT\_HTTPHEADER or WinHttpAddRequestHeaders). Read the value of each entry, not only its name
+
+</details>
+<details>
+<summary>receives a file from the web</summary>
+
+**Expected:** Body has all 8090 bytes of a picture on the server, which no script can make up
+
+**How to fix:** Send the request to the server. Push Body with lua\_pushlstring and its length, because a picture has zero bytes, and append each part that the write callback gets
+
+</details>
+<details>
+<summary>sends the body of a POST request</summary>
+
+**Expected:** the server receives the method POST and the same UTF-8 text
+
+**How to fix:** Pass Method to the HTTP library and send Body with its real length. In libcurl, set CURLOPT\_POSTFIELDSIZE\_LARGE before CURLOPT\_COPYPOSTFIELDS
+
+</details>
+<details>
+<summary>returns a 404 as a normal reply</summary>
+
+**Expected:** no error, and StatusCode = 404
+
+**How to fix:** Raise an error only when there is no HTTP reply. An error status is a reply too, and the script reads it from StatusCode
+
+</details>
+<details>
+<summary>does not stop the game while it waits</summary>
+
+**Expected:** the game runs more frames while the server waits for half a second
+
+**How to fix:** Do the transfer on a worker thread. Yield the Luau thread with lua\_yield, and resume it from the Roblox task scheduler when the reply is complete
+
+</details>
+
+**Edge cases (19)**
+
+<details>
+<summary>a waiting thread can be cancelled</summary>
+
+**Expected:** task.cancel ends three threads that wait for a reply. They never continue, and the next request gets its own reply
+
+**How to fix:** Keep a reference to the waiting thread, and check its state before you resume it. If the script cancelled it, drop the reply. Script hubs cancel a slow download after some seconds, and a resume of a dead thread can close the client
+
+</details>
+<details>
+<summary>runs coroutine.finally of a waiting thread</summary>
+
+**Expected:** a callback from coroutine.finally gets finished and the result of a thread that waited in request
+
+**How to fix:** Resume the thread through the task scheduler of Roblox. If you call lua\_resume yourself, ask lua\_hasfinalizers when the thread has ended, then run the function from lua\_pushfinalizerfunction
+
+</details>
+<details>
+<summary>Success is false for a 404</summary>
+
+**Expected:** Success is false when the status is not from 200 to 299
+
+**How to fix:** Set Success = StatusCode \>= 200 and StatusCode \< 300, as Real and Volcano document it. The result of the transfer (CURLE\_OK) tells only that a reply arrived
+
+</details>
+<details>
+<summary>StatusMessage is the text of the status</summary>
+
+**Expected:** StatusMessage has OK for 200 and Not Found for 404, in any letter case
+
+**How to fix:** HTTP/2 sends no reason phrase. When the wire has none, take the text from a table of the standard phrases, such as 404 = Not Found
+
+</details>
+<details>
+<summary>adds a User-Agent header</summary>
+
+**Expected:** the server receives a User-Agent header that is not empty
+
+**How to fix:** Set a default User-Agent such as ExecutorName/1.0 (CURLOPT\_USERAGENT or the first argument of WinHttpOpen). Some servers refuse a request that has none
+
+</details>
+<details>
+<summary>uses GET when Method is missing</summary>
+
+**Expected:** a table with only Url sends a GET request, or it raises an error, because sUNC and UNC require Method
+
+**How to fix:** Set the method to GET before you read the options table, and replace it only if the Method field is not nil. Never send another method
+
+</details>
+<details>
+<summary>supports PUT, PATCH and DELETE</summary>
+
+**Expected:** the server receives each method, and the body of PUT and PATCH
+
+**How to fix:** Set CURLOPT\_CUSTOMREQUEST to the method, and send the body also for PUT and PATCH, not only for POST
+
+</details>
+<details>
+<summary>supports HEAD</summary>
+
+**Expected:** HEAD gives the status 200 with an empty Body
+
+**How to fix:** Accept the method, because sUNC lists it, and set CURLOPT\_NOBODY for it. Without this option the client waits for a body that never comes
+
+</details>
+<details>
+<summary>supports OPTIONS</summary>
+
+**Expected:** OPTIONS gives the list of methods that the server allows
+
+**How to fix:** Accept the method, because sUNC lists it, and send it with CURLOPT\_CUSTOMREQUEST. Do not replace it with GET
+
+</details>
+<details>
+<summary>keeps binary data</summary>
+
+**Expected:** all 256 byte values arrive at the server without a change
+
+**How to fix:** Read Body with lua\_tolstring and give its length to the HTTP library, because a C string ends at the first zero byte
+
+</details>
+<details>
+<summary>sends large data</summary>
+
+**Expected:** 200000 bytes arrive complete, and the large reply is complete too
+
+**How to fix:** Do not copy Body into a buffer with a fixed size. In the write callback, append each part and do not keep only the last one
+
+</details>
+<details>
+<summary>sends a body without a type as plain data</summary>
+
+**Expected:** a POST request with a Body and no Content-Type header is not sent as a form
+
+**How to fix:** libcurl adds the type application/x-www-form-urlencoded to each POST body, and the server then reads the text as a form. When the script gives no Content-Type, remove this default with the header line Content-Type: and no value
+
+</details>
+<details>
+<summary>decompresses the reply</summary>
+
+**Expected:** Body has the plain text of a reply that the server sent with gzip
+
+**How to fix:** Turn on automatic decompression: CURLOPT\_ACCEPT\_ENCODING with an empty string, or WINHTTP\_OPTION\_DECOMPRESSION. The raw data starts with the bytes 1F 8B
+
+</details>
+<details>
+<summary>follows redirects</summary>
+
+**Expected:** two 302 replies lead to the last page
+
+**How to fix:** Turn on redirects (CURLOPT\_FOLLOWLOCATION, or keep the WinHTTP default). Many download links depend on this
+
+</details>
+<details>
+<summary>a 307 redirect repeats the request</summary>
+
+**Expected:** after a 307 reply, the new address gets the same method and the same body
+
+**How to fix:** After a 307 or 308, send the method and the body again. Only a 301, 302 or 303 can change a POST into a GET
+
+</details>
+<details>
+<summary>sends the Cookies field</summary>
+
+**Expected:** the server receives each entry of Cookies in the Cookie header
+
+**How to fix:** Join the entries of the Cookies table as name=value with a semicolon and a space between them, and send them as one Cookie header (CURLOPT\_COOKIE)
+
+</details>
+<details>
+<summary>two requests at the same time get their own replies</summary>
+
+**Expected:** each thread receives the reply to its own request
+
+**How to fix:** Keep the reply buffer, the headers and the waiting thread in one object for each request. A static buffer or one global waiting thread mixes the replies
+
+</details>
+<details>
+<summary>rejects missing options</summary>
+
+**Expected:** request(nil) raises an error
+
+**How to fix:** Check the argument with luaL\_checktype(L, 1, LUA\_TTABLE) before you start the request
+
+</details>
+<details>
+<summary>a server that does not exist is not a success</summary>
+
+**Expected:** an error, a text with the reason, or Success = false
+
+**How to fix:** When the transfer fails, raise an error in the waiting thread or return Success = false. Never return Success = true without a status from a server
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,7 +2,7 @@
 
 Sends a POST request like [game.HttpPost](game.HttpPost.md), but as a global function.
 
-**Optional** | Network | Aliases: `HttpPost`, `http_post`
+**Optional** | [Network](../README.md#network) | Also named `HttpPost`, `http_post`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Velocity, Madium and Wave have it, with two different argument lists.
@@ -11,6 +11,20 @@ Sends a POST request like [game.HttpPost](game.HttpPost.md), but as a global fun
 
 ```luau
 httppost(Url: string, Data: string, ContentType: string?): string
+```
+
+## Example
+
+```luau
+local HttpService = game:GetService("HttpService")
+local Url = "https://httpbin.org/anything"
+local Success, Text = pcall(httppost, Url, "Hello", "text/plain")
+
+if not Success then
+    Text = httppost(game, Url, "Hello", "text/plain")
+end
+
+print(HttpService:JSONDecode(Text).data) --> Hello
 ```
 
 ## Parameters
@@ -37,21 +51,7 @@ httppost(Url: string, Data: string, ContentType: string?): string
 
 A missing URL raises an error.
 
-## Example
-
-```luau
-local HttpService = game:GetService("HttpService")
-local Url = "https://httpbin.org/anything"
-local Success, Text = pcall(httppost, Url, "Hello", "text/plain")
-
-if not Success then
-    Text = httppost(game, Url, "Hello", "text/plain")
-end
-
-print(HttpService:JSONDecode(Text).data) --> Hello
-```
-
-## Notes for executor developers
+## How to build it
 
 Accept both lists. If argument 1 is not a string, remove it from the stack and continue with the URL. Then call the function behind `game:HttpPost`, with the same blocked addresses.
 
@@ -62,12 +62,49 @@ A script can write the reply to a POST request itself. So the checks count only 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| sends the data and returns the reply | Core | httppost(Url, Data, Type), or httppost(game, Url, Data, Type) as in Wave, sends the data and gives the body of the reply as a string | Register the C function of game:HttpPost also as a global. When argument 1 is not a string, skip it and read the URL and the data after it |
-| sends the content type | Strict | the server receives the third argument as the Content-Type header | Add a Content-Type header with the argument after the data. When the script gives none, any type is correct |
-| keeps binary data | Strict | all 256 byte values arrive without a change | Read the data with lua_tolstring and give its length to the HTTP library. A C string ends at the first zero byte |
-| rejects missing arguments | Strict | httppost(nil) raises an error | Check the URL and the data with luaL_checklstring before you start the request |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"httppost"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>sends the data and returns the reply</summary>
+
+**Expected:** httppost(Url, Data, Type), or httppost(game, Url, Data, Type) as in Wave, sends the data and gives the body of the reply as a string
+
+**How to fix:** Register the C function of game:HttpPost also as a global. When argument 1 is not a string, skip it and read the URL and the data after it
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>sends the content type</summary>
+
+**Expected:** the server receives the third argument as the Content-Type header
+
+**How to fix:** Add a Content-Type header with the argument after the data. When the script gives none, any type is correct
+
+</details>
+<details>
+<summary>keeps binary data</summary>
+
+**Expected:** all 256 byte values arrive without a change
+
+**How to fix:** Read the data with lua\_tolstring and give its length to the HTTP library. A C string ends at the first zero byte
+
+</details>
+<details>
+<summary>rejects missing arguments</summary>
+
+**Expected:** httppost(nil) raises an error
+
+**How to fix:** Check the URL and the data with luaL\_checklstring before you start the request
+
+</details>
 <!-- checks:end -->
 
 ## See also

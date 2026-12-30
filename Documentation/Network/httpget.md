@@ -2,7 +2,7 @@
 
 Sends a GET request like [game.HttpGet](game.HttpGet.md), but as a global function that needs no method call on `game`.
 
-**Extended** | Network | Aliases: `HttpGet`, `http_get`
+**Extended** | [Network](../README.md#network) | Also named `HttpGet`, `http_get`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Athena, Lynx, Velocity, Madium, Potassium and Wave have it.
@@ -11,6 +11,22 @@ Sends a GET request like [game.HttpGet](game.HttpGet.md), but as a global functi
 
 ```luau
 httpget(Url: string): string
+```
+
+## Example
+
+```luau
+local function Download(Url)
+    local Success, Text = pcall(httpget, Url)
+
+    if Success then
+        return Text
+    end
+
+    return game:HttpGet(Url)
+end
+
+print(Download("https://httpbin.org/base64/SGVsbG8=")) --> Hello
 ```
 
 ## Parameters
@@ -35,23 +51,7 @@ httpget(Url: string): string
 
 A missing URL raises an error. Without a connection, most executors raise an error too.
 
-## Example
-
-```luau
-local function Download(Url)
-    local Success, Text = pcall(httpget, Url)
-
-    if Success then
-        return Text
-    end
-
-    return game:HttpGet(Url)
-end
-
-print(Download("https://httpbin.org/base64/SGVsbG8=")) --> Hello
-```
-
-## Notes for executor developers
+## How to build it
 
 Register the C function of `game:HttpGet` under this name, and accept both forms. If argument 1 is a string, it is the URL. If it is a userdata, it is `game`, and the URL comes after it.
 
@@ -63,12 +63,49 @@ One check downloads the same picture as in [game.HttpGet](game.HttpGet.md), and 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns the body as a string | Core | httpget(Url), or httpget(game, Url) as in Wave, gives the complete reply, and the server received the query of the URL | Register the C function of game:HttpGet also as a global. Look at the type of argument 1: a string is the URL, and a userdata is game with the URL after it |
-| receives a file from the web | Core | all 8090 bytes of a picture on the server, which no script can make up | Send the request to the server, and push the body with lua_pushlstring and its length, because a picture has zero bytes |
-| does not stop the game while it waits | Core | the game runs more frames while the server waits for half a second | Yield the Luau thread and do the transfer on a worker thread, as in game:HttpGet |
-| rejects a missing URL | Strict | httpget(nil) raises an error | Check the URL with luaL_checkstring before you start the request |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"httpget"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>returns the body as a string</summary>
+
+**Expected:** httpget(Url), or httpget(game, Url) as in Wave, gives the complete reply, and the server received the query of the URL
+
+**How to fix:** Register the C function of game:HttpGet also as a global. Look at the type of argument 1: a string is the URL, and a userdata is game with the URL after it
+
+</details>
+<details>
+<summary>receives a file from the web</summary>
+
+**Expected:** all 8090 bytes of a picture on the server, which no script can make up
+
+**How to fix:** Send the request to the server, and push the body with lua\_pushlstring and its length, because a picture has zero bytes
+
+</details>
+<details>
+<summary>does not stop the game while it waits</summary>
+
+**Expected:** the game runs more frames while the server waits for half a second
+
+**How to fix:** Yield the Luau thread and do the transfer on a worker thread, as in game:HttpGet
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>rejects a missing URL</summary>
+
+**Expected:** httpget(nil) raises an error
+
+**How to fix:** Check the URL with luaL\_checkstring before you start the request
+
+</details>
 <!-- checks:end -->
 
 ## See also
