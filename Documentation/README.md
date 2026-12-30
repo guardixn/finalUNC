@@ -1,6 +1,6 @@
 # Documentation
 
-Every function that finalUNC tests has its own page: how to call it, an example that runs, how to build it, and each check with its fix. That is 320 pages and 2396 checks.
+Every function that finalUNC tests has its own page: how to call it, an example that runs, how to build it, and each check with its fix. That is 320 pages and 2421 checks.
 
 | Start here | |
 | --- | --- |

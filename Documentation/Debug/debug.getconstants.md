@@ -51,7 +51,8 @@ print((pcall(debug.getconstants, math.abs))) --> false
 | When | What happens |
 | --- | --- |
 | `Target` is a C function | The function raises an error. |
-| `Target` is not a function and not a level | An error is usual. No document gives a rule. |
+| The stack level is 0 or does not exist | An error |
+| `Target` is another type | An error is usual. No document gives a rule. |
 
 ## How to build it
 
@@ -105,7 +106,7 @@ shared.finalUNC = {Only = {"debug.getconstants"}}
 
 </details>
 
-**Edge cases (10)**
+**Edge cases (11)**
 
 <details>
 <summary>hidden constants do not stop the list</summary>
@@ -177,6 +178,14 @@ shared.finalUNC = {Only = {"debug.getconstants"}}
 **Expected:** a function with 1000 different strings gives each of them one time
 
 **How to fix:** Use sizek as the limit. Do not use a fixed buffer, and do not cut the list at 255 entries
+
+</details>
+<details>
+<summary>an impossible level raises an error</summary>
+
+**Expected:** the stack levels 0, 1000 and 2^48 each raise an error
+
+**How to fix:** Compare the number before you cast it to int, then call lua\_getinfo and raise an error when it returns 0. Level 0 is debug.getconstants itself, a C function
 
 </details>
 <details>

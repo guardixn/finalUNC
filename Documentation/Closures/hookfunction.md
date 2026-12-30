@@ -239,7 +239,7 @@ shared.finalUNC = {Only = {"hookfunction"}}
 
 </details>
 
-**Edge cases (24)**
+**Edge cases (25)**
 
 <details>
 <summary>a C function takes a hook with five upvalues</summary>
@@ -383,6 +383,14 @@ shared.finalUNC = {Only = {"hookfunction"}}
 **Expected:** debug.info gives the source \[C\] and iscclosure gives true while a Luau hook is on a C function
 
 **How to fix:** Keep isC set and send the call through a C handler. If you turn the closure into a Luau closure, scripts see the change and running frames read the wrong union fields
+
+</details>
+<details>
+<summary>a native hook keeps its error text</summary>
+
+**Expected:** with string.rep as the hook, a call without arguments gives the error of string.rep, for a Luau target and for a C target
+
+**How to fix:** Call the hook closure itself, so the VM finds the debugname of the hook. If you copy only c.f into the target, the error has the name of the target
 
 </details>
 <details>

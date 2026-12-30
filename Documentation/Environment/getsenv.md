@@ -117,7 +117,7 @@ shared.finalUNC = {Only = {"getsenv"}}
 
 </details>
 
-**Edge cases (6)**
+**Edge cases (8)**
 
 <details>
 <summary>inherits from the game and not from the executor</summary>
@@ -125,6 +125,22 @@ shared.finalUNC = {Only = {"getsenv"}}
 **Expected:** the environment has the global game, and it does not have getgenv or hookfunction
 
 **How to fix:** Return the table of the script itself, which has \_\_index = the game globals. If executor functions are in it, they are registered in the globals of the game or the result is an executor table
+
+</details>
+<details>
+<summary>gives the environment of a running script without a parent</summary>
+
+**Expected:** a LocalScript that lost its parent while its thread waits still gives its environment
+
+**How to fix:** Find the thread that belongs to the script, and do not ask if the script is in the game. A script keeps running after its parent becomes nil
+
+</details>
+<details>
+<summary>does not need the script global</summary>
+
+**Expected:** a running script gives its environment while its script global is nil
+
+**How to fix:** Compare the script reference that the engine keeps for each thread. The global script is a normal value that game code can change
 
 </details>
 <details>

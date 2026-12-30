@@ -104,8 +104,16 @@ shared.finalUNC = {Only = {"getscripts"}}
 
 </details>
 
-**Edge cases (4)**
+**Edge cases (5)**
 
+<details>
+<summary>lists a new script without code</summary>
+
+**Expected:** a new LocalScript and a new Script with the RunContext Client, both without a parent, are in the list
+
+**How to fix:** Decide by the class and the RunContext. Do not ask for bytecode or a thread, because this list has every script and not only the ones that run
+
+</details>
 <details>
 <summary>leaves out CoreScripts</summary>
 

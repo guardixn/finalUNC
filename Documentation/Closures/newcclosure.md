@@ -142,7 +142,7 @@ shared.finalUNC = {Only = {"newcclosure"}}
 
 </details>
 
-**Edge cases (12)**
+**Edge cases (13)**
 
 <details>
 <summary>runs on the thread of the caller</summary>
@@ -230,6 +230,14 @@ shared.finalUNC = {Only = {"newcclosure"}}
 **Expected:** debug.info shows the second argument as the name of the wrapper, also after a garbage collection. An executor without this argument skips the check
 
 **How to fix:** Pass the name as the debugname of lua\_pushcclosurek. Since release 0.732 the VM makes a Luau string from it. An older VM keeps only your pointer, so give it a copy that lives as long as the wrapper
+
+</details>
+<details>
+<summary>wraps a native function</summary>
+
+**Expected:** a wrapper of string.rep gives its result, and a wrapper of error raises the given value
+
+**How to fix:** Accept each function type. The wrapper only calls what it gets, so it makes no difference if that is Luau or C
 
 </details>
 <details>

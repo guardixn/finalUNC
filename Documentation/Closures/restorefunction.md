@@ -134,7 +134,7 @@ shared.finalUNC = {Only = {"restorefunction"}}
 
 </details>
 
-**Edge cases (9)**
+**Edge cases (10)**
 
 <details>
 <summary>raises an error without a hook</summary>
@@ -198,6 +198,14 @@ shared.finalUNC = {Only = {"restorefunction"}}
 **Expected:** a copy of math.frexp gives its own results and its own error text again
 
 **How to fix:** Put c.f, c.cont and c.debugname of the target back. luaL\_argerror reads the name in the error text from c.debugname of the running closure
+
+</details>
+<details>
+<summary>two functions that hook each other go back</summary>
+
+**Expected:** after A gets the hook B and B gets the hook A, a restore of both gives each one its own result
+
+**How to fix:** Save the first code of each closure at its first hook. If the second hook reads the code of A at that moment, it saves the hook as the original of B
 
 </details>
 <details>

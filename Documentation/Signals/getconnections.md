@@ -58,7 +58,7 @@ print(#getconnections(Folder.ChildAdded)) --> 0
 
 | When | What happens |
 | --- | --- |
-| `Signal` is not a signal | An error in most executors |
+| `Signal` is not a signal, such as an Instance | An error in most executors. Others give an empty table |
 
 ## How to build it
 
@@ -207,7 +207,7 @@ shared.finalUNC = {Only = {"getconnections"}}
 
 </details>
 
-**Edge cases (21)**
+**Edge cases (25)**
 
 <details>
 <summary>gives an empty table for a signal without connections</summary>
@@ -218,11 +218,11 @@ shared.finalUNC = {Only = {"getconnections"}}
 
 </details>
 <details>
-<summary>Thread is not the thread that asks</summary>
+<summary>Thread is the thread that made the connection</summary>
 
-**Expected:** a connection that another thread made does not have the thread that calls getconnections in its Thread field
+**Expected:** for each connection, Thread is the coroutine that called Connect, and not the thread that calls getconnections
 
-**How to fix:** sUNC and UNC define Thread as the thread that made the connection. Push the reference of the slot, and do not push the lua\_State of the caller
+**How to fix:** sUNC and UNC define Thread like this. Push the thread reference that the slot stores, and do not push the lua\_State of the caller or the main thread
 
 </details>
 <details>
@@ -311,6 +311,38 @@ shared.finalUNC = {Only = {"getconnections"}}
 **Expected:** one entry before the event and no entry after it
 
 **How to fix:** Treat a Once slot as a normal slot. Roblox clears its connected flag when the event fires, so check the flag at each call
+
+</details>
+<details>
+<summary>the function cannot reach your script</summary>
+
+**Expected:** a function that Fire runs has no caller, as with a real event
+
+**How to fix:** Resume the function on its own thread, as the engine does. If Fire calls it from the thread of your script, getfenv(3) gives a script of the game your global table with all executor functions
+
+</details>
+<details>
+<summary>a connection that is gone is not enabled</summary>
+
+**Expected:** Enabled is false after Disconnect, and after the event of a Once connection and of a waiting thread
+
+**How to fix:** Read the state of the slot each time a script asks for Enabled. If you copy the value into a table, it stays true
+
+</details>
+<details>
+<summary>Disable and Enable work on a thread that waits</summary>
+
+**Expected:** a thread in Signal:Wait() sleeps through an event while its connection is off, and the next event after Enable wakes it up
+
+**How to fix:** Signal:Wait() uses its own slot type. Skip the slot while it is off, but keep its thread, because the slot is the only thing that can resume it
+
+</details>
+<details>
+<summary>an Instance has no connections</summary>
+
+**Expected:** getconnections with a Folder in place of a signal raises an error or gives an empty table
+
+**How to fix:** Check that argument 1 is an RBXScriptSignal by its userdata tag before you read its slots
 
 </details>
 <details>

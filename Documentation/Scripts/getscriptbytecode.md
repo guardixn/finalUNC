@@ -45,6 +45,7 @@ print(Bytecode == getscriptbytecode(Animate:Clone())) -- true
 | When | What happens |
 | --- | --- |
 | The script has no code | sUNC: the result is `nil`. Some executors raise an error. An empty string is wrong |
+| The bytecode is still in the wrapped form of Roblox (it starts with other bytes than a version) | Not allowed. Unwrap it first |
 | The argument is an instance that is not a script | `nil` or an error |
 | The argument is not an instance | An error |
 
@@ -131,7 +132,7 @@ shared.finalUNC = {Only = {"getscriptbytecode"}}
 
 </details>
 
-**Edge cases (8)**
+**Edge cases (9)**
 
 <details>
 <summary>accepts a Script that runs on the client</summary>
@@ -139,6 +140,14 @@ shared.finalUNC = {Only = {"getscriptbytecode"}}
 **Expected:** in the finalUNC lobby, a Script with the RunContext Client gives a bytecode
 
 **How to fix:** Do not refuse the class Script. With the RunContext Client it is on the client with its bytecode, and many games use it in place of a LocalScript
+
+</details>
+<details>
+<summary>is plain Luau bytecode</summary>
+
+**Expected:** the first byte is a version of Luau bytecode (3 to 31), and not the wrapped form that Roblox sends
+
+**How to fix:** Roblox compresses bytecode with Zstandard and mixes it with a hash (RSB1). Undo both steps before you return it, because each decompiler expects the plain form
 
 </details>
 <details>

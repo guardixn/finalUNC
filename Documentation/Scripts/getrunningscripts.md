@@ -101,8 +101,24 @@ shared.finalUNC = {Only = {"getrunningscripts"}}
 
 </details>
 
-**Edge cases (3)**
+**Edge cases (5)**
 
+<details>
+<summary>lists a running script without a parent</summary>
+
+**Expected:** a LocalScript that lost its parent while its thread waits is still in the list
+
+**How to fix:** Start from the threads and not from the descendants of game. A script keeps running after its parent becomes nil
+
+</details>
+<details>
+<summary>leaves out a script of an Actor</summary>
+
+**Expected:** in the finalUNC lobby, a LocalScript that runs in the Luau state of an Actor is not in the list
+
+**How to fix:** Walk only the threads of the Luau state that calls the function. An Actor has its own state, and getactorthreads is the way to its scripts
+
+</details>
 <details>
 <summary>does not read the script global</summary>
 

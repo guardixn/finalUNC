@@ -55,7 +55,8 @@ print(debug.info(Real, "n")) --> Inner
 | When | What happens |
 | --- | --- |
 | `Target` is a C function | The function raises an error. |
-| The index is out of range | An error in UNC, Athena and Real. finalUNC also accepts `nil`. |
+| The index is the first one after the end | An error in UNC, Athena and Real. finalUNC also accepts `nil`. |
+| The index can never exist, or the function has no inner functions | An error, also in the active mode |
 
 ## How to build it
 
@@ -127,7 +128,7 @@ shared.finalUNC = {Only = {"debug.getproto"}}
 
 </details>
 
-**Edge cases (8)**
+**Edge cases (10)**
 
 <details>
 <summary>result has the constants of the inner function</summary>
@@ -167,6 +168,22 @@ shared.finalUNC = {Only = {"debug.getproto"}}
 **Expected:** each entry is a function with the name of inner function 1, and inner function 2 is not in the list
 
 **How to fix:** Compare the Proto pointers. Do not compare names, lines or bytecode
+
+</details>
+<details>
+<summary>an impossible index raises an error</summary>
+
+**Expected:** index 0 and 2^56 of a function without inner functions raise an error, with and without the active mode
+
+**How to fix:** Check the index for both modes before you search. If the active mode only searches the heap and finds nothing, an empty table hides the mistake of the script
+
+</details>
+<details>
+<summary>an inactive proto keeps its debug information</summary>
+
+**Expected:** debug.info gives the same source, line, name and parameters for the inactive proto as for the real inner function
+
+**How to fix:** Make the inactive closure from the Proto itself with luaF\_newLclosure. A new function that you compile in its place has its own source and line
 
 </details>
 <details>

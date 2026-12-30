@@ -182,7 +182,7 @@ shared.finalUNC = {Only = {"filtergc"}}
 
 </details>
 
-**Edge cases (13)**
+**Edge cases (15)**
 
 <details>
 <summary>each listed upvalue must match</summary>
@@ -270,6 +270,22 @@ shared.finalUNC = {Only = {"filtergc"}}
 **Expected:** a function inside a function that never ran is no match for its name. After the outer function ran, it is
 
 **How to fix:** Search the closures in the heap. If you search each Proto and make a closure for a match, scripts get a function without upvalues that the game never made
+
+</details>
+<details>
+<summary>an empty filter matches every function</summary>
+
+**Expected:** a call with an empty table gives a list that is not empty
+
+**How to fix:** Start with a match and let each given option remove it. If no option is there, nothing removes it
+
+</details>
+<details>
+<summary>finds a value that is not equal to itself</summary>
+
+**Expected:** a function with NaN as an upvalue, or as a constant, is found by Upvalues and Constants with NaN
+
+**How to fix:** Compare numbers by their bits, or treat two NaN values as equal. luaO\_rawequalObj uses ==, and NaN == NaN is false
 
 </details>
 <details>

@@ -32,7 +32,8 @@ delfile("example-score.txt")
 - Nothing of the old content stays, also if the new content is shorter.
 - Each byte is stored without a change.
 - 31 extensions are not allowed, in any letter case: `exe com scr pif cpl msc bat cmd ps1 psd1 vbs vbe js jse wsf wsh hta scf lnk zip rar 7z cab iso img xml msi msp reg inf url`. Synapse X does not block `js`, `cmd`, `lnk` and others, so it fails this check.
-- If the parent folder is missing, some executors make it and others raise an error. No error means that the file exists.
+- A missing parent folder is made, so a script can save to `MyScript/settings.json` right away.
+- `..` is resolved in the text of the path first. The path must still end in the workspace.
 
 ## Errors
 
@@ -40,7 +41,7 @@ delfile("example-score.txt")
 | --- | --- |
 | `Data` is missing or a table | An error, and the old file stays as it is |
 | The path leaves the workspace | An error |
-| The extension is blocked | An error on most executors. Others write nothing |
+| The extension is blocked | An error, and no file |
 | The path is a folder | An error on most executors. The folder stays |
 
 ## How to build it
@@ -106,7 +107,7 @@ shared.finalUNC = {Only = {"writefile"}}
 
 </details>
 
-**Edge cases (7)**
+**Edge cases (8)**
 
 <details>
 <summary>writes 4 MiB</summary>
@@ -125,11 +126,19 @@ shared.finalUNC = {Only = {"writefile"}}
 
 </details>
 <details>
-<summary>missing parent folder is made or raises an error</summary>
+<summary>makes a missing parent folder</summary>
 
-**Expected:** writefile to a folder that does not exist makes the folder and the file, or raises an error
+**Expected:** writefile to a folder that does not exist makes the folder and the file
 
-**How to fix:** Call std::filesystem::create\_directories(Path.parent\_path()) before the open, or check is\_open() and raise an error. Without this check the data is lost and the script does not know it
+**How to fix:** Call std::filesystem::create\_directories(Path.parent\_path()) before the open. Many scripts save their settings in a folder and never call makefolder
+
+</details>
+<details>
+<summary>resolves .. inside of the workspace</summary>
+
+**Expected:** a path through a folder that does not exist and back out of it writes the file, and isfile finds it under both names
+
+**How to fix:** Resolve the text of the path first (std::filesystem::path::lexically\_normal), then check that it is in the workspace. Windows does the same, so the folder in the middle does not have to exist
 
 </details>
 <details>
@@ -143,7 +152,7 @@ shared.finalUNC = {Only = {"writefile"}}
 <details>
 <summary>blocks dangerous extensions</summary>
 
-**Expected:** no file is made for any of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip
+**Expected:** the call raises an error and makes no file for each of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip
 
 **How to fix:** Compare the extension with the full sUNC list before you open the file, and raise an error. A script must not be able to put a program on the disk of the user
 

@@ -95,7 +95,7 @@ shared.finalUNC = {Only = {"firesignal"}}
 
 </details>
 
-**Edge cases (11)**
+**Edge cases (13)**
 
 <details>
 <summary>runs a Once function one time</summary>
@@ -170,11 +170,27 @@ shared.finalUNC = {Only = {"firesignal"}}
 
 </details>
 <details>
+<summary>the function cannot reach your script</summary>
+
+**Expected:** a connected function has no caller, as with a real event
+
+**How to fix:** Resume each function on its own thread, as the engine does. If you call it from the thread of your script, getfenv(3) gives a script of the game your global table with all executor functions
+
+</details>
+<details>
 <summary>changes nothing else</summary>
 
 **Expected:** the property keeps its value, and the same event of a second instance does not fire
 
 **How to fix:** Call the functions of this slot list only. Do not set the property, and do not fire the event descriptor, which all instances of the class share
+
+</details>
+<details>
+<summary>does not trust the type name of a value</summary>
+
+**Expected:** an Instance that claims to be an RBXScriptSignal raises an error
+
+**How to fix:** Compare the userdata tag, or the pointer of the metatable. typeof reads the field \_\_type, and a script can change it with setreadonly
 
 </details>
 <details>

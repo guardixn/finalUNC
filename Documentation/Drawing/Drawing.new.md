@@ -432,7 +432,7 @@ shared.finalUNC = {Only = {"Drawing.new"}}
 <details>
 <summary>an unknown type raises an error</summary>
 
-**Expected:** Drawing.new raises an error for a name that is not a type and for no name
+**Expected:** Drawing.new raises an error for a name that is not a type, for a userdata and for no name
 
 **How to fix:** Read the name with luaL\_checkstring, compare it with your class names, and call luaL\_argerror when none matches. Do not return nil or a default shape
 

@@ -192,7 +192,7 @@ shared.finalUNC = {Only = {"WebSocket.connect"}}
 <details>
 <summary>a failed connection raises an error</summary>
 
-**Expected:** a missing URL, a server that does not exist and a page that answers 200 instead of 101 raise an error
+**Expected:** a missing URL, a URL without a server, a server that does not exist and a page that answers 200 instead of 101 raise an error
 
 **How to fix:** Check the argument with luaL\_checkstring. Wait until the handshake ends, and raise an error with the reason if it fails. If you return nil, the script stops later at Socket.OnMessage, and nobody sees the reason
 

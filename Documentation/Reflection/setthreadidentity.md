@@ -132,8 +132,16 @@ shared.finalUNC = {Only = {"setthreadidentity"}}
 
 </details>
 
-**Edge cases (6)**
+**Edge cases (7)**
 
+<details>
+<summary>identity 6 has fewer rights than identity 8</summary>
+
+**Expected:** Instance.new makes a Player at identity 8, and raises an error at identity 6
+
+**How to fix:** Take the capability mask of each number from the table of the engine. If each number above 2 gets the mask of 8, a script cannot give up only a part of its rights
+
+</details>
 <details>
 <summary>a finished thread does not take access away</summary>
 

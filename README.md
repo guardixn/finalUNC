@@ -7,7 +7,7 @@
 
 The final UNC test for Roblox script executors. It calls every function that your executor adds, compares the result with the correct one, and tells you what is wrong and how to fix it.
 
-**320 functions and protections, 2396 checks**, open source and readable.
+**320 functions and protections, 2421 checks**, open source and readable.
 
 [Guide](Documentation/Guide.md) | [All functions](Documentation/README.md) | [Settings](Documentation/Settings.md) | [Contribute](CONTRIBUTING.md) | [Discord](https://discord.gg/nvvkcE4dfQ)
 

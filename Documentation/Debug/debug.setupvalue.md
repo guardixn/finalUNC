@@ -49,7 +49,9 @@ print(Speed) --> 100
 | When | What happens |
 | --- | --- |
 | `Target` is a C function | The function raises an error. |
-| The index is out of range | An error is usual. The call must not write. |
+| The index is after the last upvalue | An error is usual. The call must not write. |
+| The index can never exist, such as 0 or 2^31 | An error |
+| The stack level is 0 or does not exist | An error |
 
 ## How to build it
 
@@ -112,7 +114,7 @@ shared.finalUNC = {Only = {"debug.setupvalue"}}
 
 </details>
 
-**Edge cases (8)**
+**Edge cases (10)**
 
 <details>
 <summary>running owner sees the new value</summary>
@@ -160,6 +162,22 @@ shared.finalUNC = {Only = {"debug.setupvalue"}}
 **Expected:** level 1 changes an upvalue of the function that makes the call
 
 **How to fix:** If the argument is a number, take the closure of L-\>ci - level. Level 0 is your own C function
+
+</details>
+<details>
+<summary>an impossible level raises an error</summary>
+
+**Expected:** the stack levels 0 and 2^31 raise an error
+
+**How to fix:** Compare the number before you cast it to int, then call lua\_getinfo and raise an error when it returns 0. Level 0 is debug.setupvalue itself, a C function
+
+</details>
+<details>
+<summary>an impossible index raises an error</summary>
+
+**Expected:** index 0 and 2^31 of a function without upvalues raise an error
+
+**How to fix:** Compare the index with nupvalues as unsigned numbers before you write. Without this test the write lands in the object next to the closure
 
 </details>
 <details>

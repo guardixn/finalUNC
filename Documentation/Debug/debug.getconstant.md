@@ -43,8 +43,10 @@ print(debug.getconstant(Open, 1)) -->  is open
 | When | What happens |
 | --- | --- |
 | `Target` is a C function | The function raises an error. |
-| The index is past the end | `nil` in sUNC. UNC, Athena, Lynx and Real raise an error. |
-| `Target` is not a function and not a level | An error is usual. No document gives a rule. |
+| The index is the first one after the end | `nil` in sUNC. UNC, Athena, Lynx and Real raise an error. |
+| The index can never exist, such as 0 or 2^56 | An error |
+| The stack level is 0 or does not exist | An error |
+| `Target` is another type | An error is usual. No document gives a rule. |
 
 ## How to build it
 
@@ -96,8 +98,16 @@ shared.finalUNC = {Only = {"debug.getconstant"}}
 
 </details>
 
-**Edge cases (7)**
+**Edge cases (8)**
 
+<details>
+<summary>an impossible index or level raises an error</summary>
+
+**Expected:** index 0 and 2^56, and the stack levels 0 and 2^60, each raise an error
+
+**How to fix:** Read the number with luaL\_checknumber and compare it before you cast it. 2^56 becomes 0 as an int, and then a test for a large index lets it through. Level 0 is debug.getconstant itself, a C function
+
+</details>
 <details>
 <summary>index out of range gives no value</summary>
 

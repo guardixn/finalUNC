@@ -113,7 +113,7 @@ shared.finalUNC = {Only = {"appendfile"}}
 <details>
 <summary>blocks dangerous extensions</summary>
 
-**Expected:** no file is made for any of the 31 extensions that sUNC blocks
+**Expected:** the call raises an error and makes no file for each of the 31 extensions that sUNC blocks
 
 **How to fix:** Use the same filter as writefile, before the open. If only writefile has the filter, appendfile can still make an .exe file
 
