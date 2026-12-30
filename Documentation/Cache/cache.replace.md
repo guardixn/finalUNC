@@ -2,12 +2,29 @@
 
 Changes the reference that the engine gives for an Instance. Each later lookup of `Object` gives `NewObject`.
 
-**Standard** | Cache | Alias: `cachereplace`
+**Standard** | [Cache](../README.md#cache) | Also named `cachereplace`
 
 ## Syntax
 
 ```luau
 cache.replace(Object: Instance, NewObject: Instance): ()
+```
+
+## Example
+
+```luau
+local Folder = Instance.new("Folder")
+local Part = Instance.new("Part")
+local Fire = Instance.new("Fire")
+
+Part.Name = "Child"
+Part.Parent = Folder
+
+cache.replace(Part, Fire)
+print(Folder:FindFirstChild("Child").ClassName) --> Fire
+
+cache.replace(Part, Part)
+print(Folder:FindFirstChild("Child").ClassName) --> Part
 ```
 
 ## Parameters
@@ -16,10 +33,6 @@ cache.replace(Object: Instance, NewObject: Instance): ()
 | --- | --- | --- |
 | `Object` | `Instance` | The Instance whose cache entry changes |
 | `NewObject` | `Instance` | The Instance that lookups give from now on. Its class can be different |
-
-## Returns
-
-Nothing.
 
 ## Behavior
 
@@ -40,24 +53,7 @@ Nothing.
 | `NewObject` is nil, a string or a table | An error |
 | `NewObject` is another userdata, such as a CFrame | An error in most executors. Lynx stores it |
 
-## Example
-
-```luau
-local Folder = Instance.new("Folder")
-local Part = Instance.new("Part")
-local Fire = Instance.new("Fire")
-
-Part.Name = "Child"
-Part.Parent = Folder
-
-cache.replace(Part, Fire)
-print(Folder:FindFirstChild("Child").ClassName) --> Fire
-
-cache.replace(Part, Part)
-print(Folder:FindFirstChild("Child").ClassName) --> Part
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Check both arguments before you touch the cache.
 2. Get the cache table from the registry, as in [cache.invalidate](cache.invalidate.md).
@@ -73,15 +69,73 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| lookup gives the replacement | Core | FindFirstChild gives the part before the call, and the Fire object after it | Write the userdata of argument 2 to the cache table, under the C++ pointer of argument 1. Do not change the pointer in a userdata |
-| each kind of lookup gives the replacement | Strict | GetChildren, and Parent of a child, also give the replacement | Change the cache table that pushInstance uses. A hook of FindFirstChild or __index does not reach the other lookups |
-| game tree does not change | Strict | the replacement still has no parent, and the folder still has one child | Do not write Parent of the two Instances. This function changes only the cache |
-| replacement keeps its own entry | Strict | a lookup of the second Instance still gives the second Instance | Write only the entry of argument 1. Do not exchange the two entries |
-| Instance can replace itself | Strict | after cache.replace(Part, Part), the lookup gives the part again | Read both pointers from the arguments and write the entry each time. Do not return early when the arguments are equal |
-| rejects a value that is not an Instance | Strict | a table, a string or nil as one of the arguments raises an error, and the lookup does not change | Check the Instance tag of both arguments. If a table goes into the cache, the next lookup gives that table to a game script |
-| rejects other userdata as the first Instance | Strict | a CFrame as argument 1 raises an error, and the lookup of another Instance does not change | lua_isuserdata is true for each Roblox type. Compare lua_userdatatag, or the metatable, with those of an Instance before you read the pointer |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"cache.replace"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>lookup gives the replacement</summary>
+
+**Expected:** FindFirstChild gives the part before the call, and the Fire object after it
+
+**How to fix:** Write the userdata of argument 2 to the cache table, under the C++ pointer of argument 1. Do not change the pointer in a userdata
+
+</details>
+
+**Edge cases (6)**
+
+<details>
+<summary>each kind of lookup gives the replacement</summary>
+
+**Expected:** GetChildren, and Parent of a child, also give the replacement
+
+**How to fix:** Change the cache table that pushInstance uses. A hook of FindFirstChild or \_\_index does not reach the other lookups
+
+</details>
+<details>
+<summary>game tree does not change</summary>
+
+**Expected:** the replacement still has no parent, and the folder still has one child
+
+**How to fix:** Do not write Parent of the two Instances. This function changes only the cache
+
+</details>
+<details>
+<summary>replacement keeps its own entry</summary>
+
+**Expected:** a lookup of the second Instance still gives the second Instance
+
+**How to fix:** Write only the entry of argument 1. Do not exchange the two entries
+
+</details>
+<details>
+<summary>Instance can replace itself</summary>
+
+**Expected:** after cache.replace(Part, Part), the lookup gives the part again
+
+**How to fix:** Read both pointers from the arguments and write the entry each time. Do not return early when the arguments are equal
+
+</details>
+<details>
+<summary>rejects a value that is not an Instance</summary>
+
+**Expected:** a table, a string or nil as one of the arguments raises an error, and the lookup does not change
+
+**How to fix:** Check the Instance tag of both arguments. If a table goes into the cache, the next lookup gives that table to a game script
+
+</details>
+<details>
+<summary>rejects other userdata as the first Instance</summary>
+
+**Expected:** a CFrame as argument 1 raises an error, and the lookup of another Instance does not change
+
+**How to fix:** lua\_isuserdata is true for each Roblox type. Compare lua\_userdatatag, or the metatable, with those of an Instance before you read the pointer
+
+</details>
 <!-- checks:end -->
 
 ## See also
