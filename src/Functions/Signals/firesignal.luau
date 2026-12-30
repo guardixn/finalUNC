@@ -1,3 +1,4 @@
+local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Identity = require("@finalUNC/Support/Identity")
 local Signals = require("@finalUNC/Support/Signals")
 local Types = require("@finalUNC/Types")
@@ -226,6 +227,17 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "the function cannot reach your script",
+            Level = "Strict",
+            Expect = "a connected function has no caller, as with a real event",
+            Fix = "Resume each function on its own thread, as the engine does. If you call it from the thread of your script, getfenv(3) gives a script of the game your global table with all executor functions",
+            Run = function(Test: Test)
+                Signals.HasNoCaller(Test, "firesignal", function(Signal): ()
+                    Test:Runs("firesignal", Test.Target, Signal)
+                end)
+            end,
+        },
+        {
             Name = "changes nothing else",
             Level = "Strict",
             Expect = "the property keeps its value, and the same event of a second instance does not fire",
@@ -245,6 +257,33 @@ local Definition: Types.Definition = {
                 Test:Equal(Record.Count, 1, "the number of calls on the given instance")
                 Test:Equal(Other.Count, 0, "the number of calls on the second instance")
                 Test:Equal(First.Value, 0, "NumberValue.Value after firesignal")
+            end,
+        },
+        {
+            Name = "does not trust the type name of a value",
+            Level = "Strict",
+            OptIn = "Crash",
+            Expect = "an Instance that claims to be an RBXScriptSignal raises an error",
+            Fix = "Compare the userdata tag, or the pointer of the metatable. typeof reads the field __type, and a script can change it with setreadonly",
+            Run = function(Test: Test)
+                local Folder, SetReadOnly = Test:Make("Folder"), Test:Need("setreadonly")
+                local Meta: any = Test:Need("getrawmetatable")(Folder)
+                local Before: unknown, WasLocked: boolean = rawget(Meta, "__type"), table.isfrozen(Meta)
+
+                local function PutBack(): ()
+                    SetReadOnly(Meta, false)
+                    Meta.__type = Before
+                    SetReadOnly(Meta, WasLocked)
+                end
+
+                Test:Defer(PutBack)
+                SetReadOnly(Meta, false)
+                Meta.__type = "RBXScriptSignal"
+
+                local Success: boolean = pcall(Test.Target :: ExecutorTypes.Function, Folder, 1)
+
+                PutBack()
+                Test:False(Success, "firesignal accepts an Instance with a changed type name")
             end,
         },
         {

@@ -154,29 +154,17 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "Thread is not the thread that asks",
+            Name = "Thread is the thread that made the connection",
             Level = "Strict",
-            Expect = "a connection that another thread made does not have the thread that calls getconnections in its Thread field",
-            Fix = "sUNC and UNC define Thread as the thread that made the connection. Push the reference of the slot, and do not push the lua_State of the caller",
+            Expect = "for each connection, Thread is the coroutine that called Connect, and not the thread that calls getconnections",
+            Fix = "sUNC and UNC define Thread like this. Push the thread reference that the slot stores, and do not push the lua_State of the caller or the main thread",
             Run = function(Test: Test)
-                local Known: number = 0
-
                 for Owner: thread, v: Signals.OwnLink in Signals.LinksFromThreads(Test) do
                     local Thread: unknown = Signals.Only(Test, Test.Target, v.Object.Changed).Thread
 
-                    if type(Thread) ~= "thread" then
-                        Test:Skip("Connection.Thread is not a thread here, and another check reports this problem")
-                    end
-
-                    Test:Differs(
-                        Thread,
-                        coroutine.running(),
-                        "Connection.Thread, compared with the thread that calls getconnections"
-                    )
-                    Known += Thread == Owner and 1 or 0
+                    Test:Differs(Thread, coroutine.running(), "Connection.Thread, compared with the thread that asks")
+                    Test:Equal(Thread, Owner, "Connection.Thread")
                 end
-
-                Test:Note(`Connection.Thread is the thread that called Connect for {Known} of the connections`)
             end,
         },
         {
@@ -513,6 +501,81 @@ local Definition: Types.Definition = {
 
                 Test:Equal(Record.Count, 1, "the number of calls of the Once function")
                 Signals.List(Test, Test.Target, Object.Event, 0, "the number of entries after the event")
+            end,
+        },
+        {
+            Name = "the function cannot reach your script",
+            Level = "Strict",
+            Expect = "a function that Fire runs has no caller, as with a real event",
+            Fix = "Resume the function on its own thread, as the engine does. If Fire calls it from the thread of your script, getfenv(3) gives a script of the game your global table with all executor functions",
+            Run = function(Test: Test)
+                Signals.HasNoCaller(Test, "Connection:Fire", function(Signal): ()
+                    Signals.Only(Test, Test.Target, Signal):Fire()
+                end)
+            end,
+        },
+        {
+            Name = "a connection that is gone is not enabled",
+            Level = "Strict",
+            Expect = "Enabled is false after Disconnect, and after the event of a Once connection and of a waiting thread",
+            Fix = "Read the state of the slot each time a script asks for Enabled. If you copy the value into a table, it stays true",
+            Run = function(Test: Test)
+                local Pair = Signals.Pair(Test, Test.Target)
+
+                Pair.Entry:Disconnect()
+                Test:Equal(Pair.Entry.Enabled, false, "Enabled after Disconnect")
+
+                for _, Method: string in { "Once", "Wait" } do
+                    local Object: any = Test:Make("NumberValue")
+
+                    task.spawn(function(): ()
+                        Object.Changed[Method](Object.Changed, function(): () end)
+                    end)
+
+                    local Entry = Signals.Only(Test, Test.Target, Object.Changed)
+
+                    Object.Value = 1
+                    Signals.Settle(Test)
+                    Test:Equal(Entry.Enabled, false, `Enabled after the event of {Method}`)
+                end
+            end,
+        },
+        {
+            Name = "Disable and Enable work on a thread that waits",
+            Level = "Strict",
+            Expect = "a thread in Signal:Wait() sleeps through an event while its connection is off, and the next event after Enable wakes it up",
+            Fix = "Signal:Wait() uses its own slot type. Skip the slot while it is off, but keep its thread, because the slot is the only thing that can resume it",
+            Run = function(Test: Test)
+                local Object, Got: number? = Test:Make("NumberValue"), nil
+                local Waiter: thread = task.spawn(function(): ()
+                    Got = Object.Changed:Wait()
+                end)
+                local Entry = Signals.Only(Test, Test.Target, Object.Changed)
+
+                Test:Equal(Entry.Thread, Waiter, "Connection.Thread of the waiting thread")
+                Entry:Disable()
+                Object.Value = 1
+                Signals.Settle(Test)
+                Test:Equal(Got, nil, "the value that Wait returned while the connection was off")
+                Entry:Enable()
+                Object.Value = 2
+                Signals.Settle(Test)
+                Test:Equal(Got, 2, "the value that Wait returned after Enable")
+            end,
+        },
+        {
+            Name = "an Instance has no connections",
+            Level = "Strict",
+            Expect = "getconnections with a Folder in place of a signal raises an error or gives an empty table",
+            Fix = "Check that argument 1 is an RBXScriptSignal by its userdata tag before you read its slots",
+            Run = function(Test: Test)
+                local Success: boolean, List: any = pcall(Test.Target :: ExecutorTypes.Function, Test:Make("Folder"))
+
+                Test:Equal(Success and type(List) == "table" and next(List) or nil, nil, "the first key of the result")
+                Test:True(
+                    not Success or List == nil or type(List) == "table",
+                    "the call gives a table, nil or an error"
+                )
             end,
         },
         {

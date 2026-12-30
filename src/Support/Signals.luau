@@ -399,6 +399,19 @@ function Signals.CheckListener(Test: Types.Test, Fire: ExecutorTypes.Of<"firesig
     Test:True(Judge.Seen(Test, "FireListener"), `the server saw that {What} ran {Count} times`)
 end
 
+function Signals.HasNoCaller(Test: Types.Test, What: string, Fire: (Signal) -> ()): ()
+    local Object, Seen: string? = Test:Make("NumberValue"), nil
+
+    Object.Changed:Connect(function(): ()
+        Seen = debug.info(2, "s") or "nobody"
+    end)
+    Fire(Object.Changed)
+    Test:Until(function(): boolean
+        return Seen ~= nil
+    end)
+    Test:Equal(Seen, "nobody", `the caller that a function sees when {What} runs it`)
+end
+
 local function NewCopy(Test: Types.Test, ClassName: string): Instance
     local Object: Instance = Instance.new(ClassName)
     local Copy = Instances.Clone(Test, Object)
