@@ -2,12 +2,27 @@
 
 Puts a Roblox model on the clipboard, so that the user can paste it in Roblox Studio. Explorer tools use it for their "copy" command.
 
-**Extended** | Miscellaneous | Aliases: `set_rbx_clipboard`
+**Extended** | [Miscellaneous](../README.md#miscellaneous) | Also named `set_rbx_clipboard`
 
 ## Syntax
 
 ```luau
 setrbxclipboard(Data: string): ()
+```
+
+## Example
+
+```luau
+local Model = [[
+<roblox version="4">
+    <Item class="Folder" referent="RBX0">
+        <Properties><string name="Name">From the game</string></Properties>
+    </Item>
+</roblox>
+]]
+
+setrbxclipboard(Model)
+print("Press Ctrl+V in Roblox Studio") --> Press Ctrl+V in Roblox Studio
 ```
 
 ## Parameters
@@ -36,22 +51,7 @@ The docs do not agree on what the function does:
 
 Real needs a string. It gives no sign when the write fails.
 
-## Example
-
-```luau
-local Model = [[
-<roblox version="4">
-    <Item class="Folder" referent="RBX0">
-        <Properties><string name="Name">From the game</string></Properties>
-    </Item>
-</roblox>
-]]
-
-setrbxclipboard(Model)
-print("Press Ctrl+V in Roblox Studio") --> Press Ctrl+V in Roblox Studio
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Copy a part in Studio, and list the clipboard formats with `EnumClipboardFormats` and `GetClipboardFormatName`. This shows the format name of the current version.
 2. Register the same name with `RegisterClipboardFormat`.
@@ -65,9 +65,22 @@ The check runs only when [getclipboard](getclipboard.md) or `UserInputService:Ge
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| accepts a model | Core | the text of an rbxmx file with one Folder raises no error, and the result is nothing or true | Register the clipboard format of Roblox Studio with RegisterClipboardFormat, then store the bytes with SetClipboardData. A normal text (CF_UNICODETEXT) is not a model for Studio |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"setrbxclipboard"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>accepts a model</summary>
+
+**Expected:** the text of an rbxmx file with one Folder raises no error, and the result is nothing or true
+
+**How to fix:** Register the clipboard format of Roblox Studio with RegisterClipboardFormat, then store the bytes with SetClipboardData. A normal text (CF\_UNICODETEXT) is not a model for Studio
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,7 +2,7 @@
 
 Returns a private text that identifies this computer or this user. Script authors use it to bind a license to one person.
 
-**Extended** | Miscellaneous | Aliases: `get_hwid`, `get_user_identifier`
+**Extended** | [Miscellaneous](../README.md#miscellaneous) | Also named `get_hwid`, `get_user_identifier`
 
 > [!WARNING]
 > The value is private. Do not print it, save it in a shared file, or send it to a server that the user does not know.
@@ -13,9 +13,16 @@ Returns a private text that identifies this computer or this user. Script author
 gethwid(): string
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+local Licensed = {
+    ["id of the buyer"] = true
+}
+
+print(type(gethwid())) --> string
+print(Licensed[gethwid()] == true) --> false
+```
 
 ## Returns
 
@@ -33,18 +40,7 @@ None.
 
 No document defines an error. An executor can raise one when it cannot make an id.
 
-## Example
-
-```luau
-local Licensed = {
-    ["id of the buyer"] = true
-}
-
-print(type(gethwid())) --> string
-print(Licensed[gethwid()] == true) --> false
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Make the id one time, and keep it for the session.
 2. Return a hash and not the raw serial numbers, because each script can read the result.
@@ -55,11 +51,41 @@ The checks compare the value only inside the script. The report never shows it o
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns one text | Core | a string that is not empty. A second call and a call from another thread return the same text | Make the id one time, keep it, and return it with lua_pushlstring. If the read of the hardware data fails, use another source or raise an error. An empty text is the same for all users, and a new random value cannot identify a user |
-| ignores arguments | Strict | a call with an argument returns the same id | Push the stored id. Do not return the value at stack index 1, which is the argument of the script |
-| is not the name of the executor | Strict | the id differs from the result of identifyexecutor | Return a value that belongs to the computer or the user. The name of the executor is the same for everyone |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"gethwid"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>returns one text</summary>
+
+**Expected:** a string that is not empty. A second call and a call from another thread return the same text
+
+**How to fix:** Make the id one time, keep it, and return it with lua\_pushlstring. If the read of the hardware data fails, use another source or raise an error. An empty text is the same for all users, and a new random value cannot identify a user
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>ignores arguments</summary>
+
+**Expected:** a call with an argument returns the same id
+
+**How to fix:** Push the stored id. Do not return the value at stack index 1, which is the argument of the script
+
+</details>
+<details>
+<summary>is not the name of the executor</summary>
+
+**Expected:** the id differs from the result of identifyexecutor
+
+**How to fix:** Return a value that belongs to the computer or the user. The name of the executor is the same for everyone
+
+</details>
 <!-- checks:end -->
 
 ## See also

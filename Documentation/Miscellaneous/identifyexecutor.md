@@ -2,7 +2,7 @@
 
 Returns the name and the version of the executor that runs the script. Use it in error reports, or to show the name in a menu.
 
-**Standard** | Miscellaneous | Aliases: `getexecutorname`
+**Standard** | [Miscellaneous](../README.md#miscellaneous) | Also named `getexecutorname`
 
 ## Syntax
 
@@ -10,9 +10,15 @@ Returns the name and the version of the executor that runs the script. Use it in
 identifyexecutor(): (string, string)
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+local Name, Version = identifyexecutor()
+local Report = `Error in {Name} {Version}`
+
+print(type(Name), type(Version)) --> string string
+print(#Report > 10) --> true
+```
 
 ## Returns
 
@@ -30,33 +36,56 @@ None.
 > [!TIP]
 > Do not use the name to decide if a function exists. Check the function itself, because executors change.
 
-## Errors
-
-The function raises no errors.
-
-## Example
-
-```luau
-local Name, Version = identifyexecutor()
-local Report = `Error in {Name} {Version}`
-
-print(type(Name), type(Version)) --> string string
-print(#Report > 10) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 Push both values with `lua_pushstring`, and return 2 from the C function. Push the version as text, because the number 1.10 becomes 1.1. Register one C function under both names.
 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns a name and a version | Core | two strings, and the name is not empty | Push two values with lua_pushstring and return 2 from the C function. Push the version as text, not as a number |
-| gives the same result on each call | Strict | ten calls return the same name and the same version | Store both strings one time when the executor starts. Do not make them from a random value or from the clock |
-| ignores arguments | Strict | a call with an argument returns the same name | Push the stored name. Do not return the value at stack index 1, which is the argument of the script |
-| both names agree | Strict | identifyexecutor and getexecutorname return the same name | Register one C function under both names, so a new version cannot change only one of them |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"identifyexecutor"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>returns a name and a version</summary>
+
+**Expected:** two strings, and the name is not empty
+
+**How to fix:** Push two values with lua\_pushstring and return 2 from the C function. Push the version as text, not as a number
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>gives the same result on each call</summary>
+
+**Expected:** ten calls return the same name and the same version
+
+**How to fix:** Store both strings one time when the executor starts. Do not make them from a random value or from the clock
+
+</details>
+<details>
+<summary>ignores arguments</summary>
+
+**Expected:** a call with an argument returns the same name
+
+**How to fix:** Push the stored name. Do not return the value at stack index 1, which is the argument of the script
+
+</details>
+<details>
+<summary>both names agree</summary>
+
+**Expected:** identifyexecutor and getexecutorname return the same name
+
+**How to fix:** Register one C function under both names, so a new version cannot change only one of them
+
+</details>
 <!-- checks:end -->
 
 ## See also

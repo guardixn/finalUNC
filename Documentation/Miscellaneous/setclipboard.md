@@ -2,12 +2,21 @@
 
 Puts a text on the clipboard of the computer. Use it for a "copy" button, for example for an invite link or a position.
 
-**Standard** | Miscellaneous | Aliases: `toclipboard`, `syn.write_clipboard`
+**Standard** | [Miscellaneous](../README.md#miscellaneous) | Also named `toclipboard`, `syn.write_clipboard`
 
 ## Syntax
 
 ```luau
 setclipboard(Text: string): ()
+```
+
+## Example
+
+```luau
+local Position = Vector3.new(10, 5, -20)
+
+setclipboard(`Vector3.new({Position.X}, {Position.Y}, {Position.Z})`)
+print("Copied") --> Copied
 ```
 
 ## Parameters
@@ -34,16 +43,7 @@ Nothing. The old Synapse V3 returned `true`.
 | `Text` is missing | An error |
 | `Text` is a table or another object | An error, or the text of `tostring` |
 
-## Example
-
-```luau
-local Position = Vector3.new(10, 5, -20)
-
-setclipboard(`Vector3.new({Position.X}, {Position.Y}, {Position.Z})`)
-print("Copied") --> Copied
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Convert the text with `MultiByteToWideChar(CP_UTF8, ...)`.
 2. Call `OpenClipboard`. If another program uses the clipboard, wait a few milliseconds and try again.
@@ -67,13 +67,57 @@ If neither confirms the text, the check is skipped. It fails if the paste gives 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| puts the text on the clipboard | Core | getclipboard gives two texts back, and Roblox reads the second one too, through UserInputService:GetPasteText or a paste into a TextBox | Call OpenClipboard, EmptyClipboard, SetClipboardData and CloseClipboard for each call. Without CloseClipboard, the next copy in every program fails. Try OpenClipboard again when another program holds the clipboard |
-| keeps letters of all languages | Strict | accented, Cyrillic and Chinese letters and an emoji do not change | Convert the UTF-8 text with MultiByteToWideChar(CP_UTF8) and store it as CF_UNICODETEXT. CF_TEXT uses the code page of Windows and loses these letters |
-| keeps tabs and line breaks | Strict | a text with a tab and a line break comes back, also when the line break is CR LF | Copy the whole text with its length. Do not remove control characters |
-| copies a large text | Strict | a text of 100000 bytes comes back complete | Allocate the memory with GlobalAlloc for the full UTF-16 length plus a zero character. A buffer with a fixed size cuts the text |
-| handles a number | Strict | a number raises an error, or its digits are on the clipboard | Use luaL_checklstring to accept numbers, or luaL_tolstring to accept each value. Do not leave the clipboard empty without an error |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"setclipboard"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>puts the text on the clipboard</summary>
+
+**Expected:** getclipboard gives two texts back, and Roblox reads the second one too, through UserInputService:GetPasteText or a paste into a TextBox
+
+**How to fix:** Call OpenClipboard, EmptyClipboard, SetClipboardData and CloseClipboard for each call. Without CloseClipboard, the next copy in every program fails. Try OpenClipboard again when another program holds the clipboard
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>keeps letters of all languages</summary>
+
+**Expected:** accented, Cyrillic and Chinese letters and an emoji do not change
+
+**How to fix:** Convert the UTF-8 text with MultiByteToWideChar(CP\_UTF8) and store it as CF\_UNICODETEXT. CF\_TEXT uses the code page of Windows and loses these letters
+
+</details>
+<details>
+<summary>keeps tabs and line breaks</summary>
+
+**Expected:** a text with a tab and a line break comes back, also when the line break is CR LF
+
+**How to fix:** Copy the whole text with its length. Do not remove control characters
+
+</details>
+<details>
+<summary>copies a large text</summary>
+
+**Expected:** a text of 100000 bytes comes back complete
+
+**How to fix:** Allocate the memory with GlobalAlloc for the full UTF-16 length plus a zero character. A buffer with a fixed size cuts the text
+
+</details>
+<details>
+<summary>handles a number</summary>
+
+**Expected:** a number raises an error, or its digits are on the clipboard
+
+**How to fix:** Use luaL\_checklstring to accept numbers, or luaL\_tolstring to accept each value. Do not leave the clipboard empty without an error
+
+</details>
 <!-- checks:end -->
 
 ## See also
