@@ -2,7 +2,7 @@
 
 Puts your function between a signal and its connections. It sees each call first and decides if the connected function runs.
 
-**Optional** | Signals | Alias: `hook_signal`
+**Optional** | [Signals](../README.md#signals) | Also named `hook_signal`
 
 ## Syntax
 
@@ -14,6 +14,26 @@ type SignalInfo = {
 }
 
 hooksignal(Signal: RBXScriptSignal, Hook: (Info: SignalInfo, ...any) -> boolean): ()
+```
+
+## Example
+
+```luau
+local Value = Instance.new("NumberValue")
+
+Value.Changed:Connect(function(New)
+    print("Changed to", New)
+end)
+
+hooksignal(Value.Changed, function(Info, New)
+    return New < 10
+end)
+
+Value.Value = 5
+task.wait() --> Changed to 5
+Value.Value = 50
+task.wait() -- the function does not run
+restoresignal(Value.Changed)
 ```
 
 ## Parameters
@@ -54,27 +74,7 @@ Nothing in Synapse X V3. Athena returns `true`, and Lynx returns a function that
 | `Signal` is not a signal of the engine | An error in Athena and Lynx |
 | `Hook` is not a function | An error in Athena |
 
-## Example
-
-```luau
-local Value = Instance.new("NumberValue")
-
-Value.Changed:Connect(function(New)
-    print("Changed to", New)
-end)
-
-hooksignal(Value.Changed, function(Info, New)
-    return New < 10
-end)
-
-Value.Value = 5
-task.wait() --> Changed to 5
-Value.Value = 50
-task.wait() -- the function does not run
-restoresignal(Value.Changed)
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Store the hook under the instance pointer and the event descriptor. All instances of a class share the descriptor.
 2. Walk the Luau slots of the signal. Save the function and the call function of each one, then replace the call function.
@@ -92,20 +92,113 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| calls the hook with the info and the event values | Core | for NumberValue.Value = 5, the hook gets an info value first and then 5 | Replace the call of each Luau slot of this signal. Push the info table first, then the values of the event |
-| false blocks the connection | Core | the hook runs and returns false, so the connected function does not run | Call the original function only after the hook returned true. If you add your own connection and leave the original active, the original still runs |
-| true runs the connection with the event values | Core | the hook returns true, so the connected function runs one time with 5 | After the hook returns true, run the original function one time with the values of the event. Do not pass the info table to it |
-| stays active after the first event | Core | two events call the hook two times and the connected function two times | Keep the slot replaced and keep the reference to the hook until restoresignal. Do not free the reference after the first call |
-| decides for each connection | Strict | with two connections, the hook runs two times and lets only the first function run | Call the hook one time for each Luau slot and use its answer only for that slot. Do not make one decision for the whole signal |
-| Info.Function is the connected function | Strict | Info.Function is the same function object that the script gave to Connect | Save the closure reference of the slot before you replace its call, and push that reference. Do not push your own replacement |
-| Info.Connection is the connection | Strict | Info.Connection is an object of getconnections with the connected Function, or the RBXScriptConnection from Connect | Make the same Connection object for the slot that getconnections makes, and put it in the info table |
-| Info.Index is the position of the connection | Strict | if the info has Index, it is 0 or 1 for the only connection of a signal | Count the slots during the dispatch and put the number in the info table. You can also leave the field out, as Athena does |
-| leaves other instances alone | Strict | the same event of a second instance runs its function and does not call the hook | Store the hook for the instance pointer together with the event descriptor. All instances of a class share the descriptor |
-| uses the first return value of the hook | Strict | false, true blocks the connection, and true, false runs it | Read the first result of the hook, not the value on the top of the stack. Set a fixed result count in lua_pcall, or use the index of the first result |
-| hook keeps the rights of its script | Strict | the hook can call Instance:GetDebugId(), as it can in a normal thread | Run the hook in a thread that has the identity and the capabilities of the thread that called hooksignal, not those of the event |
-| keeps the number of event values | Strict | for Fire(1, nil, "z"), the hook gets the info and 3 values, and the connected function gets 3 values | Use the real stack count for the event values, also when one of them is nil |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"hooksignal"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>calls the hook with the info and the event values</summary>
+
+**Expected:** for NumberValue.Value = 5, the hook gets an info value first and then 5
+
+**How to fix:** Replace the call of each Luau slot of this signal. Push the info table first, then the values of the event
+
+</details>
+<details>
+<summary>false blocks the connection</summary>
+
+**Expected:** the hook runs and returns false, so the connected function does not run
+
+**How to fix:** Call the original function only after the hook returned true. If you add your own connection and leave the original active, the original still runs
+
+</details>
+<details>
+<summary>true runs the connection with the event values</summary>
+
+**Expected:** the hook returns true, so the connected function runs one time with 5
+
+**How to fix:** After the hook returns true, run the original function one time with the values of the event. Do not pass the info table to it
+
+</details>
+<details>
+<summary>stays active after the first event</summary>
+
+**Expected:** two events call the hook two times and the connected function two times
+
+**How to fix:** Keep the slot replaced and keep the reference to the hook until restoresignal. Do not free the reference after the first call
+
+</details>
+
+**Edge cases (8)**
+
+<details>
+<summary>decides for each connection</summary>
+
+**Expected:** with two connections, the hook runs two times and lets only the first function run
+
+**How to fix:** Call the hook one time for each Luau slot and use its answer only for that slot. Do not make one decision for the whole signal
+
+</details>
+<details>
+<summary>Info.Function is the connected function</summary>
+
+**Expected:** Info.Function is the same function object that the script gave to Connect
+
+**How to fix:** Save the closure reference of the slot before you replace its call, and push that reference. Do not push your own replacement
+
+</details>
+<details>
+<summary>Info.Connection is the connection</summary>
+
+**Expected:** Info.Connection is an object of getconnections with the connected Function, or the RBXScriptConnection from Connect
+
+**How to fix:** Make the same Connection object for the slot that getconnections makes, and put it in the info table
+
+</details>
+<details>
+<summary>Info.Index is the position of the connection</summary>
+
+**Expected:** if the info has Index, it is 0 or 1 for the only connection of a signal
+
+**How to fix:** Count the slots during the dispatch and put the number in the info table. You can also leave the field out, as Athena does
+
+</details>
+<details>
+<summary>leaves other instances alone</summary>
+
+**Expected:** the same event of a second instance runs its function and does not call the hook
+
+**How to fix:** Store the hook for the instance pointer together with the event descriptor. All instances of a class share the descriptor
+
+</details>
+<details>
+<summary>uses the first return value of the hook</summary>
+
+**Expected:** false, true blocks the connection, and true, false runs it
+
+**How to fix:** Read the first result of the hook, not the value on the top of the stack. Set a fixed result count in lua\_pcall, or use the index of the first result
+
+</details>
+<details>
+<summary>hook keeps the rights of its script</summary>
+
+**Expected:** the hook can call Instance:GetDebugId(), as it can in a normal thread
+
+**How to fix:** Run the hook in a thread that has the identity and the capabilities of the thread that called hooksignal, not those of the event
+
+</details>
+<details>
+<summary>keeps the number of event values</summary>
+
+**Expected:** for Fire(1, nil, "z"), the hook gets the info and 3 values, and the connected function gets 3 values
+
+**How to fix:** Use the real stack count for the event values, also when one of them is nil
+
+</details>
 <!-- checks:end -->
 
 ## See also

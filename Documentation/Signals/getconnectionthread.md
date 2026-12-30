@@ -2,12 +2,25 @@
 
 Returns the thread of a Luau connection. The field `Thread` of the [Connection object](Connection.md) has the same value.
 
-**Optional** | Signals | Alias: `get_connection_thread`
+**Optional** | [Signals](../README.md#signals) | Also named `get_connection_thread`
 
 ## Syntax
 
 ```luau
 getconnectionthread(Connection: Connection): thread
+```
+
+## Example
+
+```luau
+local Value = Instance.new("NumberValue")
+
+Value.Changed:Connect(print)
+
+local Entry = getconnections(Value.Changed)[1]
+
+print(typeof(getconnectionthread(Entry))) --> thread
+print(getconnectionthread(Entry) == Entry.Thread) --> true
 ```
 
 ## Parameters
@@ -34,20 +47,7 @@ getconnectionthread(Connection: Connection): thread
 | --- | --- |
 | The connection belongs to the engine | Lynx raises an error |
 
-## Example
-
-```luau
-local Value = Instance.new("NumberValue")
-
-Value.Changed:Connect(print)
-
-local Entry = getconnections(Value.Changed)[1]
-
-print(typeof(getconnectionthread(Entry))) --> thread
-print(getconnectionthread(Entry) == Entry.Thread) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Check that the slot is a Luau slot of your Luau state.
 2. Push its thread with `lua_getref`.
@@ -62,11 +62,41 @@ Common mistakes:
 Five threads connect one function each, and another thread asks. A function that returns its own thread fails. If one of the results is not the thread that called `Connect`, this check is skipped, because only the finalUNC lobby can show that a thread belongs to the right script.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns the thread of the connection | Core | five threads each make one connection. For each connection, the result is a thread, and not the thread that asks. A pass counts only if it is the thread that called Connect | Push the thread that the Luau slot refers to with lua_getref. Do not return the lua_State of the caller, the newest thread, a number, a pointer or nil |
-| returns the thread of a game script | Core | in the lobby, a thread that runs the script Signals, for a connection of this script | Push the thread of the slot, whoever connected it. A new thread from lua_newthread has no stack, so it tells a script nothing |
-| agrees with Connection.Thread | Strict | the result is the same thread as the Thread field from getconnections | Use the same reference in both places. Do not make a new thread for the result |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getconnectionthread"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>returns the thread of the connection</summary>
+
+**Expected:** five threads each make one connection. For each connection, the result is a thread, and not the thread that asks. A pass counts only if it is the thread that called Connect
+
+**How to fix:** Push the thread that the Luau slot refers to with lua\_getref. Do not return the lua\_State of the caller, the newest thread, a number, a pointer or nil
+
+</details>
+<details>
+<summary>returns the thread of a game script</summary>
+
+**Expected:** in the lobby, a thread that runs the script Signals, for a connection of this script
+
+**How to fix:** Push the thread of the slot, whoever connected it. A new thread from lua\_newthread has no stack, so it tells a script nothing
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>agrees with Connection.Thread</summary>
+
+**Expected:** the result is the same thread as the Thread field from getconnections
+
+**How to fix:** Use the same reference in both places. Do not make a new thread for the result
+
+</details>
 <!-- checks:end -->
 
 ## See also

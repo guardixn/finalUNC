@@ -2,7 +2,7 @@
 
 Returns the signals of all instances in the game that the client can send to the server. Only Wave documents it.
 
-**Optional** | Signals
+**Optional** | [Signals](../README.md#signals)
 
 ## Syntax
 
@@ -10,9 +10,13 @@ Returns the signals of all instances in the game that the client can send to the
 getallreplicatesignals(): {RBXScriptSignal}
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+local Signals = getallreplicatesignals()
+
+print(typeof(Signals[1])) --> RBXScriptSignal
+```
 
 ## Returns
 
@@ -28,19 +32,7 @@ None.
 > [!WARNING]
 > Never send all of these signals. Some of them kill your character or start a purchase.
 
-## Errors
-
-None.
-
-## Example
-
-```luau
-local Signals = getallreplicatesignals()
-
-print(typeof(Signals[1])) --> RBXScriptSignal
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Collect the events of each class that can go to the server. Do this one time for each class, or a large game needs many seconds.
 2. Walk all instances of the game.
@@ -58,11 +50,41 @@ finalUNC never calls another function with these signals, because a bad version 
 The answer is about [replicatesignal](replicatesignal.md), and only a server can show what that function sends. So the main checks need the finalUNC lobby and a `replicatesignal` that works. In other games they look for wrong answers and are skipped if there is none.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns a list of signals | Core | a table with at least one entry, and each entry is an RBXScriptSignal | Make a normal signal userdata for each instance and each event that replicates. Do not return names or event descriptors |
-| has the signal of a Frame | Core | MouseWheelForward of a Frame in PlayerGui is in the list. In the lobby, this is the Frame of the server | Walk all instances of the game, and search the base classes of each one. GuiObject owns this event, not Frame |
-| has no local signal | Strict | ChildAdded of Workspace, of the local player and of a Frame in PlayerGui is not in the list, because it never goes to the server | Read the replication flag of each event descriptor, as cansignalreplicate does. Do not add all events of an instance |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getallreplicatesignals"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>returns a list of signals</summary>
+
+**Expected:** a table with at least one entry, and each entry is an RBXScriptSignal
+
+**How to fix:** Make a normal signal userdata for each instance and each event that replicates. Do not return names or event descriptors
+
+</details>
+<details>
+<summary>has the signal of a Frame</summary>
+
+**Expected:** MouseWheelForward of a Frame in PlayerGui is in the list. In the lobby, this is the Frame of the server
+
+**How to fix:** Walk all instances of the game, and search the base classes of each one. GuiObject owns this event, not Frame
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>has no local signal</summary>
+
+**Expected:** ChildAdded of Workspace, of the local player and of a Frame in PlayerGui is not in the list, because it never goes to the server
+
+**How to fix:** Read the replication flag of each event descriptor, as cansignalreplicate does. Do not add all events of an instance
+
+</details>
 <!-- checks:end -->
 
 ## See also

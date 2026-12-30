@@ -2,12 +2,24 @@
 
 Returns the name and the type of each value that an event passes to its functions.
 
-**Extended** | Signals | Alias: `get_signal_arguments_info`
+**Extended** | [Signals](../README.md#signals) | Also named `get_signal_arguments_info`
 
 ## Syntax
 
 ```luau
 getsignalargumentsinfo(Signal: RBXScriptSignal): {{Name: string, Type: string}}
+```
+
+## Example
+
+```luau
+local Folder = Instance.new("Folder")
+
+for Index, Value in getsignalargumentsinfo(Folder.AncestryChanged) do
+    print(Index, Value.Name, Value.Type)
+end
+--> 1 child Instance
+--> 2 parent Instance
 ```
 
 ## Parameters
@@ -33,23 +45,7 @@ getsignalargumentsinfo(Signal: RBXScriptSignal): {{Name: string, Type: string}}
 - The number of entries is the same as in `getsignalarguments`.
 - For an event without values, Real returns one entry with the name `arg1` and the type `Variant`.
 
-## Errors
-
-No document describes the errors.
-
-## Example
-
-```luau
-local Folder = Instance.new("Folder")
-
-for Index, Value in getsignalargumentsinfo(Folder.AncestryChanged) do
-    print(Index, Value.Name, Value.Type)
-end
---> 1 child Instance
---> 2 parent Instance
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Walk the parameter list of the event signature, as in `getsignalarguments`.
 2. Make one table for each parameter, with the keys `Name` and `Type`.
@@ -65,16 +61,81 @@ Common mistakes:
 `ReflectionService` knows the parameters of each event. finalUNC picks five random events and compares the names. Most signals come from a clone without a parent, so a function that searches the game for the Instance of a signal finds nothing.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| gives a name and a type | Core | Touched of a cloned Part without a parent gives one entry with the Name otherPart and an object type | Make one table for each parameter of the event signature. The keys are Name and Type, with a capital first letter. The signal holds the event descriptor, so do not search the game for the Instance |
-| keeps the order of the values | Core | Folder.AncestryChanged gives the names child and parent, in this order | Read the names from the parameter list of this event descriptor, from the first parameter to the last one |
-| separates events with the same name | Core | Humanoid.Touched gives the names touchingPart and humanoidPart, although Part.Touched gives otherPart | Use the event descriptor of the signal. tostring(Signal) gives only the name of the event, so a table with event names as keys is wrong |
-| gives different types for one event | Strict | InputBegan gives input with an object type and gameProcessedEvent with a boolean type | Read the type of each parameter, and use the reflection name of the type, not the name of the C++ class |
-| reads long names and short names | Strict | FocusLost gives enterPressed and inputThatCausedFocusLoss, and MouseWheelForward gives x and y | A std::string keeps up to 15 bytes inside the object and longer text behind a pointer. Handle both forms, or use the pointer to the interned name |
-| agrees with the reflection data of Roblox | Strict | for five random events of random classes, the names are those that ReflectionService gives, in the same order | Check the offset and the entry size of the parameter list. A wrong offset gives random names or a wrong count on some events only |
-| is empty for an event without values | Strict | Folder.Destroying gives an empty table, or only one entry with the Type Variant, which Real uses as a filler | Return an empty table when the parameter list has no entries. Do not return nil or an entry without fields |
-| agrees with getsignalarguments | Strict | both functions give the same number of values for four events | Use the same walk over the parameter list in both functions |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getsignalargumentsinfo"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>gives a name and a type</summary>
+
+**Expected:** Touched of a cloned Part without a parent gives one entry with the Name otherPart and an object type
+
+**How to fix:** Make one table for each parameter of the event signature. The keys are Name and Type, with a capital first letter. The signal holds the event descriptor, so do not search the game for the Instance
+
+</details>
+<details>
+<summary>keeps the order of the values</summary>
+
+**Expected:** Folder.AncestryChanged gives the names child and parent, in this order
+
+**How to fix:** Read the names from the parameter list of this event descriptor, from the first parameter to the last one
+
+</details>
+<details>
+<summary>separates events with the same name</summary>
+
+**Expected:** Humanoid.Touched gives the names touchingPart and humanoidPart, although Part.Touched gives otherPart
+
+**How to fix:** Use the event descriptor of the signal. tostring(Signal) gives only the name of the event, so a table with event names as keys is wrong
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>gives different types for one event</summary>
+
+**Expected:** InputBegan gives input with an object type and gameProcessedEvent with a boolean type
+
+**How to fix:** Read the type of each parameter, and use the reflection name of the type, not the name of the C++ class
+
+</details>
+<details>
+<summary>reads long names and short names</summary>
+
+**Expected:** FocusLost gives enterPressed and inputThatCausedFocusLoss, and MouseWheelForward gives x and y
+
+**How to fix:** A std::string keeps up to 15 bytes inside the object and longer text behind a pointer. Handle both forms, or use the pointer to the interned name
+
+</details>
+<details>
+<summary>agrees with the reflection data of Roblox</summary>
+
+**Expected:** for five random events of random classes, the names are those that ReflectionService gives, in the same order
+
+**How to fix:** Check the offset and the entry size of the parameter list. A wrong offset gives random names or a wrong count on some events only
+
+</details>
+<details>
+<summary>is empty for an event without values</summary>
+
+**Expected:** Folder.Destroying gives an empty table, or only one entry with the Type Variant, which Real uses as a filler
+
+**How to fix:** Return an empty table when the parameter list has no entries. Do not return nil or an entry without fields
+
+</details>
+<details>
+<summary>agrees with getsignalarguments</summary>
+
+**Expected:** both functions give the same number of values for four events
+
+**How to fix:** Use the same walk over the parameter list in both functions
+
+</details>
 <!-- checks:end -->
 
 ## See also

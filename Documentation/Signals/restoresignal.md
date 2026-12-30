@@ -2,12 +2,32 @@
 
 Removes the hook that [hooksignal](hooksignal.md) put on a signal, so the connections work as before.
 
-**Optional** | Signals | Aliases: `restore_signal`, `unhooksignal`
+**Optional** | [Signals](../README.md#signals) | Also named `restore_signal`, `unhooksignal`
 
 ## Syntax
 
 ```luau
 restoresignal(Signal: RBXScriptSignal): ()
+```
+
+## Example
+
+```luau
+local Value = Instance.new("NumberValue")
+
+Value.Changed:Connect(function(New)
+    print("Changed to", New)
+end)
+
+hooksignal(Value.Changed, function()
+    return false
+end)
+Value.Value = 1
+task.wait() -- the hook blocks the function
+
+restoresignal(Value.Changed)
+Value.Value = 2
+task.wait() --> Changed to 2
 ```
 
 ## Parameters
@@ -30,31 +50,7 @@ Nothing in Synapse X V3 and Lynx. Athena returns `true` if there was a hook.
 > [!TIP]
 > Call it before you destroy the instance.
 
-## Errors
-
-No document describes the errors.
-
-## Example
-
-```luau
-local Value = Instance.new("NumberValue")
-
-Value.Changed:Connect(function(New)
-    print("Changed to", New)
-end)
-
-hooksignal(Value.Changed, function()
-    return false
-end)
-Value.Value = 1
-task.wait() -- the hook blocks the function
-
-restoresignal(Value.Changed)
-Value.Value = 2
-task.wait() --> Changed to 2
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Find the hook with the instance pointer and the event descriptor.
 2. Write the saved call function back to each slot that you changed.
@@ -71,13 +67,57 @@ Common mistakes:
 finalUNC first proves with a real event that [hooksignal](hooksignal.md) can stop a connection. If it cannot, the main checks are skipped, because there is no hook to look at.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| stops the hook | Core | the hook runs for the event before restoresignal and not for the event after it | Write the original call back to each slot that hooksignal replaced, then drop the entry of the signal |
-| starts the original connection again | Core | one event after restoresignal runs the connected function one time with the event value | If hooksignal disables the original connections, enable them again here. Also remove your own helper connection, or the function runs two times |
-| leaves the connection list as it was | Strict | getconnections gives one entry with the original function and Enabled == true | Remove each connection that hooksignal added, and set each slot that it disabled back to its old state |
-| restores only the given signal | Strict | the hook on a second instance still blocks its connection | Find the hook with the instance pointer and the event descriptor. Do not restore all hooks at one time |
-| allows a new hook | Strict | after restoresignal, a second hooksignal call works and the old hook stays silent | Clear all data of the old hook. If hooksignal finds an old entry, it must not reuse the old function |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"restoresignal"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>stops the hook</summary>
+
+**Expected:** the hook runs for the event before restoresignal and not for the event after it
+
+**How to fix:** Write the original call back to each slot that hooksignal replaced, then drop the entry of the signal
+
+</details>
+<details>
+<summary>starts the original connection again</summary>
+
+**Expected:** one event after restoresignal runs the connected function one time with the event value
+
+**How to fix:** If hooksignal disables the original connections, enable them again here. Also remove your own helper connection, or the function runs two times
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>leaves the connection list as it was</summary>
+
+**Expected:** getconnections gives one entry with the original function and Enabled == true
+
+**How to fix:** Remove each connection that hooksignal added, and set each slot that it disabled back to its old state
+
+</details>
+<details>
+<summary>restores only the given signal</summary>
+
+**Expected:** the hook on a second instance still blocks its connection
+
+**How to fix:** Find the hook with the instance pointer and the event descriptor. Do not restore all hooks at one time
+
+</details>
+<details>
+<summary>allows a new hook</summary>
+
+**Expected:** after restoresignal, a second hooksignal call works and the old hook stays silent
+
+**How to fix:** Clear all data of the old hook. If hooksignal finds an old entry, it must not reuse the old function
+
+</details>
 <!-- checks:end -->
 
 ## See also

@@ -2,12 +2,21 @@
 
 Returns the type names of the values that an event passes to its functions. Use it to build a correct call of [replicatesignal](replicatesignal.md).
 
-**Extended** | Signals | Aliases: `get_signal_arguments`, `getreplicatesignalarguments`
+**Extended** | [Signals](../README.md#signals) | Also named `get_signal_arguments`, `getreplicatesignalarguments`
 
 ## Syntax
 
 ```luau
 getsignalarguments(Signal: RBXScriptSignal): {string}
+```
+
+## Example
+
+```luau
+local Folder = Instance.new("Folder")
+
+print(table.concat(getsignalarguments(Folder.AncestryChanged), ", ")) --> Instance, Instance
+print(#getsignalarguments(Folder.ChildAdded)) --> 1
 ```
 
 ## Parameters
@@ -47,16 +56,7 @@ getsignalarguments(Signal: RBXScriptSignal): {string}
 | --- | --- |
 | `Signal` is not a signal | Real raises an error |
 
-## Example
-
-```luau
-local Folder = Instance.new("Folder")
-
-print(table.concat(getsignalarguments(Folder.AncestryChanged), ", ")) --> Instance, Instance
-print(#getsignalarguments(Folder.ChildAdded)) --> 1
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Get the event descriptor from the signal.
 2. Walk the parameter list of its signature from the begin pointer to the end pointer.
@@ -72,15 +72,73 @@ Common mistakes:
 `ReflectionService` knows the parameters of each event. finalUNC picks five random events and compares the count. Most signals come from a clone without a parent, so a function that searches the game for the Instance of a signal finds nothing.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| gives two types for AncestryChanged | Core | AncestryChanged of a cloned Folder without a parent gives {"Instance", "Instance"} | Walk the parameter list in the signature of the event descriptor and add the reflection name of each type. The signal holds the descriptor, so do not search the game for the Instance |
-| separates events with the same name | Core | Part.Touched has 1 type and Humanoid.Touched has 2. TextButton.Activated has 2 types and Tool.Activated has none | Use the event descriptor of the signal. tostring(Signal) gives only the name of the event, so a table with event names as keys is wrong |
-| agrees with the reflection data of Roblox | Strict | for five random events of random classes, the number of types is the number of parameters that ReflectionService gives | Check the offset and the entry size of the parameter list. A wrong offset gives counts such as 178 or 227 on some events only |
-| names the type of the value and not of the event | Strict | Folder.Changed gives string or Property, which is the name of Roblox for the type, and NumberValue.Changed gives a number type | NumberValue has its own Changed event. Use the event descriptor of the signal, not a table with event names as keys |
-| is empty for an event without values | Strict | Folder.Destroying and TextButton.MouseButton1Click give an empty table, or only the word Variant, which Real uses as a filler | Return an empty table when the begin and end pointers of the parameter list are equal. Do not return nil |
-| keeps the order of the values | Strict | UserInputService.InputBegan gives an object type first and a boolean type second | Add the types from the first parameter to the last one, at the indexes 1 and 2 |
-| names simple types | Strict | AttributeChanged gives a string type, and Humanoid.HealthChanged gives a number type | Read the type of each parameter. Do not write Instance for all of them |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getsignalarguments"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>gives two types for AncestryChanged</summary>
+
+**Expected:** AncestryChanged of a cloned Folder without a parent gives {"Instance", "Instance"}
+
+**How to fix:** Walk the parameter list in the signature of the event descriptor and add the reflection name of each type. The signal holds the descriptor, so do not search the game for the Instance
+
+</details>
+<details>
+<summary>separates events with the same name</summary>
+
+**Expected:** Part.Touched has 1 type and Humanoid.Touched has 2. TextButton.Activated has 2 types and Tool.Activated has none
+
+**How to fix:** Use the event descriptor of the signal. tostring(Signal) gives only the name of the event, so a table with event names as keys is wrong
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>agrees with the reflection data of Roblox</summary>
+
+**Expected:** for five random events of random classes, the number of types is the number of parameters that ReflectionService gives
+
+**How to fix:** Check the offset and the entry size of the parameter list. A wrong offset gives counts such as 178 or 227 on some events only
+
+</details>
+<details>
+<summary>names the type of the value and not of the event</summary>
+
+**Expected:** Folder.Changed gives string or Property, which is the name of Roblox for the type, and NumberValue.Changed gives a number type
+
+**How to fix:** NumberValue has its own Changed event. Use the event descriptor of the signal, not a table with event names as keys
+
+</details>
+<details>
+<summary>is empty for an event without values</summary>
+
+**Expected:** Folder.Destroying and TextButton.MouseButton1Click give an empty table, or only the word Variant, which Real uses as a filler
+
+**How to fix:** Return an empty table when the begin and end pointers of the parameter list are equal. Do not return nil
+
+</details>
+<details>
+<summary>keeps the order of the values</summary>
+
+**Expected:** UserInputService.InputBegan gives an object type first and a boolean type second
+
+**How to fix:** Add the types from the first parameter to the last one, at the indexes 1 and 2
+
+</details>
+<details>
+<summary>names simple types</summary>
+
+**Expected:** AttributeChanged gives a string type, and Humanoid.HealthChanged gives a number type
+
+**How to fix:** Read the type of each parameter. Do not write Instance for all of them
+
+</details>
 <!-- checks:end -->
 
 ## See also

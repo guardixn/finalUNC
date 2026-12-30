@@ -4,7 +4,7 @@
 
 It is not an `RBXScriptConnection`, which is the value that `Signal:Connect()` returns. This page calls that one the native connection.
 
-**Standard** | Signals
+**Standard** | [Signals](../README.md#signals)
 
 ## Fields
 
@@ -88,7 +88,7 @@ Value.Value = 2
 task.wait() --> Changed 2
 ```
 
-## Notes for executor developers
+## How to build it
 
 A signal has a linked list of slots. A slot has a pointer to the next slot, a connected flag and a virtual call function. The slot type for Luau functions also holds references to the function and to the thread in the registry.
 

@@ -2,12 +2,25 @@
 
 Runs all Luau functions that are connected to a signal, with the values that you give. The event does not really happen: the instance does not change, and the server gets nothing.
 
-**Standard** | Signals | Alias: `fire_signal`
+**Standard** | [Signals](../README.md#signals) | Also named `fire_signal`
 
 ## Syntax
 
 ```luau
 firesignal(Signal: RBXScriptSignal, ...: any): ()
+```
+
+## Example
+
+```luau
+local Part = Instance.new("Part")
+
+Part.Touched:Connect(function(Other)
+    print("Touched by", Other)
+end)
+
+firesignal(Part.Touched, "nothing real") --> Touched by nothing real
+firesignal(Part.Touched) --> Touched by nil
 ```
 
 ## Parameters
@@ -16,10 +29,6 @@ firesignal(Signal: RBXScriptSignal, ...: any): ()
 | --- | --- | --- |
 | `Signal` | `RBXScriptSignal` | The signal whose functions you want to run |
 | `...` | `any` | The values for the functions. You can leave them out |
-
-## Returns
-
-Nothing.
 
 ## Behavior
 
@@ -38,20 +47,7 @@ Nothing.
 | `Signal` is not a signal | An error |
 | A connected function raises an error | The error goes to the console, not to the caller |
 
-## Example
-
-```luau
-local Part = Instance.new("Part")
-
-Part.Touched:Connect(function(Other)
-    print("Touched by", Other)
-end)
-
-firesignal(Part.Touched, "nothing real") --> Touched by nothing real
-firesignal(Part.Touched) --> Touched by nil
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Check the type of argument 1, then find the slot list of the signal.
 2. Read the next slot before each call, because a function can disconnect its own slot.
@@ -74,21 +70,121 @@ The first check fires `Sound.DidLoop` of a new `Sound` with a random text and a 
 In the finalUNC lobby, a private function of a game script counts its calls. The server picks how often finalUNC calls `firesignal` and compares the count.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| runs each connected function once | Core | Sound.DidLoop of a new Sound has three connected functions. Each one runs one time with the random text and the random number of the call | Walk the whole slot list of the signal. Read the next pointer before each call, because the function can disconnect its own slot. BindableEvent:Fire and a write to a property cannot make this event |
-| runs the function of a game script | Core | in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls firesignal, and compares the count | Call each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game |
-| runs a Once function one time | Strict | of two firesignal calls, only the first one runs a function from Signal:Once(), with its 3 values | A Once slot is a normal Luau slot with a flag. Call its function, and disconnect the slot before the call, as the engine does |
-| wakes a thread in Wait | Strict | a thread in Signal:Wait() continues with the 3 values of firesignal | A slot from Wait has a thread and no function. Resume that thread with the values. A loop over Connection.Function misses it |
-| runs the functions before it returns | Strict | the function already ran on the line after firesignal, also in a game with deferred signals | Resume each function at once and ignore Workspace.SignalBehavior. Do not send the call through the event queue of the engine |
-| keeps the number of values | Strict | no values give 0 values, and nil values at any position are counted | Take the count from lua_gettop minus the signal, or use table.pack with its n field. The # operator stops at a nil value |
-| passes values by reference | Strict | the function gets the same table and the same function that the caller gave | Push the original values. If you convert them to engine values first, as BindableEvent:Fire does, the function gets copies |
-| accepts values of a different type | Strict | NumberValue.Changed gives the function the text "text" when the caller passes it | Do not compare the values with the signature of the event. That check belongs to the engine event, and firesignal does not use the engine event |
-| does not wait for a function that yields | Strict | firesignal returns while a function waits, the other function runs, and the first one finishes later | Give each function its own thread with lua_newthread, as task.spawn does. With lua_call or one shared thread, a yield stops the others |
-| an error in one function does not stop the others | Strict | firesignal raises no error, and the functions before and after the bad one run | Run each function in its own thread. Send the error to the console, as task.spawn does, and continue with the next slot |
-| function keeps the rights of its script | Strict | a function of this script can call Instance:GetDebugId() when firesignal runs it, as it can in a normal thread | Copy the identity and the capabilities of the thread that connected the function to each new thread. lua_newthread alone does not do this |
-| changes nothing else | Strict | the property keeps its value, and the same event of a second instance does not fire | Call the functions of this slot list only. Do not set the property, and do not fire the event descriptor, which all instances of the class share |
-| rejects a value that is not a signal | Strict | a string and an Instance raise an error | Check that the first argument is an RBXScriptSignal userdata before you read its pointer. Without this check, a wrong value can crash the client |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"firesignal"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>runs each connected function once</summary>
+
+**Expected:** Sound.DidLoop of a new Sound has three connected functions. Each one runs one time with the random text and the random number of the call
+
+**How to fix:** Walk the whole slot list of the signal. Read the next pointer before each call, because the function can disconnect its own slot. BindableEvent:Fire and a write to a property cannot make this event
+
+</details>
+<details>
+<summary>runs the function of a game script</summary>
+
+**Expected:** in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls firesignal, and compares the count
+
+**How to fix:** Call each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game
+
+</details>
+
+**Edge cases (11)**
+
+<details>
+<summary>runs a Once function one time</summary>
+
+**Expected:** of two firesignal calls, only the first one runs a function from Signal:Once(), with its 3 values
+
+**How to fix:** A Once slot is a normal Luau slot with a flag. Call its function, and disconnect the slot before the call, as the engine does
+
+</details>
+<details>
+<summary>wakes a thread in Wait</summary>
+
+**Expected:** a thread in Signal:Wait() continues with the 3 values of firesignal
+
+**How to fix:** A slot from Wait has a thread and no function. Resume that thread with the values. A loop over Connection.Function misses it
+
+</details>
+<details>
+<summary>runs the functions before it returns</summary>
+
+**Expected:** the function already ran on the line after firesignal, also in a game with deferred signals
+
+**How to fix:** Resume each function at once and ignore Workspace.SignalBehavior. Do not send the call through the event queue of the engine
+
+</details>
+<details>
+<summary>keeps the number of values</summary>
+
+**Expected:** no values give 0 values, and nil values at any position are counted
+
+**How to fix:** Take the count from lua\_gettop minus the signal, or use table.pack with its n field. The # operator stops at a nil value
+
+</details>
+<details>
+<summary>passes values by reference</summary>
+
+**Expected:** the function gets the same table and the same function that the caller gave
+
+**How to fix:** Push the original values. If you convert them to engine values first, as BindableEvent:Fire does, the function gets copies
+
+</details>
+<details>
+<summary>accepts values of a different type</summary>
+
+**Expected:** NumberValue.Changed gives the function the text "text" when the caller passes it
+
+**How to fix:** Do not compare the values with the signature of the event. That check belongs to the engine event, and firesignal does not use the engine event
+
+</details>
+<details>
+<summary>does not wait for a function that yields</summary>
+
+**Expected:** firesignal returns while a function waits, the other function runs, and the first one finishes later
+
+**How to fix:** Give each function its own thread with lua\_newthread, as task.spawn does. With lua\_call or one shared thread, a yield stops the others
+
+</details>
+<details>
+<summary>an error in one function does not stop the others</summary>
+
+**Expected:** firesignal raises no error, and the functions before and after the bad one run
+
+**How to fix:** Run each function in its own thread. Send the error to the console, as task.spawn does, and continue with the next slot
+
+</details>
+<details>
+<summary>function keeps the rights of its script</summary>
+
+**Expected:** a function of this script can call Instance:GetDebugId() when firesignal runs it, as it can in a normal thread
+
+**How to fix:** Copy the identity and the capabilities of the thread that connected the function to each new thread. lua\_newthread alone does not do this
+
+</details>
+<details>
+<summary>changes nothing else</summary>
+
+**Expected:** the property keeps its value, and the same event of a second instance does not fire
+
+**How to fix:** Call the functions of this slot list only. Do not set the property, and do not fire the event descriptor, which all instances of the class share
+
+</details>
+<details>
+<summary>rejects a value that is not a signal</summary>
+
+**Expected:** a string and an Instance raise an error
+
+**How to fix:** Check that the first argument is an RBXScriptSignal userdata before you read its pointer. Without this check, a wrong value can crash the client
+
+</details>
 <!-- checks:end -->
 
 ## See also
