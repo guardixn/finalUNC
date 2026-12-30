@@ -377,6 +377,21 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "wraps a native function",
+            Level = "Strict",
+            Expect = "a wrapper of string.rep gives its result, and a wrapper of error raises the given value",
+            Fix = "Accept each function type. The wrapper only calls what it gets, so it makes no difference if that is Luau or C",
+            Run = function(Test: Test)
+                local Value: { string } = { Test:Random() }
+                local Repeat: any, Raise: any = Test.Target(string.rep), Test.Target(error)
+                local Success: boolean, Problem: unknown = pcall(Raise, Value)
+
+                Test:Equal(Test:Runs("the wrapper of string.rep", Repeat, "ab", 2), "abab", "the result of the wrapper")
+                Test:False(Success, "whether the wrapper of error returns")
+                Test:Equal(Problem, Value, "the value that the wrapper of error raised")
+            end,
+        },
+        {
             Name = "rejects values that are not functions",
             Level = "Strict",
             Expect = "a number, a string, a table and nil raise an error",

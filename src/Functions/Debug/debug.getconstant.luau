@@ -59,6 +59,23 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "an impossible index or level raises an error",
+            Level = "Strict",
+            Expect = "index 0 and 2^56, and the stack levels 0 and 2^60, each raise an error",
+            Fix = "Read the number with luaL_checknumber and compare it before you cast it. 2^56 becomes 0 as an int, and then a test for a large index lets it through. Level 0 is debug.getconstant itself, a C function",
+            Run = function(Test: Test)
+                local Sample = Debug.New(Test, "Words")
+
+                for _, Index: number in { 0, 2 ^ 56 } do
+                    Test:Rejects(`index {Index} of a function with constants`, Test.Target, Sample, Index)
+                end
+
+                for _, Level: number in { 0, 2 ^ 60 } do
+                    Test:Rejects(`the stack level {Level}`, Test.Target, Level, 1)
+                end
+            end,
+        },
+        {
             Name = "index out of range gives no value",
             Level = "Strict",
             Expect = "the index after the last one and index 0 each give nil (sUNC) or an error (UNC)",

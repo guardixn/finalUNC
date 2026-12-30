@@ -911,6 +911,26 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "a native hook keeps its error text",
+            Level = "Strict",
+            Expect = "with string.rep as the hook, a call without arguments gives the error of string.rep, for a Luau target and for a C target",
+            Fix = "Call the hook closure itself, so the VM finds the debugname of the hook. If you copy only c.f into the target, the error has the name of the target",
+            Run = function(Test: Test)
+                local _, Want: unknown = pcall(string.rep :: any)
+
+                for _, v in { Closures.Luau, Closures.Native } do
+                    local Target: any = v.Make(Test, Closures.Echo("old"))
+
+                    Hooks.Replace(Test, Target, string.rep)
+
+                    local Success: boolean, Got: unknown = pcall(Target)
+
+                    Test:False(Success, `whether {v.Name} with the hook string.rep accepts no arguments`)
+                    Test:Equal(Got, Want, `the error of {v.Name} with the hook string.rep`)
+                end
+            end,
+        },
+        {
             Name = "rejects bad arguments",
             Level = "Strict",
             Expect = "a call without two functions raises an error, and the target keeps its behavior",

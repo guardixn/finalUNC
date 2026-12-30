@@ -175,6 +175,17 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "an impossible level raises an error",
+            Level = "Strict",
+            Expect = "the stack levels 0, 1000 and 2^48 each raise an error",
+            Fix = "Compare the number before you cast it to int, then call lua_getinfo and raise an error when it returns 0. Level 0 is debug.getconstants itself, a C function",
+            Run = function(Test: Test)
+                for _, Level: number in { 0, 1000, 2 ^ 48 } do
+                    Test:Rejects(`the stack level {Level}`, Test.Target, Level)
+                end
+            end,
+        },
+        {
             Name = "bad target gives no result",
             Level = "Strict",
             Expect = "nil and a table as target each give an error or nil",

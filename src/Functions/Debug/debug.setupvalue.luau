@@ -220,6 +220,31 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "an impossible level raises an error",
+            Level = "Strict",
+            Expect = "the stack levels 0 and 2^31 raise an error",
+            Fix = "Compare the number before you cast it to int, then call lua_getinfo and raise an error when it returns 0. Level 0 is debug.setupvalue itself, a C function",
+            Run = function(Test: Test)
+                for _, Level: number in { 0, 2 ^ 31 } do
+                    Test:Rejects(`the stack level {Level}`, Test.Target, Level, 1, 1)
+                end
+            end,
+        },
+        {
+            Name = "an impossible index raises an error",
+            Level = "Strict",
+            OptIn = "Crash",
+            Expect = "index 0 and 2^31 of a function without upvalues raise an error",
+            Fix = "Compare the index with nupvalues as unsigned numbers before you write. Without this test the write lands in the object next to the closure",
+            Run = function(Test: Test)
+                local function Empty(): () end
+
+                for _, Index: number in { 0, 2 ^ 31 } do
+                    Test:Rejects(`index {Index} of a function without upvalues`, Test.Target, Empty, Index, 0)
+                end
+            end,
+        },
+        {
             Name = "index out of range writes nothing",
             Level = "Strict",
             OptIn = "Crash",

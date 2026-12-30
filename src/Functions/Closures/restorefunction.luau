@@ -365,6 +365,38 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "two functions that hook each other go back",
+            Level = "Strict",
+            Expect = "after A gets the hook B and B gets the hook A, a restore of both gives each one its own result",
+            Fix = "Save the first code of each closure at its first hook. If the second hook reads the code of A at that moment, it saves the hook as the original of B",
+            Run = function(Test: Test)
+                for _, v in Closures.Kinds(Test) do
+                    local First, Second = v.Make(Test, Closures.Echo("first")), v.Make(Test, Closures.Echo("second"))
+
+                    for _, Pair in { { First, Second }, { Second, First }, { Second, First } } do
+                        Hooks.Replace(Test, Pair[1], Pair[2])
+                    end
+
+                    Test:Runs(`restorefunction for the first function, {v.Name}`, Test.Target, First)
+                    Test:Runs(`restorefunction for the second function, {v.Name}`, Test.Target, Second)
+                    Closures.Gives(
+                        Test,
+                        `the results of the first function, {v.Name}`,
+                        table.pack("first", 1),
+                        First,
+                        1
+                    )
+                    Closures.Gives(
+                        Test,
+                        `the results of the second function, {v.Name}`,
+                        table.pack("second", 1),
+                        Second,
+                        1
+                    )
+                end
+            end,
+        },
+        {
             Name = "rejects values that are not functions",
             Level = "Strict",
             Expect = "a number, a string, a table and nil raise an error",

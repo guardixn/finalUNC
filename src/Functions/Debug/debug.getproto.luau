@@ -6,6 +6,7 @@ local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Core/Values")
 
 type Test = Types.TestOf<"debug.getproto">
+type Function = ExecutorTypes.Function
 
 local function AskPage(Test: Test): (Page: ExecutorTypes.Function) -> unknown
     return function(Page: ExecutorTypes.Function): unknown
@@ -179,6 +180,44 @@ local Definition: Types.Definition = {
 
                     Test:Equal(debug.info(Closure, "n"), Name, `the name of entry {tostring(Key)}`)
                 end
+            end,
+        },
+        {
+            Name = "an impossible index raises an error",
+            Level = "Strict",
+            Expect = "index 0 and 2^56 of a function without inner functions raise an error, with and without the active mode",
+            Fix = "Check the index for both modes before you search. If the active mode only searches the heap and finds nothing, an empty table hides the mistake of the script",
+            Run = function(Test: Test)
+                local Reply = Debug.New(Test, "Reply")
+
+                for _, Index: number in { 0, 2 ^ 56 } do
+                    for _, Active: boolean in { false, true } do
+                        Test:Rejects(`index {Index} with Active = {Active}`, Test.Target, Reply, Index, Active)
+                    end
+                end
+            end,
+        },
+        {
+            Name = "an inactive proto keeps its debug information",
+            Level = "Strict",
+            Expect = "debug.info gives the same source, line, name and parameters for the inactive proto as for the real inner function",
+            Fix = "Make the inactive closure from the Proto itself with luaF_newLclosure. A new function that you compile in its place has its own source and line",
+            Run = function(Test: Test)
+                local function Outer(): Function
+                    local function Inner(First: unknown, Second: unknown, ...: any): (unknown, unknown, ...any)
+                        return First, Second, ...
+                    end
+
+                    return Inner
+                end
+
+                local Proto = Test:Type(Test.Target(Outer, 1), "function", "the inactive proto")
+
+                Test:Same(
+                    table.pack(debug.info(Proto, "slna")),
+                    table.pack(debug.info(Outer(), "slna")),
+                    "the debug information of the inactive proto"
+                )
             end,
         },
         {
