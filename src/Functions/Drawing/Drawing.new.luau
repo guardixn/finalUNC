@@ -705,13 +705,16 @@ local Definition: Types.Definition = {
         {
             Name = "an unknown type raises an error",
             Level = "Strict",
-            Expect = "Drawing.new raises an error for a name that is not a type and for no name",
+            Expect = "Drawing.new raises an error for a name that is not a type, for a userdata and for no name",
             Fix = "Read the name with luaL_checkstring, compare it with your class names, and call luaL_argerror when none matches. Do not return nil or a default shape",
             Run = function(Test: Test)
                 local Create: ExecutorTypes.Function = Test.Target
 
                 Test:Rejects("Drawing.new with an unknown name", function()
                     Drawing.Keep(Test, Create(Values.RandomName()))
+                end)
+                Test:Rejects("Drawing.new with a userdata", function()
+                    Drawing.Keep(Test, Create(newproxy(true)))
                 end)
                 Test:Rejects("Drawing.new without a name", function()
                     Drawing.Keep(Test, Create())

@@ -220,10 +220,12 @@ end
 
 local function CheckBlocked(Test: Types.Test, Tricks: { Trick }): ()
     local Folder: string, Exists: Looks = Filesystem.Folder(Test), Test:Need("isfile")
-    local Made: { string } = {}
+    local Made: { string }, Silent: { string } = {}, {}
 
     for _, v: Trick in Tricks do
-        pcall(Test.Target, Filesystem.Inside(Folder, v.Asked), "finalUNC")
+        if pcall(Test.Target, Filesystem.Inside(Folder, v.Asked), "finalUNC") then
+            table.insert(Silent, v.Label)
+        end
 
         if Filesystem.Sees(Exists, Filesystem.Inside(Folder, v.Made)) then
             table.insert(Made, v.Label)
@@ -231,6 +233,7 @@ local function CheckBlocked(Test: Types.Test, Tricks: { Trick }): ()
     end
 
     Test:Equal(table.concat(Made, ", "), "", "the blocked names that still made a file")
+    Test:Equal(table.concat(Silent, ", "), "", "the blocked names that raised no error")
 end
 
 function Filesystem.BlockedExtensions(Test: Types.Test): ()

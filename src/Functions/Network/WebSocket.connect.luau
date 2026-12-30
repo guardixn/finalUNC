@@ -213,11 +213,12 @@ local Definition: Types.Definition = {
         {
             Name = "a failed connection raises an error",
             Level = "Strict",
-            Expect = "a missing URL, a server that does not exist and a page that answers 200 instead of 101 raise an error",
+            Expect = "a missing URL, a URL without a server, a server that does not exist and a page that answers 200 instead of 101 raise an error",
             Fix = "Check the argument with luaL_checkstring. Wait until the handshake ends, and raise an error with the reason if it fails. If you return nil, the script stops later at Socket.OnMessage, and nobody sees the reason",
             Run = function(Test: Test)
                 WebSockets.Live(Test)
                 Network.MustRaise(Test, "WebSocket.connect(nil)", nil)
+                Network.MustRaise(Test, "a URL without a server", "wss://")
                 Network.MustRaise(Test, "connect to a server that does not exist", `wss://{Test:Random()}.invalid/`)
                 Network.MustRaise(Test, "connect to a web page", "wss://httpbin.io/get")
             end,

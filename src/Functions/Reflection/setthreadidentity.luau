@@ -116,6 +116,41 @@ local Definition: Types.Definition = {
             end,
         },
         {
+            Name = "identity 6 has fewer rights than identity 8",
+            Level = "Strict",
+            Expect = "Instance.new makes a Player at identity 8, and raises an error at identity 6",
+            Fix = "Take the capability mask of each number from the table of the engine. If each number above 2 gets the mask of 8, a script cannot give up only a part of its rights",
+            Run = function(Test: Test)
+                local function CanMake(): boolean
+                    local Success: boolean, Player: unknown = pcall(Instance.new :: any, "Player")
+
+                    if Success and typeof(Player) == "Instance" then
+                        (Player :: Instance):Destroy()
+                    end
+
+                    return Success
+                end
+
+                local High: boolean, Low: boolean = Identity.Apart(Test, function(): (boolean, boolean)
+                    Test:Runs("setthreadidentity(8)", Test.Target, 8)
+
+                    local AtEight: boolean = CanMake()
+
+                    Test:Runs("setthreadidentity(6)", Test.Target, 6)
+
+                    return AtEight, CanMake()
+                end)
+
+                if not High then
+                    Test:Skip(
+                        "this Roblox version makes no Player at identity 8 either, so the comparison proves nothing"
+                    )
+                end
+
+                Test:False(Low, "whether Instance.new makes a Player at identity 6")
+            end,
+        },
+        {
             Name = "goes down and up again",
             Level = "Core",
             Expect = "one thread loses access at 2, gets it back at 8 and loses it again at 2",

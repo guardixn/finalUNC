@@ -79,19 +79,30 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "missing parent folder is made or raises an error",
+            Name = "makes a missing parent folder",
             Level = "Strict",
-            Expect = "writefile to a folder that does not exist makes the folder and the file, or raises an error",
-            Fix = "Call std::filesystem::create_directories(Path.parent_path()) before the open, or check is_open() and raise an error. Without this check the data is lost and the script does not know it",
+            Expect = "writefile to a folder that does not exist makes the folder and the file",
+            Fix = "Call std::filesystem::create_directories(Path.parent_path()) before the open. Many scripts save their settings in a folder and never call makefolder",
             Run = function(Test: Test)
                 local Path: string = Filesystem.Inside(Filesystem.Inside(Filesystem.Folder(Test), "Sub"), "a.txt")
 
-                if pcall(Test.Target, Path, "content") then
-                    Filesystem.Holds(Test, Path, "content", "the content after a call without an error")
-                    return
-                end
+                Test:Runs("writefile to a folder that does not exist", Test.Target, Path, "content")
+                Filesystem.Holds(Test, Path, "content", "the content of the file in the new folder")
+            end,
+        },
+        {
+            Name = "resolves .. inside of the workspace",
+            Level = "Strict",
+            Expect = "a path through a folder that does not exist and back out of it writes the file, and isfile finds it under both names",
+            Fix = "Resolve the text of the path first (std::filesystem::path::lexically_normal), then check that it is in the workspace. Windows does the same, so the folder in the middle does not have to exist",
+            Run = function(Test: Test)
+                local Folder: string, Exists = Filesystem.Folder(Test), Test:Need("isfile")
+                local Path: string = Filesystem.Inside(Folder, "a.txt")
+                local Detour: string = `{Folder}/{Values.RandomName()}/../{string.match(Path, "[^/]+$")}`
 
-                Test:False(Filesystem.Sees(Test:Need("isfile"), Path), "isfile after writefile raised an error")
+                Test:Runs("writefile with .. in the path", Test.Target, Detour, "content")
+                Test:True(Exists(Path), "isfile for the short path")
+                Test:True(Exists(Detour), "isfile for the path with ..")
             end,
         },
         {
@@ -116,7 +127,7 @@ local Definition: Types.Definition = {
         {
             Name = "blocks dangerous extensions",
             Level = "Strict",
-            Expect = "no file is made for any of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip",
+            Expect = "the call raises an error and makes no file for each of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip",
             Fix = "Compare the extension with the full sUNC list before you open the file, and raise an error. A script must not be able to put a program on the disk of the user",
             Run = Filesystem.BlockedExtensions,
         },
