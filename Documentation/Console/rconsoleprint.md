@@ -2,7 +2,7 @@
 
 Writes text to the console window of the executor. The game cannot read this window, so it suits debug output that `print` would show to `LogService`.
 
-**Standard** | Console | Aliases: `consoleprint`, `rconsolewrite`, `consolewrite`
+**Standard** | [Console](../README.md#console) | Also named `consoleprint`, `rconsolewrite`, `consolewrite`
 
 ## Syntax
 
@@ -10,15 +10,21 @@ Writes text to the console window of the executor. The game cannot read this win
 rconsoleprint(Text: string): ()
 ```
 
+## Example
+
+```luau
+rconsolecreate()
+
+for Index, Player in game:GetService("Players"):GetPlayers() do
+    rconsoleprint(`{Index}. {Player.Name}\n`)
+end
+```
+
 ## Parameters
 
 | Name | Type | Description |
 | --- | --- | --- |
 | `Text` | `string` | The text. Some executors also take other values and convert them with `tostring`. |
-
-## Returns
-
-Nothing.
 
 ## Behavior
 
@@ -32,17 +38,7 @@ Nothing.
 
 None for a string. Another type can raise an error, so call `tostring` first.
 
-## Example
-
-```luau
-rconsolecreate()
-
-for Index, Player in game:GetService("Players"):GetPlayers() do
-    rconsoleprint(`{Index}. {Player.Name}\n`)
-end
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Read the text with `luaL_checklstring` and keep its length.
 2. Convert it from UTF-8 to UTF-16 with `MultiByteToWideChar`.
@@ -60,12 +56,49 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| you can read the text | Core | the text is in the console window, and you choose the code that it contains | After AllocConsole, open CONOUT$ again for stdout, or use WriteConsole with a fresh handle. An old handle writes to nowhere |
-| works while the console is closed | Core | the call raises no error, returns nothing, and the script continues | Keep the text in a buffer while there is no window, and write it when the console opens. WriteConsole without a console fails, and that must not become a Luau error |
-| works while the console is open | Core | the call raises no error, returns nothing, and the console stays open | Write with WriteConsoleW and the length of the text, then return 0 from the C function. Never pass the text to printf as the format |
-| accepts an empty string | Strict | the call raises no error for an empty string and returns nothing | Skip the write when the length is 0. A read of the last character of an empty string is out of bounds |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"rconsoleprint"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>you can read the text</summary>
+
+**Expected:** the text is in the console window, and you choose the code that it contains
+
+**How to fix:** After AllocConsole, open CONOUT$ again for stdout, or use WriteConsole with a fresh handle. An old handle writes to nowhere
+
+</details>
+<details>
+<summary>works while the console is closed</summary>
+
+**Expected:** the call raises no error, returns nothing, and the script continues
+
+**How to fix:** Keep the text in a buffer while there is no window, and write it when the console opens. WriteConsole without a console fails, and that must not become a Luau error
+
+</details>
+<details>
+<summary>works while the console is open</summary>
+
+**Expected:** the call raises no error, returns nothing, and the console stays open
+
+**How to fix:** Write with WriteConsoleW and the length of the text, then return 0 from the C function. Never pass the text to printf as the format
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>accepts an empty string</summary>
+
+**Expected:** the call raises no error for an empty string and returns nothing
+
+**How to fix:** Skip the write when the length is 0. A read of the last character of an empty string is out of bounds
+
+</details>
 <!-- checks:end -->
 
 ## See also

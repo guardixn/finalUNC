@@ -2,7 +2,7 @@
 
 Waits until the user types a line in the console window and presses Enter, then returns the line. Scripts use it for a question, such as a name or a menu number.
 
-**Standard** | Console | Aliases: `consoleinput`, `rconsoleinputasync`
+**Standard** | [Console](../README.md#console) | Also named `consoleinput`, `rconsoleinputasync`
 
 ## Syntax
 
@@ -10,9 +10,16 @@ Waits until the user types a line in the console window and presses Enter, then 
 rconsoleinput(): string
 ```
 
-## Parameters
+## Example
 
-None.
+```luau
+rconsolecreate()
+rconsoleprint("What is your name? ")
+
+local Name = rconsoleinput()
+
+rconsoleprint(`Hello, {Name}\n`)
+```
 
 ## Returns
 
@@ -34,18 +41,7 @@ None.
 | The console closes while the function waits | An empty string or an error |
 | There is no console | Not defined. Open it first. |
 
-## Example
-
-```luau
-rconsolecreate()
-rconsoleprint("What is your name? ")
-
-local Name = rconsoleinput()
-
-rconsoleprint(`Hello, {Name}\n`)
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Keep the Luau thread alive with a reference in the registry, then return `lua_yield`.
 2. Call `ReadConsoleW` on `CONIN$` from a worker thread.
@@ -64,12 +60,49 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns the line that you typed | Core | the result is the two codes that you typed, with the space between them | Read the whole line with ReadConsoleW on CONIN$ and push it with lua_pushlstring. scanf with %s stops at the first space |
-| waits until you press Enter | Core | the calling thread still waits half a second after the call, the game continues, and a string comes after Enter | Return lua_yield from the C function, read the line on a worker thread, and resume the thread of the script when the line is complete |
-| leaves out the line break | Strict | the result has no line break at the end | Remove \r\n from the end of the text that ReadConsoleW gives. With it, a comparison such as Answer == "yes" is never true |
-| the second call waits for a new line | Strict | two calls give the two lines in the order in which you typed them | Remove the line break of the first line from the input buffer. If it stays, the second call returns an empty line at once |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"rconsoleinput"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>returns the line that you typed</summary>
+
+**Expected:** the result is the two codes that you typed, with the space between them
+
+**How to fix:** Read the whole line with ReadConsoleW on CONIN$ and push it with lua\_pushlstring. scanf with %s stops at the first space
+
+</details>
+<details>
+<summary>waits until you press Enter</summary>
+
+**Expected:** the calling thread still waits half a second after the call, the game continues, and a string comes after Enter
+
+**How to fix:** Return lua\_yield from the C function, read the line on a worker thread, and resume the thread of the script when the line is complete
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>leaves out the line break</summary>
+
+**Expected:** the result has no line break at the end
+
+**How to fix:** Remove \r\n from the end of the text that ReadConsoleW gives. With it, a comparison such as Answer == "yes" is never true
+
+</details>
+<details>
+<summary>the second call waits for a new line</summary>
+
+**Expected:** two calls give the two lines in the order in which you typed them
+
+**How to fix:** Remove the line break of the first line from the input buffer. If it stays, the second call returns an empty line at once
+
+</details>
 <!-- checks:end -->
 
 ## See also

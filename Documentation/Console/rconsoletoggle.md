@@ -2,30 +2,13 @@
 
 Hides a visible console window and shows a hidden one. It suits a key bind that opens and closes the console.
 
-**Optional** | Console | Alias: `consoletoggle`
+**Optional** | [Console](../README.md#console) | Also named `consoletoggle`
 
 ## Syntax
 
 ```luau
 rconsoletoggle(): ()
 ```
-
-## Parameters
-
-None.
-
-## Returns
-
-Nothing.
-
-## Behavior
-
-- Two calls bring back the first state.
-- If there is no console, executors differ. Volt shows one, and Lynx leaves it closed. Call `rconsolecreate` first.
-
-## Errors
-
-None.
 
 ## Example
 
@@ -40,7 +23,12 @@ UserInputService.InputBegan:Connect(function(Input)
 end)
 ```
 
-## Notes for executor developers
+## Behavior
+
+- Two calls bring back the first state.
+- If there is no console, executors differ. Volt shows one, and Lynx leaves it closed. Call `rconsolecreate` first.
+
+## How to build it
 
 1. Get the window with `GetConsoleWindow`.
 2. Ask `IsWindowVisible` in each call.
@@ -56,12 +44,49 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| you see that the window goes and comes back | Core | you do not see the console window after the first call, and you see it after the second call | Change the real window with ShowWindow. A flag that only rconsolehidden reads changes nothing on the screen |
-| hides an open console | Core | rconsolehidden changes from false to true | Read IsWindowVisible(GetConsoleWindow()) in each call and hide the window when it is true. An own flag is wrong after rconsolecreate |
-| shows a hidden console | Core | a second call changes rconsolehidden from true to false | Call ShowWindow with SW_SHOW when the window is hidden, and create the console when there is none |
-| returns nothing | Strict | the call gives no value back | Return 0 from the C function. Scripts use rconsolehidden to read the state |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"rconsoletoggle"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>you see that the window goes and comes back</summary>
+
+**Expected:** you do not see the console window after the first call, and you see it after the second call
+
+**How to fix:** Change the real window with ShowWindow. A flag that only rconsolehidden reads changes nothing on the screen
+
+</details>
+<details>
+<summary>hides an open console</summary>
+
+**Expected:** rconsolehidden changes from false to true
+
+**How to fix:** Read IsWindowVisible(GetConsoleWindow()) in each call and hide the window when it is true. An own flag is wrong after rconsolecreate
+
+</details>
+<details>
+<summary>shows a hidden console</summary>
+
+**Expected:** a second call changes rconsolehidden from true to false
+
+**How to fix:** Call ShowWindow with SW\_SHOW when the window is hidden, and create the console when there is none
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>returns nothing</summary>
+
+**Expected:** the call gives no value back
+
+**How to fix:** Return 0 from the C function. Scripts use rconsolehidden to read the state
+
+</details>
 <!-- checks:end -->
 
 ## See also

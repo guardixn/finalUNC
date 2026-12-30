@@ -2,31 +2,13 @@
 
 Hides the console window without closing it. Use it when the user wants the window out of the way, but still needs its text later.
 
-**Extended** | Console | Alias: `consolehide`
+**Extended** | [Console](../README.md#console) | Also named `consolehide`
 
 ## Syntax
 
 ```luau
 rconsolehide(): ()
 ```
-
-## Parameters
-
-None.
-
-## Returns
-
-Nothing.
-
-## Behavior
-
-- The console still exists. `rconsoleshow` brings back the same window with the same text.
-- A second call changes nothing.
-- In Volt, `rconsoledestroy` is another name for this function. In Real, Athena and Lynx, the two functions differ.
-
-## Errors
-
-None.
 
 ## Example
 
@@ -39,7 +21,13 @@ task.wait(3)
 rconsoleshow() -- the window is back, with the text
 ```
 
-## Notes for executor developers
+## Behavior
+
+- The console still exists. `rconsoleshow` brings back the same window with the same text.
+- A second call changes nothing.
+- In Volt, `rconsoledestroy` is another name for this function. In Real, Athena and Lynx, the two functions differ.
+
+## How to build it
 
 1. Get the window with `GetConsoleWindow`. If it is NULL, return.
 2. Call `ShowWindow` with `SW_HIDE`.
@@ -56,13 +44,57 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| you see that the window is gone | Core | you see the console window before the call, and you do not see it after the call | Call ShowWindow with SW_HIDE. A smaller or a minimized window is not hidden |
-| hides the console window | Core | rconsolehidden changes from false to true after the call | Call ShowWindow with SW_HIDE on the window from GetConsoleWindow |
-| rconsoleshow brings it back | Core | rconsolehidden is false again after rconsolehide and then rconsoleshow | Keep the console attached while it is hidden. In rconsoleshow, call ShowWindow with SW_SHOW on the same window |
-| a second call keeps it hidden | Strict | two calls in a row raise no error, and the console is still hidden | Do not share the code of rconsoletoggle. SW_HIDE on a hidden window changes nothing, so no state of your own is needed |
-| the text is still there | Core | a code from before rconsolehide is in the console after rconsoleshow, and you choose it | Only hide the window. FreeConsole deletes the screen buffer, and rconsoleshow then opens an empty console |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"rconsolehide"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>you see that the window is gone</summary>
+
+**Expected:** you see the console window before the call, and you do not see it after the call
+
+**How to fix:** Call ShowWindow with SW\_HIDE. A smaller or a minimized window is not hidden
+
+</details>
+<details>
+<summary>hides the console window</summary>
+
+**Expected:** rconsolehidden changes from false to true after the call
+
+**How to fix:** Call ShowWindow with SW\_HIDE on the window from GetConsoleWindow
+
+</details>
+<details>
+<summary>rconsoleshow brings it back</summary>
+
+**Expected:** rconsolehidden is false again after rconsolehide and then rconsoleshow
+
+**How to fix:** Keep the console attached while it is hidden. In rconsoleshow, call ShowWindow with SW\_SHOW on the same window
+
+</details>
+<details>
+<summary>the text is still there</summary>
+
+**Expected:** a code from before rconsolehide is in the console after rconsoleshow, and you choose it
+
+**How to fix:** Only hide the window. FreeConsole deletes the screen buffer, and rconsoleshow then opens an empty console
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>a second call keeps it hidden</summary>
+
+**Expected:** two calls in a row raise no error, and the console is still hidden
+
+**How to fix:** Do not share the code of rconsoletoggle. SW\_HIDE on a hidden window changes nothing, so no state of your own is needed
+
+</details>
 <!-- checks:end -->
 
 ## See also
