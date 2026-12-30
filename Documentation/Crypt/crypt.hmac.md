@@ -2,7 +2,7 @@
 
 Calculates an authentication code (HMAC, RFC 2104) for a string with a secret key. Only somebody with the same key can make or check the code, so web services use it to sign requests.
 
-**Extended** | Crypt
+**Extended** | [Crypt](../README.md#crypt)
 
 > [!WARNING]
 > The argument order is not the same everywhere. Volt, Real, Solara and Lynx take the key first and return Base64. Athena and Velocity take the data first and return hexadecimal text. Potassium and Wave take the key first, and their docs do not name the encoding.
@@ -11,6 +11,25 @@ Calculates an authentication code (HMAC, RFC 2104) for a string with a secret ke
 
 ```luau
 crypt.hmac(Key: string, Data: string, Algorithm: string): string
+```
+
+## Example
+
+This script finds the order one time and then works in each executor.
+
+```luau
+local Known = "W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM="
+local IsKeyFirst = crypt.hmac("Jefe", "what do ya want for nothing?", "sha256") == Known
+
+local function Sign(Key, Data)
+    if IsKeyFirst then
+        return crypt.hmac(Key, Data, "sha256")
+    end
+
+    return crypt.hmac(Data, Key, "sha256")
+end
+
+print(Sign("Jefe", "what do ya want for nothing?")) --> W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM=
 ```
 
 ## Parameters
@@ -42,26 +61,7 @@ crypt.hmac(Key: string, Data: string, Algorithm: string): string
 | `Algorithm` is missing | An error. Real uses `sha256` |
 | The algorithm is not known | An error. Some executors return nil |
 
-## Example
-
-This script finds the order one time and then works in each executor.
-
-```luau
-local Known = "W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM="
-local IsKeyFirst = crypt.hmac("Jefe", "what do ya want for nothing?", "sha256") == Known
-
-local function Sign(Key, Data)
-    if IsKeyFirst then
-        return crypt.hmac(Key, Data, "sha256")
-    end
-
-    return crypt.hmac(Data, Key, "sha256")
-end
-
-print(Sign("Jefe", "what do ya want for nothing?")) --> W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM=
-```
-
-## Notes for executor developers
+## How to build it
 
 Use `(Key, Data)` and Base64 for a new executor, because most scripts expect this form.
 
@@ -81,18 +81,97 @@ Usual mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| matches RFC 4231 test case 2 | Core | the key "Jefe" gives the published HMAC-SHA-256 code. The order (Data, Key) and hexadecimal text are also accepted, because no standard defines them | Read the key from argument 1 and the data from argument 2, which is the order of Volt, Real and Solara. Build H((K xor 0x5c) + H((K xor 0x36) + data)), then encode the 32 raw bytes as Base64 |
-| uses a binary key as it is (RFC 4231 test case 1) | Core | a key of 20 bytes with the value 0x0B gives the published code | Use the bytes of the key without a change. The key of crypt.hmac is not Base64, unlike the key of crypt.encrypt |
-| gives a different code for a different key | Core | two keys give two codes for the same data | Mix the key into the inner and the outer hash. A code without the key protects nothing |
-| reads long binary data (RFC 4231 test cases 3 and 4) | Strict | 50 bytes of 0xDD and 50 bytes of 0xCD give the published codes | Pass the data as unsigned bytes with their length. The inner hash covers one 64-byte key block and then all data bytes |
-| hashes a key that is longer than the block (RFC 4231 test cases 6 and 7) | Strict | a key of 131 bytes gives the published codes for sha256 and sha512 | Replace a key that is longer than the block with its own digest. Do not cut it to the block size |
-| hashes the key only above 64 bytes (computed RFC 2104 vectors) | Strict | a key of exactly 64 bytes stays as it is, and a key of 65 bytes is hashed first | Compare the key length with "larger than", not "larger than or equal to", the block size |
-| supports md5 and sha1 (RFC 2202 test cases 1 and 2) | Strict | HMAC-MD5 and HMAC-SHA-1 give the published codes | Use the algorithm from argument 3 for the inner hash and for the outer hash. Both have a block of 64 bytes |
-| uses a block of 128 bytes for sha384 and sha512 (RFC 4231 test cases 1 and 2) | Strict | HMAC-SHA-384 and HMAC-SHA-512 give the published codes | Fill the key to the block size of the algorithm. SHA-384 and SHA-512 have a block of 128 bytes, not 64 |
-| reads the key and the data after a zero byte (computed vector) | Strict | a zero byte in the key and in the data counts as a normal byte | Read both arguments with luaL_checklstring and keep both lengths. strlen stops at the first zero byte |
-| refuses an unknown algorithm | Strict | the name "not-a-hash" raises an error or gives nil, and never a code | Remove the default branch of the algorithm lookup. A silent fallback gives codes that no other program can check |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"crypt.hmac"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>matches RFC 4231 test case 2</summary>
+
+**Expected:** the key "Jefe" gives the published HMAC-SHA-256 code. The order (Data, Key) and hexadecimal text are also accepted, because no standard defines them
+
+**How to fix:** Read the key from argument 1 and the data from argument 2, which is the order of Volt, Real and Solara. Build H((K xor 0x5c) + H((K xor 0x36) + data)), then encode the 32 raw bytes as Base64
+
+</details>
+<details>
+<summary>uses a binary key as it is (RFC 4231 test case 1)</summary>
+
+**Expected:** a key of 20 bytes with the value 0x0B gives the published code
+
+**How to fix:** Use the bytes of the key without a change. The key of crypt.hmac is not Base64, unlike the key of crypt.encrypt
+
+</details>
+<details>
+<summary>gives a different code for a different key</summary>
+
+**Expected:** two keys give two codes for the same data
+
+**How to fix:** Mix the key into the inner and the outer hash. A code without the key protects nothing
+
+</details>
+
+**Edge cases (7)**
+
+<details>
+<summary>reads long binary data (RFC 4231 test cases 3 and 4)</summary>
+
+**Expected:** 50 bytes of 0xDD and 50 bytes of 0xCD give the published codes
+
+**How to fix:** Pass the data as unsigned bytes with their length. The inner hash covers one 64-byte key block and then all data bytes
+
+</details>
+<details>
+<summary>hashes a key that is longer than the block (RFC 4231 test cases 6 and 7)</summary>
+
+**Expected:** a key of 131 bytes gives the published codes for sha256 and sha512
+
+**How to fix:** Replace a key that is longer than the block with its own digest. Do not cut it to the block size
+
+</details>
+<details>
+<summary>hashes the key only above 64 bytes (computed RFC 2104 vectors)</summary>
+
+**Expected:** a key of exactly 64 bytes stays as it is, and a key of 65 bytes is hashed first
+
+**How to fix:** Compare the key length with "larger than", not "larger than or equal to", the block size
+
+</details>
+<details>
+<summary>supports md5 and sha1 (RFC 2202 test cases 1 and 2)</summary>
+
+**Expected:** HMAC-MD5 and HMAC-SHA-1 give the published codes
+
+**How to fix:** Use the algorithm from argument 3 for the inner hash and for the outer hash. Both have a block of 64 bytes
+
+</details>
+<details>
+<summary>uses a block of 128 bytes for sha384 and sha512 (RFC 4231 test cases 1 and 2)</summary>
+
+**Expected:** HMAC-SHA-384 and HMAC-SHA-512 give the published codes
+
+**How to fix:** Fill the key to the block size of the algorithm. SHA-384 and SHA-512 have a block of 128 bytes, not 64
+
+</details>
+<details>
+<summary>reads the key and the data after a zero byte (computed vector)</summary>
+
+**Expected:** a zero byte in the key and in the data counts as a normal byte
+
+**How to fix:** Read both arguments with luaL\_checklstring and keep both lengths. strlen stops at the first zero byte
+
+</details>
+<details>
+<summary>refuses an unknown algorithm</summary>
+
+**Expected:** the name "not-a-hash" raises an error or gives nil, and never a code
+
+**How to fix:** Remove the default branch of the algorithm lookup. A silent fallback gives codes that no other program can check
+
+</details>
 <!-- checks:end -->
 
 ## See also
