@@ -103,7 +103,7 @@ shared.finalUNC = {Only = {"fireclickdetector"}}
 
 </details>
 
-**Edge cases (11)**
+**Edge cases (12)**
 
 <details>
 <summary>RightMouseClick fires only that event</summary>
@@ -151,6 +151,14 @@ shared.finalUNC = {Only = {"fireclickdetector"}}
 **Expected:** (Detector, nil, "RightMouseClick") fires RightMouseClick and raises no error
 
 **How to fix:** Use luaL\_optnumber for argument 2. luaL\_checknumber raises an error for nil
+
+</details>
+<details>
+<summary>works for a detector in a Model</summary>
+
+**Expected:** MouseClick fires for a ClickDetector whose parent is a Model with a part
+
+**How to fix:** Do not look for a BasePart as the parent. A ClickDetector also works in a Model or a Folder, and then it belongs to all parts in it
 
 </details>
 <details>

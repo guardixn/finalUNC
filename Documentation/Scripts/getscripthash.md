@@ -119,8 +119,16 @@ shared.finalUNC = {Only = {"getscripthash"}}
 
 </details>
 
-**Edge cases (5)**
+**Edge cases (6)**
 
+<details>
+<summary>accepts a Script that runs on the client</summary>
+
+**Expected:** in the finalUNC lobby, a Script with the RunContext Client gives a hash
+
+**How to fix:** Do not refuse the class Script. With the RunContext Client it is on the client with its bytecode, and many games use it in place of a LocalScript
+
+</details>
 <details>
 <summary>shows a small change of the code</summary>
 

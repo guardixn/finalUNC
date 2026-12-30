@@ -131,8 +131,16 @@ shared.finalUNC = {Only = {"getscriptbytecode"}}
 
 </details>
 
-**Edge cases (7)**
+**Edge cases (8)**
 
+<details>
+<summary>accepts a Script that runs on the client</summary>
+
+**Expected:** in the finalUNC lobby, a Script with the RunContext Client gives a bytecode
+
+**How to fix:** Do not refuse the class Script. With the RunContext Client it is on the client with its bytecode, and many games use it in place of a LocalScript
+
+</details>
 <details>
 <summary>shows a small change of the code</summary>
 

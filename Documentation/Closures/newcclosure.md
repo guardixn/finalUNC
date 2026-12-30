@@ -142,7 +142,7 @@ shared.finalUNC = {Only = {"newcclosure"}}
 
 </details>
 
-**Edge cases (9)**
+**Edge cases (12)**
 
 <details>
 <summary>runs on the thread of the caller</summary>
@@ -190,6 +190,30 @@ shared.finalUNC = {Only = {"newcclosure"}}
 **Expected:** table.sort accepts a wrapped comparator, and a comparator that yields gives a normal error
 
 **How to fix:** Use lua\_call and let lua\_yield refuse the yield. If the wrapper hides the C-call boundary, the VM leaves table.sort in the middle and its state is damaged
+
+</details>
+<details>
+<summary>stops when the thread is cancelled</summary>
+
+**Expected:** after task.cancel, a wrapped function that waits never goes on
+
+**How to fix:** Let the wrapped function run on the thread of the caller. If it waits on a thread of its own, task.cancel closes only the outer thread, and the function goes on later
+
+</details>
+<details>
+<summary>works as a metamethod and as a listener</summary>
+
+**Expected:** a wrapped function answers as \_\_index of a table, and it gets the value of a BindableEvent
+
+**How to fix:** Do not read the caller to find the wrapped function. The VM and the engine call the wrapper too, and then there is no Luau function below it
+
+</details>
+<details>
+<summary>works deep inside other coroutines</summary>
+
+**Expected:** a wrapper gives its results inside 100 coroutines that wait for each other
+
+**How to fix:** Use lua\_call on the thread of the caller. A new coroutine or a nested lua\_pcall for each wrapper uses up the limit of nested C calls (LUAI\_MAXCCALLS, 200)
 
 </details>
 <details>

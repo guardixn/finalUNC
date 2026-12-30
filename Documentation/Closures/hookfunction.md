@@ -239,7 +239,7 @@ shared.finalUNC = {Only = {"hookfunction"}}
 
 </details>
 
-**Edge cases (23)**
+**Edge cases (24)**
 
 <details>
 <summary>a C function takes a hook with five upvalues</summary>
@@ -399,6 +399,14 @@ shared.finalUNC = {Only = {"hookfunction"}}
 **Expected:** a saved game.IsLoaded runs the hook with game as its argument, and the original still gives a boolean
 
 **How to fix:** Engine methods are C closures with upvalues and a continuation, and Roblox keeps c.f and c.cont encoded in memory. Use the accessors of the client to read and write them
+
+</details>
+<details>
+<summary>changes what the server gets</summary>
+
+**Expected:** in the finalUNC lobby, a hook on FireServer that changes the text of one call makes the server get only the new text, one time
+
+**How to fix:** FireServer is one C closure for all remotes. Replace its handler, and send the arguments that the hook gives to the original. If the old call goes on too, the server gets both texts
 
 </details>
 <details>

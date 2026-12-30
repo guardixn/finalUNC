@@ -182,7 +182,7 @@ shared.finalUNC = {Only = {"filtergc"}}
 
 </details>
 
-**Edge cases (12)**
+**Edge cases (13)**
 
 <details>
 <summary>each listed upvalue must match</summary>
@@ -262,6 +262,14 @@ shared.finalUNC = {Only = {"filtergc"}}
 **Expected:** the hash from getfunctionhash finds the function, and a different hash does not
 
 **How to fix:** Compute the hash of each Luau function with the same code as getfunctionhash, and compare the complete text
+
+</details>
+<details>
+<summary>leaves out functions that do not exist yet</summary>
+
+**Expected:** a function inside a function that never ran is no match for its name. After the outer function ran, it is
+
+**How to fix:** Search the closures in the heap. If you search each Proto and make a closure for a match, scripts get a function without upvalues that the game never made
 
 </details>
 <details>

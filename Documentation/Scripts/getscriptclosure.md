@@ -127,8 +127,16 @@ shared.finalUNC = {Only = {"getscriptclosure"}}
 
 </details>
 
-**Edge cases (7)**
+**Edge cases (8)**
 
+<details>
+<summary>accepts a Script that runs on the client</summary>
+
+**Expected:** in the finalUNC lobby, a Script with the RunContext Client gives a function
+
+**How to fix:** Do not refuse the class Script. With the RunContext Client it is on the client with its bytecode, and many games use it in place of a LocalScript
+
+</details>
 <details>
 <summary>makes a new function for each call</summary>
 

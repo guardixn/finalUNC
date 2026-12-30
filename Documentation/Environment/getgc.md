@@ -142,7 +142,7 @@ shared.finalUNC = {Only = {"getgc"}}
 
 </details>
 
-**Edge cases (8)**
+**Edge cases (9)**
 
 <details>
 <summary>finds C functions</summary>
@@ -190,6 +190,14 @@ shared.finalUNC = {Only = {"getgc"}}
 **Expected:** the scan does not call metamethods of the objects that it finds
 
 **How to fix:** Collect the object pointers in C++ and store them in the list with lua\_rawseti. Do not index, compare or convert the objects while you walk
+
+</details>
+<details>
+<summary>leaves out functions that do not exist yet</summary>
+
+**Expected:** a function inside a function that never ran is not in the list. After the outer function ran, it is
+
+**How to fix:** List the closures that are in the heap. If you make a closure for each Proto, scripts find functions without upvalues that the game never made
 
 </details>
 <details>

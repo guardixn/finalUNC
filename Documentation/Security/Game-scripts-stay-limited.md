@@ -34,7 +34,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"Game scripts stay limited"}}
 ```
 
-**Core checks (4)**
+**Core checks (5)**
 
 <details>
 <summary>executor functions are hidden from game scripts</summary>
@@ -50,6 +50,14 @@ shared.finalUNC = {Only = {"Game scripts stay limited"}}
 **Expected:** a value that a script puts in getgenv is not there for a game script
 
 **How to fix:** Make a new table for the executor globals. If getgenv returns the global table of the main state, each game script can read and change the values of your scripts
+
+</details>
+<details>
+<summary>a game script cannot use game:HttpGet</summary>
+
+**Expected:** in the finalUNC lobby, a game script that reads game.HttpGet gets an error or nil, and no function
+
+**How to fix:** Answer the name HttpGet in the metamethods of game only for threads of the executor. With it, a game script can send web requests from the PC of the user
 
 </details>
 <details>

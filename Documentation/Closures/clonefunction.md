@@ -142,7 +142,7 @@ shared.finalUNC = {Only = {"clonefunction"}}
 
 </details>
 
-**Edge cases (9)**
+**Edge cases (10)**
 
 <details>
 <summary>a hook on the copy does not reach the original</summary>
@@ -198,6 +198,14 @@ shared.finalUNC = {Only = {"clonefunction"}}
 **Expected:** a copy that is made while the original has a hook gives the results of the hook
 
 **How to fix:** The copy must do what the original does at this moment. If your C handler finds the hook by the Closure pointer, give the new pointer its own entry in the hook map
+
+</details>
+<details>
+<summary>copy of a native function gives the same error</summary>
+
+**Expected:** string.rep and its copy give the same error text for a wrong argument
+
+**How to fix:** Copy c.debugname too. The Luau library puts the name of the running function into the text of the error
 
 </details>
 <details>

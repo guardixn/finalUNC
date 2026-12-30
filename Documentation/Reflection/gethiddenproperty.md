@@ -111,7 +111,7 @@ shared.finalUNC = {Only = {"gethiddenproperty"}}
 
 </details>
 
-**Edge cases (14)**
+**Edge cases (15)**
 
 <details>
 <summary>second result is true for a hidden property</summary>
@@ -207,6 +207,14 @@ shared.finalUNC = {Only = {"gethiddenproperty"}}
 **Expected:** an EditableImage gives its Size, and a boolean for the hidden property IsReplicatedCopy
 
 **How to fix:** Check argument 1 for the Object type too, not only for Instance. An EditableImage has a class descriptor like each Instance, but typeof gives Object
+
+</details>
+<details>
+<summary>a property of another class gives no value</summary>
+
+**Expected:** size\_xml belongs to Fire. With a Folder, the call gives nil, or it raises an error
+
+**How to fix:** Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire
 
 </details>
 <details>

@@ -122,7 +122,7 @@ shared.finalUNC = {Only = {"fireproximityprompt"}}
 
 </details>
 
-**Edge cases (6)**
+**Edge cases (7)**
 
 <details>
 <summary>one call fires one Triggered</summary>
@@ -138,6 +138,14 @@ shared.finalUNC = {Only = {"fireproximityprompt"}}
 **Expected:** ProximityPromptService.PromptTriggered fires one time with the prompt and the local player, as it does for a real key
 
 **How to fix:** Call the trigger function of the engine. A game can handle all prompts in one function of ProximityPromptService, and firesignal(Prompt.Triggered) does not reach it
+
+</details>
+<details>
+<summary>works for a prompt in an Attachment</summary>
+
+**Expected:** Triggered fires for a ProximityPrompt whose parent is an Attachment
+
+**How to fix:** Do not read the parent as a BasePart. A prompt can also be in an Attachment or in a Model
 
 </details>
 <details>

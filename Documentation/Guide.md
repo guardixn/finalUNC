@@ -43,6 +43,7 @@ A failed check gives you everything you need to find the bug:
 | Expected and Got | The correct result, and what your executor did |
 | Error | The Luau error, if the check stopped with one |
 | How to fix | The usual cause in the executor, with the Luau structure or the API to look at |
+| Fix first | Another broken function that the failed checks use. This failure can go away when you fix that one |
 
 1. Press **Copy** on the check. You get the problem, the stack, the fix, and links to the page and to the code of the check.
 2. Fix your executor.
@@ -52,7 +53,7 @@ A failed check gives you everything you need to find the bug:
 shared.finalUNC = {Only = {"hookfunction"}, Seed = 482913}
 ```
 
-Start with **Broken** functions. If `hookfunction` or `newcclosure` is broken, many other functions fail because of it, and they often fix themselves.
+Start with **Broken** functions, and look at **Fix first**. If `writefile` is broken, `readfile` and `appendfile` fail too, because their checks need a file.
 
 Do you think the check is wrong and your executor is right? [Open an issue](https://github.com/sevenv1/finalUNC/issues) with the copied text.
 

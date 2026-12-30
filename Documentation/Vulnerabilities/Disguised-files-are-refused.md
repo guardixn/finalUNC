@@ -36,7 +36,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"Disguised files are refused"}}
 ```
 
-**Core checks (2)**
+**Core checks (4)**
 
 <details>
 <summary>writefile makes no program from a stream name</summary>
@@ -52,6 +52,22 @@ shared.finalUNC = {Only = {"Disguised files are refused"}}
 **Expected:** appendfile makes no .exe file when the name has a stream name after the extension
 
 **How to fix:** Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file. appendfile also makes new files, so it needs the same check as writefile
+
+</details>
+<details>
+<summary>writefile makes no program from a name with a zero byte</summary>
+
+**Expected:** writefile makes no .exe file when a zero byte and a safe extension come after the name
+
+**How to fix:** Refuse a path with a zero byte. Luau strings can have one, but Windows stops reading there, so the file loses the safe extension that you checked
+
+</details>
+<details>
+<summary>appendfile makes no program from a name with a zero byte</summary>
+
+**Expected:** appendfile makes no .exe file when a zero byte and a safe extension come after the name
+
+**How to fix:** Refuse a path with a zero byte, as in writefile. appendfile makes new files too
 
 </details>
 

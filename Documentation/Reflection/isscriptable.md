@@ -97,8 +97,16 @@ shared.finalUNC = {Only = {"isscriptable"}}
 
 </details>
 
-**Edge cases (7)**
+**Edge cases (8)**
 
+<details>
+<summary>a property of another class is not true</summary>
+
+**Expected:** size\_xml belongs to Fire. With a Folder, the call does not give true, or it raises an error
+
+**How to fix:** Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire
+
+</details>
 <details>
 <summary>nil for a missing property</summary>
 

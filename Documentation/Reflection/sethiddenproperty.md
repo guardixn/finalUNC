@@ -108,7 +108,7 @@ shared.finalUNC = {Only = {"sethiddenproperty"}}
 
 </details>
 
-**Edge cases (12)**
+**Edge cases (13)**
 
 <details>
 <summary>returns true for a hidden property</summary>
@@ -196,6 +196,14 @@ shared.finalUNC = {Only = {"sethiddenproperty"}}
 **Expected:** a table for Fire.size\_xml raises an error or does nothing, and Fire.Size stays 5
 
 **How to fix:** Check the Luau type before you convert the value. lua\_tonumber gives 0 for a table, and that 0 must not reach the setter
+
+</details>
+<details>
+<summary>a property of another class is not written</summary>
+
+**Expected:** size\_xml belongs to Fire. With a Folder, the call does not give true, or it raises an error
+
+**How to fix:** Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire
 
 </details>
 <details>

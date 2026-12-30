@@ -170,7 +170,7 @@ shared.finalUNC = {Only = {"runonactor"}}
 
 </details>
 
-**Edge cases (10)**
+**Edge cases (11)**
 
 <details>
 <summary>passes a copy of a table</summary>
@@ -234,6 +234,14 @@ shared.finalUNC = {Only = {"runonactor"}}
 **Expected:** after a source with a syntax error and a source that raises an error, a new call on the same Actor works
 
 **How to fix:** Load and resume each source on its own thread, and drop that thread when it ends with an error. An error that you leave on the main thread of the Actor VM makes each later resume fail
+
+</details>
+<details>
+<summary>hookfunction works in the source</summary>
+
+**Expected:** in the Actor, a function runs the hook, and its original still gives the old result
+
+**How to fix:** Keep one hook table for each Luau state, or use the lua\_State of the call to find it. A table that belongs to the main state has no entry for a function of the Actor
 
 </details>
 <details>

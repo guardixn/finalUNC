@@ -159,7 +159,7 @@ shared.finalUNC = {Only = {"hookmetamethod"}}
 
 </details>
 
-**Edge cases (11)**
+**Edge cases (14)**
 
 <details>
 <summary>keeps the method name for the hook and the original</summary>
@@ -239,6 +239,30 @@ shared.finalUNC = {Only = {"hookmetamethod"}}
 **Expected:** with a filter as the fifth argument, only Folder:IsA() runs the hook, and Folder:GetChildren() does not. An executor without filters skips the check
 
 **How to fix:** Install the function that getfilter would make from the filter, the original and the hook. The filter then answers in native code for the thousands of method calls that do not match
+
+</details>
+<details>
+<summary>the hook can wait before it calls the original</summary>
+
+**Expected:** a \_\_namecall hook that calls task.wait first still runs the right method, and the caller gets its result
+
+**How to fix:** Give the C handler a continuation, and return -1 when lua\_call comes back with a yield. The method name is a field of the thread, so do not overwrite it while the hook waits
+
+</details>
+<details>
+<summary>the hook can remove itself while it runs</summary>
+
+**Expected:** a hook that puts the original back in the middle of a call finishes this call, and the next call does not run the hook
+
+**How to fix:** The running call still needs the old handler and the original. Keep both alive until the call returns, and change only what new calls find
+
+</details>
+<details>
+<summary>changes what the server gets</summary>
+
+**Expected:** in the finalUNC lobby, a hook that changes the text of one FireServer call makes the server get only the new text, one time
+
+**How to fix:** Run the original one time with the arguments that the hook gives it. If the handler also continues the old call, the server gets both texts
 
 </details>
 <details>

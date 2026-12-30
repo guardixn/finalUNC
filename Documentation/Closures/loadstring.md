@@ -122,7 +122,7 @@ shared.finalUNC = {Only = {"loadstring"}}
 
 </details>
 
-**Edge cases (11)**
+**Edge cases (12)**
 
 <details>
 <summary>knows types, attributes and new literals</summary>
@@ -194,6 +194,14 @@ shared.finalUNC = {Only = {"loadstring"}}
 **Expected:** each call gives a new Luau function, which runs on the thread of its caller and can yield
 
 **How to fix:** Return the closure from luau\_load itself. A C function around it, or a new thread for each call, breaks yields and coroutine.running
+
+</details>
+<details>
+<summary>the new function has the rights of your script</summary>
+
+**Expected:** a loaded function can read the name of a child of CoreGui, when your script can do it
+
+**How to fix:** Roblox checks the capabilities of the running function and not only the identity of the thread. Give each Proto of the new function, also the nested ones, the same capabilities as your main script
 
 </details>
 <details>
