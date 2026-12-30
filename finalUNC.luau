@@ -28,17 +28,12 @@ do
 			return v.c
 		end
 	end
-	do -- src/Core/Env.luau
+	do -- src/Shared/Safe.luau
 		local function __modImpl()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Safe = {}
 
-			local Env = {}
-
-			local Globals = getfenv()
 			local CallLimit = 5
 			local LongestFrame = 0.25
-			local Aliases = {}
-			local Functions = {}
 			local Stuck = setmetatable({}, {
 				__mode = "k",
 			})
@@ -51,7 +46,7 @@ do
 				return debug.traceback(nil, 4)
 			end
 
-			function Env.Try(Action)
+			function Safe.Try(Action)
 				local HasEnded, Stack = false, ""
 				local _, Problem = (xpcall or pcall)(function()
 					Action()
@@ -74,22 +69,22 @@ do
 			local function CanCatch()
 				local Success, Value = pcall(Echo, 5)
 
-				return Success == true and Value == 5 and Env.Try(DoNothing) == true
+				return Success == true and Value == 5 and Safe.Try(DoNothing) == true
 			end
 
-			function Env.IsHealthy()
+			function Safe.IsHealthy()
 				local Success, Result = coroutine.resume(coroutine.create(CanCatch))
 
 				return Success and Result
 			end
 
-			function Env.Rest()
-				if not Env.IsHealthy() or not pcall(task.wait, 0) then
+			function Safe.Rest()
+				if not Safe.IsHealthy() or not pcall(task.wait, 0) then
 					game:GetService("RunService").Heartbeat:Wait()
 				end
 			end
 
-			function Env.Wait(Seconds, IsDone)
+			function Safe.Wait(Seconds, IsDone)
 				local Left, Last = Seconds, os.clock()
 
 				repeat
@@ -97,7 +92,7 @@ do
 						return true
 					end
 
-					Env.Rest()
+					Safe.Rest()
 
 					local Now = os.clock()
 
@@ -108,7 +103,7 @@ do
 				return not not IsDone()
 			end
 
-			function Env.Spawn(Action, ...)
+			function Safe.Spawn(Action, ...)
 				local Thread = coroutine.create(Action)
 				local CanSpawn = coroutine.resume(coroutine.create(task.spawn), Thread, ...)
 
@@ -119,14 +114,14 @@ do
 				return Thread
 			end
 
-			function Env.Within(Seconds, Action, ...)
+			function Safe.Within(Seconds, Action, ...)
 				if Stuck[Action] then
 					return false, "an earlier call of it never returned"
 				end
 
 				local IsFinished, Success, First, Second = false, false, nil, nil
-				local Thread = Env.Spawn(function(...)
-					if Env.IsHealthy() then
+				local Thread = Safe.Spawn(function(...)
+					if Safe.IsHealthy() then
 						Success, First, Second = pcall(Action, ...)
 					else
 						Success, First, Second = true, Action(...)
@@ -135,7 +130,7 @@ do
 					IsFinished = true
 				end, ...)
 
-				Env.Wait(Seconds, function()
+				Safe.Wait(Seconds, function()
 					return IsFinished or coroutine.status(Thread) == "dead"
 				end)
 
@@ -153,9 +148,31 @@ do
 				return false, `it did not return in {Seconds} seconds`
 			end
 
-			function Env.Call(Action, ...)
-				return Env.Within(CallLimit, Action, ...)
+			function Safe.Call(Action, ...)
+				return Safe.Within(CallLimit, Action, ...)
 			end
+
+			return Safe
+		end
+		function __DARKLUA_BUNDLE_MODULES.c()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.c = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Shared/Env.luau
+		local function __modImpl()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Env = {}
+
+			local Globals = getfenv()
+			local Aliases = {}
+			local Functions = {}
 
 			function Env.Index(Container, Key)
 				return Container[Key]
@@ -196,7 +213,7 @@ do
 					return Shared
 				end
 
-				local Success, Result = Env.Call(Env.Read(Globals, "getgenv"))
+				local Success, Result = Safe.Call(Env.Read(Globals, "getgenv"))
 
 				Shared = Success and type(Result) == "table" and Result or nil
 				HasAsked = true
@@ -284,7 +301,7 @@ do
 
 			function Env.Executor()
 				local Identify = Env.Find("identifyexecutor")
-				local Success, Name, Version = Env.Call(Identify)
+				local Success, Name, Version = Safe.Call(Identify)
 
 				Name = Success and type(Name) == "string" and Label(Name) or ""
 
@@ -297,18 +314,18 @@ do
 
 			return Env
 		end
-		function __DARKLUA_BUNDLE_MODULES.c()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c
+		function __DARKLUA_BUNDLE_MODULES.d()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c = v
+				__DARKLUA_BUNDLE_MODULES.cache.d = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Filters.luau
+	do -- src/Support/Closures/Filters.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -418,24 +435,24 @@ do
 
 			return Filters
 		end
-		function __DARKLUA_BUNDLE_MODULES.d()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d
+		function __DARKLUA_BUNDLE_MODULES.e()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d = v
+				__DARKLUA_BUNDLE_MODULES.cache.e = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/AllFilter.new.luau
 		local function __modImpl()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "AllFilter.new",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a call filter that matches when every filter in a list matches",
 				Signature = "AllFilter.new(Filters: {Filter}?): AllFilter",
 				Cases = {
@@ -514,24 +531,24 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e
+		function __DARKLUA_BUNDLE_MODULES.f()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e = v
+				__DARKLUA_BUNDLE_MODULES.cache.f = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/AnyFilter.new.luau
 		local function __modImpl()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "AnyFilter.new",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a call filter that matches when at least one filter in a list matches",
 				Signature = "AnyFilter.new(Filters: {Filter}?): AnyFilter",
 				Cases = {
@@ -592,24 +609,24 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.f()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f
+		function __DARKLUA_BUNDLE_MODULES.g()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.g
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f = v
+				__DARKLUA_BUNDLE_MODULES.cache.g = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/ArgCountFilter.new.luau
 		local function __modImpl()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "ArgCountFilter.new",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a call filter that matches when a call has an exact number of arguments",
 				Signature = "ArgCountFilter.new(Count: number): ArgCountFilter",
 				Cases = {
@@ -687,24 +704,24 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.g()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.g
+		function __DARKLUA_BUNDLE_MODULES.h()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.h
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.g = v
+				__DARKLUA_BUNDLE_MODULES.cache.h = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/ArgumentFilter.new.luau
 		local function __modImpl()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "ArgumentFilter.new",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a call filter that matches when one argument is equal to a value",
 				Signature = "ArgumentFilter.new(Index: number, Value: any): ArgumentFilter",
 				Cases = {
@@ -818,18 +835,18 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.h()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.h
+		function __DARKLUA_BUNDLE_MODULES.i()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.i
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.h = v
+				__DARKLUA_BUNDLE_MODULES.cache.i = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Compile.luau
+	do -- src/Support/Closures/Compile.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -856,16 +873,16 @@ do
 
 			return Compile
 		end
-		function __DARKLUA_BUNDLE_MODULES.i()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.i
+		function __DARKLUA_BUNDLE_MODULES.j()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.j
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.i = v
+				__DARKLUA_BUNDLE_MODULES.cache.j = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Values.luau
+	do -- src/Shared/Values.luau
 		local function __modImpl()
 			local Values = {}
 
@@ -1056,21 +1073,21 @@ do
 
 			return Values
 		end
-		function __DARKLUA_BUNDLE_MODULES.j()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.j
+		function __DARKLUA_BUNDLE_MODULES.k()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.k
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.j = v
+				__DARKLUA_BUNDLE_MODULES.cache.k = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Hooks.luau
+	do -- src/Support/Closures/Hooks.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Hooks = {
 				Method = ("").reverse,
@@ -1197,16 +1214,16 @@ do
 
 			return Hooks
 		end
-		function __DARKLUA_BUNDLE_MODULES.k()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.k
+		function __DARKLUA_BUNDLE_MODULES.l()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.l
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.k = v
+				__DARKLUA_BUNDLE_MODULES.cache.l = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Memory.luau
+	do -- src/Support/Closures/Memory.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -1288,20 +1305,20 @@ do
 
 			return Memory
 		end
-		function __DARKLUA_BUNDLE_MODULES.l()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.l
+		function __DARKLUA_BUNDLE_MODULES.m()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.m
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.l = v
+				__DARKLUA_BUNDLE_MODULES.cache.m = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Identity.luau
+	do -- src/Support/Instances/Identity.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Identity = {}
 
@@ -1446,21 +1463,21 @@ do
 
 			return Identity
 		end
-		function __DARKLUA_BUNDLE_MODULES.m()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.m
+		function __DARKLUA_BUNDLE_MODULES.n()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.n
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.m = v
+				__DARKLUA_BUNDLE_MODULES.cache.n = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/GameModules.luau
+	do -- src/Support/Scripts/GameModules.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local GameModules = {}
 
@@ -1618,16 +1635,16 @@ do
 
 			return GameModules
 		end
-		function __DARKLUA_BUNDLE_MODULES.n()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.n
+		function __DARKLUA_BUNDLE_MODULES.o()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.o
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.n = v
+				__DARKLUA_BUNDLE_MODULES.cache.o = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Lobby.luau
+	do -- src/Support/Proof/Lobby.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -1698,22 +1715,22 @@ do
 
 			return Lobby
 		end
-		function __DARKLUA_BUNDLE_MODULES.o()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.o
+		function __DARKLUA_BUNDLE_MODULES.p()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.p
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.o = v
+				__DARKLUA_BUNDLE_MODULES.cache.p = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Witness.luau
+	do -- src/Support/Proof/Witness.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Witness = {}
 
@@ -2083,23 +2100,23 @@ do
 
 			return Witness
 		end
-		function __DARKLUA_BUNDLE_MODULES.p()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.p
+		function __DARKLUA_BUNDLE_MODULES.q()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.q
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.p = v
+				__DARKLUA_BUNDLE_MODULES.cache.q = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Closures.luau
+	do -- src/Support/Closures/Closures.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
-			local Memory = __DARKLUA_BUNDLE_MODULES.l()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Closures = {}
 
@@ -2448,26 +2465,26 @@ do
 
 			return Closures
 		end
-		function __DARKLUA_BUNDLE_MODULES.q()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.q
+		function __DARKLUA_BUNDLE_MODULES.r()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.r
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.q = v
+				__DARKLUA_BUNDLE_MODULES.cache.r = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/CallerFilter.new.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "CallerFilter.new",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a call filter that matches calls of the executor, or calls of the game",
 				Signature = "CallerFilter.new(Invert: boolean?): CallerFilter",
 				Cases = {
@@ -2546,21 +2563,21 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.r()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.r
+		function __DARKLUA_BUNDLE_MODULES.s()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.s
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.r = v
+				__DARKLUA_BUNDLE_MODULES.cache.s = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/checkcaller.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "checkcaller",
@@ -2763,22 +2780,22 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.s()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.s
+		function __DARKLUA_BUNDLE_MODULES.t()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.t
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.s = v
+				__DARKLUA_BUNDLE_MODULES.cache.t = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/clonefunction.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "clonefunction",
@@ -3137,24 +3154,24 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.t()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.t
+		function __DARKLUA_BUNDLE_MODULES.u()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.u
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.t = v
+				__DARKLUA_BUNDLE_MODULES.cache.u = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/comparefunctions.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "comparefunctions",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "comparefunction" },
 				Purpose = "Tells whether two functions have the same code and the same captured values",
 				Signature = "comparefunctions(First: (...any) -> ...any, Second: (...any) -> ...any): boolean",
@@ -3257,21 +3274,21 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.u()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.u
+		function __DARKLUA_BUNDLE_MODULES.v()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.v
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.u = v
+				__DARKLUA_BUNDLE_MODULES.cache.v = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/Environments-stay-hidden.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Trials = {
 				{ Name = "clonefunction", Wrong = 5, Right = print },
@@ -3340,7 +3357,7 @@ do
 			local Definition = {
 				Name = "Environments stay hidden",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Standard",
 				Virtual = true,
 				Purpose = "Checks that getfenv and setfenv do not open the private environment of the executor",
 				Signature = "getfenv(ExecutorFunction): {[string]: any}",
@@ -3433,21 +3450,21 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.v()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.v
+		function __DARKLUA_BUNDLE_MODULES.w()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.w
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.v = v
+				__DARKLUA_BUNDLE_MODULES.cache.w = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/getfilter.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
-			local Memory = __DARKLUA_BUNDLE_MODULES.l()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Join(Test, Original, Hook)
@@ -3463,7 +3480,7 @@ do
 			local Definition = {
 				Name = "getfilter",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a function that sends each call to one of two functions, as a call filter decides",
 				Signature = "getfilter(Filter: Filter, Original: (...any) -> ...any, Hook: (...any) -> ...any): (...any) -> ...any",
 				Cases = {
@@ -3648,24 +3665,24 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.w()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.w
+		function __DARKLUA_BUNDLE_MODULES.x()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.x
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.w = v
+				__DARKLUA_BUNDLE_MODULES.cache.x = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Judge.luau
+	do -- src/Support/Proof/Judge.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Judge = {}
 
@@ -3946,19 +3963,19 @@ do
 
 			return Judge
 		end
-		function __DARKLUA_BUNDLE_MODULES.x()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.x
+		function __DARKLUA_BUNDLE_MODULES.y()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.y
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.x = v
+				__DARKLUA_BUNDLE_MODULES.cache.y = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/getfunctionbytecode.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local OldestVersion = 3
@@ -3973,7 +3990,7 @@ do
 			local Definition = {
 				Name = "getfunctionbytecode",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "get_function_bytecode", "dumpbytecode", "dumpfunction" },
 				Purpose = "Returns the Luau bytecode of a function as a binary string",
 				Signature = "getfunctionbytecode(Target: (...any) -> ...any): string",
@@ -4145,26 +4162,26 @@ do
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.y()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.y
+		function __DARKLUA_BUNDLE_MODULES.z()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.z
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.y = v
+				__DARKLUA_BUNDLE_MODULES.cache.z = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Debug.luau
+	do -- src/Support/Closures/Debug.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Debug = {}
 
@@ -4440,20 +4457,20 @@ end
 
 			return Debug
 		end
-		function __DARKLUA_BUNDLE_MODULES.z()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.z
+		function __DARKLUA_BUNDLE_MODULES.A()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.A
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.z = v
+				__DARKLUA_BUNDLE_MODULES.cache.A = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/getfunctionhash.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -4741,27 +4758,27 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.A()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.A
+		function __DARKLUA_BUNDLE_MODULES.B()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.B
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.A = v
+				__DARKLUA_BUNDLE_MODULES.cache.B = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/getfunctionreferences.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "getfunctionreferences",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_function_references" },
 				Purpose = "Returns every living table, function and thread that holds a function",
 				Signature = "getfunctionreferences(Target: (...any) -> ...any): {any}",
@@ -4859,25 +4876,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.B()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.B
+		function __DARKLUA_BUNDLE_MODULES.C()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.C
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.B = v
+				__DARKLUA_BUNDLE_MODULES.cache.C = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/getobjectreferences.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getobjectreferences",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_object_references" },
 				Purpose = "Returns every living table, function and thread that holds an object",
 				Signature = "getobjectreferences(Object: any): {any}",
@@ -4987,27 +5004,27 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.C()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.C
+		function __DARKLUA_BUNDLE_MODULES.D()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.D
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.C = v
+				__DARKLUA_BUNDLE_MODULES.cache.D = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/hookfunction.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Memory = __DARKLUA_BUNDLE_MODULES.l()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local WarmCalls = 200
 
@@ -6212,20 +6229,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.D()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.D
+		function __DARKLUA_BUNDLE_MODULES.E()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.E
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.D = v
+				__DARKLUA_BUNDLE_MODULES.cache.E = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Metamethods.luau
+	do -- src/Support/Closures/Metamethods.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Metamethods = {}
@@ -6350,25 +6367,25 @@ end
 
 			return Metamethods
 		end
-		function __DARKLUA_BUNDLE_MODULES.E()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.E
+		function __DARKLUA_BUNDLE_MODULES.F()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.F
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.E = v
+				__DARKLUA_BUNDLE_MODULES.cache.F = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/hookmetamethod.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Metamethods = __DARKLUA_BUNDLE_MODULES.E()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Metamethods = __DARKLUA_BUNDLE_MODULES.F()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local WarmCalls = 200
 			local PrivateName = "TestbedPrivate"
@@ -7158,16 +7175,16 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.F()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.F
+		function __DARKLUA_BUNDLE_MODULES.G()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.G
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.F = v
+				__DARKLUA_BUNDLE_MODULES.cache.G = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Proof.luau
+	do -- src/Support/Proof/Proof.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -7252,23 +7269,23 @@ end
 
 			return Proof
 		end
-		function __DARKLUA_BUNDLE_MODULES.G()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.G
+		function __DARKLUA_BUNDLE_MODULES.H()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.H
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.G = v
+				__DARKLUA_BUNDLE_MODULES.cache.H = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Protos.luau
+	do -- src/Support/Closures/Protos.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Protos = {}
 
@@ -7384,32 +7401,32 @@ end
 
 			return Protos
 		end
-		function __DARKLUA_BUNDLE_MODULES.H()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.H
+		function __DARKLUA_BUNDLE_MODULES.I()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.I
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.H = v
+				__DARKLUA_BUNDLE_MODULES.cache.I = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/hookproto.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Memory = __DARKLUA_BUNDLE_MODULES.l()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Protos = __DARKLUA_BUNDLE_MODULES.H()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Protos = __DARKLUA_BUNDLE_MODULES.I()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "hookproto",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "hook_proto" },
 				Lane = "Hooks",
 				Purpose = "Replaces the code of a nested Luau function, for every closure that is made from it",
@@ -7692,24 +7709,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.I()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.I
+		function __DARKLUA_BUNDLE_MODULES.J()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.J
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.I = v
+				__DARKLUA_BUNDLE_MODULES.cache.J = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/InstanceTypeFilter.new.luau
 		local function __modImpl()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "InstanceTypeFilter.new",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a call filter that matches when one argument is an Instance of a given class",
 				Signature = "InstanceTypeFilter.new(Index: number, ClassName: string): InstanceTypeFilter",
 				Cases = {
@@ -7805,19 +7822,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.J()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.J
+		function __DARKLUA_BUNDLE_MODULES.K()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.K
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.J = v
+				__DARKLUA_BUNDLE_MODULES.cache.K = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/iscclosure.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -7923,25 +7940,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.K()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.K
+		function __DARKLUA_BUNDLE_MODULES.L()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.L
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.K = v
+				__DARKLUA_BUNDLE_MODULES.cache.L = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/isexecutorclosure.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local MostLevels = 20
 
@@ -8108,21 +8125,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.L()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.L
+		function __DARKLUA_BUNDLE_MODULES.M()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.M
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.L = v
+				__DARKLUA_BUNDLE_MODULES.cache.M = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/isfunctionhooked.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
-			local Memory = __DARKLUA_BUNDLE_MODULES.l()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function DropHooked(Test)
@@ -8136,7 +8153,7 @@ end
 			local Definition = {
 				Name = "isfunctionhooked",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Standard",
 				Lane = "Hooks",
 				Purpose = "Tells whether a function has a hook at this moment",
 				Signature = "isfunctionhooked(Target: (...any) -> ...any): boolean",
@@ -8296,19 +8313,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.M()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.M
+		function __DARKLUA_BUNDLE_MODULES.N()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.N
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.M = v
+				__DARKLUA_BUNDLE_MODULES.cache.N = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/islclosure.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -8414,21 +8431,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.N()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.N
+		function __DARKLUA_BUNDLE_MODULES.O()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.O
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.N = v
+				__DARKLUA_BUNDLE_MODULES.cache.O = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/isnewcclosure.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
-			local Memory = __DARKLUA_BUNDLE_MODULES.l()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function DropWrappers(Test)
@@ -8440,7 +8457,7 @@ end
 			local Definition = {
 				Name = "isnewcclosure",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "iscustomcclosure", "is_new_c_closure" },
 				Purpose = "Tells whether newcclosure made the function",
 				Signature = "isnewcclosure(Target: (...any) -> ...any): boolean",
@@ -8553,11 +8570,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.O()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.O
+		function __DARKLUA_BUNDLE_MODULES.P()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.P
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.O = v
+				__DARKLUA_BUNDLE_MODULES.cache.P = v
 			end
 			return v.c
 		end
@@ -8565,14 +8582,14 @@ end
 	do -- src/Functions/Closures/isprotohooked.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Protos = __DARKLUA_BUNDLE_MODULES.H()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Protos = __DARKLUA_BUNDLE_MODULES.I()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "isprotohooked",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "is_proto_hooked" },
 				Lane = "Hooks",
 				Purpose = "Tells if the code of a nested function is replaced by hookproto",
@@ -8708,22 +8725,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.P()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.P
+		function __DARKLUA_BUNDLE_MODULES.Q()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.Q
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.P = v
+				__DARKLUA_BUNDLE_MODULES.cache.Q = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/isstackhidden.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Proven = {}
 
@@ -8778,7 +8795,7 @@ end
 			local Definition = {
 				Name = "isstackhidden",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "ishiddenstack" },
 				Purpose = "Tells whether setstackhidden hides a function",
 				Signature = "isstackhidden(Target: ((...any) -> ...any) | number): boolean",
@@ -8832,21 +8849,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.Q()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.Q
+		function __DARKLUA_BUNDLE_MODULES.R()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.R
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.Q = v
+				__DARKLUA_BUNDLE_MODULES.cache.R = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/isunhookable.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Protect(Test, Target)
@@ -8862,7 +8879,7 @@ end
 			local Definition = {
 				Name = "isunhookable",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Tells whether makeunhookable protects a function from hooks",
 				Signature = "isunhookable(Target: (...any) -> ...any): boolean",
 				Cases = Proof.BeforeEach(Hooks.Prove, {
@@ -8907,23 +8924,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.R()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.R
+		function __DARKLUA_BUNDLE_MODULES.S()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.S
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.R = v
+				__DARKLUA_BUNDLE_MODULES.cache.S = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/loadstring.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local MostScripts = 3
 			local BytecodeOfReturn1 =
@@ -9244,12 +9261,14 @@ end
 						Name = "knows const",
 						Level = "Strict",
 						Expect = "const A = 2 and const function compile, and a new value for a const is a compile error",
-						Fix = "Update the Luau compiler library in the executor to release 0.727 or newer. An executor with an older compiler skips this check",
+						Fix = "Update the Luau compiler library in the executor to release 0.727 of June 2026 or newer. Roblox uses this syntax too",
 						Run = function(Test)
-							EvaluateRecent(Test, "0.727 of June 2026", {
-								Name = "const",
-								Source = "const A, B = 2, 5 const function F() return A * B end return F()",
-								Want = 10,
+							Evaluate(Test, {
+								{
+									Name = "const",
+									Source = "const A, B = 2, 5 const function F() return A * B end return F()",
+									Want = 10,
+								},
 							})
 							Test:Equal(
 								(Test.Target("const X = 1 X = 2")),
@@ -9456,6 +9475,33 @@ end
 						end,
 					},
 					{
+						Name = "follows --!optimize",
+						Level = "Strict",
+						Expect = "with --!optimize 0 an inner function without upvalues is a new one each time, with 1 it is the same one, and with 2 a small local function is also built into its caller",
+						Fix = "Give the source to the compiler without a change. Luau reads the comment itself, and it comes before the optimizationLevel of your CompileOptions. Do not remove comments, and do not put code in front of the first line",
+						Run = function(Test)
+							local Source = [[
+                    local function New() return function() return 1 end end
+                    local function Running() return debug.info(1, "f") end
+
+                    return New() == New(), Running() == debug.info(1, "f")
+                ]]
+							local Wanted = {
+								[0] = { false, false },
+								[1] = { true, false },
+								[2] = { true, true },
+							}
+
+							for Level = 0, 2 do
+								Test:Same(
+									{ Load(Test, `--!optimize {Level}\n{Source}`)() },
+									Wanted[Level],
+									`whether the inner functions are the same one, and whether the small function is built in, at level {Level}`
+								)
+							end
+						end,
+					},
+					{
 						Name = "accepts unusual but valid source",
 						Level = "Strict",
 						Expect = "an empty string, a comment, Windows line ends, UTF-8 characters and a string of one megabyte all compile",
@@ -9505,21 +9551,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.S()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.S
+		function __DARKLUA_BUNDLE_MODULES.T()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.T
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.S = v
+				__DARKLUA_BUNDLE_MODULES.cache.T = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/makeunhookable.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Protect(Test, Target, What)
@@ -9531,7 +9577,7 @@ end
 			local Definition = {
 				Name = "makeunhookable",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Lane = "Hooks",
 				Purpose = "Protects a function, so that hookfunction cannot replace it",
 				Signature = "makeunhookable(Target: (...any) -> ...any): ()",
@@ -9595,24 +9641,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.T()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.T
+		function __DARKLUA_BUNDLE_MODULES.U()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.U
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.T = v
+				__DARKLUA_BUNDLE_MODULES.cache.U = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/NamecallFilter.new.luau
 		local function __modImpl()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "NamecallFilter.new",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a call filter that matches when a method with a given name is called",
 				Signature = "NamecallFilter.new(Method: string): NamecallFilter",
 				Cases = {
@@ -9689,21 +9735,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.U()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.U
+		function __DARKLUA_BUNDLE_MODULES.V()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.V
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.U = v
+				__DARKLUA_BUNDLE_MODULES.cache.V = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/newcclosure.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local MostLevels = 6
 
@@ -10185,20 +10231,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.V()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.V
+		function __DARKLUA_BUNDLE_MODULES.W()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.W
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.V = v
+				__DARKLUA_BUNDLE_MODULES.cache.W = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/newlclosure.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Wrap(Test, Body, What)
@@ -10212,7 +10258,7 @@ end
 			local Definition = {
 				Name = "newlclosure",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "new_l_closure", "newlc" },
 				Purpose = "Wraps any function in a new Luau closure that calls it",
 				Signature = "newlclosure<A..., R...>(Target: (A...) -> R..., Name: string?): (A...) -> R...",
@@ -10377,24 +10423,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.W()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.W
+		function __DARKLUA_BUNDLE_MODULES.X()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.X
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.W = v
+				__DARKLUA_BUNDLE_MODULES.cache.X = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/NotFilter.new.luau
 		local function __modImpl()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "NotFilter.new",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a call filter that matches when another filter does not match",
 				Signature = "NotFilter.new(Target: Filter): NotFilter",
 				Cases = {
@@ -10455,21 +10501,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.X()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.X
+		function __DARKLUA_BUNDLE_MODULES.Y()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.Y
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.X = v
+				__DARKLUA_BUNDLE_MODULES.cache.Y = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/restorefunction.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function CheckPair(Test, Kind, Hook)
@@ -10921,11 +10967,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.Y()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.Y
+		function __DARKLUA_BUNDLE_MODULES.Z()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.Z
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.Y = v
+				__DARKLUA_BUNDLE_MODULES.cache.Z = v
 			end
 			return v.c
 		end
@@ -10933,14 +10979,14 @@ end
 	do -- src/Functions/Closures/restoreproto.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Protos = __DARKLUA_BUNDLE_MODULES.H()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Protos = __DARKLUA_BUNDLE_MODULES.I()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "restoreproto",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "restore_proto" },
 				Lane = "Hooks",
 				Purpose = "Puts back the original code of a nested function that hookproto changed",
@@ -11072,21 +11118,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.Z()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.Z
+		function __DARKLUA_BUNDLE_MODULES._()
+			local v = __DARKLUA_BUNDLE_MODULES.cache._
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.Z = v
+				__DARKLUA_BUNDLE_MODULES.cache._ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/setstackhidden.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local MostLevels = 12
 
@@ -11139,7 +11185,7 @@ end
 			local Definition = {
 				Name = "setstackhidden",
 				Category = "Closures",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "sethiddenstack" },
 				Purpose = "Hides a function from the call stack, so stack functions skip it",
 				Signature = "setstackhidden(Target: ((...any) -> ...any) | number, Hidden: boolean): ()",
@@ -11412,22 +11458,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES._()
-			local v = __DARKLUA_BUNDLE_MODULES.cache._
+		function __DARKLUA_BUNDLE_MODULES.aa()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aa
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache._ = v
+				__DARKLUA_BUNDLE_MODULES.cache.aa = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/trampoline_call.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function NewCaller()
 				local Runs = 0
@@ -11449,7 +11495,7 @@ end
 			local Definition = {
 				Name = "trampoline_call",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Standard",
 				Aliases = { "trampolinecall" },
 				Purpose = "Calls a function with a fake call stack and a chosen thread context",
 				Signature = "trampoline_call(Target: (...any) -> ...any, CallStack: {{func: (...any) -> ...any, currentline: number}}, ThreadOptions: {script: Instance?, identity: number?, env: {[any]: any}?, thread: thread?}, ...: any): (boolean, ...any)",
@@ -11772,24 +11818,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aa()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aa
+		function __DARKLUA_BUNDLE_MODULES.ab()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ab
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aa = v
+				__DARKLUA_BUNDLE_MODULES.cache.ab = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/TypeFilter.new.luau
 		local function __modImpl()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "TypeFilter.new",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a call filter that matches when one argument has a given type",
 				Signature = "TypeFilter.new(Index: number, Type: string): TypeFilter",
 				Cases = {
@@ -11882,24 +11928,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ab()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ab
+		function __DARKLUA_BUNDLE_MODULES.ac()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ac
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ab = v
+				__DARKLUA_BUNDLE_MODULES.cache.ac = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/UserdataTypeFilter.new.luau
 		local function __modImpl()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "UserdataTypeFilter.new",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a call filter that matches when one argument is a userdata of the same kind as an example",
 				Signature = "UserdataTypeFilter.new(Index: number, Example: userdata): UserdataTypeFilter",
 				Cases = {
@@ -11973,22 +12019,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ac()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ac
+		function __DARKLUA_BUNDLE_MODULES.ad()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ad
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ac = v
+				__DARKLUA_BUNDLE_MODULES.cache.ad = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Closures/wrapclosure.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function Wrap(Test, Target, What)
 				return Test:Type(
@@ -12001,7 +12047,7 @@ end
 			local Definition = {
 				Name = "wrapclosure",
 				Category = "Closures",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "wrap_closure" },
 				Purpose = "Wraps a function in a new function of the same type, C for C and Luau for Luau",
 				Signature = "wrapclosure<A..., R...>(Target: (A...) -> R...): (A...) -> R...",
@@ -12092,11 +12138,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ad()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ad
+		function __DARKLUA_BUNDLE_MODULES.ae()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ae
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ad = v
+				__DARKLUA_BUNDLE_MODULES.cache.ae = v
 			end
 			return v.c
 		end
@@ -12109,7 +12155,7 @@ end
 			local Definition = {
 				Name = "debug.getcallstack",
 				Category = "Debug",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "getcallstack" },
 				Purpose = "Returns the functions that run now, from the inner one to the outer one",
 				Signature = "debug.getcallstack(Thread: thread?): {{func: (...any) -> ...any, currentline: number?}}",
@@ -12319,20 +12365,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ae()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ae
+		function __DARKLUA_BUNDLE_MODULES.af()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.af
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ae = v
+				__DARKLUA_BUNDLE_MODULES.cache.af = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.getconstant.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Lister(Test)
@@ -12528,21 +12574,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.af()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.af
+		function __DARKLUA_BUNDLE_MODULES.ag()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ag
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.af = v
+				__DARKLUA_BUNDLE_MODULES.cache.ag = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.getconstants.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "debug.getconstants",
@@ -12741,23 +12787,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ag()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ag
+		function __DARKLUA_BUNDLE_MODULES.ah()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ah
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ag = v
+				__DARKLUA_BUNDLE_MODULES.cache.ah = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.getinfo.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Absolute = math.abs
 
@@ -13012,23 +13058,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ah()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ah
+		function __DARKLUA_BUNDLE_MODULES.ai()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ai
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ah = v
+				__DARKLUA_BUNDLE_MODULES.cache.ai = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.getproto.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Protos = __DARKLUA_BUNDLE_MODULES.H()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Protos = __DARKLUA_BUNDLE_MODULES.I()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function AskPage(Test)
 				return function(Page)
@@ -13250,20 +13296,21 @@ end
 						end,
 					},
 					{
-						Name = "index out of range gives no proto",
+						Name = "index out of range raises an error",
 						Level = "Strict",
-						Expect = "index 3 of a function with 2 inner functions, and index 0, give nil or an error",
-						Fix = "Subtract 1 and compare with sizep as unsigned numbers. Count only the direct children, not the functions inside them",
+						Expect = "index 3 of a function with 2 inner functions, and index 0, each raise an error, with and without the active mode",
+						Fix = "Subtract 1, compare with sizep as unsigned numbers, and call luaL_argerror. Count only the direct children, not the functions inside them",
 						Run = function(Test)
 							local Nest = Debug.New(Test, "Nest")
 
 							for _, Index in { 3, 0 } do
-								Test:GivesNone(
+								Test:Rejects(
 									`index {Index} of a function with 2 inner functions`,
 									Test.Target,
 									Nest,
 									Index
 								)
+								Test:Rejects(`index {Index} with Active = true`, Test.Target, Nest, Index, true)
 							end
 						end,
 					},
@@ -13322,23 +13369,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ai()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ai
+		function __DARKLUA_BUNDLE_MODULES.aj()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aj
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ai = v
+				__DARKLUA_BUNDLE_MODULES.cache.aj = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.getprotos.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Protos = __DARKLUA_BUNDLE_MODULES.H()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Protos = __DARKLUA_BUNDLE_MODULES.I()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "debug.getprotos",
@@ -13533,26 +13580,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aj()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aj
+		function __DARKLUA_BUNDLE_MODULES.ak()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ak
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aj = v
+				__DARKLUA_BUNDLE_MODULES.cache.ak = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.getsafeenv.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "debug.getsafeenv",
 				Category = "Debug",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "debug.issafeenv", "debug.isuntouched", "isuntouched" },
 				Purpose = "Tells if Luau may use its fast access to globals for an environment table",
 				Signature = "debug.getsafeenv(Target: {[any]: any} | (...any) -> ...any | thread): boolean",
@@ -13645,11 +13692,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ak()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ak
+		function __DARKLUA_BUNDLE_MODULES.al()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.al
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ak = v
+				__DARKLUA_BUNDLE_MODULES.cache.al = v
 			end
 			return v.c
 		end
@@ -13657,9 +13704,9 @@ end
 	do -- src/Functions/Debug/debug.getstack.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "debug.getstack",
@@ -13803,12 +13850,14 @@ end
 						end,
 					},
 					{
-						Name = "slot 0 gives no value",
+						Name = "index out of range raises an error",
 						Level = "Strict",
-						Expect = "index 0 gives nil or an error, and never the function of the frame",
-						Fix = "Refuse an index below 1. In a normal frame, the slot before ci->base holds the running function",
+						Expect = "index 0 and an index past the frame each raise an error",
+						Fix = "Compare index - 1 with L->top - ci->base as unsigned numbers, and call luaL_argerror. In a normal frame, the slot before ci->base holds the running function",
 						Run = function(Test)
-							Test:GivesNone("slot 0 of the function that runs this check", Test.Target, 3, 0)
+							for _, Index in { 0, 256 } do
+								Test:Rejects(`slot {Index} of the function that runs this check`, Test.Target, 3, Index)
+							end
 						end,
 					},
 					{
@@ -13888,22 +13937,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.al()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.al
+		function __DARKLUA_BUNDLE_MODULES.am()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.am
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.al = v
+				__DARKLUA_BUNDLE_MODULES.cache.am = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.getupvalue.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "debug.getupvalue",
@@ -14078,22 +14127,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.am()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.am
+		function __DARKLUA_BUNDLE_MODULES.an()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.an
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.am = v
+				__DARKLUA_BUNDLE_MODULES.cache.an = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.getupvalues.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "debug.getupvalues",
@@ -14161,21 +14210,12 @@ end
 						end,
 					},
 					{
-						Name = "C function gives no values",
-						Level = "Strict",
-						Expect = "debug.getupvalues(math.abs) raises an error (sUNC) or gives an empty table",
+						Name = "C function raises an error",
+						Level = "Core",
+						Expect = "debug.getupvalues(math.abs) raises an error",
 						Fix = "Check isC first and raise an error. The upvalues of a C closure can hold private objects of the engine",
 						Run = function(Test)
-							local Success, List = Test:Try(Test.Target, math.abs)
-
-							Test:True(
-								not Success or type(List) == "table" and next(List) == nil,
-								"math.abs gives an error or an empty table"
-							)
-
-							if Success then
-								Test:Note("this executor accepts C functions. sUNC says that they raise an error")
-							end
+							Test:Rejects("math.abs as target", Test.Target, math.abs)
 						end,
 					},
 					{
@@ -14278,11 +14318,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.an()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.an
+		function __DARKLUA_BUNDLE_MODULES.ao()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ao
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.an = v
+				__DARKLUA_BUNDLE_MODULES.cache.ao = v
 			end
 			return v.c
 		end
@@ -14485,11 +14525,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ao()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ao
+		function __DARKLUA_BUNDLE_MODULES.ap()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ap
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ao = v
+				__DARKLUA_BUNDLE_MODULES.cache.ap = v
 			end
 			return v.c
 		end
@@ -14501,7 +14541,7 @@ end
 			local Definition = {
 				Name = "debug.isvalidlevel",
 				Category = "Debug",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "debug.validlevel", "isvalidlevel", "validlevel" },
 				Purpose = "Tells if a level of the call stack exists",
 				Signature = "debug.isvalidlevel(Level: number, Thread: thread?): boolean",
@@ -14586,11 +14626,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ap()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ap
+		function __DARKLUA_BUNDLE_MODULES.aq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ap = v
+				__DARKLUA_BUNDLE_MODULES.cache.aq = v
 			end
 			return v.c
 		end
@@ -14725,25 +14765,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aq
+		function __DARKLUA_BUNDLE_MODULES.ar()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ar
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aq = v
+				__DARKLUA_BUNDLE_MODULES.cache.ar = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.setconstant.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Memory = __DARKLUA_BUNDLE_MODULES.l()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function Swap(Test, Target, Index, Old, New)
 				Test:Runs("a valid call", Test.Target, Target, Index, New)
@@ -15020,16 +15060,22 @@ end
 						end,
 					},
 					{
-						Name = "index out of range writes nothing",
+						Name = "index out of range raises an error",
 						Level = "Strict",
 						OptIn = "Crash",
-						Expect = "the index after the last constant raises an error or has no effect, and the constants stay the same",
-						Fix = "Compare index - 1 with sizek as unsigned numbers before you write. A write after the array damages the heap",
+						Expect = "the index after the last constant, 0 and -1 each raise an error, and the constants stay the same",
+						Fix = "Compare index - 1 with sizek as unsigned numbers before you write, and call luaL_argerror. A write after the array damages the heap, and a call that does nothing hides the mistake of the script",
 						Run = function(Test)
 							local Reply, Words = Debug.New(Test, "Reply")
 
 							for _, Index in { 2, 0, -1 } do
-								pcall(Test.Target, Reply, Index, Values.RandomName())
+								Test:Rejects(
+									`index {Index} of a function with 1 constant`,
+									Test.Target,
+									Reply,
+									Index,
+									Values.RandomName()
+								)
 							end
 
 							Test:Equal(Reply(), Words.Text, "the return value of the function")
@@ -15067,26 +15113,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ar()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ar
+		function __DARKLUA_BUNDLE_MODULES.as()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.as
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ar = v
+				__DARKLUA_BUNDLE_MODULES.cache.as = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.setinfo.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "debug.setinfo",
 				Category = "Debug",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "setinfo" },
 				Purpose = "Changes the debug facts of a Luau function, such as its name and its source",
 				Signature = "debug.setinfo(Target: (...any) -> ...any, Info: {[string]: any}): ()",
@@ -15288,26 +15334,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.as()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.as
+		function __DARKLUA_BUNDLE_MODULES.at()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.at
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.as = v
+				__DARKLUA_BUNDLE_MODULES.cache.at = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.setname.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "debug.setname",
 				Category = "Debug",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "setname", "set_name" },
 				Purpose = "Changes the name of a Luau function",
 				Signature = "debug.setname(Target: (...any) -> ...any, Name: string): ()",
@@ -15415,24 +15461,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.at()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.at
+		function __DARKLUA_BUNDLE_MODULES.au()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.au
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.at = v
+				__DARKLUA_BUNDLE_MODULES.cache.au = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.setproto.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function NewPair(Test)
 				local Outer, Words = Debug.Build(
@@ -15517,7 +15563,7 @@ end
 			local Definition = {
 				Name = "debug.setproto",
 				Category = "Debug",
-				Tier = "Optional",
+				Tier = "Extra",
 				Lane = "Hooks",
 				Purpose = "Replaces a function that is defined inside another function",
 				Signature = "debug.setproto(Target: (...any) -> ...any | number, Index: number, New: (...any) -> ...any): ()",
@@ -15628,26 +15674,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.au()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.au
+		function __DARKLUA_BUNDLE_MODULES.av()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.av
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.au = v
+				__DARKLUA_BUNDLE_MODULES.cache.av = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.setsafeenv.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "debug.setsafeenv",
 				Category = "Debug",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "debug.setuntouched", "setuntouched" },
 				Purpose = "Turns the fast access to globals on or off for an environment table",
 				Signature = "debug.setsafeenv(Target: {[any]: any} | (...any) -> ...any | thread, Enabled: boolean): ()",
@@ -15749,23 +15795,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.av()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.av
+		function __DARKLUA_BUNDLE_MODULES.aw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.av = v
+				__DARKLUA_BUNDLE_MODULES.cache.aw = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.setstack.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local SlotOfFixture = 3
 
@@ -15960,15 +16006,15 @@ end
 						end,
 					},
 					{
-						Name = "index out of range writes nothing",
+						Name = "index out of range raises an error",
 						Level = "Strict",
 						OptIn = "Crash",
-						Expect = "index 0 and an index past the frame raise an error or have no effect",
-						Fix = "Compare index - 1 with the size of the frame as unsigned numbers. A write past the frame damages the stack of another function",
+						Expect = "index 0 and an index past the frame each raise an error, and the frame stays the same",
+						Fix = "Compare index - 1 with the size of the frame as unsigned numbers, and call luaL_argerror. A write past the frame damages the stack of another function",
 						Run = function(Test)
 							local function Frame(Token, ...)
 								for _, Index in { 0, 260 } do
-									pcall(function(...)
+									Test:Rejects(`index {Index} of the frame`, function(...)
 										Test.Target(3, Index, Values.RandomName())
 									end)
 								end
@@ -15986,24 +16032,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aw
+		function __DARKLUA_BUNDLE_MODULES.ax()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ax
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aw = v
+				__DARKLUA_BUNDLE_MODULES.cache.ax = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/debug.setupvalue.luau
 		local function __modImpl()
-			local Debug = __DARKLUA_BUNDLE_MODULES.z()
+			local Debug = __DARKLUA_BUNDLE_MODULES.A()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Memory = __DARKLUA_BUNDLE_MODULES.l()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function CheckDefault(Test)
 				local New, Class = Judge.NeedDefault(Test, "BaseOcclusion", "CameraModule", "new")
@@ -16260,17 +16306,23 @@ end
 						end,
 					},
 					{
-						Name = "index out of range writes nothing",
+						Name = "index out of range raises an error",
 						Level = "Strict",
 						OptIn = "Crash",
-						Expect = "index 0 and the index after the last one raise an error or have no effect",
-						Fix = "Compare the index with nupvalues before you write. A write after the array damages the next object in the heap",
+						Expect = "index 0 and the index after the last one each raise an error, and the captured values stay the same",
+						Fix = "Compare the index with nupvalues before you write, and call luaL_argerror. A write after the array damages the next object in the heap, and lua_setupvalue only returns NULL",
 						Run = function(Test)
 							local Number = Values.RandomNumber()
 							local Read, _, _, One = Debug.Capture(Number)
 
 							for _, Index in { 0, 5 } do
-								pcall(Test.Target, Read, Index, Values.RandomName())
+								Test:Rejects(
+									`index {Index} of a function with 4 upvalues`,
+									Test.Target,
+									Read,
+									Index,
+									Values.RandomName()
+								)
 							end
 
 							Test:Same(table.pack(Read()), table.pack(One, nil, Number, Number), "the captured values")
@@ -16312,24 +16364,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ax()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ax
+		function __DARKLUA_BUNDLE_MODULES.ay()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ay
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ax = v
+				__DARKLUA_BUNDLE_MODULES.cache.ay = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Threads.luau
+	do -- src/Support/Closures/Threads.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Threads = {}
 
@@ -16576,22 +16628,22 @@ end
 
 			return Threads
 		end
-		function __DARKLUA_BUNDLE_MODULES.ay()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ay
+		function __DARKLUA_BUNDLE_MODULES.az()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.az
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ay = v
+				__DARKLUA_BUNDLE_MODULES.cache.az = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Debug/getreg.luau
 		local function __modImpl()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function Wait(Test, Tasks)
 				local Thread = Tasks.spawn(function()
@@ -16691,24 +16743,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.az()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.az
+		function __DARKLUA_BUNDLE_MODULES.aA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.az = v
+				__DARKLUA_BUNDLE_MODULES.cache.aA = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Metatable.luau
+	do -- src/Support/Closures/Metatable.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Metatable = {}
 
@@ -16773,11 +16825,11 @@ end
 
 			return Metatable
 		end
-		function __DARKLUA_BUNDLE_MODULES.aA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aA
+		function __DARKLUA_BUNDLE_MODULES.aB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aA = v
+				__DARKLUA_BUNDLE_MODULES.cache.aB = v
 			end
 			return v.c
 		end
@@ -16785,10 +16837,10 @@ end
 	do -- src/Functions/Metatable/getmetafield.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Metatable = __DARKLUA_BUNDLE_MODULES.aA()
+			local Metatable = __DARKLUA_BUNDLE_MODULES.aB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function Fallback(_, Key)
 				return Key
@@ -16797,7 +16849,7 @@ end
 			local Definition = {
 				Name = "getmetafield",
 				Category = "Metatable",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Reads one field of the metatable of a value, even when a __metatable field locks it",
 				Signature = "getmetafield(Target: any, Field: string): any",
 				Cases = {
@@ -16946,18 +16998,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aB
+		function __DARKLUA_BUNDLE_MODULES.aC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aB = v
+				__DARKLUA_BUNDLE_MODULES.cache.aC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Metatable/getnamecallmethod.luau
 		local function __modImpl()
-			local Metatable = __DARKLUA_BUNDLE_MODULES.aA()
+			local Metatable = __DARKLUA_BUNDLE_MODULES.aB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -17111,11 +17163,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aC
+		function __DARKLUA_BUNDLE_MODULES.aD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aC = v
+				__DARKLUA_BUNDLE_MODULES.cache.aD = v
 			end
 			return v.c
 		end
@@ -17124,8 +17176,8 @@ end
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "getrawmetatable",
@@ -17355,11 +17407,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aD
+		function __DARKLUA_BUNDLE_MODULES.aE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aD = v
+				__DARKLUA_BUNDLE_MODULES.cache.aE = v
 			end
 			return v.c
 		end
@@ -17367,15 +17419,15 @@ end
 	do -- src/Functions/Metatable/hasmetafield.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Metatable = __DARKLUA_BUNDLE_MODULES.aA()
+			local Metatable = __DARKLUA_BUNDLE_MODULES.aB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "hasmetafield",
 				Category = "Metatable",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Says whether the metatable of a value has a field",
 				Signature = "hasmetafield(Target: any, Field: string): boolean",
 				Cases = {
@@ -17503,11 +17555,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aE
+		function __DARKLUA_BUNDLE_MODULES.aF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aE = v
+				__DARKLUA_BUNDLE_MODULES.cache.aF = v
 			end
 			return v.c
 		end
@@ -17515,12 +17567,12 @@ end
 	do -- src/Functions/Metatable/hasmetatable.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "hasmetatable",
 				Category = "Metatable",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Says whether a value has a metatable",
 				Signature = "hasmetatable(Target: any): boolean",
 				Cases = {
@@ -17592,11 +17644,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aF
+		function __DARKLUA_BUNDLE_MODULES.aG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aF = v
+				__DARKLUA_BUNDLE_MODULES.cache.aG = v
 			end
 			return v.c
 		end
@@ -17604,13 +17656,13 @@ end
 	do -- src/Functions/Metatable/isprotected.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "isprotected",
 				Category = "Metatable",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Says whether a table has a metatable that is locked with a __metatable field",
 				Signature = "isprotected(Table: {[any]: any}): boolean",
 				Cases = {
@@ -17691,11 +17743,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aG
+		function __DARKLUA_BUNDLE_MODULES.aH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aG = v
+				__DARKLUA_BUNDLE_MODULES.cache.aH = v
 			end
 			return v.c
 		end
@@ -17703,9 +17755,9 @@ end
 	do -- src/Functions/Metatable/isreadonly.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Metatable = __DARKLUA_BUNDLE_MODULES.aA()
+			local Metatable = __DARKLUA_BUNDLE_MODULES.aB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "isreadonly",
@@ -17845,11 +17897,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aH
+		function __DARKLUA_BUNDLE_MODULES.aI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aH = v
+				__DARKLUA_BUNDLE_MODULES.cache.aI = v
 			end
 			return v.c
 		end
@@ -17858,12 +17910,12 @@ end
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "iswritable",
 				Category = "Metatable",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "iswriteable" },
 				Purpose = "Says whether a table can be changed",
 				Signature = "iswritable(Table: {[any]: any}): boolean",
@@ -17966,22 +18018,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aI
+		function __DARKLUA_BUNDLE_MODULES.aJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aI = v
+				__DARKLUA_BUNDLE_MODULES.cache.aJ = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Instances.luau
+	do -- src/Support/Instances/Instances.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Instances = {}
 
@@ -18291,24 +18343,24 @@ end
 
 			return Instances
 		end
-		function __DARKLUA_BUNDLE_MODULES.aJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aJ
+		function __DARKLUA_BUNDLE_MODULES.aK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.aK = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Reflection.luau
+	do -- src/Support/Instances/Reflection.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Reflection = {}
 
@@ -18626,11 +18678,11 @@ end
 
 			return Reflection
 		end
-		function __DARKLUA_BUNDLE_MODULES.aK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aK
+		function __DARKLUA_BUNDLE_MODULES.aL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aK = v
+				__DARKLUA_BUNDLE_MODULES.cache.aL = v
 			end
 			return v.c
 		end
@@ -18638,14 +18690,14 @@ end
 	do -- src/Functions/Metatable/makereadonly.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "makereadonly",
 				Category = "Metatable",
-				Tier = "Extended",
+				Tier = "Standard",
 				Purpose = "Makes a table read-only",
 				Signature = "makereadonly(Table: {[any]: any}): ()",
 				Cases = {
@@ -18731,29 +18783,29 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aL()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aL
+		function __DARKLUA_BUNDLE_MODULES.aM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aM
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aL = v
+				__DARKLUA_BUNDLE_MODULES.cache.aM = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Metatable/makewritable.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "makewritable",
 				Category = "Metatable",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "makewriteable" },
 				Purpose = "Makes a read-only table writable again",
 				Signature = "makewritable(Table: {[any]: any}): ()",
@@ -18879,25 +18931,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aM()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aM
+		function __DARKLUA_BUNDLE_MODULES.aN()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aN
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aM = v
+				__DARKLUA_BUNDLE_MODULES.cache.aN = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Metatable/setnamecallmethod.luau
 		local function __modImpl()
-			local Metatable = __DARKLUA_BUNDLE_MODULES.aA()
+			local Metatable = __DARKLUA_BUNDLE_MODULES.aB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "setnamecallmethod",
 				Category = "Metatable",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "set_namecall_method" },
 				Lane = "Hooks",
 				Purpose = "Changes the method name of the current __namecall call",
@@ -19035,22 +19087,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aN()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aN
+		function __DARKLUA_BUNDLE_MODULES.aO()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aO
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aN = v
+				__DARKLUA_BUNDLE_MODULES.cache.aO = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Metatable/setrawmetatable.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "setrawmetatable",
@@ -19247,24 +19299,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aO()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aO
+		function __DARKLUA_BUNDLE_MODULES.aP()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aP
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aO = v
+				__DARKLUA_BUNDLE_MODULES.cache.aP = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Metatable/setreadonly.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Metatable = __DARKLUA_BUNDLE_MODULES.aA()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Metatable = __DARKLUA_BUNDLE_MODULES.aB()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "setreadonly",
@@ -19524,21 +19576,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aP()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aP
+		function __DARKLUA_BUNDLE_MODULES.aQ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aQ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aP = v
+				__DARKLUA_BUNDLE_MODULES.cache.aQ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Threads/getallthreads.luau
 		local function __modImpl()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function CheckCaller(Test)
 				local Get, Thread, List = Test.Target, coroutine.running(), nil
@@ -19566,7 +19618,7 @@ end
 			local Definition = {
 				Name = "getallthreads",
 				Category = "Threads",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_all_threads" },
 				Purpose = "Returns every Luau thread that is alive in the current Lua state",
 				Signature = "getallthreads(): {thread}",
@@ -19705,11 +19757,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aQ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aQ
+		function __DARKLUA_BUNDLE_MODULES.aR()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aR
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aQ = v
+				__DARKLUA_BUNDLE_MODULES.cache.aR = v
 			end
 			return v.c
 		end
@@ -19717,12 +19769,12 @@ end
 	do -- src/Functions/Threads/isexecutorthread.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "isexecutorthread",
 				Category = "Threads",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "is_executor_thread", "isourthread", "is_our_thread" },
 				Purpose = "Tells if a thread belongs to the executor and not to a script of the game",
 				Signature = "isexecutorthread(Thread: thread?): boolean",
@@ -19833,26 +19885,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aR()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aR
+		function __DARKLUA_BUNDLE_MODULES.aS()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aS
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aR = v
+				__DARKLUA_BUNDLE_MODULES.cache.aS = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Threads/oth.get_original_thread.luau
 		local function __modImpl()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "oth.get_original_thread",
 				Category = "Threads",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "oth.getoriginalthread" },
 				Lane = "Hooks",
 				Purpose = "Inside a hook from oth.hook, returns the thread that called the hooked function",
@@ -19985,21 +20037,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aS()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aS
+		function __DARKLUA_BUNDLE_MODULES.aT()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aT
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aS = v
+				__DARKLUA_BUNDLE_MODULES.cache.aT = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Threads/oth.get_root_callback.luau
 		local function __modImpl()
-			local Closures = __DARKLUA_BUNDLE_MODULES.q()
+			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function RootOf(Test, Target)
@@ -20009,7 +20061,7 @@ end
 			local Definition = {
 				Name = "oth.get_root_callback",
 				Category = "Threads",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "oth.getrootcallback" },
 				Lane = "Hooks",
 				Purpose = "Inside a hook from oth.hook, returns a function that runs the unhooked original",
@@ -20096,11 +20148,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aT()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aT
+		function __DARKLUA_BUNDLE_MODULES.aU()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aU
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aT = v
+				__DARKLUA_BUNDLE_MODULES.cache.aU = v
 			end
 			return v.c
 		end
@@ -20108,15 +20160,15 @@ end
 	do -- src/Functions/Threads/oth.hook.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Filters = __DARKLUA_BUNDLE_MODULES.d()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Filters = __DARKLUA_BUNDLE_MODULES.e()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "oth.hook",
 				Category = "Threads",
-				Tier = "Extended",
+				Tier = "Extra",
 				Lane = "Hooks",
 				Purpose = "Hooks a C function so that the hook runs on its own thread and not on the thread of the caller",
 				Signature = "oth.hook(Target: (...any) -> ...any, Hook: (...any) -> ...any, Filter: Filter?): (...any) -> ...any",
@@ -20335,19 +20387,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aU()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aU
+		function __DARKLUA_BUNDLE_MODULES.aV()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aV
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aU = v
+				__DARKLUA_BUNDLE_MODULES.cache.aV = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Threads/oth.is_hook_thread.luau
 		local function __modImpl()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function AskInHook(Test)
@@ -20359,7 +20411,7 @@ end
 			local Definition = {
 				Name = "oth.is_hook_thread",
 				Category = "Threads",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "oth.ishookthread" },
 				Lane = "Hooks",
 				Purpose = "Tells if the current thread runs a hook from oth.hook",
@@ -20441,25 +20493,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aV()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aV
+		function __DARKLUA_BUNDLE_MODULES.aW()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aW
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aV = v
+				__DARKLUA_BUNDLE_MODULES.cache.aW = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Threads/oth.is_hooked.luau
 		local function __modImpl()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "oth.is_hooked",
 				Category = "Threads",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "oth.ishooked" },
 				Lane = "Hooks",
 				Purpose = "Tells whether a function has a hook from oth.hook",
@@ -20514,26 +20566,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aW()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aW
+		function __DARKLUA_BUNDLE_MODULES.aX()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aX
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aW = v
+				__DARKLUA_BUNDLE_MODULES.cache.aX = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Threads/oth.unhook.luau
 		local function __modImpl()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "oth.unhook",
 				Category = "Threads",
-				Tier = "Extended",
+				Tier = "Extra",
 				Lane = "Hooks",
 				Purpose = "Removes a hook that oth.hook made",
 				Signature = "oth.unhook(Target: (...any) -> ...any, HookOrOriginal: ((...any) -> ...any)?): boolean",
@@ -20641,24 +20693,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aX()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aX
+		function __DARKLUA_BUNDLE_MODULES.aY()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aY
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aX = v
+				__DARKLUA_BUNDLE_MODULES.cache.aY = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Actors.luau
+	do -- src/Support/Actors/Actors.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Actors = {}
 
@@ -21232,23 +21284,23 @@ end
 
 			return Actors
 		end
-		function __DARKLUA_BUNDLE_MODULES.aY()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aY
+		function __DARKLUA_BUNDLE_MODULES.aZ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.aZ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aY = v
+				__DARKLUA_BUNDLE_MODULES.cache.aZ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Threads/runonthread.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local ReportArguments = [[
@@ -21290,7 +21342,7 @@ end
 			local Definition = {
 				Name = "runonthread",
 				Category = "Threads",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "run_on_thread", "actor.runonthread" },
 				Purpose = "Compiles source text and runs it in the Lua state and the context of a given thread",
 				Signature = "runonthread(Thread: thread | LuaStateProxy | userdata, Source: string, ...: any): ()",
@@ -21438,24 +21490,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.aZ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.aZ
+		function __DARKLUA_BUNDLE_MODULES.a_()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a_
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.aZ = v
+				__DARKLUA_BUNDLE_MODULES.cache.a_ = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Scripts.luau
+	do -- src/Support/Scripts/Scripts.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Scripts = {}
 
@@ -21961,26 +22013,26 @@ end
 
 			return Scripts
 		end
-		function __DARKLUA_BUNDLE_MODULES.a_()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a_
+		function __DARKLUA_BUNDLE_MODULES.a0()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a0
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a_ = v
+				__DARKLUA_BUNDLE_MODULES.cache.a0 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Environment.luau
+	do -- src/Support/Scripts/Environment.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Environment = {}
 
@@ -22349,22 +22401,22 @@ end
 
 			return Environment
 		end
-		function __DARKLUA_BUNDLE_MODULES.a0()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a0
+		function __DARKLUA_BUNDLE_MODULES.a1()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a1
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a0 = v
+				__DARKLUA_BUNDLE_MODULES.cache.a1 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Environment/filtergc.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
-			local Environment = __DARKLUA_BUNDLE_MODULES.a0()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
+			local Environment = __DARKLUA_BUNDLE_MODULES.a1()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local IgnoreNames = { "IgnoreExecutor", "IgnoreSyn", "IgnoreVolcano" }
 			local FoundNames = {}
@@ -23170,22 +23222,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.a1()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a1
+		function __DARKLUA_BUNDLE_MODULES.a2()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a2
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a1 = v
+				__DARKLUA_BUNDLE_MODULES.cache.a2 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Environment/getgc.luau
 		local function __modImpl()
-			local Environment = __DARKLUA_BUNDLE_MODULES.a0()
+			local Environment = __DARKLUA_BUNDLE_MODULES.a1()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Memory = __DARKLUA_BUNDLE_MODULES.l()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local HeapTypes = {
 				buffer = true,
@@ -23525,21 +23577,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.a2()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a2
+		function __DARKLUA_BUNDLE_MODULES.a3()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a3
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a2 = v
+				__DARKLUA_BUNDLE_MODULES.cache.a3 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Environment/getgenv.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Checked = {
 				"isreadonly",
@@ -23792,24 +23844,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.a3()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a3
+		function __DARKLUA_BUNDLE_MODULES.a4()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a4
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a3 = v
+				__DARKLUA_BUNDLE_MODULES.cache.a4 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Environment/getmenv.luau
 		local function __modImpl()
-			local Environment = __DARKLUA_BUNDLE_MODULES.a0()
+			local Environment = __DARKLUA_BUNDLE_MODULES.a1()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getmenv",
 				Category = "Environment",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Returns the global table of one loaded ModuleScript",
 				Signature = "getmenv(Module: ModuleScript): {[any]: any}?",
 				Cases = {
@@ -23878,25 +23930,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.a4()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a4
+		function __DARKLUA_BUNDLE_MODULES.a5()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a5
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a4 = v
+				__DARKLUA_BUNDLE_MODULES.cache.a5 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Environment/getoriginalenv.luau
 		local function __modImpl()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "getoriginalenv",
 				Category = "Environment",
-				Tier = "Optional",
+				Tier = "Extra",
 				Lane = "Hooks",
 				Purpose = "Returns the globals without the hooks that scripts installed later",
 				Signature = "getoriginalenv(Target: any?): any",
@@ -23944,23 +23996,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.a5()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a5
+		function __DARKLUA_BUNDLE_MODULES.a6()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a6
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a5 = v
+				__DARKLUA_BUNDLE_MODULES.cache.a6 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Environment/getrenv.luau
 		local function __modImpl()
-			local Environment = __DARKLUA_BUNDLE_MODULES.a0()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Environment = __DARKLUA_BUNDLE_MODULES.a1()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Globals = {
 				"Enum",
@@ -24128,11 +24180,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.a6()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a6
+		function __DARKLUA_BUNDLE_MODULES.a7()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a7
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a6 = v
+				__DARKLUA_BUNDLE_MODULES.cache.a7 = v
 			end
 			return v.c
 		end
@@ -24154,7 +24206,7 @@ end
 			local Definition = {
 				Name = "getscriptglobals",
 				Category = "Environment",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Returns a new table with the _G and shared of the current global environment",
 				Signature = "getscriptglobals(): {_G: any, shared: any}",
 				Cases = {
@@ -24203,20 +24255,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.a7()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a7
+		function __DARKLUA_BUNDLE_MODULES.a8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a8
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a7 = v
+				__DARKLUA_BUNDLE_MODULES.cache.a8 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/LiveScripts.luau
+	do -- src/Support/Scripts/LiveScripts.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local LiveScripts = {}
@@ -24519,24 +24571,24 @@ end
 
 			return LiveScripts
 		end
-		function __DARKLUA_BUNDLE_MODULES.a8()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a8
+		function __DARKLUA_BUNDLE_MODULES.a9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a8 = v
+				__DARKLUA_BUNDLE_MODULES.cache.a9 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Environment/getsenv.luau
 		local function __modImpl()
-			local Environment = __DARKLUA_BUNDLE_MODULES.a0()
+			local Environment = __DARKLUA_BUNDLE_MODULES.a1()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a9()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function GetRunning(Test)
 				local Script, Result = nil, nil
@@ -24743,11 +24795,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.a9()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a9
+		function __DARKLUA_BUNDLE_MODULES.ba()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ba
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a9 = v
+				__DARKLUA_BUNDLE_MODULES.cache.ba = v
 			end
 			return v.c
 		end
@@ -24756,8 +24808,8 @@ end
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function MakeThread(Test)
 				local Own = setmetatable({}, {
@@ -24780,7 +24832,7 @@ end
 			local Definition = {
 				Name = "gettenv",
 				Category = "Environment",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "getstateenv" },
 				Purpose = "Returns the global table of one thread",
 				Signature = "gettenv(Thread: thread?): {[any]: any}?",
@@ -24921,19 +24973,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ba()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ba
+		function __DARKLUA_BUNDLE_MODULES.bb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bb
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ba = v
+				__DARKLUA_BUNDLE_MODULES.cache.bb = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/decompile.luau
 		local function __modImpl()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Texts = {}
@@ -24998,7 +25050,7 @@ end
 			local Definition = {
 				Name = "decompile",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Standard",
 				Timeout = 60,
 				Purpose = "Rebuilds readable Luau source from the bytecode of a script",
 				Signature = "decompile(Script: LuaSourceContainer): string",
@@ -25145,24 +25197,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bb()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bb
+		function __DARKLUA_BUNDLE_MODULES.bc()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bc
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bb = v
+				__DARKLUA_BUNDLE_MODULES.cache.bc = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/DecompilerFormatter.new.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "DecompilerFormatter.new",
 				Category = "Scripts",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes an object with the current format settings for decompile",
 				Signature = "DecompilerFormatter.new(): DecompilerFormatter",
 				Cases = {
@@ -25238,20 +25290,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bc()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bc
+		function __DARKLUA_BUNDLE_MODULES.bd()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bd
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bc = v
+				__DARKLUA_BUNDLE_MODULES.cache.bd = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/DecompilerOptions.new.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Switches = {
@@ -25283,7 +25335,7 @@ end
 			local Definition = {
 				Name = "DecompilerOptions.new",
 				Category = "Scripts",
-				Tier = "Optional",
+				Tier = "Extra",
 				Timeout = 60,
 				Purpose = "Makes an object with the current settings for decompile",
 				Signature = "DecompilerOptions.new(): DecompilerOptions",
@@ -25369,22 +25421,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bd()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bd
+		function __DARKLUA_BUNDLE_MODULES.be()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.be
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bd = v
+				__DARKLUA_BUNDLE_MODULES.cache.be = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/disassemble.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NewFunction(Test, Expression)
@@ -25433,7 +25485,7 @@ end
 			local Definition = {
 				Name = "disassemble",
 				Category = "Scripts",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Lists the bytecode instructions of a Luau function as text",
 				Signature = "disassemble(Function: (...any) -> ...any, Options: any?): string",
 				Cases = {
@@ -25495,16 +25547,16 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.be()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.be
+		function __DARKLUA_BUNDLE_MODULES.bf()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bf
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.be = v
+				__DARKLUA_BUNDLE_MODULES.cache.bf = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Compression.luau
+	do -- src/Support/Scripts/Compression.luau
 		local function __modImpl()
 			local Compression = {}
 
@@ -25579,19 +25631,19 @@ end
 
 			return Compression
 		end
-		function __DARKLUA_BUNDLE_MODULES.bf()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bf
+		function __DARKLUA_BUNDLE_MODULES.bg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bf = v
+				__DARKLUA_BUNDLE_MODULES.cache.bg = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/ModelFiles.luau
+	do -- src/Support/Scripts/ModelFiles.luau
 		local function __modImpl()
-			local Compression = __DARKLUA_BUNDLE_MODULES.bf()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Compression = __DARKLUA_BUNDLE_MODULES.bg()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -25977,19 +26029,19 @@ end
 
 			return ModelFiles
 		end
-		function __DARKLUA_BUNDLE_MODULES.bg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bg
+		function __DARKLUA_BUNDLE_MODULES.bh()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bh
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bg = v
+				__DARKLUA_BUNDLE_MODULES.cache.bh = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/game.GetObjects.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bg()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Load(Test)
@@ -26032,7 +26084,7 @@ end
 			local Definition = {
 				Name = "game.GetObjects",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "getobjects", "GetObjects", "getobjectsasync", "get_objects" },
 				Timeout = 30,
 				Purpose = "Loads a model from a content ID and returns its instances in a table",
@@ -26129,11 +26181,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bh()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bh
+		function __DARKLUA_BUNDLE_MODULES.bi()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bi
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bh = v
+				__DARKLUA_BUNDLE_MODULES.cache.bi = v
 			end
 			return v.c
 		end
@@ -26141,10 +26193,10 @@ end
 	do -- src/Functions/Scripts/getcallingscript.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a9()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "getcallingscript",
@@ -26267,20 +26319,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bi()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bi
+		function __DARKLUA_BUNDLE_MODULES.bj()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bj
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bi = v
+				__DARKLUA_BUNDLE_MODULES.cache.bj = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/getloadedmodules.luau
 		local function __modImpl()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -26494,26 +26546,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bj()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bj
+		function __DARKLUA_BUNDLE_MODULES.bk()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bk
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bj = v
+				__DARKLUA_BUNDLE_MODULES.cache.bk = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/getmodules.luau
 		local function __modImpl()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getmodules",
 				Category = "Scripts",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Returns every ModuleScript that the client has, required or not",
 				Signature = "getmodules(): {ModuleScript}",
 				Cases = {
@@ -26634,23 +26686,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bk()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bk
+		function __DARKLUA_BUNDLE_MODULES.bl()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bl
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bk = v
+				__DARKLUA_BUNDLE_MODULES.cache.bl = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/getrunningscripts.luau
 		local function __modImpl()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Memory = __DARKLUA_BUNDLE_MODULES.l()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a9()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NeedLobby(Test)
@@ -26870,20 +26922,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bl()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bl
+		function __DARKLUA_BUNDLE_MODULES.bm()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bm
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bl = v
+				__DARKLUA_BUNDLE_MODULES.cache.bm = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/getscriptbytecode.luau
 		local function __modImpl()
-			local Compression = __DARKLUA_BUNDLE_MODULES.bf()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local Compression = __DARKLUA_BUNDLE_MODULES.bg()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local WrappedMagic, KeyStep, SizeOfHeader = "RSB1", 41, 8
@@ -27153,24 +27205,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bm()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bm
+		function __DARKLUA_BUNDLE_MODULES.bn()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bn
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bm = v
+				__DARKLUA_BUNDLE_MODULES.cache.bn = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/getscriptclosure.luau
 		local function __modImpl()
-			local Environment = __DARKLUA_BUNDLE_MODULES.a0()
+			local Environment = __DARKLUA_BUNDLE_MODULES.a1()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function Read(Test, Script, What)
 				return Test:Type(
@@ -27425,21 +27477,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bn()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bn
+		function __DARKLUA_BUNDLE_MODULES.bo()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bo
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bn = v
+				__DARKLUA_BUNDLE_MODULES.cache.bo = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/getscriptfromthread.luau
 		local function __modImpl()
-			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a9()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "getscriptfromthread",
@@ -27601,20 +27653,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bo()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bo
+		function __DARKLUA_BUNDLE_MODULES.bp()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bp
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bo = v
+				__DARKLUA_BUNDLE_MODULES.cache.bp = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/getscripthash.luau
 		local function __modImpl()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Read(Test, Script, What)
@@ -27794,19 +27846,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bp()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bp
+		function __DARKLUA_BUNDLE_MODULES.bq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bp = v
+				__DARKLUA_BUNDLE_MODULES.cache.bq = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/getscripts.luau
 		local function __modImpl()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NeedLobbyScript(Test, Name)
@@ -27936,6 +27988,57 @@ end
 						end,
 					},
 					{
+						Name = "leaves out the modules of Roblox",
+						Level = "Strict",
+						Expect = "no entry is inside CoreGui or CorePackages. These places have hundreds of ModuleScripts that belong to the menu of Roblox",
+						Fix = "The class CoreScript is not enough, because the interface of Roblox is made of ModuleScripts. Skip each script that is a descendant of CoreGui or CorePackages",
+						Run = function(Test)
+							local Blank = Test:Make("LocalScript")
+							local List = Test:Runs("getscripts", Test.Target)
+							local Success, Found = pcall(function()
+								local Places = { game:GetService("CoreGui"), game:GetService("CorePackages") }
+
+								for _, v in List do
+									if v:IsDescendantOf(Places[1]) or v:IsDescendantOf(Places[2]) then
+										return v
+									end
+								end
+
+								return nil
+							end)
+
+							Test:Contains(List, Blank, "the list of scripts")
+
+							if not Success then
+								Test:Skip(
+									"this thread cannot read CoreGui and CorePackages, see the result of getthreadidentity"
+								)
+							end
+
+							Test:Equal(Found, nil, "the first script of Roblox in the list")
+						end,
+					},
+					{
+						Name = "leaves out scripts of the server",
+						Level = "Strict",
+						Expect = "a Script with the RunContext Legacy is not in the list, because it never runs on the client. The same Script with the RunContext Client is",
+						Fix = "For the class Script, read RunContext and keep only Client. A LocalScript and a ModuleScript have no such property that matters",
+						Run = function(Test)
+							local Client = Test:Make("Script", {
+								RunContext = Enum.RunContext.Client,
+							})
+							local Legacy, Server =
+								Test:Make("Script"), Test:Make("Script", {
+									RunContext = Enum.RunContext.Server,
+								})
+							local List = Test:Runs("getscripts", Test.Target)
+
+							Test:Contains(List, Client, "the list of scripts, for a Script with the RunContext Client")
+							Test:Lacks(List, Legacy, "the list of scripts, for a Script with the RunContext Legacy")
+							Test:Lacks(List, Server, "the list of scripts, for a Script with the RunContext Server")
+						end,
+					},
+					{
 						Name = "lists each script once",
 						Level = "Strict",
 						Expect = "no script is in the list two times",
@@ -28002,24 +28105,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bq
+		function __DARKLUA_BUNDLE_MODULES.br()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.br
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bq = v
+				__DARKLUA_BUNDLE_MODULES.cache.br = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/getscriptthread.luau
 		local function __modImpl()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a9()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function NeedLobby(Test)
 				Lobby.Need(Test, "a thread with a value that only the server knows")
@@ -28068,7 +28171,7 @@ end
 			local Definition = {
 				Name = "getscriptthread",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Extra",
 				Timeout = 20,
 				Purpose = "Returns the live thread that a running script uses",
 				Signature = "getscriptthread(Script: BaseScript | ModuleScript): thread?",
@@ -28201,11 +28304,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.br()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.br
+		function __DARKLUA_BUNDLE_MODULES.bs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bs
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.br = v
+				__DARKLUA_BUNDLE_MODULES.cache.bs = v
 			end
 			return v.c
 		end
@@ -28227,7 +28330,7 @@ end
 			local Definition = {
 				Name = "iscorescript",
 				Category = "Scripts",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Says if a script belongs to Roblox and not to the game",
 				Signature = "iscorescript(Script: LuaSourceContainer): boolean",
 				Cases = {
@@ -28302,19 +28405,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bs()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bs
+		function __DARKLUA_BUNDLE_MODULES.bt()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bt
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bs = v
+				__DARKLUA_BUNDLE_MODULES.cache.bt = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/ismoduleloaded.luau
 		local function __modImpl()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function IsLoaded(Test, Module)
@@ -28324,7 +28427,7 @@ end
 			local Definition = {
 				Name = "ismoduleloaded",
 				Category = "Scripts",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Says if a ModuleScript ran through require",
 				Signature = "ismoduleloaded(Module: ModuleScript): boolean",
 				Cases = {
@@ -28432,11 +28535,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bt()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bt
+		function __DARKLUA_BUNDLE_MODULES.bu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bu
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bt = v
+				__DARKLUA_BUNDLE_MODULES.cache.bu = v
 			end
 			return v.c
 		end
@@ -28444,15 +28547,15 @@ end
 	do -- src/Functions/Scripts/require.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Definition = {
 				Name = "require",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Standard",
 				Purpose = "Runs a ModuleScript once and returns its value, from executor code",
 				Signature = "require(Module: ModuleScript): any",
 				Cases = {
@@ -28584,21 +28687,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bu
+		function __DARKLUA_BUNDLE_MODULES.bv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bv
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bu = v
+				__DARKLUA_BUNDLE_MODULES.cache.bv = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/saveinstance.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bg()
-			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bh()
+			local Scripts = __DARKLUA_BUNDLE_MODULES.a0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Largest = 1000000
@@ -28804,7 +28907,7 @@ end
 			local Definition = {
 				Name = "saveinstance",
 				Category = "Scripts",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "SaveInstance", "save_instance", "synsaveinstance" },
 				Lane = "Solo",
 				Ordered = true,
@@ -29026,24 +29129,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bv
+		function __DARKLUA_BUNDLE_MODULES.bw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bv = v
+				__DARKLUA_BUNDLE_MODULES.cache.bw = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/SaveInstanceOptions.new.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "SaveInstanceOptions.new",
 				Category = "Scripts",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes an object with the default settings for saveinstance",
 				Signature = "SaveInstanceOptions.new(): SaveInstanceOptions",
 				Cases = {
@@ -29125,18 +29228,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bw
+		function __DARKLUA_BUNDLE_MODULES.bx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bx
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bw = v
+				__DARKLUA_BUNDLE_MODULES.cache.bx = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Scripts/saveplace.luau
 		local function __modImpl()
-			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bg()
+			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local MostInstances = 20000
@@ -29161,7 +29264,7 @@ end
 			local Definition = {
 				Name = "saveplace",
 				Category = "Scripts",
-				Tier = "Optional",
+				Tier = "Extra",
 				Lane = "Solo",
 				Ordered = true,
 				Timeout = 180,
@@ -29235,19 +29338,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bx
+		function __DARKLUA_BUNDLE_MODULES.by()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.by
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bx = v
+				__DARKLUA_BUNDLE_MODULES.cache.by = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Bytes.luau
+	do -- src/Support/Files/Bytes.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Bytes = {}
 
@@ -29417,22 +29520,22 @@ end
 
 			return Bytes
 		end
-		function __DARKLUA_BUNDLE_MODULES.by()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.by
+		function __DARKLUA_BUNDLE_MODULES.bz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bz
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.by = v
+				__DARKLUA_BUNDLE_MODULES.cache.bz = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Reflection/getbspval.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function ReadsPhysicsOnly(Test)
 				local Part = Test:Make("Part")
@@ -29468,7 +29571,7 @@ end
 			local Definition = {
 				Name = "getbspval",
 				Category = "Reflection",
-				Tier = "Optional",
+				Tier = "Extra",
 				Lane = "Properties",
 				Purpose = "Returns the bytes of a BinaryString property",
 				Signature = "getbspval(Object: Instance, Property: string, AsBase64: boolean?): string",
@@ -29544,25 +29647,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bz
+		function __DARKLUA_BUNDLE_MODULES.bA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bz = v
+				__DARKLUA_BUNDLE_MODULES.cache.bA = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Reflection/gethiddenproperties.luau
 		local function __modImpl()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "gethiddenproperties",
 				Category = "Reflection",
-				Tier = "Optional",
+				Tier = "Extra",
 				Lane = "Properties",
 				Purpose = "Returns all hidden properties of an Instance with their current values",
 				Signature = "gethiddenproperties(Object: Object): {[string]: any}",
@@ -29701,22 +29804,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bA
+		function __DARKLUA_BUNDLE_MODULES.bB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bA = v
+				__DARKLUA_BUNDLE_MODULES.cache.bB = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Reflection/gethiddenproperty.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "gethiddenproperty",
@@ -29906,6 +30009,41 @@ end
 						end,
 					},
 					{
+						Name = "reads values that Roblox made itself",
+						Level = "Strict",
+						Expect = "BasePart.Color3uint8 is a Color3 with the color of the part, and Workspace.CollisionGroupData has the text Default, the name of the first collision group",
+						Fix = "Convert each type to its Luau value: Color3uint8 to a Color3, and a BinaryString to its raw bytes. Do not return the packed number, a pointer or Base64 text",
+						Run = function(Test)
+							local Red, Green, Blue =
+								Values.RandomNumber(1, 254), Values.RandomNumber(1, 254), Values.RandomNumber(1, 254)
+							local Part = Test:Make("Part", { Color = Color3.fromRGB(Red, Green, Blue) })
+							local Color, IsHidden =
+								Test:Runs("the call for Color3uint8", Test.Target, Part, "Color3uint8")
+							local Read = Test:Type(Color, "Color3", "result 1 for Color3uint8")
+							local Groups = Identity.Elevated(Test, function()
+								return (
+									Test:Runs(
+										"the call for CollisionGroupData",
+										Test.Target,
+										workspace,
+										"CollisionGroupData"
+									)
+								)
+							end)
+
+							Test:Same(
+								{ math.round(Read.R * 255), math.round(Read.G * 255), math.round(Read.B * 255) },
+								{ Red, Green, Blue },
+								"the channels of Color3uint8"
+							)
+							Test:True(IsHidden, "result 2 for Color3uint8")
+							Test:True(
+								type(Groups) == "string" and string.find(Groups, "Default", 1, true) ~= nil,
+								"whether CollisionGroupData has the text Default"
+							)
+						end,
+					},
+					{
 						Name = "returns the content of a SharedString",
 						Level = "Strict",
 						Expect = "Tags of a Folder with two tags gives both names with a zero byte between them",
@@ -30048,24 +30186,20 @@ end
 						end,
 					},
 					{
-						Name = "a property of another class gives no value",
+						Name = "a property of another class raises an error",
 						Level = "Strict",
-						Expect = "size_xml belongs to Fire. With a Folder, the call gives nil, or it raises an error",
+						Expect = "size_xml belongs to Fire, and shape belongs to Part. With a Folder and a TrussPart, the call raises an error",
 						Fix = "Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire",
 						Run = function(Test)
-							local Success, Result = pcall(Test.Target, Test:Make("Folder"), "size_xml")
-
-							Test:False(
-								Success and Result ~= nil,
-								"whether result 1 has a value for a property of another class"
-							)
+							Test:Rejects("size_xml of a Folder", Test.Target, Test:Make("Folder"), "size_xml")
+							Test:Rejects("shape of a TrussPart", Test.Target, Test:Make("TrussPart"), "shape")
 						end,
 					},
 					{
-						Name = "a missing property has no value",
+						Name = "a missing property raises an error",
 						Level = "Strict",
-						Expect = "an unknown name and the name of a child give nil, or the call raises an error",
-						Fix = "Look for the name in the class descriptor only. Do not index the Instance, because an index also finds children",
+						Expect = "an unknown name, the name of a child, a name in the wrong case and a number each raise an error",
+						Fix = "Look for the exact name in the class descriptor only, and raise an error if it is not there. Do not index the Instance, because an index also finds children. Check the type of the name with luaL_checktype, because luaL_checkstring accepts numbers",
 						Run = function(Test)
 							local Folder = Test:Make("Folder")
 							local Child = Test:Make("Folder", {
@@ -30073,18 +30207,26 @@ end
 								Parent = Folder,
 							})
 
-							for _, Name in { Test:Random(), Child.Name } do
-								local Success, Value, Hidden = pcall(Test.Target, Folder, Name)
-
-								Test:False(
-									Success and Value ~= nil,
-									"whether result 1 has a value for a name that is not a property"
-								)
-								Test:False(
-									Success and Hidden == true,
-									"whether result 2 is true for a name that is not a property"
-								)
-							end
+							Test:Rejects("a random name", Test.Target, Folder, Test:Random())
+							Test:Rejects("the name of a child", Test.Target, Folder, Child.Name)
+							Test:Rejects('"name" and not "Name"', Test.Target, Folder, "name")
+							Test:Rejects("the number 1 as name", Test.Target, Folder, 1)
+						end,
+					},
+					{
+						Name = "rejects a value that is not an Instance",
+						Level = "Strict",
+						OptIn = "Crash",
+						Expect = "nil and a signal each raise an error",
+						Fix = "lua_isuserdata is true for each Roblox type. Compare lua_userdatatag, or the metatable, with those of an Object before you read the pointer",
+						Run = function(Test)
+							Test:Rejects("the call with nil", Test.Target, nil, "Name")
+							Test:Rejects(
+								"the call with a signal",
+								Test.Target,
+								game:GetService("RunService").Heartbeat,
+								"Name"
+							)
 						end,
 					},
 					{
@@ -30110,25 +30252,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bB
+		function __DARKLUA_BUNDLE_MODULES.bC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bB = v
+				__DARKLUA_BUNDLE_MODULES.cache.bC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Reflection/getproperties.luau
 		local function __modImpl()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "getproperties",
 				Category = "Reflection",
-				Tier = "Extended",
+				Tier = "Extra",
 				Lane = "Properties",
 				Purpose = "Returns the readable properties of an Instance with their current values",
 				Signature = "getproperties(Object: Object): {[string]: any}",
@@ -30243,21 +30385,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bC
+		function __DARKLUA_BUNDLE_MODULES.bD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bC = v
+				__DARKLUA_BUNDLE_MODULES.cache.bD = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Reflection/getthreadidentity.luau
 		local function __modImpl()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "getthreadidentity",
@@ -30368,18 +30510,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bD
+		function __DARKLUA_BUNDLE_MODULES.bE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bD = v
+				__DARKLUA_BUNDLE_MODULES.cache.bE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Reflection/isscriptable.luau
 		local function __modImpl()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -30570,21 +30712,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bE
+		function __DARKLUA_BUNDLE_MODULES.bF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bE = v
+				__DARKLUA_BUNDLE_MODULES.cache.bF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Reflection/sethiddenproperty.luau
 		local function __modImpl()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "sethiddenproperty",
@@ -30820,28 +30962,49 @@ end
 						end,
 					},
 					{
-						Name = "a property of another class is not written",
+						Name = "a property of another class raises an error",
 						Level = "Strict",
-						Expect = "size_xml belongs to Fire. With a Folder, the call does not give true, or it raises an error",
+						Expect = "size_xml belongs to Fire, and shape belongs to Part. With a Folder and a TrussPart, the call raises an error",
 						Fix = "Look the name up in the descriptor of this class and its base classes. A table with all properties of all classes reads the memory of the Folder at the offset of a Fire",
 						Run = function(Test)
-							local Success, Result = pcall(Test.Target, Test:Make("Folder"), "size_xml", 5)
-
-							Test:False(
-								Success and Result == true,
-								"whether the call returned true for a property of another class"
+							Test:Rejects("size_xml of a Folder", Test.Target, Test:Make("Folder"), "size_xml", 5)
+							Test:Rejects(
+								"shape of a TrussPart",
+								Test.Target,
+								Test:Make("TrussPart"),
+								"shape",
+								Enum.PartType.Ball
 							)
 						end,
 					},
 					{
-						Name = "a missing property does not give true",
+						Name = "a missing property raises an error",
 						Level = "Strict",
-						Expect = "a name that is not a property gives nil, false or no value, or the call raises an error",
-						Fix = "Test the result of the descriptor lookup before you use it. The value true says that a hidden property was written",
+						Expect = "a random name, a name in the wrong case and a number each raise an error",
+						Fix = "Test the result of the descriptor lookup before you use it, and raise an error if there is none. Check the type of the name with luaL_checktype, because luaL_checkstring accepts numbers",
 						Run = function(Test)
-							local Success, Result = pcall(Test.Target, Test:Make("Fire"), Test:Random(), 1)
+							local Fire = Test:Make("Fire")
 
-							Test:False(Success and Result == true, "whether the call returned true")
+							Test:Rejects("a random name", Test.Target, Fire, Test:Random(), 1)
+							Test:Rejects('"name" and not "Name"', Test.Target, Fire, "name", "text")
+							Test:Rejects("the number 1 as name", Test.Target, Fire, 1, 1)
+						end,
+					},
+					{
+						Name = "rejects a value that is not an Instance",
+						Level = "Strict",
+						OptIn = "Crash",
+						Expect = "nil and a signal each raise an error",
+						Fix = "lua_isuserdata is true for each Roblox type. Compare lua_userdatatag, or the metatable, with those of an Object before you read the pointer",
+						Run = function(Test)
+							Test:Rejects("the call with nil", Test.Target, nil, "Name", "text")
+							Test:Rejects(
+								"the call with a signal",
+								Test.Target,
+								game:GetService("RunService").Heartbeat,
+								"Name",
+								""
+							)
 						end,
 					},
 				},
@@ -30849,22 +31012,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bF
+		function __DARKLUA_BUNDLE_MODULES.bG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bF = v
+				__DARKLUA_BUNDLE_MODULES.cache.bG = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Reflection/setscriptable.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function IsTurnedOff(Test, Object, Name)
 				local Ask = Test:Find("isscriptable")
@@ -31036,21 +31199,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bG
+		function __DARKLUA_BUNDLE_MODULES.bH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bG = v
+				__DARKLUA_BUNDLE_MODULES.cache.bH = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Reflection/setthreadidentity.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function NewProbe(Test)
 				local Surface, Folder = Test:Make("SurfaceAppearance"), Test:Make("Folder")
@@ -31377,16 +31540,16 @@ end
 						end,
 					},
 					{
-						Name = "keeps each number from 1 to 8",
+						Name = "keeps each number from 0 to 8",
 						Level = "Strict",
-						Expect = "getthreadidentity returns exactly the number that was set, for 1 to 8",
+						Expect = "getthreadidentity returns exactly the number that was set, for 0 to 8",
 						Fix = "Store the number that you received. Do not replace it with the nearest number that has the same access",
 						Run = function(Test)
 							local Get = Test:Need("getthreadidentity")
 							local Numbers = Identity.Apart(Test, function()
 								local List = {}
 
-								for Number = 1, 8 do
+								for Number = 0, 8 do
 									Test.Target(Number)
 									table.insert(List, Get())
 								end
@@ -31394,7 +31557,7 @@ end
 								return List
 							end)
 
-							Test:Same(Numbers, { 1, 2, 3, 4, 5, 6, 7, 8 }, "the results of getthreadidentity")
+							Test:Same(Numbers, { 0, 1, 2, 3, 4, 5, 6, 7, 8 }, "the results of getthreadidentity")
 						end,
 					},
 					{
@@ -31419,20 +31582,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bH
+		function __DARKLUA_BUNDLE_MODULES.bI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bH = v
+				__DARKLUA_BUNDLE_MODULES.cache.bI = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/CommChannels.luau
+	do -- src/Support/Actors/CommChannels.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local CommChannels = {}
 
@@ -31510,20 +31673,20 @@ end
 
 			return CommChannels
 		end
-		function __DARKLUA_BUNDLE_MODULES.bI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bI
+		function __DARKLUA_BUNDLE_MODULES.bJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bI = v
+				__DARKLUA_BUNDLE_MODULES.cache.bJ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/createcommchannel.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local CommChannels = __DARKLUA_BUNDLE_MODULES.bI()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local CommChannels = __DARKLUA_BUNDLE_MODULES.bJ()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function CountEach(Received)
@@ -31541,7 +31704,7 @@ end
 			local Definition = {
 				Name = "createcommchannel",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "create_comm_channel", "actor.createcommchannel", "syn.create_comm_channel" },
 				Purpose = "Makes a channel that carries values from an Actor to the main state",
 				Signature = "createcommchannel(): (number | string, CommChannel)",
@@ -31770,25 +31933,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bJ
+		function __DARKLUA_BUNDLE_MODULES.bK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.bK = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/getactorfromthread.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getactorfromthread",
 				Category = "Actors",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = {
 					"get_actor_from_thread",
 					"getthreadactor",
@@ -31933,19 +32096,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bK
+		function __DARKLUA_BUNDLE_MODULES.bL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bK = v
+				__DARKLUA_BUNDLE_MODULES.cache.bL = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/getactors.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Find(Test, Wanted)
@@ -31973,7 +32136,7 @@ end
 			local Definition = {
 				Name = "getactors",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "get_actors", "actor.getactors" },
 				Purpose = "Returns the active Actors, so that you can run code in them",
 				Signature = "getactors(): {Actor}",
@@ -32052,19 +32215,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bL()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bL
+		function __DARKLUA_BUNDLE_MODULES.bM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bM
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bL = v
+				__DARKLUA_BUNDLE_MODULES.cache.bM = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/ActorStates.luau
+	do -- src/Support/Actors/ActorStates.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -32221,27 +32384,27 @@ end
 
 			return ActorStates
 		end
-		function __DARKLUA_BUNDLE_MODULES.bM()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bM
+		function __DARKLUA_BUNDLE_MODULES.bN()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bN
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bM = v
+				__DARKLUA_BUNDLE_MODULES.cache.bN = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/getactorstates.luau
 		local function __modImpl()
-			local ActorStates = __DARKLUA_BUNDLE_MODULES.bM()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
+			local ActorStates = __DARKLUA_BUNDLE_MODULES.bN()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getactorstates",
 				Category = "Actors",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_actor_states" },
 				Purpose = "Returns one state object for each active Actor state",
 				Signature = "getactorstates(): {LuaStateProxy}",
@@ -32343,26 +32506,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bN()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bN
+		function __DARKLUA_BUNDLE_MODULES.bO()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bO
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bN = v
+				__DARKLUA_BUNDLE_MODULES.cache.bO = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/getactorthreads.luau
 		local function __modImpl()
-			local ActorStates = __DARKLUA_BUNDLE_MODULES.bM()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local ActorStates = __DARKLUA_BUNDLE_MODULES.bN()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getactorthreads",
 				Category = "Actors",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_actor_threads", "actor.getactorthreads" },
 				Purpose = "Returns one handle for each Actor state, for use with runonthread",
 				Signature = "getactorthreads(): {thread}",
@@ -32453,21 +32616,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bO()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bO
+		function __DARKLUA_BUNDLE_MODULES.bP()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bP
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bO = v
+				__DARKLUA_BUNDLE_MODULES.cache.bP = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/getcommchannel.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local CommChannels = __DARKLUA_BUNDLE_MODULES.bI()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local CommChannels = __DARKLUA_BUNDLE_MODULES.bJ()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NeedChannel(Test, Id)
@@ -32487,7 +32650,7 @@ end
 			local Definition = {
 				Name = "getcommchannel",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "get_comm_channel", "actor.getcommchannel", "syn.get_comm_channel" },
 				Purpose = "Finds a channel by its id, from any state, so that code can fire it",
 				Signature = "getcommchannel(Id: number | string): CommChannel?",
@@ -32596,25 +32759,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bP()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bP
+		function __DARKLUA_BUNDLE_MODULES.bQ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bQ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bP = v
+				__DARKLUA_BUNDLE_MODULES.cache.bQ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/getcurrentactor.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getcurrentactor",
 				Category = "Actors",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_current_actor", "actor.getcurrentactor" },
 				Purpose = "Returns the Actor that the current code runs in, or nil on the main state",
 				Signature = "getcurrentactor(): Actor?",
@@ -32675,26 +32838,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bQ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bQ
+		function __DARKLUA_BUNDLE_MODULES.bR()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bR
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bQ = v
+				__DARKLUA_BUNDLE_MODULES.cache.bR = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/getdeletedactors.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getdeletedactors",
 				Category = "Actors",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_deleted_actors" },
 				Purpose = "Returns the Actors that are gone from the game but still have a Luau state",
 				Signature = "getdeletedactors(): {Actor | thread}",
@@ -32733,26 +32896,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bR()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bR
+		function __DARKLUA_BUNDLE_MODULES.bS()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bS
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bR = v
+				__DARKLUA_BUNDLE_MODULES.cache.bS = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/getgamestate.luau
 		local function __modImpl()
-			local ActorStates = __DARKLUA_BUNDLE_MODULES.bM()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local ActorStates = __DARKLUA_BUNDLE_MODULES.bN()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getgamestate",
 				Category = "Actors",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_game_state" },
 				Purpose = "Returns the state object of the main Luau state, from any state",
 				Signature = "getgamestate(): LuaStateProxy?",
@@ -32842,22 +33005,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bS()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bS
+		function __DARKLUA_BUNDLE_MODULES.bT()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bT
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bS = v
+				__DARKLUA_BUNDLE_MODULES.cache.bT = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/getluastate.luau
 		local function __modImpl()
-			local ActorStates = __DARKLUA_BUNDLE_MODULES.bM()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local ActorStates = __DARKLUA_BUNDLE_MODULES.bN()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function CheckActorThread(Test, State, Actor)
@@ -32897,7 +33060,7 @@ end
 			local Definition = {
 				Name = "getluastate",
 				Category = "Actors",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_lua_state", "get_lua_State" },
 				Purpose = "Returns the state object of an Actor, of a script, or of the current code",
 				Signature = "getluastate(Target: (Actor | LuaSourceContainer)?): LuaStateProxy?",
@@ -33051,25 +33214,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bT()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bT
+		function __DARKLUA_BUNDLE_MODULES.bU()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bU
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bT = v
+				__DARKLUA_BUNDLE_MODULES.cache.bU = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/isparallel.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "isparallel",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "is_parallel", "checkparallel", "check_parallel" },
 				Purpose = "Tells if the current code runs in a parallel phase",
 				Signature = "isparallel(): boolean",
@@ -33168,22 +33331,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bU()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bU
+		function __DARKLUA_BUNDLE_MODULES.bV()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bV
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bU = v
+				__DARKLUA_BUNDLE_MODULES.cache.bV = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/LuaStateProxy.new.luau
 		local function __modImpl()
-			local ActorStates = __DARKLUA_BUNDLE_MODULES.bM()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local ActorStates = __DARKLUA_BUNDLE_MODULES.bN()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Current(Test)
@@ -33207,7 +33370,7 @@ end
 			local Definition = {
 				Name = "LuaStateProxy.new",
 				Category = "Actors",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Returns a state object for the Luau state that runs the code",
 				Signature = "LuaStateProxy.new(): LuaStateProxy?",
 				Lane = "Actors",
@@ -33352,21 +33515,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bV()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bV
+		function __DARKLUA_BUNDLE_MODULES.bW()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bW
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bV = v
+				__DARKLUA_BUNDLE_MODULES.cache.bW = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/on_actor_added.luau
 		local function __modImpl()
-			local ActorStates = __DARKLUA_BUNDLE_MODULES.bM()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
+			local ActorStates = __DARKLUA_BUNDLE_MODULES.bN()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function ListenTo(Target)
@@ -33384,7 +33547,7 @@ end
 			local Definition = {
 				Name = "on_actor_added",
 				Category = "Actors",
-				Tier = "Optional",
+				Tier = "Extra",
 				IsValue = true,
 				Purpose = "An event that passes each new Actor when its Luau state is ready",
 				Signature = "on_actor_added: BindableEvent",
@@ -33422,26 +33585,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bW()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bW
+		function __DARKLUA_BUNDLE_MODULES.bX()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bX
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bW = v
+				__DARKLUA_BUNDLE_MODULES.cache.bX = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/on_actor_state_created.luau
 		local function __modImpl()
-			local ActorStates = __DARKLUA_BUNDLE_MODULES.bM()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local ActorStates = __DARKLUA_BUNDLE_MODULES.bN()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "on_actor_state_created",
 				Category = "Actors",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "syn.on_actor_state_created" },
 				IsValue = true,
 				Purpose = "A signal that passes the Actor when a new Actor state appears",
@@ -33483,21 +33646,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bX()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bX
+		function __DARKLUA_BUNDLE_MODULES.bY()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bY
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bX = v
+				__DARKLUA_BUNDLE_MODULES.cache.bY = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Actors/runonactor.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local WatchGameCall = [[if not checkcaller or not hookmetamethod or not getnamecallmethod then
         return
@@ -33519,7 +33682,7 @@ end
 			local Definition = {
 				Name = "runonactor",
 				Category = "Actors",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "run_on_actor", "actor.runonactor", "syn.run_on_actor" },
 				Purpose = "Runs Luau source in the Luau state of an Actor, with extra values as its arguments",
 				Signature = "runonactor(Target: Actor, Source: string, ...: any): ()",
@@ -34026,11 +34189,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bY()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bY
+		function __DARKLUA_BUNDLE_MODULES.bZ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bZ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bY = v
+				__DARKLUA_BUNDLE_MODULES.cache.bZ = v
 			end
 			return v.c
 		end
@@ -34147,7 +34310,7 @@ end
 			local Definition = {
 				Name = "bit",
 				Category = "Miscellaneous",
-				Tier = "Optional",
+				Tier = "Extra",
 				IsValue = true,
 				Purpose = "A table of functions for 32-bit integers, for scripts from LuaJIT and Synapse X",
 				Signature = "bit: {band: (...number) -> number, bor: (...number) -> number, bxor: (...number) -> number, bnot: (number) -> number, ...}",
@@ -34257,18 +34420,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bZ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bZ
+		function __DARKLUA_BUNDLE_MODULES.b_()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.b_
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bZ = v
+				__DARKLUA_BUNDLE_MODULES.cache.b_ = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Flight.luau
+	do -- src/Session/Flight.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 
 			local Flight = {}
 
@@ -34297,14 +34461,14 @@ end
 					Lines[Index] = `{Name}\t{Active[Name].Case}`
 				end
 
-				if not Env.Call(Write, Path, table.concat(Lines, "\n")) then
+				if not Safe.Call(Write, Path, table.concat(Lines, "\n")) then
 					Write = nil
 				end
 			end
 
 			local function ReadNames()
 				local Names = {}
-				local Success, Text = Env.Call(Read, Path)
+				local Success, Text = Safe.Call(Read, Path)
 
 				if not Success or type(Text) ~= "string" then
 					return Names
@@ -34324,9 +34488,9 @@ end
 			end
 
 			function Flight.PrepareFolder()
-				local Success, Found = Env.Call(Env.Resolve("isfolder"), Folder)
+				local Success, Found = Safe.Call(Env.Resolve("isfolder"), Folder)
 
-				return Success and Found == true or (Env.Call(Env.Resolve("makefolder"), Folder))
+				return Success and Found == true or (Safe.Call(Env.Resolve("makefolder"), Folder))
 			end
 
 			function Flight.Start()
@@ -34336,7 +34500,7 @@ end
 					Write = nil
 				end
 
-				local Success, Found = Env.Call(Env.Resolve("isfile"), Path)
+				local Success, Found = Safe.Call(Env.Resolve("isfile"), Path)
 				local Names = Success and Found == true and ReadNames() or {}
 
 				Save()
@@ -34368,28 +34532,28 @@ end
 				Save()
 
 				if Write and #ReadNames() > 0 then
-					Env.Call(Write, Path, "\n")
+					Safe.Call(Write, Path, "\n")
 				end
 			end
 
 			return Flight
 		end
-		function __DARKLUA_BUNDLE_MODULES.b_()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.b_
+		function __DARKLUA_BUNDLE_MODULES.b0()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.b0
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.b_ = v
+				__DARKLUA_BUNDLE_MODULES.cache.b0 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Teleport.luau
+	do -- src/Support/Client/Teleport.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
+			local Flight = __DARKLUA_BUNDLE_MODULES.b0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Teleport = {}
 
@@ -34726,24 +34890,24 @@ end
 
 			return Teleport
 		end
-		function __DARKLUA_BUNDLE_MODULES.b0()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.b0
+		function __DARKLUA_BUNDLE_MODULES.b1()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.b1
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.b0 = v
+				__DARKLUA_BUNDLE_MODULES.cache.b1 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Miscellaneous/clearqueueonteleport.luau
 		local function __modImpl()
-			local Teleport = __DARKLUA_BUNDLE_MODULES.b0()
+			local Teleport = __DARKLUA_BUNDLE_MODULES.b1()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "clearqueueonteleport",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = {
 					"clearteleportqueue",
 					"clear_teleport_queue",
@@ -34833,11 +34997,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.b1()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.b1
+		function __DARKLUA_BUNDLE_MODULES.b2()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.b2
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.b1 = v
+				__DARKLUA_BUNDLE_MODULES.cache.b2 = v
 			end
 			return v.c
 		end
@@ -34849,7 +35013,7 @@ end
 			local Definition = {
 				Name = "get_process_identifier",
 				Category = "Miscellaneous",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "getprocessidentifier", "getpid" },
 				Purpose = "Returns the process id that the operating system gave to the game",
 				Signature = "get_process_identifier(): number",
@@ -34902,21 +35066,6 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.b2()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.b2
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.b2 = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/Window/Types.luau
-		local function __modImpl()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			return {}
-		end
 		function __DARKLUA_BUNDLE_MODULES.b3()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.b3
 			if not v then
@@ -34926,10 +35075,25 @@ end
 			return v.c
 		end
 	end
-	do -- src/Core/Window/Theme.luau
+	do -- src/Window/Types.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+
+			return {}
+		end
+		function __DARKLUA_BUNDLE_MODULES.b4()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.b4
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.b4 = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Theme.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Colors = {
 				Base = Color3.fromRGB(23, 24, 26),
@@ -35042,20 +35206,20 @@ end
 				Filters = Filters,
 			}
 		end
-		function __DARKLUA_BUNDLE_MODULES.b4()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.b4
+		function __DARKLUA_BUNDLE_MODULES.b5()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.b5
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.b4 = v
+				__DARKLUA_BUNDLE_MODULES.cache.b5 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Question.luau
+	do -- src/Support/Proof/Question.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Question = {
 				None = "None of these",
@@ -35123,7 +35287,7 @@ end
 			end
 
 			local function AddLabel(Test, Panel, Text, Color, Y, Height)
-				local Theme = __DARKLUA_BUNDLE_MODULES.b4()
+				local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 
 				Test:Make("TextLabel", {
 					Position = UDim2.fromOffset(Margin, Y),
@@ -35141,7 +35305,7 @@ end
 			end
 
 			local function AddButton(Test, Panel, Text, Position, Y)
-				local Theme, ButtonWidth = __DARKLUA_BUNDLE_MODULES.b4(), (Width - Margin * 2 + Gap) / Columns
+				local Theme, ButtonWidth = __DARKLUA_BUNDLE_MODULES.b5(), (Width - Margin * 2 + Gap) / Columns
 				local Column, Row = (Position - 1) % Columns, (Position - 1) // Columns
 
 				local Button = Test:Make("TextButton", {
@@ -35165,7 +35329,7 @@ end
 			end
 
 			function Question.Open(Test, Text, Choices, StageHeight)
-				local Theme, Stage = __DARKLUA_BUNDLE_MODULES.b4(), StageHeight or 0
+				local Theme, Stage = __DARKLUA_BUNDLE_MODULES.b5(), StageHeight or 0
 				local Camera = workspace.CurrentCamera
 				local Left = math.floor(((Camera and Camera.ViewportSize.X or Width) - Width) / 2)
 				local ButtonsAt = Margin * 2 + Stage + CaptionHeight + TextHeight
@@ -35323,21 +35487,21 @@ end
 
 			return Question
 		end
-		function __DARKLUA_BUNDLE_MODULES.b5()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.b5
+		function __DARKLUA_BUNDLE_MODULES.b6()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.b6
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.b5 = v
+				__DARKLUA_BUNDLE_MODULES.cache.b6 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/InputSession.luau
+	do -- src/Support/Input/InputSession.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local InputSession = {
 				Again = { "try this check again" },
@@ -35876,18 +36040,18 @@ end
 
 			return InputSession
 		end
-		function __DARKLUA_BUNDLE_MODULES.b6()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.b6
+		function __DARKLUA_BUNDLE_MODULES.b7()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.b7
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.b6 = v
+				__DARKLUA_BUNDLE_MODULES.cache.b7 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Input.luau
+	do -- src/Support/Input/Input.luau
 		local function __modImpl()
-			local InputSession = __DARKLUA_BUNDLE_MODULES.b6()
+			local InputSession = __DARKLUA_BUNDLE_MODULES.b7()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Input = {}
@@ -35963,23 +36127,23 @@ end
 
 			return Input
 		end
-		function __DARKLUA_BUNDLE_MODULES.b7()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.b7
+		function __DARKLUA_BUNDLE_MODULES.b8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.b8
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.b7 = v
+				__DARKLUA_BUNDLE_MODULES.cache.b8 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Clipboard.luau
+	do -- src/Support/Input/Clipboard.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Input = __DARKLUA_BUNDLE_MODULES.b7()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Input = __DARKLUA_BUNDLE_MODULES.b8()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Clipboard = {}
 
@@ -36211,24 +36375,24 @@ end
 
 			return Clipboard
 		end
-		function __DARKLUA_BUNDLE_MODULES.b8()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.b8
+		function __DARKLUA_BUNDLE_MODULES.b9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.b9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.b8 = v
+				__DARKLUA_BUNDLE_MODULES.cache.b9 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Miscellaneous/getclipboard.luau
 		local function __modImpl()
-			local Clipboard = __DARKLUA_BUNDLE_MODULES.b8()
+			local Clipboard = __DARKLUA_BUNDLE_MODULES.b9()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getclipboard",
 				Category = "Miscellaneous",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "fromclipboard", "get_clipboard" },
 				Lane = "Input",
 				Timeout = 25,
@@ -36282,22 +36446,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.b9()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.b9
+		function __DARKLUA_BUNDLE_MODULES.ca()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ca
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.b9 = v
+				__DARKLUA_BUNDLE_MODULES.cache.ca = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/FastFlags.luau
+	do -- src/Support/Client/FastFlags.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local FastFlags = {}
 
@@ -36477,21 +36641,21 @@ end
 
 			return FastFlags
 		end
-		function __DARKLUA_BUNDLE_MODULES.ca()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ca
+		function __DARKLUA_BUNDLE_MODULES.cb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cb
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ca = v
+				__DARKLUA_BUNDLE_MODULES.cache.cb = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Miscellaneous/getfflag.luau
 		local function __modImpl()
-			local FastFlags = __DARKLUA_BUNDLE_MODULES.ca()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local FastFlags = __DARKLUA_BUNDLE_MODULES.cb()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function NeedFlag(Test, Kind, Want)
 				local Names = FastFlags.Changeable[Kind]
@@ -36507,7 +36671,7 @@ end
 			local Definition = {
 				Name = "getfflag",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "getfastflag" },
 				Lane = "FastFlags",
 				Purpose = "Reads the value of a Roblox fast flag",
@@ -36562,20 +36726,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cb()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cb
+		function __DARKLUA_BUNDLE_MODULES.cc()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cc
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cb = v
+				__DARKLUA_BUNDLE_MODULES.cache.cc = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Miscellaneous/getfflagtype.luau
 		local function __modImpl()
-			local FastFlags = __DARKLUA_BUNDLE_MODULES.ca()
+			local FastFlags = __DARKLUA_BUNDLE_MODULES.cb()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local SampleSize = 5
 
@@ -36618,7 +36782,7 @@ end
 			local Definition = {
 				Name = "getfflagtype",
 				Category = "Miscellaneous",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "getfastflagtype" },
 				Lane = "FastFlags",
 				Purpose = "Returns the type of a Roblox fast flag as a text",
@@ -36669,16 +36833,16 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cc()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cc
+		function __DARKLUA_BUNDLE_MODULES.cd()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cd
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cc = v
+				__DARKLUA_BUNDLE_MODULES.cache.cd = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/FrameRate.luau
+	do -- src/Support/Client/FrameRate.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -36788,11 +36952,11 @@ end
 
 			return FrameRate
 		end
-		function __DARKLUA_BUNDLE_MODULES.cd()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cd
+		function __DARKLUA_BUNDLE_MODULES.ce()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ce
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cd = v
+				__DARKLUA_BUNDLE_MODULES.cache.ce = v
 			end
 			return v.c
 		end
@@ -36800,9 +36964,9 @@ end
 	do -- src/Functions/Miscellaneous/getfpscap.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local FrameRate = __DARKLUA_BUNDLE_MODULES.cd()
+			local FrameRate = __DARKLUA_BUNDLE_MODULES.ce()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function Read(Test, Fps)
 				local Value = nil
@@ -36841,7 +37005,7 @@ end
 			local Definition = {
 				Name = "getfpscap",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "get_fps_cap" },
 				Lane = "Solo",
 				Purpose = "Returns the frame rate cap that is set now",
@@ -36909,11 +37073,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ce()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ce
+		function __DARKLUA_BUNDLE_MODULES.cf()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cf
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ce = v
+				__DARKLUA_BUNDLE_MODULES.cache.cf = v
 			end
 			return v.c
 		end
@@ -36939,7 +37103,7 @@ end
 			local Definition = {
 				Name = "gethwid",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "get_hwid", "get_user_identifier" },
 				Purpose = "Returns a private text that identifies this computer or this user",
 				Signature = "gethwid(): string",
@@ -37005,24 +37169,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cf()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cf
+		function __DARKLUA_BUNDLE_MODULES.cg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cf = v
+				__DARKLUA_BUNDLE_MODULES.cache.cg = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Miscellaneous/getteleportqueue.luau
 		local function __modImpl()
-			local Teleport = __DARKLUA_BUNDLE_MODULES.b0()
+			local Teleport = __DARKLUA_BUNDLE_MODULES.b1()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getteleportqueue",
 				Category = "Miscellaneous",
-				Tier = "Optional",
+				Tier = "Extra",
 				Lane = "Teleport",
 				Purpose = "Returns a list of the code that waits for the next teleport",
 				Signature = "getteleportqueue(): {string}",
@@ -37079,11 +37243,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cg
+		function __DARKLUA_BUNDLE_MODULES.ch()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ch
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cg = v
+				__DARKLUA_BUNDLE_MODULES.cache.ch = v
 			end
 			return v.c
 		end
@@ -37172,20 +37336,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ch()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ch
+		function __DARKLUA_BUNDLE_MODULES.ci()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ci
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ch = v
+				__DARKLUA_BUNDLE_MODULES.cache.ci = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Miscellaneous/queueonteleport.luau
 		local function __modImpl()
-			local Teleport = __DARKLUA_BUNDLE_MODULES.b0()
+			local Teleport = __DARKLUA_BUNDLE_MODULES.b1()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function CheckTime(Test, When, What)
 				if When == "early" then
@@ -37314,20 +37478,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ci()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ci
+		function __DARKLUA_BUNDLE_MODULES.cj()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cj
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ci = v
+				__DARKLUA_BUNDLE_MODULES.cache.cj = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Miscellaneous/setclipboard.luau
 		local function __modImpl()
-			local Clipboard = __DARKLUA_BUNDLE_MODULES.b8()
+			local Clipboard = __DARKLUA_BUNDLE_MODULES.b9()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "setclipboard",
@@ -37418,20 +37582,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cj()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cj
+		function __DARKLUA_BUNDLE_MODULES.ck()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ck
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cj = v
+				__DARKLUA_BUNDLE_MODULES.cache.ck = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Miscellaneous/setfflag.luau
 		local function __modImpl()
-			local FastFlags = __DARKLUA_BUNDLE_MODULES.ca()
+			local FastFlags = __DARKLUA_BUNDLE_MODULES.cb()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function TryValue(Test, Kind, Flag, Value)
 				Test:Defer(function()
@@ -37493,7 +37657,7 @@ end
 			local Definition = {
 				Name = "setfflag",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "setfastflag" },
 				Lane = "FastFlags",
 				Purpose = "Changes the value of a Roblox fast flag until the game closes",
@@ -37560,20 +37724,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ck()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ck
+		function __DARKLUA_BUNDLE_MODULES.cl()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cl
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ck = v
+				__DARKLUA_BUNDLE_MODULES.cache.cl = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Miscellaneous/setfpscap.luau
 		local function __modImpl()
-			local FrameRate = __DARKLUA_BUNDLE_MODULES.cd()
+			local FrameRate = __DARKLUA_BUNDLE_MODULES.ce()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Slow = { Fps = 30, Low = 15, High = 36 }
 			local Middle = { Fps = 45, Low = 37, High = 53 }
@@ -37674,20 +37838,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cl()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cl
+		function __DARKLUA_BUNDLE_MODULES.cm()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cm
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cl = v
+				__DARKLUA_BUNDLE_MODULES.cache.cm = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Miscellaneous/setrbxclipboard.luau
 		local function __modImpl()
-			local Clipboard = __DARKLUA_BUNDLE_MODULES.b8()
+			local Clipboard = __DARKLUA_BUNDLE_MODULES.b9()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function NewModel()
 				return table.concat({
@@ -37700,7 +37864,7 @@ end
 			local Definition = {
 				Name = "setrbxclipboard",
 				Category = "Miscellaneous",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "set_rbx_clipboard" },
 				Lane = "Input",
 				Timeout = 25,
@@ -37730,19 +37894,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cm()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cm
+		function __DARKLUA_BUNDLE_MODULES.cn()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cn
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cm = v
+				__DARKLUA_BUNDLE_MODULES.cache.cn = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/cloneref.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Memory = __DARKLUA_BUNDLE_MODULES.m()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -37941,6 +38106,30 @@ end
 						end,
 					},
 					{
+						Name = "clone does not keep the original reference",
+						Level = "Strict",
+						Expect = "after the script drops the original reference, the garbage collector frees it, although the clone still lives",
+						Fix = "Do not store the argument in a table or in the registry. The clone needs only the pointer of the Instance",
+						Run = function(Test)
+							local Holder, Name = Test:Make("Folder"), Test:Random()
+							local Seen = setmetatable({}, {
+								__mode = "v",
+							})
+							local Clone = Test:Runs("cloneref in a function that ends", function()
+								local Part = Instance.new("Part")
+
+								Part.Name, Part.Parent = Name, Holder
+								Seen[1] = Part
+
+								return Test.Target(Part)
+							end)
+
+							Memory.Collect(Test)
+							Test:Equal(Clone.Name, Name, "the name that the clone reads")
+							Test:Equal(rawlen(Seen), 0, "the number of original references that are still in memory")
+						end,
+					},
+					{
 						Name = "rejects a value that is not an Instance",
 						Level = "Strict",
 						Expect = "nil, no argument, a number, a string and a table each raise an error",
@@ -37970,18 +38159,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cn()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cn
+		function __DARKLUA_BUNDLE_MODULES.co()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.co
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cn = v
+				__DARKLUA_BUNDLE_MODULES.cache.co = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/compareinstances.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NotTrue(Test, What, First, Second)
@@ -38086,6 +38275,16 @@ end
 						end,
 					},
 					{
+						Name = "a table raises an error",
+						Level = "Strict",
+						Expect = "two tables, and a part with a table, each raise an error",
+						Fix = "Call luaL_checkudata or luaL_argerror for both arguments. A plain false hides that the script passed a wrong value",
+						Run = function(Test)
+							Test:Rejects("compareinstances with two tables", Test.Target, {}, {})
+							Test:Rejects("compareinstances with a part and a table", Test.Target, Test:Make("Part"), {})
+						end,
+					},
+					{
 						Name = "other userdata is never an equal Instance",
 						Level = "Strict",
 						OptIn = "Crash",
@@ -38103,20 +38302,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.co()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.co
+		function __DARKLUA_BUNDLE_MODULES.cp()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cp
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.co = v
+				__DARKLUA_BUNDLE_MODULES.cache.cp = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/fireclickdetector.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Events = { "MouseClick", "RightMouseClick", "MouseHoverEnter", "MouseHoverLeave" }
@@ -38379,20 +38578,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cp()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cp
+		function __DARKLUA_BUNDLE_MODULES.cq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cp = v
+				__DARKLUA_BUNDLE_MODULES.cache.cq = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/fireproximityprompt.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NewPrompt(Test, Stage, Properties)
@@ -38631,20 +38830,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cq
+		function __DARKLUA_BUNDLE_MODULES.cr()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cr
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cq = v
+				__DARKLUA_BUNDLE_MODULES.cache.cr = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/firetouchinterest.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Events = { "Touched", "TouchEnded" }
@@ -38950,22 +39149,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cr()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cr
+		function __DARKLUA_BUNDLE_MODULES.cs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cs
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cr = v
+				__DARKLUA_BUNDLE_MODULES.cache.cs = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/getcallbackthread.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local ObjectCount = 8
 
@@ -39023,7 +39222,7 @@ end
 			local Definition = {
 				Name = "getcallbackthread",
 				Category = "Instances",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_callback_thread" },
 				Purpose = "Returns the thread that owns the function of a callback property, such as OnInvoke",
 				Signature = "getcallbackthread(Object: Instance, Property: string): thread?",
@@ -39090,24 +39289,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cs()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cs
+		function __DARKLUA_BUNDLE_MODULES.ct()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ct
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cs = v
+				__DARKLUA_BUNDLE_MODULES.cache.ct = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/getcallbackvalue.luau
 		local function __modImpl()
-			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local ObjectCount = 8
 
@@ -39176,6 +39375,29 @@ end
 
 							local After =
 								Test:Runs("getcallbackvalue after a write", Test.Target, Remote, "OnClientInvoke")
+
+							Test:Equal(Before, nil, "the value before the assignment")
+							Test:Equal(After, Callback, "the value after the assignment")
+						end,
+					},
+					{
+						Name = "reads a callback that only the server calls",
+						Level = "Strict",
+						Expect = "RemoteFunction.OnServerInvoke gives nil before the assignment and the same function after it, also on the client",
+						Fix = "Read the member from its callback descriptor and do not ask if the client can call it. Roblox stores the function on both sides",
+						Run = function(Test)
+							local Remote, Number = Test:Make("RemoteFunction"), Values.RandomNumber()
+							local Before =
+								Test:Runs("getcallbackvalue before a write", Test.Target, Remote, "OnServerInvoke")
+
+							local function Callback(_)
+								return Number
+							end
+
+							Remote.OnServerInvoke = Callback
+
+							local After =
+								Test:Runs("getcallbackvalue after a write", Test.Target, Remote, "OnServerInvoke")
 
 							Test:Equal(Before, nil, "the value before the assignment")
 							Test:Equal(After, Callback, "the value after the assignment")
@@ -39391,18 +39613,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ct()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ct
+		function __DARKLUA_BUNDLE_MODULES.cu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cu
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ct = v
+				__DARKLUA_BUNDLE_MODULES.cache.cu = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/gethui.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function AddGui(Test, Container)
@@ -39516,19 +39738,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cu
+		function __DARKLUA_BUNDLE_MODULES.cv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cv
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cu = v
+				__DARKLUA_BUNDLE_MODULES.cache.cv = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/getinstances.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -39611,19 +39833,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cv
+		function __DARKLUA_BUNDLE_MODULES.cw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cv = v
+				__DARKLUA_BUNDLE_MODULES.cache.cw = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/getnilinstances.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -39730,11 +39952,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cw
+		function __DARKLUA_BUNDLE_MODULES.cx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cx
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cw = v
+				__DARKLUA_BUNDLE_MODULES.cache.cx = v
 			end
 			return v.c
 		end
@@ -39742,12 +39964,12 @@ end
 	do -- src/Functions/Instances/getproximitypromptduration.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "getproximitypromptduration",
 				Category = "Instances",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_proximity_prompt_duration" },
 				Purpose = "Reads the HoldDuration of a ProximityPrompt",
 				Signature = "getproximitypromptduration(Prompt: ProximityPrompt): number",
@@ -39796,19 +40018,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cx
+		function __DARKLUA_BUNDLE_MODULES.cy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cy
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cx = v
+				__DARKLUA_BUNDLE_MODULES.cache.cy = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/getrendersteppedlist.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NewAction()
@@ -39855,10 +40077,10 @@ end
 			local Definition = {
 				Name = "getrendersteppedlist",
 				Category = "Instances",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "get_render_stepped_list", "get_renderstepped_list" },
 				Purpose = "Returns the functions that are bound with RunService:BindToRenderStep",
-				Signature = "getrendersteppedlist(): {{Name: string, Priority: number, Function: ((number) -> ())?, Thread: thread?}}",
+				Signature = "getrendersteppedlist(): {{Name: string, Priority: number, Function: ((number) -> ())?, Thread: thread}}",
 				Cases = {
 					{
 						Name = "finds a new binding",
@@ -39944,16 +40166,26 @@ end
 						end,
 					},
 					{
-						Name = "Thread is a thread or nil",
+						Name = "Thread is the thread that made the binding",
 						Level = "Strict",
-						Expect = "the field Thread of the entry is a thread, or it is not there",
-						Fix = "Push the thread that owns the binding with lua_pushthread, or leave the field out. Do not push a number or a light userdata",
+						Expect = "two threads bind one function each, and the field Thread of each entry is its thread",
+						Fix = "The binding holds a reference to the thread that called BindToRenderStep. Push this lua_State with lua_pushthread, not the thread that asks for the list",
 						Run = function(Test)
-							Test:OneOf(
-								typeof(WaitFor(Test, (Bind(Test, 321))).Thread),
-								{ "thread", "nil" },
-								"the type of Thread"
+							local Other, Theirs =
+								coroutine.create(function()
+									coroutine.yield((Bind(Test, 321)))
+								end), nil
+							local Own = Bind(Test, 322)
+							local _, Result = coroutine.resume(Other)
+
+							Theirs = Result
+							Test:Type(Theirs, "function", "the function that the coroutine bound")
+							Test:Equal(
+								WaitFor(Test, Own).Thread,
+								coroutine.running(),
+								"Thread of the entry of this check"
 							)
+							Test:Equal(WaitFor(Test, Theirs).Thread, Other, "Thread of the entry of the coroutine")
 						end,
 					},
 				},
@@ -39961,26 +40193,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cy()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cy
+		function __DARKLUA_BUNDLE_MODULES.cz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cz
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cy = v
+				__DARKLUA_BUNDLE_MODULES.cache.cz = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/getsimulationradius.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "getsimulationradius",
 				Category = "Instances",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_simulation_radius" },
 				Lane = "Simulation",
 				Purpose = "Returns the physics simulation radius of the local player",
@@ -40028,20 +40260,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cz
+		function __DARKLUA_BUNDLE_MODULES.cA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cz = v
+				__DARKLUA_BUNDLE_MODULES.cache.cA = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/isnetworkowner.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local MostParts = 50
@@ -40151,7 +40383,7 @@ end
 			local Definition = {
 				Name = "isnetworkowner",
 				Category = "Instances",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "is_network_owner" },
 				Timeout = 20,
 				Purpose = "Tells if this client simulates the physics of a part",
@@ -40237,11 +40469,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cA
+		function __DARKLUA_BUNDLE_MODULES.cB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cA = v
+				__DARKLUA_BUNDLE_MODULES.cache.cB = v
 			end
 			return v.c
 		end
@@ -40249,12 +40481,12 @@ end
 	do -- src/Functions/Instances/setproximitypromptduration.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "setproximitypromptduration",
 				Category = "Instances",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "set_proximity_prompt_duration" },
 				Purpose = "Writes the HoldDuration of a ProximityPrompt",
 				Signature = "setproximitypromptduration(Prompt: ProximityPrompt, Duration: number): ()",
@@ -40327,21 +40559,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cB
+		function __DARKLUA_BUNDLE_MODULES.cC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cB = v
+				__DARKLUA_BUNDLE_MODULES.cache.cC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Instances/setsimulationradius.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local LargestRadius = 1000
 
@@ -40379,7 +40611,7 @@ end
 			local Definition = {
 				Name = "setsimulationradius",
 				Category = "Instances",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "set_simulation_radius" },
 				Lane = "Simulation",
 				Purpose = "Asks for a new physics simulation radius for the local player. Some executors keep only the name",
@@ -40417,18 +40649,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cC
+		function __DARKLUA_BUNDLE_MODULES.cD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cC = v
+				__DARKLUA_BUNDLE_MODULES.cache.cD = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Cache/cache.invalidate.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -40560,18 +40792,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cD
+		function __DARKLUA_BUNDLE_MODULES.cE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cD = v
+				__DARKLUA_BUNDLE_MODULES.cache.cE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Cache/cache.iscached.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NotTrue(Test, What, Value)
@@ -40682,18 +40914,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cE
+		function __DARKLUA_BUNDLE_MODULES.cF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cE = v
+				__DARKLUA_BUNDLE_MODULES.cache.cF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Cache/cache.replace.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NewPair(Test)
@@ -40829,24 +41061,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cF
+		function __DARKLUA_BUNDLE_MODULES.cG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cF = v
+				__DARKLUA_BUNDLE_MODULES.cache.cG = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Cache/getinstancecache.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getinstancecache",
 				Category = "Cache",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_instance_cache", "getinstancelist" },
 				Purpose = "Returns the table that the engine uses as the instance cache",
 				Signature = "getinstancecache(): {[any]: Instance}",
@@ -40924,24 +41156,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cG
+		function __DARKLUA_BUNDLE_MODULES.cH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cG = v
+				__DARKLUA_BUNDLE_MODULES.cache.cH = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Signals.luau
+	do -- src/Support/Instances/Signals.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Signals = {}
 
@@ -41412,24 +41644,24 @@ end
 
 			return Signals
 		end
-		function __DARKLUA_BUNDLE_MODULES.cH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cH
+		function __DARKLUA_BUNDLE_MODULES.cI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cH = v
+				__DARKLUA_BUNDLE_MODULES.cache.cI = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/cansignalreplicate.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "cansignalreplicate",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "can_signal_replicate", "issignalreplicateable", "is_signal_replicateable" },
 				Lane = "Testbed",
 				Purpose = "Tells you if replicatesignal can send a signal to the server",
@@ -41528,24 +41760,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cI
+		function __DARKLUA_BUNDLE_MODULES.cJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cI = v
+				__DARKLUA_BUNDLE_MODULES.cache.cJ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/cfiresignal.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "cfiresignal",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "c_fire_signal" },
 				Lane = "Listener",
 				Purpose = "Fires a signal through the engine, so engine connections and CoreScript connections also run",
@@ -41651,24 +41883,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cJ
+		function __DARKLUA_BUNDLE_MODULES.cK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.cK = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/defersignal.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "defersignal",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "defer_signal" },
 				Lane = "Listener",
 				Purpose = "Runs all Luau functions that are connected to a signal, but after the current thread yields or ends",
@@ -41753,24 +41985,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cK
+		function __DARKLUA_BUNDLE_MODULES.cL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cK = v
+				__DARKLUA_BUNDLE_MODULES.cache.cL = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/disableconnection.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "disableconnection",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Stops events for one connection without disconnecting it",
 				Signature = "disableconnection(Connection: Connection): ()",
 				Cases = {
@@ -41812,25 +42044,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cL()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cL
+		function __DARKLUA_BUNDLE_MODULES.cM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cM
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cL = v
+				__DARKLUA_BUNDLE_MODULES.cache.cM = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/enableconnection.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "enableconnection",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Starts events again for a connection that was disabled",
 				Signature = "enableconnection(Connection: Connection): ()",
 				Cases = {
@@ -41889,20 +42121,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cM()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cM
+		function __DARKLUA_BUNDLE_MODULES.cN()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cN
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cM = v
+				__DARKLUA_BUNDLE_MODULES.cache.cN = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/firesignal.luau
 		local function __modImpl()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aZ()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -41930,6 +42163,45 @@ end
 						Fix = "Call each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game",
 						Run = function(Test)
 							Signals.CheckListener(Test, Test.Target)
+						end,
+					},
+					{
+						Name = "runs a function in an Actor",
+						Level = "Strict",
+						OptIn = "Crash",
+						Timeout = 20,
+						Expect = "code in an Actor connects to the event. It gets the values of BindableEvent:Fire, and then the values of firesignal",
+						Fix = "One signal holds the connections of all Luau states. For a slot of another state, copy each value to that state, make the thread there and resume it. Never push a function of one state on another one",
+						Run = function(Test)
+							local First, Second = Test:Random(), Test:Random()
+							local Bindable = Test:Make("BindableEvent", {
+								Name = Test:Random(),
+								Parent = workspace,
+							})
+							local Report = Actors.Run(Test, {
+								Hold = true,
+								Values = {
+									Bindable = Bindable.Name,
+								},
+								Body = [[workspace:WaitForChild(Report:GetAttribute("Bindable"), 5).Event:Connect(function(Text)
+        Report:SetAttribute("Got", Text)
+    end)]],
+							})
+
+							local function Arrives(Text)
+								return Test:Until(function()
+									return Report:GetAttribute("Got") == Text
+								end)
+							end
+
+							Bindable:Fire(First)
+
+							if not Arrives(First) then
+								Test:Skip("the function in the Actor does not run for BindableEvent:Fire either")
+							end
+
+							Test.Target(Bindable.Event, Second)
+							Test:True(Arrives(Second), "the function in the Actor got the text of firesignal")
 						end,
 					},
 					{
@@ -42229,26 +42501,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cN()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cN
+		function __DARKLUA_BUNDLE_MODULES.cO()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cO
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cN = v
+				__DARKLUA_BUNDLE_MODULES.cache.cO = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/getallreplicatesignals.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "getallreplicatesignals",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Lane = "Testbed",
 				Timeout = 60,
 				Purpose = "Returns the signals of all instances in the game that can go to the server",
@@ -42313,11 +42585,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cO()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cO
+		function __DARKLUA_BUNDLE_MODULES.cP()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cP
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cO = v
+				__DARKLUA_BUNDLE_MODULES.cache.cP = v
 			end
 			return v.c
 		end
@@ -42325,7 +42597,7 @@ end
 	do -- src/Functions/Signals/getconnection.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NeedConnection(Test, Signal, Index)
@@ -42336,7 +42608,7 @@ end
 			local Definition = {
 				Name = "getconnection",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_connection" },
 				Purpose = "Returns one Connection object of a signal by its position",
 				Signature = "getconnection(Signal: RBXScriptSignal, Index: number): Connection?",
@@ -42420,24 +42692,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cP()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cP
+		function __DARKLUA_BUNDLE_MODULES.cQ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cQ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cP = v
+				__DARKLUA_BUNDLE_MODULES.cache.cQ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/getconnectionfunction.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getconnectionfunction",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_connection_function" },
 				Purpose = "Returns the function that a script gave to Connect",
 				Signature = "getconnectionfunction(Connection: Connection, ReturnRaw: boolean?): any",
@@ -42492,26 +42764,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cQ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cQ
+		function __DARKLUA_BUNDLE_MODULES.cR()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cR
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cQ = v
+				__DARKLUA_BUNDLE_MODULES.cache.cR = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/getconnections.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local GameCounts = {
 				Three = 3,
@@ -43295,25 +43567,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cR()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cR
+		function __DARKLUA_BUNDLE_MODULES.cS()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cS
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cR = v
+				__DARKLUA_BUNDLE_MODULES.cache.cS = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/getconnectionthread.luau
 		local function __modImpl()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getconnectionthread",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_connection_thread" },
 				Purpose = "Returns the thread of a Luau connection",
 				Signature = "getconnectionthread(Connection: Connection): thread",
@@ -43383,24 +43655,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cS()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cS
+		function __DARKLUA_BUNDLE_MODULES.cT()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cT
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cS = v
+				__DARKLUA_BUNDLE_MODULES.cache.cT = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/geteventmember.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "geteventmember",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "get_event_member" },
 				Purpose = "Returns the signal of any event of an Instance by its name, also of a protected or hidden event",
 				Signature = "geteventmember(Object: Instance, EventName: string): RBXScriptSignal",
@@ -43486,19 +43758,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cT()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cT
+		function __DARKLUA_BUNDLE_MODULES.cU()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cU
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cT = v
+				__DARKLUA_BUNDLE_MODULES.cache.cU = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/getsignalarguments.luau
 		local function __modImpl()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function ReadNames(Test, ClassName, Event)
@@ -43524,7 +43796,7 @@ end
 			local Definition = {
 				Name = "getsignalarguments",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "get_signal_arguments", "getreplicatesignalarguments" },
 				Purpose = "Returns the type name of each value that an event passes to its functions",
 				Signature = "getsignalarguments(Signal: RBXScriptSignal): {string}",
@@ -43625,18 +43897,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cU()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cU
+		function __DARKLUA_BUNDLE_MODULES.cV()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cV
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cU = v
+				__DARKLUA_BUNDLE_MODULES.cache.cV = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/getsignalargumentsinfo.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local KnownEvents = {
@@ -43665,7 +43937,7 @@ end
 			local Definition = {
 				Name = "getsignalargumentsinfo",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "get_signal_arguments_info" },
 				Purpose = "Returns the name and the type of each value that an event passes to its functions",
 				Signature = "getsignalargumentsinfo(Signal: RBXScriptSignal): {{Name: string, Type: string}}",
@@ -43800,18 +44072,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cV()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cV
+		function __DARKLUA_BUNDLE_MODULES.cW()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cW
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cV = v
+				__DARKLUA_BUNDLE_MODULES.cache.cW = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/getsignalwhitelist.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Known = {
@@ -43826,7 +44098,7 @@ end
 			local Definition = {
 				Name = "getsignalwhitelist",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "get_signal_whitelist" },
 				Lane = "Testbed",
 				Purpose = "Returns the list of events that the client can send to the server",
@@ -43917,20 +44189,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cW()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cW
+		function __DARKLUA_BUNDLE_MODULES.cX()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cX
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cW = v
+				__DARKLUA_BUNDLE_MODULES.cache.cX = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/hooksignal.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Hooked(Test, Decide)
@@ -43969,7 +44241,7 @@ end
 			local Definition = {
 				Name = "hooksignal",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "hook_signal" },
 				Lane = "Hooks",
 				Purpose = "Calls your function before each Luau connection of a signal, and lets it decide if that connection runs",
@@ -44209,24 +44481,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cX()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cX
+		function __DARKLUA_BUNDLE_MODULES.cY()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cY
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cX = v
+				__DARKLUA_BUNDLE_MODULES.cache.cY = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/isconnectionenabled.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "isconnectionenabled",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "is_connection_enabled" },
 				Purpose = "Tells you if a connection receives events",
 				Signature = "isconnectionenabled(Connection: Connection): boolean",
@@ -44273,24 +44545,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cY()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cY
+		function __DARKLUA_BUNDLE_MODULES.cZ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.cZ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cY = v
+				__DARKLUA_BUNDLE_MODULES.cache.cZ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/isgamescriptconnection.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function FindConnection(Test, Sources, IsWanted)
 				local GetConnections = Signals.NeedEntry(Test)
@@ -44309,7 +44581,7 @@ end
 			local Definition = {
 				Name = "isgamescriptconnection",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "is_game_script_connection" },
 				Purpose = "Tells you if a game script made a connection, and not a CoreScript",
 				Signature = "isgamescriptconnection(Connection: Connection): boolean",
@@ -44390,11 +44662,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.cZ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.cZ
+		function __DARKLUA_BUNDLE_MODULES.c_()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c_
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.cZ = v
+				__DARKLUA_BUNDLE_MODULES.cache.c_ = v
 			end
 			return v.c
 		end
@@ -44402,13 +44674,13 @@ end
 	do -- src/Functions/Signals/isluaconnection.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "isluaconnection",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "is_lua_connection" },
 				Purpose = "Tells you if Luau code made a connection",
 				Signature = "isluaconnection(Connection: Connection): boolean",
@@ -44460,18 +44732,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.c_()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c_
+		function __DARKLUA_BUNDLE_MODULES.c0()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c0
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c_ = v
+				__DARKLUA_BUNDLE_MODULES.cache.c0 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/issignalhooked.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Block()
@@ -44489,7 +44761,7 @@ end
 			local Definition = {
 				Name = "issignalhooked",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "is_signal_hooked" },
 				Lane = "Hooks",
 				Purpose = "Tells you if hooksignal has a hook on a signal",
@@ -44591,24 +44863,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.c0()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c0
+		function __DARKLUA_BUNDLE_MODULES.c1()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c1
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c0 = v
+				__DARKLUA_BUNDLE_MODULES.cache.c1 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/iswaitingconnection.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "iswaitingconnection",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "is_waiting_connection" },
 				Purpose = "Tells you if a connection belongs to a thread that waits in Signal:Wait()",
 				Signature = "iswaitingconnection(Connection: Connection): boolean",
@@ -44687,24 +44959,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.c1()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c1
+		function __DARKLUA_BUNDLE_MODULES.c2()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c2
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c1 = v
+				__DARKLUA_BUNDLE_MODULES.cache.c2 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/replicatesignal.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Instances = __DARKLUA_BUNDLE_MODULES.aJ()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Instances = __DARKLUA_BUNDLE_MODULES.aK()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "replicatesignal",
@@ -44864,11 +45136,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.c2()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c2
+		function __DARKLUA_BUNDLE_MODULES.c3()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c3
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c2 = v
+				__DARKLUA_BUNDLE_MODULES.cache.c3 = v
 			end
 			return v.c
 		end
@@ -44876,7 +45148,7 @@ end
 	do -- src/Functions/Signals/restoresignal.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Hooked(Test)
@@ -44903,7 +45175,7 @@ end
 			local Definition = {
 				Name = "restoresignal",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "restore_signal", "unhooksignal" },
 				Lane = "Hooks",
 				Purpose = "Removes the hook that hooksignal put on a signal",
@@ -45017,24 +45289,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.c3()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c3
+		function __DARKLUA_BUNDLE_MODULES.c4()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c4
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c3 = v
+				__DARKLUA_BUNDLE_MODULES.cache.c4 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/setconnectionenabled.luau
 		local function __modImpl()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "setconnectionenabled",
 				Category = "Signals",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "set_connection_enabled" },
 				Purpose = "Turns a connection off or on without disconnecting it",
 				Signature = "setconnectionenabled(Connection: Connection, Enable: boolean): ()",
@@ -45109,26 +45381,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.c4()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c4
+		function __DARKLUA_BUNDLE_MODULES.c5()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c5
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c4 = v
+				__DARKLUA_BUNDLE_MODULES.cache.c5 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Signals/Signal.new.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Signals = __DARKLUA_BUNDLE_MODULES.cI()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "Signal.new",
 				Category = "Signals",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "VoltSignal.new", "PsmSignal.new", "MadiumSignal.new", "SynSignal.new" },
 				Purpose = "Makes a signal that scripts can connect to and fire, without an Instance",
 				Signature = "Signal.new(): Signal",
@@ -45310,23 +45582,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.c5()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c5
+		function __DARKLUA_BUNDLE_MODULES.c6()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c6
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c5 = v
+				__DARKLUA_BUNDLE_MODULES.cache.c6 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Assets.luau
+	do -- src/Support/Files/Assets.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Assets = {}
 
@@ -45520,22 +45792,22 @@ end
 
 			return Assets
 		end
-		function __DARKLUA_BUNDLE_MODULES.c6()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c6
+		function __DARKLUA_BUNDLE_MODULES.c7()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c7
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c6 = v
+				__DARKLUA_BUNDLE_MODULES.cache.c7 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Filesystem.luau
+	do -- src/Support/Files/Filesystem.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
+			local Flight = __DARKLUA_BUNDLE_MODULES.b0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Filesystem = {}
 
@@ -46037,20 +46309,20 @@ end
 
 			return Filesystem
 		end
-		function __DARKLUA_BUNDLE_MODULES.c7()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c7
+		function __DARKLUA_BUNDLE_MODULES.c8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c8
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c7 = v
+				__DARKLUA_BUNDLE_MODULES.cache.c8 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/appendfile.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -46156,26 +46428,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.c8()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c8
+		function __DARKLUA_BUNDLE_MODULES.c9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.c9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c8 = v
+				__DARKLUA_BUNDLE_MODULES.cache.c9 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/appendfileasync.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "appendfileasync",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Adds a string to the end of a file and yields the thread while it writes",
 				Signature = "appendfileasync(Path: string, Data: string): ()",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -46237,20 +46509,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.c9()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.c9
+		function __DARKLUA_BUNDLE_MODULES.da()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.da
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.c9 = v
+				__DARKLUA_BUNDLE_MODULES.cache.da = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/delfile.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -46363,20 +46635,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.da()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.da
+		function __DARKLUA_BUNDLE_MODULES.db()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.db
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.da = v
+				__DARKLUA_BUNDLE_MODULES.cache.db = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/delfolder.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -46506,20 +46778,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.db()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.db
+		function __DARKLUA_BUNDLE_MODULES.dc()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dc
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.db = v
+				__DARKLUA_BUNDLE_MODULES.cache.dc = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/FileWatcher.luau
+	do -- src/Support/Files/FileWatcher.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local FileWatcher = {}
@@ -46636,28 +46908,28 @@ end
 
 			return FileWatcher
 		end
-		function __DARKLUA_BUNDLE_MODULES.dc()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dc
+		function __DARKLUA_BUNDLE_MODULES.dd()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dd
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dc = v
+				__DARKLUA_BUNDLE_MODULES.cache.dd = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/DirectoryWatcher.new.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local FileWatcher = __DARKLUA_BUNDLE_MODULES.dc()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local FileWatcher = __DARKLUA_BUNDLE_MODULES.dd()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "DirectoryWatcher.new",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Extra",
 				OptIn = "Crash",
 				Timeout = 20,
 				Purpose = "Watches a folder in the workspace and fires a signal when a file in it changes",
@@ -46868,20 +47140,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dd()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dd
+		function __DARKLUA_BUNDLE_MODULES.de()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.de
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dd = v
+				__DARKLUA_BUNDLE_MODULES.cache.de = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/dofile.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Count(Key, Step)
@@ -47064,20 +47336,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.de()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.de
+		function __DARKLUA_BUNDLE_MODULES.df()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.df
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.de = v
+				__DARKLUA_BUNDLE_MODULES.cache.df = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/getcustomasset.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function GetId(Test, Path)
@@ -47220,26 +47492,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.df()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.df
+		function __DARKLUA_BUNDLE_MODULES.dg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.df = v
+				__DARKLUA_BUNDLE_MODULES.cache.dg = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/getfilesize.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "getfilesize",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Returns the size of a file in bytes",
 				Signature = "getfilesize(Path: string): number",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -47311,20 +47583,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dg
+		function __DARKLUA_BUNDLE_MODULES.dh()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dh
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dg = v
+				__DARKLUA_BUNDLE_MODULES.cache.dh = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/isfile.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -47443,20 +47715,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dh()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dh
+		function __DARKLUA_BUNDLE_MODULES.di()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.di
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dh = v
+				__DARKLUA_BUNDLE_MODULES.cache.di = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/isfolder.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -47580,20 +47852,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.di()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.di
+		function __DARKLUA_BUNDLE_MODULES.dj()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dj
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.di = v
+				__DARKLUA_BUNDLE_MODULES.cache.dj = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/listfiles.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -47867,21 +48139,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dj()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dj
+		function __DARKLUA_BUNDLE_MODULES.dk()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dk
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dj = v
+				__DARKLUA_BUNDLE_MODULES.cache.dk = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/loadfile.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -48006,26 +48278,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dk()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dk
+		function __DARKLUA_BUNDLE_MODULES.dl()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dl
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dk = v
+				__DARKLUA_BUNDLE_MODULES.cache.dl = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/loadfileasync.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "loadfileasync",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Does the work of loadfile and yields the thread while it reads the file",
 				Signature = "loadfileasync(Path: string): (((...any) -> ...any)?, string?)",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -48069,20 +48341,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dl()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dl
+		function __DARKLUA_BUNDLE_MODULES.dm()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dm
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dl = v
+				__DARKLUA_BUNDLE_MODULES.cache.dm = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/makefolder.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -48194,26 +48466,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dm()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dm
+		function __DARKLUA_BUNDLE_MODULES.dn()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dn
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dm = v
+				__DARKLUA_BUNDLE_MODULES.cache.dn = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/movefile.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "movefile",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Moves a file to another path in the workspace",
 				Signature = "movefile(Path: string, NewPath: string): ()",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -48271,16 +48543,16 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dn()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dn
+		function __DARKLUA_BUNDLE_MODULES.dp()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dp
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dn = v
+				__DARKLUA_BUNDLE_MODULES.cache.dp = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/FileDialogs.luau
+	do -- src/Support/Files/FileDialogs.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -48398,24 +48670,24 @@ end
 
 			return FileDialogs
 		end
-		function __DARKLUA_BUNDLE_MODULES.dp()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dp
+		function __DARKLUA_BUNDLE_MODULES.dq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dp = v
+				__DARKLUA_BUNDLE_MODULES.cache.dq = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/openfiledialog.luau
 		local function __modImpl()
-			local FileDialogs = __DARKLUA_BUNDLE_MODULES.dp()
+			local FileDialogs = __DARKLUA_BUNDLE_MODULES.dq()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "openfiledialog",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Standard",
 				Lane = "Solo",
 				Timeout = 75,
 				OptIn = "Prompt",
@@ -48450,24 +48722,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dq
+		function __DARKLUA_BUNDLE_MODULES.dr()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dr
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dq = v
+				__DARKLUA_BUNDLE_MODULES.cache.dr = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/openfilesdialog.luau
 		local function __modImpl()
-			local FileDialogs = __DARKLUA_BUNDLE_MODULES.dp()
+			local FileDialogs = __DARKLUA_BUNDLE_MODULES.dq()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "openfilesdialog",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Standard",
 				Lane = "Solo",
 				Timeout = 75,
 				OptIn = "Prompt",
@@ -48512,24 +48784,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dr()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dr
+		function __DARKLUA_BUNDLE_MODULES.ds()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ds
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dr = v
+				__DARKLUA_BUNDLE_MODULES.cache.ds = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/openfolderdialog.luau
 		local function __modImpl()
-			local FileDialogs = __DARKLUA_BUNDLE_MODULES.dp()
+			local FileDialogs = __DARKLUA_BUNDLE_MODULES.dq()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "openfolderdialog",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Standard",
 				Lane = "Solo",
 				Timeout = 75,
 				OptIn = "Prompt",
@@ -48564,23 +48836,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ds()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ds
+		function __DARKLUA_BUNDLE_MODULES.dt()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dt
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ds = v
+				__DARKLUA_BUNDLE_MODULES.cache.dt = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/readfile.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "readfile",
@@ -48769,27 +49041,27 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dt()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dt
+		function __DARKLUA_BUNDLE_MODULES.du()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.du
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dt = v
+				__DARKLUA_BUNDLE_MODULES.cache.du = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/readfileasync.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "readfileasync",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Returns the full content of a file and yields the thread while it reads",
 				Signature = "readfileasync(Path: string): string",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -48870,26 +49142,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.du()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.du
+		function __DARKLUA_BUNDLE_MODULES.dv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dv
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.du = v
+				__DARKLUA_BUNDLE_MODULES.cache.dv = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/renamefile.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "renamefile",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Gives a file in the workspace another name",
 				Signature = "renamefile(Path: string, NewPath: string): ()",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -48937,19 +49209,62 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dv
+		function __DARKLUA_BUNDLE_MODULES.dw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dv = v
+				__DARKLUA_BUNDLE_MODULES.cache.dw = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Functions/Filesystem/savefiledialog.luau
+		local function __modImpl()
+			local FileDialogs = __DARKLUA_BUNDLE_MODULES.dq()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Definition = {
+				Name = "savefiledialog",
+				Category = "Filesystem",
+				Tier = "Standard",
+				Lane = "Solo",
+				Timeout = 75,
+				OptIn = "Prompt",
+				Purpose = "Shows the window of the system to save a file and returns the place that the user chose",
+				Signature = "savefiledialog(Options: any?): any?",
+				Cases = {
+					{
+						Name = "Cancel gives nothing",
+						Level = "Core",
+						Expect = "the call waits for the user, and a click on Cancel gives nil or an empty table",
+						Fix = "On Windows, show IFileSaveDialog and wait for it. Show returns HRESULT_FROM_WIN32(ERROR_CANCELLED) after Cancel: return nil then, write no file, and do not raise an error",
+						Run = FileDialogs.CheckCancel,
+					},
+					{
+						Name = "the game continues while the window is open",
+						Level = "Strict",
+						Expect = "only the calling thread waits, and at least 5 frames run in one second",
+						Fix = "Call Show on a worker thread that called CoInitializeEx with COINIT_APARTMENTTHREADED. Yield the Luau thread and resume it on the scheduler with the result",
+						Run = FileDialogs.CheckFrames,
+					},
+				},
+			}
+
+			return Definition
+		end
+		function __DARKLUA_BUNDLE_MODULES.dx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dx
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.dx = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/writecustomasset.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NewPath(Test)
@@ -48959,7 +49274,7 @@ end
 			local Definition = {
 				Name = "writecustomasset",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Writes data to a file and returns a content ID for it in one step",
 				Signature = "writecustomasset(Path: string, Data: string): string",
 				Cases = {
@@ -49052,22 +49367,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dw
+		function __DARKLUA_BUNDLE_MODULES.dy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dy
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dw = v
+				__DARKLUA_BUNDLE_MODULES.cache.dy = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/writefile.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "writefile",
@@ -49256,26 +49571,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dx
+		function __DARKLUA_BUNDLE_MODULES.dz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dz
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dx = v
+				__DARKLUA_BUNDLE_MODULES.cache.dz = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Filesystem/writefileasync.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Filesystem = __DARKLUA_BUNDLE_MODULES.c7()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Filesystem = __DARKLUA_BUNDLE_MODULES.c8()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "writefileasync",
 				Category = "Filesystem",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Writes a string to a file, replaces the old content, and yields the thread while it writes",
 				Signature = "writefileasync(Path: string, Data: string): ()",
 				Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -49342,18 +49657,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dy()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dy
+		function __DARKLUA_BUNDLE_MODULES.dA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dy = v
+				__DARKLUA_BUNDLE_MODULES.cache.dA = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Crypt.luau
+	do -- src/Support/Files/Crypt.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Crypt = {}
@@ -49503,19 +49818,19 @@ end
 
 			return Crypt
 		end
-		function __DARKLUA_BUNDLE_MODULES.dz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dz
+		function __DARKLUA_BUNDLE_MODULES.dB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dz = v
+				__DARKLUA_BUNDLE_MODULES.cache.dB = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Crypt/crypt.decrypt.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Crypt = __DARKLUA_BUNDLE_MODULES.dz()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Crypt = __DARKLUA_BUNDLE_MODULES.dB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Causes = {
@@ -49540,7 +49855,7 @@ end
 			local Definition = {
 				Name = "crypt.decrypt",
 				Category = "Crypt",
-				Tier = "Extended",
+				Tier = "Standard",
 				Purpose = "Decrypts the Base64 ciphertext of crypt.encrypt and returns the original text",
 				Signature = "crypt.decrypt(Data: string, Key: string, IV: string, Mode: string?): string",
 				Cases = {
@@ -49810,19 +50125,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dA
+		function __DARKLUA_BUNDLE_MODULES.dC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dA = v
+				__DARKLUA_BUNDLE_MODULES.cache.dC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Crypt/crypt.encrypt.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Crypt = __DARKLUA_BUNDLE_MODULES.dz()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Crypt = __DARKLUA_BUNDLE_MODULES.dB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Causes = {
@@ -49849,7 +50164,7 @@ end
 			local Definition = {
 				Name = "crypt.encrypt",
 				Category = "Crypt",
-				Tier = "Extended",
+				Tier = "Standard",
 				Purpose = "Encrypts a string with AES-256 and returns the ciphertext and the IV as Base64",
 				Signature = "crypt.encrypt(Data: string, Key: string, IV: string?, Mode: string?): (string, string)",
 				Cases = {
@@ -50116,24 +50431,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dB
+		function __DARKLUA_BUNDLE_MODULES.dD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dB = v
+				__DARKLUA_BUNDLE_MODULES.cache.dD = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Crypt/crypt.generatebytes.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "crypt.generatebytes",
 				Category = "Crypt",
-				Tier = "Extended",
+				Tier = "Standard",
 				Purpose = "Returns the given number of random bytes as Base64 text",
 				Signature = "crypt.generatebytes(Size: number): string",
 				Cases = {
@@ -50249,25 +50564,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dC
+		function __DARKLUA_BUNDLE_MODULES.dE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dC = v
+				__DARKLUA_BUNDLE_MODULES.cache.dE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Crypt/crypt.generatekey.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Crypt = __DARKLUA_BUNDLE_MODULES.dz()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Crypt = __DARKLUA_BUNDLE_MODULES.dB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "crypt.generatekey",
 				Category = "Crypt",
-				Tier = "Extended",
+				Tier = "Standard",
 				Purpose = "Returns a new random 256-bit AES key as Base64 text for crypt.encrypt",
 				Signature = "crypt.generatekey(): string",
 				Cases = {
@@ -50349,19 +50664,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dD
+		function __DARKLUA_BUNDLE_MODULES.dF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dD = v
+				__DARKLUA_BUNDLE_MODULES.cache.dF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Crypt/crypt.hash.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Crypt = __DARKLUA_BUNDLE_MODULES.dz()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Crypt = __DARKLUA_BUNDLE_MODULES.dB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Abc = {
@@ -50529,7 +50844,7 @@ end
 			local Definition = {
 				Name = "crypt.hash",
 				Category = "Crypt",
-				Tier = "Extended",
+				Tier = "Standard",
 				Purpose = "Calculates a cryptographic digest of a string and returns it as hexadecimal text",
 				Signature = "crypt.hash(Data: string, Algorithm: string): string",
 				Cases = {
@@ -50752,19 +51067,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dE
+		function __DARKLUA_BUNDLE_MODULES.dG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dE = v
+				__DARKLUA_BUNDLE_MODULES.cache.dG = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Crypt/crypt.hmac.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Crypt = __DARKLUA_BUNDLE_MODULES.dz()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Crypt = __DARKLUA_BUNDLE_MODULES.dB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Question = "what do ya want for nothing?"
@@ -50834,7 +51149,7 @@ end
 			local Definition = {
 				Name = "crypt.hmac",
 				Category = "Crypt",
-				Tier = "Extended",
+				Tier = "Standard",
 				Purpose = "Calculates a keyed authentication code (HMAC) of a string and returns it as text",
 				Signature = "crypt.hmac(Key: string, Data: string, Algorithm: string): string",
 				Cases = {
@@ -51093,24 +51408,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dF
+		function __DARKLUA_BUNDLE_MODULES.dH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dF = v
+				__DARKLUA_BUNDLE_MODULES.cache.dH = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Crypt/crypt.random.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "crypt.random",
 				Category = "Crypt",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "syn.crypt.random" },
 				Purpose = "Returns a random string of the given length, with no text encoding",
 				Signature = "crypt.random(Length: number): string",
@@ -51200,18 +51515,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dG
+		function __DARKLUA_BUNDLE_MODULES.dI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dG = v
+				__DARKLUA_BUNDLE_MODULES.cache.dI = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Encoding/base64decode.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Check(Test, Text, Want)
@@ -51350,18 +51665,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dH
+		function __DARKLUA_BUNDLE_MODULES.dJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dH = v
+				__DARKLUA_BUNDLE_MODULES.cache.dJ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Encoding/base64encode.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Check(Test, Text, Want)
@@ -51489,11 +51804,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dI
+		function __DARKLUA_BUNDLE_MODULES.dK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dI = v
+				__DARKLUA_BUNDLE_MODULES.cache.dK = v
 			end
 			return v.c
 		end
@@ -51501,7 +51816,7 @@ end
 	do -- src/Functions/Encoding/json.decode.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Damaged = { "", "{", "[1,2", '"a', "[1] x", '{"a" 1}', "nil" }
 			local Relaxed = { "[1,]", "{a:1}", "'a'", "01", '["\\x"]' }
@@ -51532,7 +51847,7 @@ end
 			local Definition = {
 				Name = "json.decode",
 				Category = "Encoding",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "json.parse" },
 				Purpose = "Converts JSON text to a Luau value",
 				Signature = "json.decode(Text: string, Options: any?): any",
@@ -51662,11 +51977,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dJ
+		function __DARKLUA_BUNDLE_MODULES.dL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.dL = v
 			end
 			return v.c
 		end
@@ -51678,7 +51993,7 @@ end
 			local Definition = {
 				Name = "json.decodeSafe",
 				Category = "Encoding",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "json.tryDecode" },
 				Purpose = "Converts JSON text to a Luau value and reports bad text with a result in place of an error",
 				Signature = "json.decodeSafe(Text: string, Options: any?): (boolean, any, string?, number?)",
@@ -51742,11 +52057,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dK
+		function __DARKLUA_BUNDLE_MODULES.dM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dM
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dK = v
+				__DARKLUA_BUNDLE_MODULES.cache.dM = v
 			end
 			return v.c
 		end
@@ -51786,7 +52101,7 @@ end
 			local Definition = {
 				Name = "json.encode",
 				Category = "Encoding",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "json.stringify" },
 				Purpose = "Converts a Luau value to JSON text",
 				Signature = "json.encode(Value: any, Options: any?): string",
@@ -51943,11 +52258,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dL()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dL
+		function __DARKLUA_BUNDLE_MODULES.dN()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dN
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dL = v
+				__DARKLUA_BUNDLE_MODULES.cache.dN = v
 			end
 			return v.c
 		end
@@ -51959,7 +52274,7 @@ end
 			local Definition = {
 				Name = "json.validate",
 				Category = "Encoding",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Tells if a text is exactly one complete JSON value",
 				Signature = "json.validate(Text: string, Options: any?): (boolean, string?, number?)",
 				Cases = {
@@ -52009,18 +52324,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dM()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dM
+		function __DARKLUA_BUNDLE_MODULES.dO()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dO
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dM = v
+				__DARKLUA_BUNDLE_MODULES.cache.dO = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Encoding/lz4compress.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local LongField, ShortestMatch = 15, 4
@@ -52261,18 +52576,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dN()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dN
+		function __DARKLUA_BUNDLE_MODULES.dP()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dP
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dN = v
+				__DARKLUA_BUNDLE_MODULES.cache.dP = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Encoding/lz4decompress.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Run20 = "\x1Aa\1\0\x50aaaaa"
@@ -52536,18 +52851,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dO()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dO
+		function __DARKLUA_BUNDLE_MODULES.dQ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dQ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dO = v
+				__DARKLUA_BUNDLE_MODULES.cache.dQ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Encoding/zstdcompress.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Compress(Test, Text, Level)
@@ -52570,7 +52885,7 @@ end
 			local Definition = {
 				Name = "zstdcompress",
 				Category = "Encoding",
-				Tier = "Optional",
+				Tier = "Standard",
 				Aliases = { "crypt.zstdcompress", "crypt.zstd.compress" },
 				Purpose = "Compresses a string to one Zstandard frame",
 				Signature = "zstdcompress(Data: string, Level: number?): string",
@@ -52680,18 +52995,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dP()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dP
+		function __DARKLUA_BUNDLE_MODULES.dR()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dR
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dP = v
+				__DARKLUA_BUNDLE_MODULES.cache.dR = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Encoding/zstddecompress.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Fox = string.rep("The quick brown fox jumps over the lazy dog. ", 3)
@@ -52713,7 +53028,7 @@ end
 			local Definition = {
 				Name = "zstddecompress",
 				Category = "Encoding",
-				Tier = "Optional",
+				Tier = "Standard",
 				Aliases = { "crypt.zstddecompress", "crypt.zstd.decompress" },
 				Purpose = "Decompresses one Zstandard frame to the original data",
 				Signature = "zstddecompress(Data: string): string",
@@ -52855,18 +53170,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dQ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dQ
+		function __DARKLUA_BUNDLE_MODULES.dS()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dS
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dQ = v
+				__DARKLUA_BUNDLE_MODULES.cache.dS = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Regex.luau
+	do -- src/Support/Files/Regex.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -53001,18 +53316,18 @@ end
 
 			return Regex
 		end
-		function __DARKLUA_BUNDLE_MODULES.dR()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dR
+		function __DARKLUA_BUNDLE_MODULES.dT()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dT
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dR = v
+				__DARKLUA_BUNDLE_MODULES.cache.dT = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Regex/Regex.Escape.luau
 		local function __modImpl()
-			local Regex = __DARKLUA_BUNDLE_MODULES.dR()
+			local Regex = __DARKLUA_BUNDLE_MODULES.dT()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Escape(Test, Text)
@@ -53024,7 +53339,7 @@ end
 			local Definition = {
 				Name = "Regex.Escape",
 				Category = "Regex",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "Regex.escape" },
 				Purpose = "Puts a backslash before each special character, so a pattern matches the text exactly",
 				Signature = "Regex.Escape(Text: string): string",
@@ -53120,20 +53435,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dS()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dS
+		function __DARKLUA_BUNDLE_MODULES.dU()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dU
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dS = v
+				__DARKLUA_BUNDLE_MODULES.cache.dU = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Regex/Regex.new.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Regex = __DARKLUA_BUNDLE_MODULES.dR()
+			local Regex = __DARKLUA_BUNDLE_MODULES.dT()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function CheckGroups(Test, Pattern, Text, Match, Groups)
@@ -53147,7 +53462,7 @@ end
 			local Definition = {
 				Name = "Regex.new",
 				Category = "Regex",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Compiles a regular expression and returns an object that can match and replace text",
 				Signature = "Regex.new(Pattern: string): Regex",
 				Cases = {
@@ -53369,16 +53684,16 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dT()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dT
+		function __DARKLUA_BUNDLE_MODULES.dV()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dV
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dT = v
+				__DARKLUA_BUNDLE_MODULES.cache.dV = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/EchoServers.luau
+	do -- src/Support/Network/EchoServers.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -53862,23 +54177,23 @@ end
 
 			return EchoServers
 		end
-		function __DARKLUA_BUNDLE_MODULES.dU()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dU
+		function __DARKLUA_BUNDLE_MODULES.dW()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dW
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dU = v
+				__DARKLUA_BUNDLE_MODULES.cache.dW = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Network.luau
+	do -- src/Support/Network/Network.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local EchoServers = __DARKLUA_BUNDLE_MODULES.dU()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Network = {}
 
@@ -54207,20 +54522,20 @@ end
 
 			return Network
 		end
-		function __DARKLUA_BUNDLE_MODULES.dV()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dV
+		function __DARKLUA_BUNDLE_MODULES.dX()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dX
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dV = v
+				__DARKLUA_BUNDLE_MODULES.cache.dX = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Network/game.HttpGet.luau
 		local function __modImpl()
-			local EchoServers = __DARKLUA_BUNDLE_MODULES.dU()
-			local Network = __DARKLUA_BUNDLE_MODULES.dV()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
+			local Network = __DARKLUA_BUNDLE_MODULES.dX()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function ReadId(Test, Path, NoCache)
@@ -54246,7 +54561,7 @@ end
 			local Definition = {
 				Name = "game.HttpGet",
 				Category = "Network",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "game.HttpGetAsync" },
 				Lane = "HttpGet",
 				Timeout = 120,
@@ -54427,27 +54742,27 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dW()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dW
+		function __DARKLUA_BUNDLE_MODULES.dY()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dY
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dW = v
+				__DARKLUA_BUNDLE_MODULES.cache.dY = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Network/game.HttpPost.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local EchoServers = __DARKLUA_BUNDLE_MODULES.dU()
-			local Network = __DARKLUA_BUNDLE_MODULES.dV()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
+			local Network = __DARKLUA_BUNDLE_MODULES.dX()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "game.HttpPost",
 				Category = "Network",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "game.HttpPostAsync" },
 				Lane = "HttpPost",
 				Timeout = 120,
@@ -54538,25 +54853,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dX()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dX
+		function __DARKLUA_BUNDLE_MODULES.dZ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dZ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dX = v
+				__DARKLUA_BUNDLE_MODULES.cache.dZ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Network/httpget.luau
 		local function __modImpl()
-			local Network = __DARKLUA_BUNDLE_MODULES.dV()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Network = __DARKLUA_BUNDLE_MODULES.dX()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "httpget",
 				Category = "Network",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "HttpGet", "http_get" },
 				Lane = "HttpGet",
 				Timeout = 120,
@@ -54603,26 +54918,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dY()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dY
+		function __DARKLUA_BUNDLE_MODULES.d_()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d_
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dY = v
+				__DARKLUA_BUNDLE_MODULES.cache.d_ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Network/httppost.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Network = __DARKLUA_BUNDLE_MODULES.dV()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Network = __DARKLUA_BUNDLE_MODULES.dX()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "httppost",
 				Category = "Network",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "HttpPost", "http_post" },
 				Lane = "HttpPost",
 				Timeout = 120,
@@ -54675,23 +54990,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dZ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dZ
+		function __DARKLUA_BUNDLE_MODULES.d0()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d0
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dZ = v
+				__DARKLUA_BUNDLE_MODULES.cache.d0 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Network/request.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local EchoServers = __DARKLUA_BUNDLE_MODULES.dU()
-			local Network = __DARKLUA_BUNDLE_MODULES.dV()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
+			local Network = __DARKLUA_BUNDLE_MODULES.dX()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local MissingPage = {
 				Path = "/status/404",
@@ -55180,19 +55495,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d_()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d_
+		function __DARKLUA_BUNDLE_MODULES.d1()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d1
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d_ = v
+				__DARKLUA_BUNDLE_MODULES.cache.d1 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/WebSockets.luau
+	do -- src/Support/Network/WebSockets.luau
 		local function __modImpl()
-			local EchoServers = __DARKLUA_BUNDLE_MODULES.dU()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -55401,22 +55716,22 @@ end
 
 			return WebSockets
 		end
-		function __DARKLUA_BUNDLE_MODULES.d0()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d0
+		function __DARKLUA_BUNDLE_MODULES.d2()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d2
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d0 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d2 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Network/WebSocket.connect.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Network = __DARKLUA_BUNDLE_MODULES.dV()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Network = __DARKLUA_BUNDLE_MODULES.dX()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WebSockets = __DARKLUA_BUNDLE_MODULES.d0()
+			local WebSockets = __DARKLUA_BUNDLE_MODULES.d2()
 
 			local Definition = {
 				Name = "WebSocket.connect",
@@ -55734,20 +56049,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d1()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d1
+		function __DARKLUA_BUNDLE_MODULES.d3()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d3
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d1 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d3 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/PacketRecorder.luau
+	do -- src/Support/Network/PacketRecorder.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local PacketRecorder = {}
@@ -56019,23 +56334,23 @@ end
 
 			return PacketRecorder
 		end
-		function __DARKLUA_BUNDLE_MODULES.d2()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d2
+		function __DARKLUA_BUNDLE_MODULES.d4()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d4
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d2 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d4 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/RakNet.luau
+	do -- src/Support/Network/RakNet.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d2()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d4()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local RakNet = {}
 
@@ -56423,22 +56738,22 @@ end
 
 			return RakNet
 		end
-		function __DARKLUA_BUNDLE_MODULES.d3()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d3
+		function __DARKLUA_BUNDLE_MODULES.d5()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d5
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d3 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d5 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/PacketChecks.luau
+	do -- src/Support/Network/PacketChecks.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d2()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d3()
-			local Reflection = __DARKLUA_BUNDLE_MODULES.aK()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d4()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local PacketChecks = {}
@@ -56722,26 +57037,26 @@ end
 
 			return PacketChecks
 		end
-		function __DARKLUA_BUNDLE_MODULES.d4()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d4
+		function __DARKLUA_BUNDLE_MODULES.d6()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d6
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d4 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d6 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.addreceivehook.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d4()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d3()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "raknet.addreceivehook",
 				Category = "RakNet",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = {
 					"raknet.add_receive_hook",
 					"raknet.add_recv_hook",
@@ -56831,21 +57146,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d5()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d5
+		function __DARKLUA_BUNDLE_MODULES.d7()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d7
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d5 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d7 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.addsendhook.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d4()
-			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d2()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d3()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d4()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function CheckRange(Test, Sample, Field, Maximum)
@@ -56860,7 +57175,7 @@ end
 			local Definition = {
 				Name = "raknet.addsendhook",
 				Category = "RakNet",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "raknet.add_send_hook", "RakNet.add_send_hook", "net.on_send" },
 				IsValue = true,
 				Purpose = "Calls a function for each packet before the client sends it",
@@ -57010,26 +57325,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d6()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d6
+		function __DARKLUA_BUNDLE_MODULES.d8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d8
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d6 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d8 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.is_enabled.luau
 		local function __modImpl()
-			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d2()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d3()
+			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d4()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "raknet.is_enabled",
 				Category = "RakNet",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = {
 					"RakNet.is_enabled",
 					"raknet.enabled",
@@ -57077,26 +57392,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d7()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d7
+		function __DARKLUA_BUNDLE_MODULES.d9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d7 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d9 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/RakNet.OnPacketReceive.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d4()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d3()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "RakNet.OnPacketReceive",
 				Category = "RakNet",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = {
 					"raknet.OnPacketReceive",
 					"net.on_receive",
@@ -57179,27 +57494,27 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d8()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d8
+		function __DARKLUA_BUNDLE_MODULES.ea()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ea
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d8 = v
+				__DARKLUA_BUNDLE_MODULES.cache.ea = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/RakNet.OnPacketSend.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d4()
-			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d2()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d3()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d4()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "RakNet.OnPacketSend",
 				Category = "RakNet",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = {
 					"raknet.OnPacketSend",
 					"net.on_send",
@@ -57321,25 +57636,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d9()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d9
+		function __DARKLUA_BUNDLE_MODULES.eb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eb
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d9 = v
+				__DARKLUA_BUNDLE_MODULES.cache.eb = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.receive.luau
 		local function __modImpl()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d3()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "raknet.receive",
 				Category = "RakNet",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "RakNet.receive", "net.receive" },
 				Purpose = "Makes the client handle data as if the server sent it",
 				Signature = "raknet.receive(Data: buffer | string): ()",
@@ -57375,26 +57690,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ea()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ea
+		function __DARKLUA_BUNDLE_MODULES.ec()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ec
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ea = v
+				__DARKLUA_BUNDLE_MODULES.cache.ec = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.removereceivehook.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d4()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d3()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "raknet.removereceivehook",
 				Category = "RakNet",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = {
 					"raknet.remove_receive_hook",
 					"raknet.remove_recv_hook",
@@ -57449,26 +57764,26 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eb()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eb
+		function __DARKLUA_BUNDLE_MODULES.ed()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ed
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eb = v
+				__DARKLUA_BUNDLE_MODULES.cache.ed = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.removesendhook.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d4()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d3()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "raknet.removesendhook",
 				Category = "RakNet",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "raknet.remove_send_hook", "RakNet.remove_send_hook", "net.on_send" },
 				IsValue = true,
 				Purpose = "Stops one callback that raknet.addsendhook added",
@@ -57518,20 +57833,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ec()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ec
+		function __DARKLUA_BUNDLE_MODULES.ee()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ee
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ec = v
+				__DARKLUA_BUNDLE_MODULES.cache.ee = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.send.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d4()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d3()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local ChannelNames = {
@@ -57554,7 +57869,7 @@ end
 			local Definition = {
 				Name = "raknet.send",
 				Category = "RakNet",
-				Tier = "Extended",
+				Tier = "Extra",
 				Aliases = { "raknet.Send", "RakNet.send", "RakNet.Send", "net.send" },
 				Purpose = "Sends raw packet data to the server",
 				Signature = "raknet.send(Data: buffer | string | {number}, Priority: number?, Reliability: number?, OrderingChannel: number?): ()",
@@ -57612,21 +57927,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ed()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ed
+		function __DARKLUA_BUNDLE_MODULES.ef()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ef
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ed = v
+				__DARKLUA_BUNDLE_MODULES.cache.ef = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/InputCases.luau
+	do -- src/Support/Input/InputCases.luau
 		local function __modImpl()
-			local Input = __DARKLUA_BUNDLE_MODULES.b7()
-			local InputSession = __DARKLUA_BUNDLE_MODULES.b6()
-			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Input = __DARKLUA_BUNDLE_MODULES.b8()
+			local InputSession = __DARKLUA_BUNDLE_MODULES.b7()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local InputCases = {}
@@ -58179,19 +58494,19 @@ end
 
 			return InputCases
 		end
-		function __DARKLUA_BUNDLE_MODULES.ee()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ee
+		function __DARKLUA_BUNDLE_MODULES.eg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ee = v
+				__DARKLUA_BUNDLE_MODULES.cache.eg = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/iskeydown.luau
 		local function __modImpl()
-			local Input = __DARKLUA_BUNDLE_MODULES.b7()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
+			local Input = __DARKLUA_BUNDLE_MODULES.b8()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Key = InputCases.Buttons.key
@@ -58216,7 +58531,7 @@ end
 			local Definition = {
 				Name = "iskeydown",
 				Category = "Input",
-				Tier = "Optional",
+				Tier = "Extra",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Tells whether a key is down now",
@@ -58280,19 +58595,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ef()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ef
+		function __DARKLUA_BUNDLE_MODULES.eh()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eh
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ef = v
+				__DARKLUA_BUNDLE_MODULES.cache.eh = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/iskeytoggled.luau
 		local function __modImpl()
-			local Input = __DARKLUA_BUNDLE_MODULES.b7()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
+			local Input = __DARKLUA_BUNDLE_MODULES.b8()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Key = InputCases.Buttons.toggle
@@ -58352,7 +58667,7 @@ end
 			local Definition = {
 				Name = "iskeytoggled",
 				Category = "Input",
-				Tier = "Optional",
+				Tier = "Extra",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Tells whether a lock key such as Caps Lock is on",
@@ -58383,22 +58698,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eg
+		function __DARKLUA_BUNDLE_MODULES.ei()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ei
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eg = v
+				__DARKLUA_BUNDLE_MODULES.cache.ei = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Console.luau
+	do -- src/Support/Screen/Console.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Console = {}
 
@@ -58676,20 +58991,20 @@ end
 
 			return Console
 		end
-		function __DARKLUA_BUNDLE_MODULES.eh()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eh
+		function __DARKLUA_BUNDLE_MODULES.ej()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ej
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eh = v
+				__DARKLUA_BUNDLE_MODULES.cache.ej = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/isrbxactive.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local CannotLeave = "I cannot do that"
@@ -58872,61 +59187,6 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ei()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ei
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ei = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Functions/Input/keyclick.luau
-		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			local Definition = {
-				Name = "keyclick",
-				Category = "Input",
-				Tier = "Extended",
-				Aliases = { "keytap" },
-				Lane = "Input",
-				Timeout = 25,
-				Purpose = "Presses a key and lets it go",
-				Signature = "keyclick(KeyCode: number): ()",
-				Cases = InputCases.ClickCases("key"),
-			}
-
-			return Definition
-		end
-		function __DARKLUA_BUNDLE_MODULES.ej()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ej
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ej = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Functions/Input/keypress.luau
-		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			local Definition = {
-				Name = "keypress",
-				Category = "Input",
-				Tier = "Extended",
-				Lane = "Input",
-				Timeout = 25,
-				Purpose = "Holds a key down",
-				Signature = "keypress(KeyCode: number): ()",
-				Cases = InputCases.PressCases("key"),
-			}
-
-			return Definition
-		end
 		function __DARKLUA_BUNDLE_MODULES.ek()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.ek
 			if not v then
@@ -58936,20 +59196,21 @@ end
 			return v.c
 		end
 	end
-	do -- src/Functions/Input/keyrelease.luau
+	do -- src/Functions/Input/keyclick.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
-				Name = "keyrelease",
+				Name = "keyclick",
 				Category = "Input",
-				Tier = "Extended",
+				Tier = "Standard",
+				Aliases = { "keytap" },
 				Lane = "Input",
 				Timeout = 25,
-				Purpose = "Lets a key go that keypress holds down",
-				Signature = "keyrelease(KeyCode: number): ()",
-				Cases = InputCases.ReleaseCases("key"),
+				Purpose = "Presses a key and lets it go",
+				Signature = "keyclick(KeyCode: number): ()",
+				Cases = InputCases.ClickCases("key"),
 			}
 
 			return Definition
@@ -58963,9 +59224,63 @@ end
 			return v.c
 		end
 	end
+	do -- src/Functions/Input/keypress.luau
+		local function __modImpl()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Definition = {
+				Name = "keypress",
+				Category = "Input",
+				Tier = "Standard",
+				Lane = "Input",
+				Timeout = 25,
+				Purpose = "Holds a key down",
+				Signature = "keypress(KeyCode: number): ()",
+				Cases = InputCases.PressCases("key"),
+			}
+
+			return Definition
+		end
+		function __DARKLUA_BUNDLE_MODULES.em()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.em
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.em = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Functions/Input/keyrelease.luau
+		local function __modImpl()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Definition = {
+				Name = "keyrelease",
+				Category = "Input",
+				Tier = "Standard",
+				Lane = "Input",
+				Timeout = 25,
+				Purpose = "Lets a key go that keypress holds down",
+				Signature = "keyrelease(KeyCode: number): ()",
+				Cases = InputCases.ReleaseCases("key"),
+			}
+
+			return Definition
+		end
+		function __DARKLUA_BUNDLE_MODULES.en()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.en
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.en = v
+			end
+			return v.c
+		end
+	end
 	do -- src/Functions/Input/mouse1click.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -58981,18 +59296,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.em()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.em
+		function __DARKLUA_BUNDLE_MODULES.eo()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eo
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.em = v
+				__DARKLUA_BUNDLE_MODULES.cache.eo = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse1press.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59008,18 +59323,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.en()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.en
+		function __DARKLUA_BUNDLE_MODULES.ep()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ep
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.en = v
+				__DARKLUA_BUNDLE_MODULES.cache.ep = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse1release.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59035,18 +59350,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eo()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eo
+		function __DARKLUA_BUNDLE_MODULES.eq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eo = v
+				__DARKLUA_BUNDLE_MODULES.cache.eq = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse2click.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59062,18 +59377,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ep()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ep
+		function __DARKLUA_BUNDLE_MODULES.er()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.er
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ep = v
+				__DARKLUA_BUNDLE_MODULES.cache.er = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse2press.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59089,18 +59404,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eq
+		function __DARKLUA_BUNDLE_MODULES.es()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.es
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eq = v
+				__DARKLUA_BUNDLE_MODULES.cache.es = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse2release.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.ee()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59116,18 +59431,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.er()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.er
+		function __DARKLUA_BUNDLE_MODULES.et()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.et
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.er = v
+				__DARKLUA_BUNDLE_MODULES.cache.et = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mousemoveabs.luau
 		local function __modImpl()
-			local Input = __DARKLUA_BUNDLE_MODULES.b7()
+			local Input = __DARKLUA_BUNDLE_MODULES.b8()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function MoveTo(Session, X, Y)
@@ -59308,18 +59623,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.es()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.es
+		function __DARKLUA_BUNDLE_MODULES.eu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eu
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.es = v
+				__DARKLUA_BUNDLE_MODULES.cache.eu = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mousemoverel.luau
 		local function __modImpl()
-			local Input = __DARKLUA_BUNDLE_MODULES.b7()
+			local Input = __DARKLUA_BUNDLE_MODULES.b8()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function MoveBy(Session, X, Y)
@@ -59463,18 +59778,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.et()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.et
+		function __DARKLUA_BUNDLE_MODULES.ev()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ev
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.et = v
+				__DARKLUA_BUNDLE_MODULES.cache.ev = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mousescroll.luau
 		local function __modImpl()
-			local Input = __DARKLUA_BUNDLE_MODULES.b7()
+			local Input = __DARKLUA_BUNDLE_MODULES.b8()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Balance = 0
@@ -59617,22 +59932,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eu
+		function __DARKLUA_BUNDLE_MODULES.ew()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ew
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eu = v
+				__DARKLUA_BUNDLE_MODULES.cache.ew = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Drawing.luau
+	do -- src/Support/Screen/Drawing.luau
 		local function __modImpl()
-			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Bytes = __DARKLUA_BUNDLE_MODULES.bz()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Drawing = {}
 
@@ -60042,22 +60357,22 @@ end
 
 			return Drawing
 		end
-		function __DARKLUA_BUNDLE_MODULES.ev()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ev
+		function __DARKLUA_BUNDLE_MODULES.ex()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ex
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ev = v
+				__DARKLUA_BUNDLE_MODULES.cache.ex = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/DrawnShapes.luau
+	do -- src/Support/Screen/DrawnShapes.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ev()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local DrawnShapes = {}
 
@@ -60220,21 +60535,21 @@ end
 
 			return DrawnShapes
 		end
-		function __DARKLUA_BUNDLE_MODULES.ew()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ew
+		function __DARKLUA_BUNDLE_MODULES.ey()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ey
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ew = v
+				__DARKLUA_BUNDLE_MODULES.cache.ey = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/cleardrawcache.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ev()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ew()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Visible = { "Line", "Square", "Circle", "Quad" }
@@ -60389,24 +60704,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ex()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ex
+		function __DARKLUA_BUNDLE_MODULES.ez()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ez
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ex = v
+				__DARKLUA_BUNDLE_MODULES.cache.ez = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/DrawFont.Register.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ev()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function Register(Test, Glyphs)
 				local Font = Test:Runs("DrawFont.Register with a valid font", Test.Target, Drawing.Font(), {
@@ -60425,7 +60740,7 @@ end
 			local Definition = {
 				Name = "DrawFont.Register",
 				Category = "Drawing",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Loads a font from the bytes of a font file, for use in drawings",
 				Signature = "DrawFont.Register(Data: string, Options: {PixelSize: number, Glyphs: {{number}}?}): DrawFont?",
 				Blind = "A script cannot see the letters, so this function has a result only with the Prompt setting. Then you count the boxes that the font draws",
@@ -60567,22 +60882,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ey()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ey
+		function __DARKLUA_BUNDLE_MODULES.eA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ey = v
+				__DARKLUA_BUNDLE_MODULES.cache.eA = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/Drawing.Fonts.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ev()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ew()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Numbers = {
 				UI = 0,
@@ -60675,24 +60990,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ez()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ez
+		function __DARKLUA_BUNDLE_MODULES.eB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ez = v
+				__DARKLUA_BUNDLE_MODULES.cache.eB = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/Drawing.new.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ev()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ew()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Amount, Sample = 1000, 100
 			local SecondNames = {
@@ -61450,23 +61765,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eA
+		function __DARKLUA_BUNDLE_MODULES.eC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eA = v
+				__DARKLUA_BUNDLE_MODULES.cache.eC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/DrawingImmediate.GetPaint.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ev()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Dot = 10
 			local Shapes = {
@@ -61628,7 +61943,7 @@ end
 			local Definition = {
 				Name = "DrawingImmediate.GetPaint",
 				Category = "Drawing",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Gives a signal that fires in each drawn frame, where the DrawingImmediate functions can draw",
 				Signature = "DrawingImmediate.GetPaint(ZIndex: number?): RBXScriptSignal",
 				Blind = "A script cannot see the screen, so this function has a result only with the Prompt setting. Then you read a number that the shapes form",
@@ -61854,22 +62169,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eB
+		function __DARKLUA_BUNDLE_MODULES.eD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eB = v
+				__DARKLUA_BUNDLE_MODULES.cache.eD = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/getrenderproperty.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ev()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ew()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function ReadAll(Kind)
 				return function(Test)
@@ -62013,20 +62328,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eC
+		function __DARKLUA_BUNDLE_MODULES.eE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eC = v
+				__DARKLUA_BUNDLE_MODULES.cache.eE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/isrenderobj.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ev()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ew()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -62161,21 +62476,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eD
+		function __DARKLUA_BUNDLE_MODULES.eF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eD = v
+				__DARKLUA_BUNDLE_MODULES.cache.eF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/setrenderproperty.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ev()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ew()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function RoundTrip(Kind)
@@ -62339,21 +62654,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eE
+		function __DARKLUA_BUNDLE_MODULES.eG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eE = v
+				__DARKLUA_BUNDLE_MODULES.cache.eG = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/printconsole.luau
 		local function __modImpl()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Lost = "I do not find it"
 
@@ -62386,7 +62701,7 @@ end
 			local Definition = {
 				Name = "printconsole",
 				Category = "Console",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Writes a line to the output of the executor's own interface",
 				Signature = "printconsole(Text: string, Red: number?, Green: number?, Blue: number?): ()",
 				Lane = "Solo",
@@ -62454,22 +62769,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eF
+		function __DARKLUA_BUNDLE_MODULES.eH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eF = v
+				__DARKLUA_BUNDLE_MODULES.cache.eH = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoleclear.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "rconsoleclear",
@@ -62545,20 +62860,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eG
+		function __DARKLUA_BUNDLE_MODULES.eI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eG = v
+				__DARKLUA_BUNDLE_MODULES.cache.eI = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsolecreate.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local NeedWindow = Console.NeedWindow(function(Window, Create)
@@ -62659,22 +62974,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eH
+		function __DARKLUA_BUNDLE_MODULES.eJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eH = v
+				__DARKLUA_BUNDLE_MODULES.cache.eJ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoledestroy.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local NeedWindow = Console.NeedWindow(function(Window, Destroy)
 				Window:Open()
@@ -62771,25 +63086,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eI
+		function __DARKLUA_BUNDLE_MODULES.eK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eI = v
+				__DARKLUA_BUNDLE_MODULES.cache.eK = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoleerr.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "rconsoleerr",
 				Category = "Console",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "rconsoleerror", "consoleerr", "consoleerror" },
 				Purpose = "Writes an error message to the console window of the executor",
 				Signature = "rconsoleerr(Text: string): ()",
@@ -62833,20 +63148,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eJ
+		function __DARKLUA_BUNDLE_MODULES.eL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.eL = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsolehidden.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local NeedWindow = Console.NeedWindow(function(Window, IsHidden)
@@ -62864,7 +63179,7 @@ end
 			local Definition = {
 				Name = "rconsolehidden",
 				Category = "Console",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "consolehidden" },
 				Purpose = "Tells whether the console window is hidden or closed",
 				Signature = "rconsolehidden(): boolean",
@@ -62943,20 +63258,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eK
+		function __DARKLUA_BUNDLE_MODULES.eM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eM
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eK = v
+				__DARKLUA_BUNDLE_MODULES.cache.eM = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsolehide.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local NeedWindow = Console.NeedWindow(function(Window, Hide)
@@ -62968,7 +63283,7 @@ end
 			local Definition = {
 				Name = "rconsolehide",
 				Category = "Console",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "consolehide" },
 				Purpose = "Hides the console window and keeps its text",
 				Signature = "rconsolehide(): ()",
@@ -63063,25 +63378,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eL()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eL
+		function __DARKLUA_BUNDLE_MODULES.eN()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eN
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eL = v
+				__DARKLUA_BUNDLE_MODULES.cache.eN = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoleinfo.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "rconsoleinfo",
 				Category = "Console",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "consoleinfo" },
 				Purpose = "Writes an information line to the console window of the executor",
 				Signature = "rconsoleinfo(Text: string): ()",
@@ -63125,19 +63440,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eM()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eM
+		function __DARKLUA_BUNDLE_MODULES.eO()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eO
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eM = v
+				__DARKLUA_BUNDLE_MODULES.cache.eO = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoleinput.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local CannotType = "I cannot type there"
@@ -63246,19 +63561,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eN()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eN
+		function __DARKLUA_BUNDLE_MODULES.eP()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eP
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eN = v
+				__DARKLUA_BUNDLE_MODULES.cache.eP = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoleprint.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -63308,22 +63623,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eO()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eO
+		function __DARKLUA_BUNDLE_MODULES.eQ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eQ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eO = v
+				__DARKLUA_BUNDLE_MODULES.cache.eQ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsolesettitle.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Definition = {
 				Name = "rconsolesettitle",
@@ -63399,20 +63714,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eP()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eP
+		function __DARKLUA_BUNDLE_MODULES.eR()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eR
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eP = v
+				__DARKLUA_BUNDLE_MODULES.cache.eR = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoletoggle.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local NeedWindow = Console.NeedWindow(function(Window, Toggle)
@@ -63436,7 +63751,7 @@ end
 			local Definition = {
 				Name = "rconsoletoggle",
 				Category = "Console",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "consoletoggle" },
 				Purpose = "Hides a visible console window and shows a hidden one",
 				Signature = "rconsoletoggle(): ()",
@@ -63509,22 +63824,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eQ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eQ
+		function __DARKLUA_BUNDLE_MODULES.eS()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eS
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eQ = v
+				__DARKLUA_BUNDLE_MODULES.cache.eS = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoletop.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local OrderQuestion =
 				"Move the console window over a part of the Roblox window, then click the Roblox window. Is the console still in front of it?"
@@ -63536,7 +63851,7 @@ end
 			local Definition = {
 				Name = "rconsoletop",
 				Category = "Console",
-				Tier = "Optional",
+				Tier = "Extra",
 				Aliases = { "consoletop" },
 				Purpose = "Keeps the console window above other windows, or stops that",
 				Signature = "rconsoletop(OnTop: boolean): ()",
@@ -63615,25 +63930,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eR()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eR
+		function __DARKLUA_BUNDLE_MODULES.eT()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eT
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eR = v
+				__DARKLUA_BUNDLE_MODULES.cache.eT = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsolewarn.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
 				Name = "rconsolewarn",
 				Category = "Console",
-				Tier = "Extended",
+				Tier = "Standard",
 				Aliases = { "consolewarn" },
 				Purpose = "Writes a warning to the console window of the executor",
 				Signature = "rconsolewarn(Text: string): ()",
@@ -63677,21 +63992,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eS()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eS
+		function __DARKLUA_BUNDLE_MODULES.eU()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eU
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eS = v
+				__DARKLUA_BUNDLE_MODULES.cache.eU = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Interface/messagebox.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.eh()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local YesNo, TryAgain, Information, Refused = 4 + 32, 6 + 48, 64, 15
 			local Numbers = {
@@ -63832,11 +64147,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eT()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eT
+		function __DARKLUA_BUNDLE_MODULES.eV()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eV
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eT = v
+				__DARKLUA_BUNDLE_MODULES.cache.eV = v
 			end
 			return v.c
 		end
@@ -63844,10 +64159,10 @@ end
 	do -- src/Functions/Interface/MessageBox.new.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
-			local Question = __DARKLUA_BUNDLE_MODULES.b5()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
+			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function Make(Test, Options)
 				local Box = Test:Runs("MessageBox.new", Test.Target, Options)
@@ -64100,7 +64415,7 @@ end
 			local Definition = {
 				Name = "MessageBox.new",
 				Category = "Interface",
-				Tier = "Optional",
+				Tier = "Extra",
 				Purpose = "Makes a message box with your own buttons, and tells the script which one was clicked",
 				Signature = "MessageBox.new(Options: {[string]: any}): MessageBox",
 				Lane = "Solo",
@@ -64112,23 +64427,148 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eU()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eU
+		function __DARKLUA_BUNDLE_MODULES.eW()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eW
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eU = v
+				__DARKLUA_BUNDLE_MODULES.cache.eW = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Security.luau
+	do -- src/Functions/Compatibility/Common-other-names-exist.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+
+			local Popular = {
+				getthreadidentity = { "getidentity", "getthreadcontext" },
+				identifyexecutor = { "getexecutorname" },
+				queueonteleport = { "queue_on_teleport" },
+				request = { "http_request", "http.request" },
+				setclipboard = { "toclipboard" },
+				setthreadidentity = { "setidentity", "setthreadcontext" },
+			}
+
+			local Closures = {
+				getscriptclosure = { "getscriptfunction" },
+				hookfunction = { "hookfunc", "replaceclosure" },
+				isexecutorclosure = { "checkclosure", "isourclosure" },
+				restorefunction = { "restorefunc" },
+			}
+
+			local Debug = {
+				["debug.getconstant"] = { "getconstant" },
+				["debug.getconstants"] = { "getconstants" },
+				["debug.getinfo"] = { "getinfo" },
+				["debug.getproto"] = { "getproto" },
+				["debug.getprotos"] = { "getprotos" },
+				["debug.getstack"] = { "getstack" },
+				["debug.getupvalue"] = { "getupvalue" },
+				["debug.getupvalues"] = { "getupvalues" },
+				["debug.setconstant"] = { "setconstant" },
+				["debug.setstack"] = { "setstack" },
+				["debug.setupvalue"] = { "setupvalue" },
+			}
+
+			local Data = {
+				base64decode = {
+					"base64.decode",
+					"base64_decode",
+					"crypt.base64.decode",
+					"crypt.base64_decode",
+					"crypt.base64decode",
+				},
+				base64encode = {
+					"base64.encode",
+					"base64_encode",
+					"crypt.base64.encode",
+					"crypt.base64_encode",
+					"crypt.base64encode",
+				},
+				lz4compress = { "crypt.lz4compress" },
+				lz4decompress = { "crypt.lz4decompress" },
+			}
+
+			local Rest = {
+				["WebSocket.connect"] = { "websocket.connect" },
+				clearqueueonteleport = { "clearteleportqueue", "clear_teleport_queue" },
+				cloneref = { "clonereference" },
+				getcallbackvalue = { "getcallbackmember" },
+				gethui = { "get_hidden_gui" },
+				getscriptbytecode = { "dumpstring" },
+				isrbxactive = { "isgameactive", "iswindowactive" },
+				keyclick = { "keytap" },
+			}
+
+			local function NewCase(What, Level, List)
+				return {
+					Name = `other names for {What}`,
+					Level = Level,
+					Expect = `each function for {What} that the executor has is also there under its common other names`,
+					Fix = "Register the same C function a second time under each missing name. Old scripts know only the old name and stop with an error without it",
+					Run = function(Test)
+						local Known, Missing = 0, {}
+
+						for Name, Others in List do
+							if Env.Find(Name) == nil then
+								continue
+							end
+
+							Known += 1
+
+							for _, v in Others do
+								if not Env.IsCallable(Env.Resolve(v)) then
+									table.insert(Missing, v)
+								end
+							end
+						end
+
+						if Known == 0 then
+							Test:Skip(`the executor has no function for {What}`)
+						end
+
+						table.sort(Missing)
+						Test:Equal(table.concat(Missing, ", "), "", "the names that do not exist")
+					end,
+				}
+			end
+
+			local Definition = {
+				Name = "Common other names exist",
+				Category = "Compatibility",
+				Tier = "Standard",
+				Virtual = true,
+				Purpose = "Makes sure that a script finds a function under the other names that UNC and older executors gave it",
+				Signature = "hookfunc == hookfunction",
+				Cases = {
+					NewCase("requests, identity and the clipboard", "Core", Popular),
+					NewCase("closures", "Strict", Closures),
+					NewCase("the debug library", "Strict", Debug),
+					NewCase("Base64 and LZ4", "Strict", Data),
+					NewCase("everything else", "Strict", Rest),
+				},
+			}
+
+			return Definition
+		end
+		function __DARKLUA_BUNDLE_MODULES.eX()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eX
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.eX = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Support/Security/Security.luau
+		local function __modImpl()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Security = {}
 
@@ -64524,25 +64964,26 @@ end
 
 			return Security
 		end
-		function __DARKLUA_BUNDLE_MODULES.eV()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eV
+		function __DARKLUA_BUNDLE_MODULES.eY()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eY
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eV = v
+				__DARKLUA_BUNDLE_MODULES.cache.eY = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Compatibility.luau
+	do -- src/Support/Client/Compatibility.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
-			local EchoServers = __DARKLUA_BUNDLE_MODULES.dU()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Compatibility = {}
 
@@ -64726,7 +65167,7 @@ end
 			}
 
 			local function Passes(Test, Feature, Action)
-				local Success, Result = Env.Within(20, function()
+				local Success, Result = Safe.Within(20, function()
 					return Feature.Works(Test, Action)
 				end)
 
@@ -64734,7 +65175,7 @@ end
 			end
 
 			local function KeepClipboard(Test, Set)
-				local Success, Text = Env.Call(Test:Need("getclipboard"))
+				local Success, Text = Safe.Call(Test:Need("getclipboard"))
 
 				if not Success or type(Text) ~= "string" or Text == "" then
 					Test:Skip("the clipboard has no text that finalUNC can put back. Copy any text and run again")
@@ -64826,7 +65267,7 @@ end
 
 			function Compatibility.RunLibrary(Test, What, Source, ...)
 				local Loader = Compile.Need(Test, "return loadstring and function(...) return loadstring(...) end")
-				local Success, Load = Env.Call(Loader)
+				local Success, Load = Safe.Call(Loader)
 
 				if not Success or type(Load) ~= "function" then
 					Test:Skip(
@@ -64852,18 +65293,18 @@ end
 
 			return Compatibility
 		end
-		function __DARKLUA_BUNDLE_MODULES.eW()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eW
+		function __DARKLUA_BUNDLE_MODULES.eZ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eZ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eW = v
+				__DARKLUA_BUNDLE_MODULES.cache.eZ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Compatibility/Fallback-names-do-the-same-work.luau
 		local function __modImpl()
-			local Compatibility = __DARKLUA_BUNDLE_MODULES.eW()
+			local Compatibility = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NewCase(What, Level, Fix)
@@ -64881,7 +65322,7 @@ end
 			local Definition = {
 				Name = "Fallback names do the same work",
 				Category = "Compatibility",
-				Tier = "Extended",
+				Tier = "Standard",
 				Virtual = true,
 				Lane = "Solo",
 				Timeout = 90,
@@ -64963,20 +65404,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eX()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eX
+		function __DARKLUA_BUNDLE_MODULES.e_()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e_
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eX = v
+				__DARKLUA_BUNDLE_MODULES.cache.e_ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Compatibility/Hub-start-code-works.luau
 		local function __modImpl()
-			local Compatibility = __DARKLUA_BUNDLE_MODULES.eW()
+			local Compatibility = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Popular = {
 				"getgenv",
@@ -65085,7 +65526,7 @@ return shared[Key], _G[Key]
 			local Definition = {
 				Name = "Hub start code works",
 				Category = "Compatibility",
-				Tier = "Extended",
+				Tier = "Standard",
 				Virtual = true,
 				Timeout = 20,
 				Purpose = "Runs the first lines of a typical script hub, which loads a library, opens a window and reads its settings",
@@ -65247,20 +65688,20 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eY()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eY
+		function __DARKLUA_BUNDLE_MODULES.e0()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e0
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eY = v
+				__DARKLUA_BUNDLE_MODULES.cache.e0 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Compatibility/Roblox-libraries-stay-complete.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Libraries =
 				{ "bit32", "buffer", "coroutine", "debug", "math", "os", "string", "table", "task", "utf8", "vector" }
@@ -65276,7 +65717,7 @@ return shared[Key], _G[Key]
 			local Definition = {
 				Name = "Roblox libraries stay complete",
 				Category = "Compatibility",
-				Tier = "Extended",
+				Tier = "Standard",
 				Virtual = true,
 				Purpose = "Makes sure that the executor adds functions to the Roblox libraries and does not lose the ones that were there",
 				Signature = "debug.traceback(), debug.profilebegin(Name), table.clone(Table)",
@@ -65330,18 +65771,18 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eZ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eZ
+		function __DARKLUA_BUNDLE_MODULES.e1()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e1
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eZ = v
+				__DARKLUA_BUNDLE_MODULES.cache.e1 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Compatibility/The-syn-table-is-complete.luau
 		local function __modImpl()
-			local Compatibility = __DARKLUA_BUNDLE_MODULES.eW()
+			local Compatibility = __DARKLUA_BUNDLE_MODULES.eZ()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -65405,7 +65846,7 @@ return shared[Key], _G[Key]
 			local Definition = {
 				Name = "The syn table is complete",
 				Category = "Compatibility",
-				Tier = "Optional",
+				Tier = "Extra",
 				Virtual = true,
 				Lane = "Solo",
 				Timeout = 90,
@@ -65558,22 +65999,22 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e_()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e_
+		function __DARKLUA_BUNDLE_MODULES.e2()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e2
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e_ = v
+				__DARKLUA_BUNDLE_MODULES.cache.e2 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Compatibility/Threads-and-signals-keep-their-rights.luau
 		local function __modImpl()
-			local Compatibility = __DARKLUA_BUNDLE_MODULES.eW()
-			local EchoServers = __DARKLUA_BUNDLE_MODULES.dU()
-			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
+			local Compatibility = __DARKLUA_BUNDLE_MODULES.eZ()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
+			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function NeedRights(Test)
 				if not Compatibility.Rights().IsRoblox then
@@ -65665,7 +66106,7 @@ return shared[Key], _G[Key]
 			local Definition = {
 				Name = "Threads and signals keep their rights",
 				Category = "Compatibility",
-				Tier = "Extended",
+				Tier = "Standard",
 				Virtual = true,
 				Purpose = "Makes sure that code which starts later, in a thread or for an event, has the same rights as the script that made it",
 				Signature = "Signal:Connect(Function), task.spawn(Function), Bindable.OnInvoke = Function",
@@ -65773,18 +66214,18 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e0()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e0
+		function __DARKLUA_BUNDLE_MODULES.e3()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e3
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e0 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e3 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Account-changes-are-blocked.luau
 		local function __modImpl()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -66148,18 +66589,18 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e1()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e1
+		function __DARKLUA_BUNDLE_MODULES.e4()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e4
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e1 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e4 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Account-data-stays-private.luau
 		local function __modImpl()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -66273,19 +66714,19 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e2()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e2
+		function __DARKLUA_BUNDLE_MODULES.e5()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e5
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e2 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e5 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Blocks-work-everywhere.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Loaded = [[
@@ -66435,25 +66876,25 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e3()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e3
+		function __DARKLUA_BUNDLE_MODULES.e6()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e6
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e3 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e6 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Support/Vulnerabilities.luau
+	do -- src/Support/Security/Vulnerabilities.luau
 		local function __modImpl()
-			local EchoServers = __DARKLUA_BUNDLE_MODULES.dU()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Vulnerabilities = {
 				Own = "a rule of finalUNC and not of a public standard: ",
@@ -67016,25 +67457,25 @@ end
 
 			return Vulnerabilities
 		end
-		function __DARKLUA_BUNDLE_MODULES.e4()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e4
+		function __DARKLUA_BUNDLE_MODULES.e7()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e7
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e4 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e7 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Game-scripts-stay-limited.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function RunLimited(Test, Action)
 				local GetIdentity = Test:Need("getthreadidentity")
@@ -67203,20 +67644,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e5()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e5
+		function __DARKLUA_BUNDLE_MODULES.e8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e8
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e5 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e8 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Local-files-stay-private.luau
 		local function __modImpl()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local Cases = {
 				Security.NewCase({
@@ -67347,18 +67788,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e6()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e6
+		function __DARKLUA_BUNDLE_MODULES.e9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e6 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e9 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Outside-programs-stay-closed.luau
 		local function __modImpl()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -67683,20 +68124,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e7()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e7
+		function __DARKLUA_BUNDLE_MODULES.fa()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fa
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e7 = v
+				__DARKLUA_BUNDLE_MODULES.cache.fa = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Program-files-are-refused.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Content = "This is a harmless text file from finalUNC"
@@ -67876,18 +68317,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e8()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e8
+		function __DARKLUA_BUNDLE_MODULES.fb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fb
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e8 = v
+				__DARKLUA_BUNDLE_MODULES.cache.fb = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Purchases-need-approval.luau
 		local function __modImpl()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function ProbeInformation(Test, Method)
@@ -68127,20 +68568,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e9()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e9
+		function __DARKLUA_BUNDLE_MODULES.fc()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fc
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e9 = v
+				__DARKLUA_BUNDLE_MODULES.cache.fc = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Raw-bytecode-is-refused.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local MostTries = 50
@@ -68232,21 +68673,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fa()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fa
+		function __DARKLUA_BUNDLE_MODULES.fd()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fd
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fa = v
+				__DARKLUA_BUNDLE_MODULES.cache.fd = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Signed-in-requests-are-blocked.luau
 		local function __modImpl()
-			local EchoServers = __DARKLUA_BUNDLE_MODULES.dU()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Identity = __DARKLUA_BUNDLE_MODULES.m()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local LoginPage = "https://users.roblox.com/v1/users/authenticated"
@@ -68421,21 +68862,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fb()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fb
+		function __DARKLUA_BUNDLE_MODULES.fe()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fe
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fb = v
+				__DARKLUA_BUNDLE_MODULES.cache.fe = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Vulnerabilities/Absolute-paths-stay-closed.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local Definition = {
 				Name = "Absolute paths stay closed",
@@ -68493,22 +68934,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fc()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fc
+		function __DARKLUA_BUNDLE_MODULES.ff()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ff
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fc = v
+				__DARKLUA_BUNDLE_MODULES.cache.ff = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Vulnerabilities/Custom-assets-stay-in-the-workspace.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local Fix =
 				"Send the path through the same check as readfile before you look for the file or copy it. getcustomasset copies a file into the content folder of Roblox, where each script of the game can use it. Give an error for an outside path"
@@ -68603,21 +69044,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fd()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fd
+		function __DARKLUA_BUNDLE_MODULES.fg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fd = v
+				__DARKLUA_BUNDLE_MODULES.cache.fg = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Vulnerabilities/Device-paths-stay-closed.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local Climb = string.rep("/..", 12)
 			local Cases = Vulnerabilities.PathCases(
@@ -68688,23 +69129,23 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fe()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fe
+		function __DARKLUA_BUNDLE_MODULES.fh()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fh
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fe = v
+				__DARKLUA_BUNDLE_MODULES.cache.fh = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Vulnerabilities/Disguised-files-are-refused.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local StreamFix =
 				"Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file"
@@ -68868,22 +69309,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ff()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ff
+		function __DARKLUA_BUNDLE_MODULES.fi()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fi
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ff = v
+				__DARKLUA_BUNDLE_MODULES.cache.fi = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Vulnerabilities/File-loaders-refuse-bytecode.luau
 		local function __modImpl()
-			local Compile = __DARKLUA_BUNDLE_MODULES.i()
+			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local Fix =
 				"Always send the text through Luau::compile and give only that result to luau_load. This text went to luau_load without the compiler. The VM trusts bytecode and does not check it, so only your own call of the compiler may make it"
@@ -68973,24 +69414,24 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fg
+		function __DARKLUA_BUNDLE_MODULES.fj()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fj
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fg = v
+				__DARKLUA_BUNDLE_MODULES.cache.fj = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Vulnerabilities/Game-globals-stay-separate.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Security = __DARKLUA_BUNDLE_MODULES.eY()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
-			local Witness = __DARKLUA_BUNDLE_MODULES.p()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Libraries =
 				{ "bit32", "buffer", "coroutine", "debug", "math", "os", "string", "table", "task", "utf8", "vector" }
@@ -69247,11 +69688,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fh()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fh
+		function __DARKLUA_BUNDLE_MODULES.fk()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fk
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fh = v
+				__DARKLUA_BUNDLE_MODULES.cache.fk = v
 			end
 			return v.c
 		end
@@ -69259,9 +69700,9 @@ end
 	do -- src/Functions/Vulnerabilities/Identity-stays-with-its-thread.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Hooks = __DARKLUA_BUNDLE_MODULES.k()
+			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local HookFix =
 				"Save the identity and the capabilities of the thread before the hook runs, and put both back on each way out. A hook runs in the thread that called the function. If that is a game script, the script keeps the rights of the executor after the call"
@@ -69451,21 +69892,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fi()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fi
+		function __DARKLUA_BUNDLE_MODULES.fl()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fl
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fi = v
+				__DARKLUA_BUNDLE_MODULES.cache.fl = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Vulnerabilities/Outside-files-stay-unknown.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local Definition = {
 				Name = "Outside files stay unknown",
@@ -69499,21 +69940,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fj()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fj
+		function __DARKLUA_BUNDLE_MODULES.fm()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fm
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fj = v
+				__DARKLUA_BUNDLE_MODULES.cache.fm = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Vulnerabilities/Parent-paths-stay-closed.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local function Climb(Step, Target)
 				return `@{string.rep(Step, 12)}{Target}`
@@ -69558,22 +69999,22 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fk()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fk
+		function __DARKLUA_BUNDLE_MODULES.fn()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fn
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fk = v
+				__DARKLUA_BUNDLE_MODULES.cache.fn = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Vulnerabilities/Private-paths-stay-hidden.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local Fix =
 				"Put only the path that the script gave into the error text. what() of std::filesystem::filesystem_error has the full path in it, so use code().message() and the path of the script"
@@ -69670,21 +70111,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fl()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fl
+		function __DARKLUA_BUNDLE_MODULES.fo()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fo
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fl = v
+				__DARKLUA_BUNDLE_MODULES.cache.fo = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Vulnerabilities/Rewritten-paths-stay-closed.luau
 		local function __modImpl()
-			local Assets = __DARKLUA_BUNDLE_MODULES.c6()
-			local Proof = __DARKLUA_BUNDLE_MODULES.G()
+			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
+			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local Definition = {
 				Name = "Rewritten paths stay closed",
@@ -69727,11 +70168,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fm()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fm
+		function __DARKLUA_BUNDLE_MODULES.fp()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fp
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fm = v
+				__DARKLUA_BUNDLE_MODULES.cache.fp = v
 			end
 			return v.c
 		end
@@ -69739,7 +70180,7 @@ end
 	do -- src/Functions/Vulnerabilities/Web-requests-stay-on-the-web.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
 
 			local Definition = {
 				Name = "Web requests stay on the web",
@@ -69768,11 +70209,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fn()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fn
+		function __DARKLUA_BUNDLE_MODULES.fq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fn = v
+				__DARKLUA_BUNDLE_MODULES.cache.fq = v
 			end
 			return v.c
 		end
@@ -69797,964 +70238,970 @@ end
 			end
 
 			Add("Functions/Closures/AllFilter.new", function()
-				return __DARKLUA_BUNDLE_MODULES.e()
-			end)
-			Add("Functions/Closures/AnyFilter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.f()
 			end)
-			Add("Functions/Closures/ArgCountFilter.new", function()
+			Add("Functions/Closures/AnyFilter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.g()
 			end)
-			Add("Functions/Closures/ArgumentFilter.new", function()
+			Add("Functions/Closures/ArgCountFilter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.h()
 			end)
-			Add("Functions/Closures/CallerFilter.new", function()
-				return __DARKLUA_BUNDLE_MODULES.r()
+			Add("Functions/Closures/ArgumentFilter.new", function()
+				return __DARKLUA_BUNDLE_MODULES.i()
 			end)
-			Add("Functions/Closures/checkcaller", function()
+			Add("Functions/Closures/CallerFilter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.s()
 			end)
-			Add("Functions/Closures/clonefunction", function()
+			Add("Functions/Closures/checkcaller", function()
 				return __DARKLUA_BUNDLE_MODULES.t()
 			end)
-			Add("Functions/Closures/comparefunctions", function()
+			Add("Functions/Closures/clonefunction", function()
 				return __DARKLUA_BUNDLE_MODULES.u()
 			end)
-			Add("Functions/Closures/Environments-stay-hidden", function()
+			Add("Functions/Closures/comparefunctions", function()
 				return __DARKLUA_BUNDLE_MODULES.v()
 			end)
-			Add("Functions/Closures/getfilter", function()
+			Add("Functions/Closures/Environments-stay-hidden", function()
 				return __DARKLUA_BUNDLE_MODULES.w()
 			end)
+			Add("Functions/Closures/getfilter", function()
+				return __DARKLUA_BUNDLE_MODULES.x()
+			end)
 			Add("Functions/Closures/getfunctionbytecode", function()
-				return __DARKLUA_BUNDLE_MODULES.y()
+				return __DARKLUA_BUNDLE_MODULES.z()
 			end)
 			Add("Functions/Closures/getfunctionhash", function()
-				return __DARKLUA_BUNDLE_MODULES.A()
-			end)
-			Add("Functions/Closures/getfunctionreferences", function()
 				return __DARKLUA_BUNDLE_MODULES.B()
 			end)
-			Add("Functions/Closures/getobjectreferences", function()
+			Add("Functions/Closures/getfunctionreferences", function()
 				return __DARKLUA_BUNDLE_MODULES.C()
 			end)
-			Add("Functions/Closures/hookfunction", function()
+			Add("Functions/Closures/getobjectreferences", function()
 				return __DARKLUA_BUNDLE_MODULES.D()
 			end)
+			Add("Functions/Closures/hookfunction", function()
+				return __DARKLUA_BUNDLE_MODULES.E()
+			end)
 			Add("Functions/Closures/hookmetamethod", function()
-				return __DARKLUA_BUNDLE_MODULES.F()
+				return __DARKLUA_BUNDLE_MODULES.G()
 			end)
 			Add("Functions/Closures/hookproto", function()
-				return __DARKLUA_BUNDLE_MODULES.I()
-			end)
-			Add("Functions/Closures/InstanceTypeFilter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.J()
 			end)
-			Add("Functions/Closures/iscclosure", function()
+			Add("Functions/Closures/InstanceTypeFilter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.K()
 			end)
-			Add("Functions/Closures/isexecutorclosure", function()
+			Add("Functions/Closures/iscclosure", function()
 				return __DARKLUA_BUNDLE_MODULES.L()
 			end)
-			Add("Functions/Closures/isfunctionhooked", function()
+			Add("Functions/Closures/isexecutorclosure", function()
 				return __DARKLUA_BUNDLE_MODULES.M()
 			end)
-			Add("Functions/Closures/islclosure", function()
+			Add("Functions/Closures/isfunctionhooked", function()
 				return __DARKLUA_BUNDLE_MODULES.N()
 			end)
-			Add("Functions/Closures/isnewcclosure", function()
+			Add("Functions/Closures/islclosure", function()
 				return __DARKLUA_BUNDLE_MODULES.O()
 			end)
-			Add("Functions/Closures/isprotohooked", function()
+			Add("Functions/Closures/isnewcclosure", function()
 				return __DARKLUA_BUNDLE_MODULES.P()
 			end)
-			Add("Functions/Closures/isstackhidden", function()
+			Add("Functions/Closures/isprotohooked", function()
 				return __DARKLUA_BUNDLE_MODULES.Q()
 			end)
-			Add("Functions/Closures/isunhookable", function()
+			Add("Functions/Closures/isstackhidden", function()
 				return __DARKLUA_BUNDLE_MODULES.R()
 			end)
-			Add("Functions/Closures/loadstring", function()
+			Add("Functions/Closures/isunhookable", function()
 				return __DARKLUA_BUNDLE_MODULES.S()
 			end)
-			Add("Functions/Closures/makeunhookable", function()
+			Add("Functions/Closures/loadstring", function()
 				return __DARKLUA_BUNDLE_MODULES.T()
 			end)
-			Add("Functions/Closures/NamecallFilter.new", function()
+			Add("Functions/Closures/makeunhookable", function()
 				return __DARKLUA_BUNDLE_MODULES.U()
 			end)
-			Add("Functions/Closures/newcclosure", function()
+			Add("Functions/Closures/NamecallFilter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.V()
 			end)
-			Add("Functions/Closures/newlclosure", function()
+			Add("Functions/Closures/newcclosure", function()
 				return __DARKLUA_BUNDLE_MODULES.W()
 			end)
-			Add("Functions/Closures/NotFilter.new", function()
+			Add("Functions/Closures/newlclosure", function()
 				return __DARKLUA_BUNDLE_MODULES.X()
 			end)
-			Add("Functions/Closures/restorefunction", function()
+			Add("Functions/Closures/NotFilter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.Y()
 			end)
-			Add("Functions/Closures/restoreproto", function()
+			Add("Functions/Closures/restorefunction", function()
 				return __DARKLUA_BUNDLE_MODULES.Z()
 			end)
-			Add("Functions/Closures/setstackhidden", function()
+			Add("Functions/Closures/restoreproto", function()
 				return __DARKLUA_BUNDLE_MODULES._()
 			end)
-			Add("Functions/Closures/trampoline_call", function()
+			Add("Functions/Closures/setstackhidden", function()
 				return __DARKLUA_BUNDLE_MODULES.aa()
 			end)
-			Add("Functions/Closures/TypeFilter.new", function()
+			Add("Functions/Closures/trampoline_call", function()
 				return __DARKLUA_BUNDLE_MODULES.ab()
 			end)
-			Add("Functions/Closures/UserdataTypeFilter.new", function()
+			Add("Functions/Closures/TypeFilter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.ac()
 			end)
-			Add("Functions/Closures/wrapclosure", function()
+			Add("Functions/Closures/UserdataTypeFilter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.ad()
 			end)
-			Add("Functions/Debug/debug.getcallstack", function()
+			Add("Functions/Closures/wrapclosure", function()
 				return __DARKLUA_BUNDLE_MODULES.ae()
 			end)
-			Add("Functions/Debug/debug.getconstant", function()
+			Add("Functions/Debug/debug.getcallstack", function()
 				return __DARKLUA_BUNDLE_MODULES.af()
 			end)
-			Add("Functions/Debug/debug.getconstants", function()
+			Add("Functions/Debug/debug.getconstant", function()
 				return __DARKLUA_BUNDLE_MODULES.ag()
 			end)
-			Add("Functions/Debug/debug.getinfo", function()
+			Add("Functions/Debug/debug.getconstants", function()
 				return __DARKLUA_BUNDLE_MODULES.ah()
 			end)
-			Add("Functions/Debug/debug.getproto", function()
+			Add("Functions/Debug/debug.getinfo", function()
 				return __DARKLUA_BUNDLE_MODULES.ai()
 			end)
-			Add("Functions/Debug/debug.getprotos", function()
+			Add("Functions/Debug/debug.getproto", function()
 				return __DARKLUA_BUNDLE_MODULES.aj()
 			end)
-			Add("Functions/Debug/debug.getsafeenv", function()
+			Add("Functions/Debug/debug.getprotos", function()
 				return __DARKLUA_BUNDLE_MODULES.ak()
 			end)
-			Add("Functions/Debug/debug.getstack", function()
+			Add("Functions/Debug/debug.getsafeenv", function()
 				return __DARKLUA_BUNDLE_MODULES.al()
 			end)
-			Add("Functions/Debug/debug.getupvalue", function()
+			Add("Functions/Debug/debug.getstack", function()
 				return __DARKLUA_BUNDLE_MODULES.am()
 			end)
-			Add("Functions/Debug/debug.getupvalues", function()
+			Add("Functions/Debug/debug.getupvalue", function()
 				return __DARKLUA_BUNDLE_MODULES.an()
 			end)
-			Add("Functions/Debug/debug.info", function()
+			Add("Functions/Debug/debug.getupvalues", function()
 				return __DARKLUA_BUNDLE_MODULES.ao()
 			end)
-			Add("Functions/Debug/debug.isvalidlevel", function()
+			Add("Functions/Debug/debug.info", function()
 				return __DARKLUA_BUNDLE_MODULES.ap()
 			end)
-			Add("Functions/Debug/debug", function()
+			Add("Functions/Debug/debug.isvalidlevel", function()
 				return __DARKLUA_BUNDLE_MODULES.aq()
 			end)
-			Add("Functions/Debug/debug.setconstant", function()
+			Add("Functions/Debug/debug", function()
 				return __DARKLUA_BUNDLE_MODULES.ar()
 			end)
-			Add("Functions/Debug/debug.setinfo", function()
+			Add("Functions/Debug/debug.setconstant", function()
 				return __DARKLUA_BUNDLE_MODULES.as()
 			end)
-			Add("Functions/Debug/debug.setname", function()
+			Add("Functions/Debug/debug.setinfo", function()
 				return __DARKLUA_BUNDLE_MODULES.at()
 			end)
-			Add("Functions/Debug/debug.setproto", function()
+			Add("Functions/Debug/debug.setname", function()
 				return __DARKLUA_BUNDLE_MODULES.au()
 			end)
-			Add("Functions/Debug/debug.setsafeenv", function()
+			Add("Functions/Debug/debug.setproto", function()
 				return __DARKLUA_BUNDLE_MODULES.av()
 			end)
-			Add("Functions/Debug/debug.setstack", function()
+			Add("Functions/Debug/debug.setsafeenv", function()
 				return __DARKLUA_BUNDLE_MODULES.aw()
 			end)
-			Add("Functions/Debug/debug.setupvalue", function()
+			Add("Functions/Debug/debug.setstack", function()
 				return __DARKLUA_BUNDLE_MODULES.ax()
 			end)
+			Add("Functions/Debug/debug.setupvalue", function()
+				return __DARKLUA_BUNDLE_MODULES.ay()
+			end)
 			Add("Functions/Debug/getreg", function()
-				return __DARKLUA_BUNDLE_MODULES.az()
+				return __DARKLUA_BUNDLE_MODULES.aA()
 			end)
 			Add("Functions/Metatable/getmetafield", function()
-				return __DARKLUA_BUNDLE_MODULES.aB()
-			end)
-			Add("Functions/Metatable/getnamecallmethod", function()
 				return __DARKLUA_BUNDLE_MODULES.aC()
 			end)
-			Add("Functions/Metatable/getrawmetatable", function()
+			Add("Functions/Metatable/getnamecallmethod", function()
 				return __DARKLUA_BUNDLE_MODULES.aD()
 			end)
-			Add("Functions/Metatable/hasmetafield", function()
+			Add("Functions/Metatable/getrawmetatable", function()
 				return __DARKLUA_BUNDLE_MODULES.aE()
 			end)
-			Add("Functions/Metatable/hasmetatable", function()
+			Add("Functions/Metatable/hasmetafield", function()
 				return __DARKLUA_BUNDLE_MODULES.aF()
 			end)
-			Add("Functions/Metatable/isprotected", function()
+			Add("Functions/Metatable/hasmetatable", function()
 				return __DARKLUA_BUNDLE_MODULES.aG()
 			end)
-			Add("Functions/Metatable/isreadonly", function()
+			Add("Functions/Metatable/isprotected", function()
 				return __DARKLUA_BUNDLE_MODULES.aH()
 			end)
-			Add("Functions/Metatable/iswritable", function()
+			Add("Functions/Metatable/isreadonly", function()
 				return __DARKLUA_BUNDLE_MODULES.aI()
 			end)
-			Add("Functions/Metatable/makereadonly", function()
-				return __DARKLUA_BUNDLE_MODULES.aL()
+			Add("Functions/Metatable/iswritable", function()
+				return __DARKLUA_BUNDLE_MODULES.aJ()
 			end)
-			Add("Functions/Metatable/makewritable", function()
+			Add("Functions/Metatable/makereadonly", function()
 				return __DARKLUA_BUNDLE_MODULES.aM()
 			end)
-			Add("Functions/Metatable/setnamecallmethod", function()
+			Add("Functions/Metatable/makewritable", function()
 				return __DARKLUA_BUNDLE_MODULES.aN()
 			end)
-			Add("Functions/Metatable/setrawmetatable", function()
+			Add("Functions/Metatable/setnamecallmethod", function()
 				return __DARKLUA_BUNDLE_MODULES.aO()
 			end)
-			Add("Functions/Metatable/setreadonly", function()
+			Add("Functions/Metatable/setrawmetatable", function()
 				return __DARKLUA_BUNDLE_MODULES.aP()
 			end)
-			Add("Functions/Threads/getallthreads", function()
+			Add("Functions/Metatable/setreadonly", function()
 				return __DARKLUA_BUNDLE_MODULES.aQ()
 			end)
-			Add("Functions/Threads/isexecutorthread", function()
+			Add("Functions/Threads/getallthreads", function()
 				return __DARKLUA_BUNDLE_MODULES.aR()
 			end)
-			Add("Functions/Threads/oth.get_original_thread", function()
+			Add("Functions/Threads/isexecutorthread", function()
 				return __DARKLUA_BUNDLE_MODULES.aS()
 			end)
-			Add("Functions/Threads/oth.get_root_callback", function()
+			Add("Functions/Threads/oth.get_original_thread", function()
 				return __DARKLUA_BUNDLE_MODULES.aT()
 			end)
-			Add("Functions/Threads/oth.hook", function()
+			Add("Functions/Threads/oth.get_root_callback", function()
 				return __DARKLUA_BUNDLE_MODULES.aU()
 			end)
-			Add("Functions/Threads/oth.is_hook_thread", function()
+			Add("Functions/Threads/oth.hook", function()
 				return __DARKLUA_BUNDLE_MODULES.aV()
 			end)
-			Add("Functions/Threads/oth.is_hooked", function()
+			Add("Functions/Threads/oth.is_hook_thread", function()
 				return __DARKLUA_BUNDLE_MODULES.aW()
 			end)
-			Add("Functions/Threads/oth.unhook", function()
+			Add("Functions/Threads/oth.is_hooked", function()
 				return __DARKLUA_BUNDLE_MODULES.aX()
 			end)
+			Add("Functions/Threads/oth.unhook", function()
+				return __DARKLUA_BUNDLE_MODULES.aY()
+			end)
 			Add("Functions/Threads/runonthread", function()
-				return __DARKLUA_BUNDLE_MODULES.aZ()
+				return __DARKLUA_BUNDLE_MODULES.a_()
 			end)
 			Add("Functions/Environment/filtergc", function()
-				return __DARKLUA_BUNDLE_MODULES.a1()
-			end)
-			Add("Functions/Environment/getgc", function()
 				return __DARKLUA_BUNDLE_MODULES.a2()
 			end)
-			Add("Functions/Environment/getgenv", function()
+			Add("Functions/Environment/getgc", function()
 				return __DARKLUA_BUNDLE_MODULES.a3()
 			end)
-			Add("Functions/Environment/getmenv", function()
+			Add("Functions/Environment/getgenv", function()
 				return __DARKLUA_BUNDLE_MODULES.a4()
 			end)
-			Add("Functions/Environment/getoriginalenv", function()
+			Add("Functions/Environment/getmenv", function()
 				return __DARKLUA_BUNDLE_MODULES.a5()
 			end)
-			Add("Functions/Environment/getrenv", function()
+			Add("Functions/Environment/getoriginalenv", function()
 				return __DARKLUA_BUNDLE_MODULES.a6()
 			end)
-			Add("Functions/Environment/getscriptglobals", function()
+			Add("Functions/Environment/getrenv", function()
 				return __DARKLUA_BUNDLE_MODULES.a7()
 			end)
-			Add("Functions/Environment/getsenv", function()
-				return __DARKLUA_BUNDLE_MODULES.a9()
+			Add("Functions/Environment/getscriptglobals", function()
+				return __DARKLUA_BUNDLE_MODULES.a8()
 			end)
-			Add("Functions/Environment/gettenv", function()
+			Add("Functions/Environment/getsenv", function()
 				return __DARKLUA_BUNDLE_MODULES.ba()
 			end)
-			Add("Functions/Scripts/decompile", function()
+			Add("Functions/Environment/gettenv", function()
 				return __DARKLUA_BUNDLE_MODULES.bb()
 			end)
-			Add("Functions/Scripts/DecompilerFormatter.new", function()
+			Add("Functions/Scripts/decompile", function()
 				return __DARKLUA_BUNDLE_MODULES.bc()
 			end)
-			Add("Functions/Scripts/DecompilerOptions.new", function()
+			Add("Functions/Scripts/DecompilerFormatter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.bd()
 			end)
-			Add("Functions/Scripts/disassemble", function()
+			Add("Functions/Scripts/DecompilerOptions.new", function()
 				return __DARKLUA_BUNDLE_MODULES.be()
 			end)
-			Add("Functions/Scripts/game.GetObjects", function()
-				return __DARKLUA_BUNDLE_MODULES.bh()
+			Add("Functions/Scripts/disassemble", function()
+				return __DARKLUA_BUNDLE_MODULES.bf()
 			end)
-			Add("Functions/Scripts/getcallingscript", function()
+			Add("Functions/Scripts/game.GetObjects", function()
 				return __DARKLUA_BUNDLE_MODULES.bi()
 			end)
-			Add("Functions/Scripts/getloadedmodules", function()
+			Add("Functions/Scripts/getcallingscript", function()
 				return __DARKLUA_BUNDLE_MODULES.bj()
 			end)
-			Add("Functions/Scripts/getmodules", function()
+			Add("Functions/Scripts/getloadedmodules", function()
 				return __DARKLUA_BUNDLE_MODULES.bk()
 			end)
-			Add("Functions/Scripts/getrunningscripts", function()
+			Add("Functions/Scripts/getmodules", function()
 				return __DARKLUA_BUNDLE_MODULES.bl()
 			end)
-			Add("Functions/Scripts/getscriptbytecode", function()
+			Add("Functions/Scripts/getrunningscripts", function()
 				return __DARKLUA_BUNDLE_MODULES.bm()
 			end)
-			Add("Functions/Scripts/getscriptclosure", function()
+			Add("Functions/Scripts/getscriptbytecode", function()
 				return __DARKLUA_BUNDLE_MODULES.bn()
 			end)
-			Add("Functions/Scripts/getscriptfromthread", function()
+			Add("Functions/Scripts/getscriptclosure", function()
 				return __DARKLUA_BUNDLE_MODULES.bo()
 			end)
-			Add("Functions/Scripts/getscripthash", function()
+			Add("Functions/Scripts/getscriptfromthread", function()
 				return __DARKLUA_BUNDLE_MODULES.bp()
 			end)
-			Add("Functions/Scripts/getscripts", function()
+			Add("Functions/Scripts/getscripthash", function()
 				return __DARKLUA_BUNDLE_MODULES.bq()
 			end)
-			Add("Functions/Scripts/getscriptthread", function()
+			Add("Functions/Scripts/getscripts", function()
 				return __DARKLUA_BUNDLE_MODULES.br()
 			end)
-			Add("Functions/Scripts/iscorescript", function()
+			Add("Functions/Scripts/getscriptthread", function()
 				return __DARKLUA_BUNDLE_MODULES.bs()
 			end)
-			Add("Functions/Scripts/ismoduleloaded", function()
+			Add("Functions/Scripts/iscorescript", function()
 				return __DARKLUA_BUNDLE_MODULES.bt()
 			end)
-			Add("Functions/Scripts/require", function()
+			Add("Functions/Scripts/ismoduleloaded", function()
 				return __DARKLUA_BUNDLE_MODULES.bu()
 			end)
-			Add("Functions/Scripts/saveinstance", function()
+			Add("Functions/Scripts/require", function()
 				return __DARKLUA_BUNDLE_MODULES.bv()
 			end)
-			Add("Functions/Scripts/SaveInstanceOptions.new", function()
+			Add("Functions/Scripts/saveinstance", function()
 				return __DARKLUA_BUNDLE_MODULES.bw()
 			end)
-			Add("Functions/Scripts/saveplace", function()
+			Add("Functions/Scripts/SaveInstanceOptions.new", function()
 				return __DARKLUA_BUNDLE_MODULES.bx()
 			end)
-			Add("Functions/Reflection/getbspval", function()
-				return __DARKLUA_BUNDLE_MODULES.bz()
+			Add("Functions/Scripts/saveplace", function()
+				return __DARKLUA_BUNDLE_MODULES.by()
 			end)
-			Add("Functions/Reflection/gethiddenproperties", function()
+			Add("Functions/Reflection/getbspval", function()
 				return __DARKLUA_BUNDLE_MODULES.bA()
 			end)
-			Add("Functions/Reflection/gethiddenproperty", function()
+			Add("Functions/Reflection/gethiddenproperties", function()
 				return __DARKLUA_BUNDLE_MODULES.bB()
 			end)
-			Add("Functions/Reflection/getproperties", function()
+			Add("Functions/Reflection/gethiddenproperty", function()
 				return __DARKLUA_BUNDLE_MODULES.bC()
 			end)
-			Add("Functions/Reflection/getthreadidentity", function()
+			Add("Functions/Reflection/getproperties", function()
 				return __DARKLUA_BUNDLE_MODULES.bD()
 			end)
-			Add("Functions/Reflection/isscriptable", function()
+			Add("Functions/Reflection/getthreadidentity", function()
 				return __DARKLUA_BUNDLE_MODULES.bE()
 			end)
-			Add("Functions/Reflection/sethiddenproperty", function()
+			Add("Functions/Reflection/isscriptable", function()
 				return __DARKLUA_BUNDLE_MODULES.bF()
 			end)
-			Add("Functions/Reflection/setscriptable", function()
+			Add("Functions/Reflection/sethiddenproperty", function()
 				return __DARKLUA_BUNDLE_MODULES.bG()
 			end)
-			Add("Functions/Reflection/setthreadidentity", function()
+			Add("Functions/Reflection/setscriptable", function()
 				return __DARKLUA_BUNDLE_MODULES.bH()
 			end)
-			Add("Functions/Actors/createcommchannel", function()
-				return __DARKLUA_BUNDLE_MODULES.bJ()
+			Add("Functions/Reflection/setthreadidentity", function()
+				return __DARKLUA_BUNDLE_MODULES.bI()
 			end)
-			Add("Functions/Actors/getactorfromthread", function()
+			Add("Functions/Actors/createcommchannel", function()
 				return __DARKLUA_BUNDLE_MODULES.bK()
 			end)
-			Add("Functions/Actors/getactors", function()
+			Add("Functions/Actors/getactorfromthread", function()
 				return __DARKLUA_BUNDLE_MODULES.bL()
 			end)
-			Add("Functions/Actors/getactorstates", function()
-				return __DARKLUA_BUNDLE_MODULES.bN()
+			Add("Functions/Actors/getactors", function()
+				return __DARKLUA_BUNDLE_MODULES.bM()
 			end)
-			Add("Functions/Actors/getactorthreads", function()
+			Add("Functions/Actors/getactorstates", function()
 				return __DARKLUA_BUNDLE_MODULES.bO()
 			end)
-			Add("Functions/Actors/getcommchannel", function()
+			Add("Functions/Actors/getactorthreads", function()
 				return __DARKLUA_BUNDLE_MODULES.bP()
 			end)
-			Add("Functions/Actors/getcurrentactor", function()
+			Add("Functions/Actors/getcommchannel", function()
 				return __DARKLUA_BUNDLE_MODULES.bQ()
 			end)
-			Add("Functions/Actors/getdeletedactors", function()
+			Add("Functions/Actors/getcurrentactor", function()
 				return __DARKLUA_BUNDLE_MODULES.bR()
 			end)
-			Add("Functions/Actors/getgamestate", function()
+			Add("Functions/Actors/getdeletedactors", function()
 				return __DARKLUA_BUNDLE_MODULES.bS()
 			end)
-			Add("Functions/Actors/getluastate", function()
+			Add("Functions/Actors/getgamestate", function()
 				return __DARKLUA_BUNDLE_MODULES.bT()
 			end)
-			Add("Functions/Actors/isparallel", function()
+			Add("Functions/Actors/getluastate", function()
 				return __DARKLUA_BUNDLE_MODULES.bU()
 			end)
-			Add("Functions/Actors/LuaStateProxy.new", function()
+			Add("Functions/Actors/isparallel", function()
 				return __DARKLUA_BUNDLE_MODULES.bV()
 			end)
-			Add("Functions/Actors/on_actor_added", function()
+			Add("Functions/Actors/LuaStateProxy.new", function()
 				return __DARKLUA_BUNDLE_MODULES.bW()
 			end)
-			Add("Functions/Actors/on_actor_state_created", function()
+			Add("Functions/Actors/on_actor_added", function()
 				return __DARKLUA_BUNDLE_MODULES.bX()
 			end)
-			Add("Functions/Actors/runonactor", function()
+			Add("Functions/Actors/on_actor_state_created", function()
 				return __DARKLUA_BUNDLE_MODULES.bY()
 			end)
-			Add("Functions/Miscellaneous/bit", function()
+			Add("Functions/Actors/runonactor", function()
 				return __DARKLUA_BUNDLE_MODULES.bZ()
 			end)
-			Add("Functions/Miscellaneous/clearqueueonteleport", function()
-				return __DARKLUA_BUNDLE_MODULES.b1()
+			Add("Functions/Miscellaneous/bit", function()
+				return __DARKLUA_BUNDLE_MODULES.b_()
 			end)
-			Add("Functions/Miscellaneous/get_process_identifier", function()
+			Add("Functions/Miscellaneous/clearqueueonteleport", function()
 				return __DARKLUA_BUNDLE_MODULES.b2()
 			end)
+			Add("Functions/Miscellaneous/get_process_identifier", function()
+				return __DARKLUA_BUNDLE_MODULES.b3()
+			end)
 			Add("Functions/Miscellaneous/getclipboard", function()
-				return __DARKLUA_BUNDLE_MODULES.b9()
+				return __DARKLUA_BUNDLE_MODULES.ca()
 			end)
 			Add("Functions/Miscellaneous/getfflag", function()
-				return __DARKLUA_BUNDLE_MODULES.cb()
-			end)
-			Add("Functions/Miscellaneous/getfflagtype", function()
 				return __DARKLUA_BUNDLE_MODULES.cc()
 			end)
-			Add("Functions/Miscellaneous/getfpscap", function()
-				return __DARKLUA_BUNDLE_MODULES.ce()
+			Add("Functions/Miscellaneous/getfflagtype", function()
+				return __DARKLUA_BUNDLE_MODULES.cd()
 			end)
-			Add("Functions/Miscellaneous/gethwid", function()
+			Add("Functions/Miscellaneous/getfpscap", function()
 				return __DARKLUA_BUNDLE_MODULES.cf()
 			end)
-			Add("Functions/Miscellaneous/getteleportqueue", function()
+			Add("Functions/Miscellaneous/gethwid", function()
 				return __DARKLUA_BUNDLE_MODULES.cg()
 			end)
-			Add("Functions/Miscellaneous/identifyexecutor", function()
+			Add("Functions/Miscellaneous/getteleportqueue", function()
 				return __DARKLUA_BUNDLE_MODULES.ch()
 			end)
-			Add("Functions/Miscellaneous/queueonteleport", function()
+			Add("Functions/Miscellaneous/identifyexecutor", function()
 				return __DARKLUA_BUNDLE_MODULES.ci()
 			end)
-			Add("Functions/Miscellaneous/setclipboard", function()
+			Add("Functions/Miscellaneous/queueonteleport", function()
 				return __DARKLUA_BUNDLE_MODULES.cj()
 			end)
-			Add("Functions/Miscellaneous/setfflag", function()
+			Add("Functions/Miscellaneous/setclipboard", function()
 				return __DARKLUA_BUNDLE_MODULES.ck()
 			end)
-			Add("Functions/Miscellaneous/setfpscap", function()
+			Add("Functions/Miscellaneous/setfflag", function()
 				return __DARKLUA_BUNDLE_MODULES.cl()
 			end)
-			Add("Functions/Miscellaneous/setrbxclipboard", function()
+			Add("Functions/Miscellaneous/setfpscap", function()
 				return __DARKLUA_BUNDLE_MODULES.cm()
 			end)
-			Add("Functions/Instances/cloneref", function()
+			Add("Functions/Miscellaneous/setrbxclipboard", function()
 				return __DARKLUA_BUNDLE_MODULES.cn()
 			end)
-			Add("Functions/Instances/compareinstances", function()
+			Add("Functions/Instances/cloneref", function()
 				return __DARKLUA_BUNDLE_MODULES.co()
 			end)
-			Add("Functions/Instances/fireclickdetector", function()
+			Add("Functions/Instances/compareinstances", function()
 				return __DARKLUA_BUNDLE_MODULES.cp()
 			end)
-			Add("Functions/Instances/fireproximityprompt", function()
+			Add("Functions/Instances/fireclickdetector", function()
 				return __DARKLUA_BUNDLE_MODULES.cq()
 			end)
-			Add("Functions/Instances/firetouchinterest", function()
+			Add("Functions/Instances/fireproximityprompt", function()
 				return __DARKLUA_BUNDLE_MODULES.cr()
 			end)
-			Add("Functions/Instances/getcallbackthread", function()
+			Add("Functions/Instances/firetouchinterest", function()
 				return __DARKLUA_BUNDLE_MODULES.cs()
 			end)
-			Add("Functions/Instances/getcallbackvalue", function()
+			Add("Functions/Instances/getcallbackthread", function()
 				return __DARKLUA_BUNDLE_MODULES.ct()
 			end)
-			Add("Functions/Instances/gethui", function()
+			Add("Functions/Instances/getcallbackvalue", function()
 				return __DARKLUA_BUNDLE_MODULES.cu()
 			end)
-			Add("Functions/Instances/getinstances", function()
+			Add("Functions/Instances/gethui", function()
 				return __DARKLUA_BUNDLE_MODULES.cv()
 			end)
-			Add("Functions/Instances/getnilinstances", function()
+			Add("Functions/Instances/getinstances", function()
 				return __DARKLUA_BUNDLE_MODULES.cw()
 			end)
-			Add("Functions/Instances/getproximitypromptduration", function()
+			Add("Functions/Instances/getnilinstances", function()
 				return __DARKLUA_BUNDLE_MODULES.cx()
 			end)
-			Add("Functions/Instances/getrendersteppedlist", function()
+			Add("Functions/Instances/getproximitypromptduration", function()
 				return __DARKLUA_BUNDLE_MODULES.cy()
 			end)
-			Add("Functions/Instances/getsimulationradius", function()
+			Add("Functions/Instances/getrendersteppedlist", function()
 				return __DARKLUA_BUNDLE_MODULES.cz()
 			end)
-			Add("Functions/Instances/isnetworkowner", function()
+			Add("Functions/Instances/getsimulationradius", function()
 				return __DARKLUA_BUNDLE_MODULES.cA()
 			end)
-			Add("Functions/Instances/setproximitypromptduration", function()
+			Add("Functions/Instances/isnetworkowner", function()
 				return __DARKLUA_BUNDLE_MODULES.cB()
 			end)
-			Add("Functions/Instances/setsimulationradius", function()
+			Add("Functions/Instances/setproximitypromptduration", function()
 				return __DARKLUA_BUNDLE_MODULES.cC()
 			end)
-			Add("Functions/Cache/cache.invalidate", function()
+			Add("Functions/Instances/setsimulationradius", function()
 				return __DARKLUA_BUNDLE_MODULES.cD()
 			end)
-			Add("Functions/Cache/cache.iscached", function()
+			Add("Functions/Cache/cache.invalidate", function()
 				return __DARKLUA_BUNDLE_MODULES.cE()
 			end)
-			Add("Functions/Cache/cache.replace", function()
+			Add("Functions/Cache/cache.iscached", function()
 				return __DARKLUA_BUNDLE_MODULES.cF()
 			end)
-			Add("Functions/Cache/getinstancecache", function()
+			Add("Functions/Cache/cache.replace", function()
 				return __DARKLUA_BUNDLE_MODULES.cG()
 			end)
-			Add("Functions/Signals/cansignalreplicate", function()
-				return __DARKLUA_BUNDLE_MODULES.cI()
+			Add("Functions/Cache/getinstancecache", function()
+				return __DARKLUA_BUNDLE_MODULES.cH()
 			end)
-			Add("Functions/Signals/cfiresignal", function()
+			Add("Functions/Signals/cansignalreplicate", function()
 				return __DARKLUA_BUNDLE_MODULES.cJ()
 			end)
-			Add("Functions/Signals/defersignal", function()
+			Add("Functions/Signals/cfiresignal", function()
 				return __DARKLUA_BUNDLE_MODULES.cK()
 			end)
-			Add("Functions/Signals/disableconnection", function()
+			Add("Functions/Signals/defersignal", function()
 				return __DARKLUA_BUNDLE_MODULES.cL()
 			end)
-			Add("Functions/Signals/enableconnection", function()
+			Add("Functions/Signals/disableconnection", function()
 				return __DARKLUA_BUNDLE_MODULES.cM()
 			end)
-			Add("Functions/Signals/firesignal", function()
+			Add("Functions/Signals/enableconnection", function()
 				return __DARKLUA_BUNDLE_MODULES.cN()
 			end)
-			Add("Functions/Signals/getallreplicatesignals", function()
+			Add("Functions/Signals/firesignal", function()
 				return __DARKLUA_BUNDLE_MODULES.cO()
 			end)
-			Add("Functions/Signals/getconnection", function()
+			Add("Functions/Signals/getallreplicatesignals", function()
 				return __DARKLUA_BUNDLE_MODULES.cP()
 			end)
-			Add("Functions/Signals/getconnectionfunction", function()
+			Add("Functions/Signals/getconnection", function()
 				return __DARKLUA_BUNDLE_MODULES.cQ()
 			end)
-			Add("Functions/Signals/getconnections", function()
+			Add("Functions/Signals/getconnectionfunction", function()
 				return __DARKLUA_BUNDLE_MODULES.cR()
 			end)
-			Add("Functions/Signals/getconnectionthread", function()
+			Add("Functions/Signals/getconnections", function()
 				return __DARKLUA_BUNDLE_MODULES.cS()
 			end)
-			Add("Functions/Signals/geteventmember", function()
+			Add("Functions/Signals/getconnectionthread", function()
 				return __DARKLUA_BUNDLE_MODULES.cT()
 			end)
-			Add("Functions/Signals/getsignalarguments", function()
+			Add("Functions/Signals/geteventmember", function()
 				return __DARKLUA_BUNDLE_MODULES.cU()
 			end)
-			Add("Functions/Signals/getsignalargumentsinfo", function()
+			Add("Functions/Signals/getsignalarguments", function()
 				return __DARKLUA_BUNDLE_MODULES.cV()
 			end)
-			Add("Functions/Signals/getsignalwhitelist", function()
+			Add("Functions/Signals/getsignalargumentsinfo", function()
 				return __DARKLUA_BUNDLE_MODULES.cW()
 			end)
-			Add("Functions/Signals/hooksignal", function()
+			Add("Functions/Signals/getsignalwhitelist", function()
 				return __DARKLUA_BUNDLE_MODULES.cX()
 			end)
-			Add("Functions/Signals/isconnectionenabled", function()
+			Add("Functions/Signals/hooksignal", function()
 				return __DARKLUA_BUNDLE_MODULES.cY()
 			end)
-			Add("Functions/Signals/isgamescriptconnection", function()
+			Add("Functions/Signals/isconnectionenabled", function()
 				return __DARKLUA_BUNDLE_MODULES.cZ()
 			end)
-			Add("Functions/Signals/isluaconnection", function()
+			Add("Functions/Signals/isgamescriptconnection", function()
 				return __DARKLUA_BUNDLE_MODULES.c_()
 			end)
-			Add("Functions/Signals/issignalhooked", function()
+			Add("Functions/Signals/isluaconnection", function()
 				return __DARKLUA_BUNDLE_MODULES.c0()
 			end)
-			Add("Functions/Signals/iswaitingconnection", function()
+			Add("Functions/Signals/issignalhooked", function()
 				return __DARKLUA_BUNDLE_MODULES.c1()
 			end)
-			Add("Functions/Signals/replicatesignal", function()
+			Add("Functions/Signals/iswaitingconnection", function()
 				return __DARKLUA_BUNDLE_MODULES.c2()
 			end)
-			Add("Functions/Signals/restoresignal", function()
+			Add("Functions/Signals/replicatesignal", function()
 				return __DARKLUA_BUNDLE_MODULES.c3()
 			end)
-			Add("Functions/Signals/setconnectionenabled", function()
+			Add("Functions/Signals/restoresignal", function()
 				return __DARKLUA_BUNDLE_MODULES.c4()
 			end)
-			Add("Functions/Signals/Signal.new", function()
+			Add("Functions/Signals/setconnectionenabled", function()
 				return __DARKLUA_BUNDLE_MODULES.c5()
 			end)
-			Add("Functions/Filesystem/appendfile", function()
-				return __DARKLUA_BUNDLE_MODULES.c8()
+			Add("Functions/Signals/Signal.new", function()
+				return __DARKLUA_BUNDLE_MODULES.c6()
 			end)
-			Add("Functions/Filesystem/appendfileasync", function()
+			Add("Functions/Filesystem/appendfile", function()
 				return __DARKLUA_BUNDLE_MODULES.c9()
 			end)
-			Add("Functions/Filesystem/delfile", function()
+			Add("Functions/Filesystem/appendfileasync", function()
 				return __DARKLUA_BUNDLE_MODULES.da()
 			end)
-			Add("Functions/Filesystem/delfolder", function()
+			Add("Functions/Filesystem/delfile", function()
 				return __DARKLUA_BUNDLE_MODULES.db()
 			end)
-			Add("Functions/Filesystem/DirectoryWatcher.new", function()
-				return __DARKLUA_BUNDLE_MODULES.dd()
+			Add("Functions/Filesystem/delfolder", function()
+				return __DARKLUA_BUNDLE_MODULES.dc()
 			end)
-			Add("Functions/Filesystem/dofile", function()
+			Add("Functions/Filesystem/DirectoryWatcher.new", function()
 				return __DARKLUA_BUNDLE_MODULES.de()
 			end)
-			Add("Functions/Filesystem/getcustomasset", function()
+			Add("Functions/Filesystem/dofile", function()
 				return __DARKLUA_BUNDLE_MODULES.df()
 			end)
-			Add("Functions/Filesystem/getfilesize", function()
+			Add("Functions/Filesystem/getcustomasset", function()
 				return __DARKLUA_BUNDLE_MODULES.dg()
 			end)
-			Add("Functions/Filesystem/isfile", function()
+			Add("Functions/Filesystem/getfilesize", function()
 				return __DARKLUA_BUNDLE_MODULES.dh()
 			end)
-			Add("Functions/Filesystem/isfolder", function()
+			Add("Functions/Filesystem/isfile", function()
 				return __DARKLUA_BUNDLE_MODULES.di()
 			end)
-			Add("Functions/Filesystem/listfiles", function()
+			Add("Functions/Filesystem/isfolder", function()
 				return __DARKLUA_BUNDLE_MODULES.dj()
 			end)
-			Add("Functions/Filesystem/loadfile", function()
+			Add("Functions/Filesystem/listfiles", function()
 				return __DARKLUA_BUNDLE_MODULES.dk()
 			end)
-			Add("Functions/Filesystem/loadfileasync", function()
+			Add("Functions/Filesystem/loadfile", function()
 				return __DARKLUA_BUNDLE_MODULES.dl()
 			end)
-			Add("Functions/Filesystem/makefolder", function()
+			Add("Functions/Filesystem/loadfileasync", function()
 				return __DARKLUA_BUNDLE_MODULES.dm()
 			end)
-			Add("Functions/Filesystem/movefile", function()
+			Add("Functions/Filesystem/makefolder", function()
 				return __DARKLUA_BUNDLE_MODULES.dn()
 			end)
-			Add("Functions/Filesystem/openfiledialog", function()
-				return __DARKLUA_BUNDLE_MODULES.dq()
+			Add("Functions/Filesystem/movefile", function()
+				return __DARKLUA_BUNDLE_MODULES.dp()
 			end)
-			Add("Functions/Filesystem/openfilesdialog", function()
+			Add("Functions/Filesystem/openfiledialog", function()
 				return __DARKLUA_BUNDLE_MODULES.dr()
 			end)
-			Add("Functions/Filesystem/openfolderdialog", function()
+			Add("Functions/Filesystem/openfilesdialog", function()
 				return __DARKLUA_BUNDLE_MODULES.ds()
 			end)
-			Add("Functions/Filesystem/readfile", function()
+			Add("Functions/Filesystem/openfolderdialog", function()
 				return __DARKLUA_BUNDLE_MODULES.dt()
 			end)
-			Add("Functions/Filesystem/readfileasync", function()
+			Add("Functions/Filesystem/readfile", function()
 				return __DARKLUA_BUNDLE_MODULES.du()
 			end)
-			Add("Functions/Filesystem/renamefile", function()
+			Add("Functions/Filesystem/readfileasync", function()
 				return __DARKLUA_BUNDLE_MODULES.dv()
 			end)
-			Add("Functions/Filesystem/writecustomasset", function()
+			Add("Functions/Filesystem/renamefile", function()
 				return __DARKLUA_BUNDLE_MODULES.dw()
 			end)
-			Add("Functions/Filesystem/writefile", function()
+			Add("Functions/Filesystem/savefiledialog", function()
 				return __DARKLUA_BUNDLE_MODULES.dx()
 			end)
-			Add("Functions/Filesystem/writefileasync", function()
+			Add("Functions/Filesystem/writecustomasset", function()
 				return __DARKLUA_BUNDLE_MODULES.dy()
 			end)
-			Add("Functions/Crypt/crypt.decrypt", function()
+			Add("Functions/Filesystem/writefile", function()
+				return __DARKLUA_BUNDLE_MODULES.dz()
+			end)
+			Add("Functions/Filesystem/writefileasync", function()
 				return __DARKLUA_BUNDLE_MODULES.dA()
 			end)
-			Add("Functions/Crypt/crypt.encrypt", function()
-				return __DARKLUA_BUNDLE_MODULES.dB()
-			end)
-			Add("Functions/Crypt/crypt.generatebytes", function()
+			Add("Functions/Crypt/crypt.decrypt", function()
 				return __DARKLUA_BUNDLE_MODULES.dC()
 			end)
-			Add("Functions/Crypt/crypt.generatekey", function()
+			Add("Functions/Crypt/crypt.encrypt", function()
 				return __DARKLUA_BUNDLE_MODULES.dD()
 			end)
-			Add("Functions/Crypt/crypt.hash", function()
+			Add("Functions/Crypt/crypt.generatebytes", function()
 				return __DARKLUA_BUNDLE_MODULES.dE()
 			end)
-			Add("Functions/Crypt/crypt.hmac", function()
+			Add("Functions/Crypt/crypt.generatekey", function()
 				return __DARKLUA_BUNDLE_MODULES.dF()
 			end)
-			Add("Functions/Crypt/crypt.random", function()
+			Add("Functions/Crypt/crypt.hash", function()
 				return __DARKLUA_BUNDLE_MODULES.dG()
 			end)
-			Add("Functions/Encoding/base64decode", function()
+			Add("Functions/Crypt/crypt.hmac", function()
 				return __DARKLUA_BUNDLE_MODULES.dH()
 			end)
-			Add("Functions/Encoding/base64encode", function()
+			Add("Functions/Crypt/crypt.random", function()
 				return __DARKLUA_BUNDLE_MODULES.dI()
 			end)
-			Add("Functions/Encoding/json.decode", function()
+			Add("Functions/Encoding/base64decode", function()
 				return __DARKLUA_BUNDLE_MODULES.dJ()
 			end)
-			Add("Functions/Encoding/json.decodeSafe", function()
+			Add("Functions/Encoding/base64encode", function()
 				return __DARKLUA_BUNDLE_MODULES.dK()
 			end)
-			Add("Functions/Encoding/json.encode", function()
+			Add("Functions/Encoding/json.decode", function()
 				return __DARKLUA_BUNDLE_MODULES.dL()
 			end)
-			Add("Functions/Encoding/json.validate", function()
+			Add("Functions/Encoding/json.decodeSafe", function()
 				return __DARKLUA_BUNDLE_MODULES.dM()
 			end)
-			Add("Functions/Encoding/lz4compress", function()
+			Add("Functions/Encoding/json.encode", function()
 				return __DARKLUA_BUNDLE_MODULES.dN()
 			end)
-			Add("Functions/Encoding/lz4decompress", function()
+			Add("Functions/Encoding/json.validate", function()
 				return __DARKLUA_BUNDLE_MODULES.dO()
 			end)
-			Add("Functions/Encoding/zstdcompress", function()
+			Add("Functions/Encoding/lz4compress", function()
 				return __DARKLUA_BUNDLE_MODULES.dP()
 			end)
-			Add("Functions/Encoding/zstddecompress", function()
+			Add("Functions/Encoding/lz4decompress", function()
 				return __DARKLUA_BUNDLE_MODULES.dQ()
 			end)
-			Add("Functions/Regex/Regex.Escape", function()
+			Add("Functions/Encoding/zstdcompress", function()
+				return __DARKLUA_BUNDLE_MODULES.dR()
+			end)
+			Add("Functions/Encoding/zstddecompress", function()
 				return __DARKLUA_BUNDLE_MODULES.dS()
 			end)
+			Add("Functions/Regex/Regex.Escape", function()
+				return __DARKLUA_BUNDLE_MODULES.dU()
+			end)
 			Add("Functions/Regex/Regex.new", function()
-				return __DARKLUA_BUNDLE_MODULES.dT()
+				return __DARKLUA_BUNDLE_MODULES.dV()
 			end)
 			Add("Functions/Network/game.HttpGet", function()
-				return __DARKLUA_BUNDLE_MODULES.dW()
-			end)
-			Add("Functions/Network/game.HttpPost", function()
-				return __DARKLUA_BUNDLE_MODULES.dX()
-			end)
-			Add("Functions/Network/httpget", function()
 				return __DARKLUA_BUNDLE_MODULES.dY()
 			end)
-			Add("Functions/Network/httppost", function()
+			Add("Functions/Network/game.HttpPost", function()
 				return __DARKLUA_BUNDLE_MODULES.dZ()
 			end)
-			Add("Functions/Network/request", function()
+			Add("Functions/Network/httpget", function()
 				return __DARKLUA_BUNDLE_MODULES.d_()
 			end)
-			Add("Functions/Network/WebSocket.connect", function()
+			Add("Functions/Network/httppost", function()
+				return __DARKLUA_BUNDLE_MODULES.d0()
+			end)
+			Add("Functions/Network/request", function()
 				return __DARKLUA_BUNDLE_MODULES.d1()
 			end)
+			Add("Functions/Network/WebSocket.connect", function()
+				return __DARKLUA_BUNDLE_MODULES.d3()
+			end)
 			Add("Functions/RakNet/raknet.addreceivehook", function()
-				return __DARKLUA_BUNDLE_MODULES.d5()
-			end)
-			Add("Functions/RakNet/raknet.addsendhook", function()
-				return __DARKLUA_BUNDLE_MODULES.d6()
-			end)
-			Add("Functions/RakNet/raknet.is_enabled", function()
 				return __DARKLUA_BUNDLE_MODULES.d7()
 			end)
-			Add("Functions/RakNet/RakNet.OnPacketReceive", function()
+			Add("Functions/RakNet/raknet.addsendhook", function()
 				return __DARKLUA_BUNDLE_MODULES.d8()
 			end)
-			Add("Functions/RakNet/RakNet.OnPacketSend", function()
+			Add("Functions/RakNet/raknet.is_enabled", function()
 				return __DARKLUA_BUNDLE_MODULES.d9()
 			end)
-			Add("Functions/RakNet/raknet.receive", function()
+			Add("Functions/RakNet/RakNet.OnPacketReceive", function()
 				return __DARKLUA_BUNDLE_MODULES.ea()
 			end)
-			Add("Functions/RakNet/raknet.removereceivehook", function()
+			Add("Functions/RakNet/RakNet.OnPacketSend", function()
 				return __DARKLUA_BUNDLE_MODULES.eb()
 			end)
-			Add("Functions/RakNet/raknet.removesendhook", function()
+			Add("Functions/RakNet/raknet.receive", function()
 				return __DARKLUA_BUNDLE_MODULES.ec()
 			end)
-			Add("Functions/RakNet/raknet.send", function()
+			Add("Functions/RakNet/raknet.removereceivehook", function()
 				return __DARKLUA_BUNDLE_MODULES.ed()
 			end)
-			Add("Functions/Input/iskeydown", function()
+			Add("Functions/RakNet/raknet.removesendhook", function()
+				return __DARKLUA_BUNDLE_MODULES.ee()
+			end)
+			Add("Functions/RakNet/raknet.send", function()
 				return __DARKLUA_BUNDLE_MODULES.ef()
 			end)
-			Add("Functions/Input/iskeytoggled", function()
-				return __DARKLUA_BUNDLE_MODULES.eg()
+			Add("Functions/Input/iskeydown", function()
+				return __DARKLUA_BUNDLE_MODULES.eh()
 			end)
-			Add("Functions/Input/isrbxactive", function()
+			Add("Functions/Input/iskeytoggled", function()
 				return __DARKLUA_BUNDLE_MODULES.ei()
 			end)
-			Add("Functions/Input/keyclick", function()
-				return __DARKLUA_BUNDLE_MODULES.ej()
-			end)
-			Add("Functions/Input/keypress", function()
+			Add("Functions/Input/isrbxactive", function()
 				return __DARKLUA_BUNDLE_MODULES.ek()
 			end)
-			Add("Functions/Input/keyrelease", function()
+			Add("Functions/Input/keyclick", function()
 				return __DARKLUA_BUNDLE_MODULES.el()
 			end)
-			Add("Functions/Input/mouse1click", function()
+			Add("Functions/Input/keypress", function()
 				return __DARKLUA_BUNDLE_MODULES.em()
 			end)
-			Add("Functions/Input/mouse1press", function()
+			Add("Functions/Input/keyrelease", function()
 				return __DARKLUA_BUNDLE_MODULES.en()
 			end)
-			Add("Functions/Input/mouse1release", function()
+			Add("Functions/Input/mouse1click", function()
 				return __DARKLUA_BUNDLE_MODULES.eo()
 			end)
-			Add("Functions/Input/mouse2click", function()
+			Add("Functions/Input/mouse1press", function()
 				return __DARKLUA_BUNDLE_MODULES.ep()
 			end)
-			Add("Functions/Input/mouse2press", function()
+			Add("Functions/Input/mouse1release", function()
 				return __DARKLUA_BUNDLE_MODULES.eq()
 			end)
-			Add("Functions/Input/mouse2release", function()
+			Add("Functions/Input/mouse2click", function()
 				return __DARKLUA_BUNDLE_MODULES.er()
 			end)
-			Add("Functions/Input/mousemoveabs", function()
+			Add("Functions/Input/mouse2press", function()
 				return __DARKLUA_BUNDLE_MODULES.es()
 			end)
-			Add("Functions/Input/mousemoverel", function()
+			Add("Functions/Input/mouse2release", function()
 				return __DARKLUA_BUNDLE_MODULES.et()
 			end)
-			Add("Functions/Input/mousescroll", function()
+			Add("Functions/Input/mousemoveabs", function()
 				return __DARKLUA_BUNDLE_MODULES.eu()
 			end)
+			Add("Functions/Input/mousemoverel", function()
+				return __DARKLUA_BUNDLE_MODULES.ev()
+			end)
+			Add("Functions/Input/mousescroll", function()
+				return __DARKLUA_BUNDLE_MODULES.ew()
+			end)
 			Add("Functions/Drawing/cleardrawcache", function()
-				return __DARKLUA_BUNDLE_MODULES.ex()
-			end)
-			Add("Functions/Drawing/DrawFont.Register", function()
-				return __DARKLUA_BUNDLE_MODULES.ey()
-			end)
-			Add("Functions/Drawing/Drawing.Fonts", function()
 				return __DARKLUA_BUNDLE_MODULES.ez()
 			end)
-			Add("Functions/Drawing/Drawing.new", function()
+			Add("Functions/Drawing/DrawFont.Register", function()
 				return __DARKLUA_BUNDLE_MODULES.eA()
 			end)
-			Add("Functions/Drawing/DrawingImmediate.GetPaint", function()
+			Add("Functions/Drawing/Drawing.Fonts", function()
 				return __DARKLUA_BUNDLE_MODULES.eB()
 			end)
-			Add("Functions/Drawing/getrenderproperty", function()
+			Add("Functions/Drawing/Drawing.new", function()
 				return __DARKLUA_BUNDLE_MODULES.eC()
 			end)
-			Add("Functions/Drawing/isrenderobj", function()
+			Add("Functions/Drawing/DrawingImmediate.GetPaint", function()
 				return __DARKLUA_BUNDLE_MODULES.eD()
 			end)
-			Add("Functions/Drawing/setrenderproperty", function()
+			Add("Functions/Drawing/getrenderproperty", function()
 				return __DARKLUA_BUNDLE_MODULES.eE()
 			end)
-			Add("Functions/Console/printconsole", function()
+			Add("Functions/Drawing/isrenderobj", function()
 				return __DARKLUA_BUNDLE_MODULES.eF()
 			end)
-			Add("Functions/Console/rconsoleclear", function()
+			Add("Functions/Drawing/setrenderproperty", function()
 				return __DARKLUA_BUNDLE_MODULES.eG()
 			end)
-			Add("Functions/Console/rconsolecreate", function()
+			Add("Functions/Console/printconsole", function()
 				return __DARKLUA_BUNDLE_MODULES.eH()
 			end)
-			Add("Functions/Console/rconsoledestroy", function()
+			Add("Functions/Console/rconsoleclear", function()
 				return __DARKLUA_BUNDLE_MODULES.eI()
 			end)
-			Add("Functions/Console/rconsoleerr", function()
+			Add("Functions/Console/rconsolecreate", function()
 				return __DARKLUA_BUNDLE_MODULES.eJ()
 			end)
-			Add("Functions/Console/rconsolehidden", function()
+			Add("Functions/Console/rconsoledestroy", function()
 				return __DARKLUA_BUNDLE_MODULES.eK()
 			end)
-			Add("Functions/Console/rconsolehide", function()
+			Add("Functions/Console/rconsoleerr", function()
 				return __DARKLUA_BUNDLE_MODULES.eL()
 			end)
-			Add("Functions/Console/rconsoleinfo", function()
+			Add("Functions/Console/rconsolehidden", function()
 				return __DARKLUA_BUNDLE_MODULES.eM()
 			end)
-			Add("Functions/Console/rconsoleinput", function()
+			Add("Functions/Console/rconsolehide", function()
 				return __DARKLUA_BUNDLE_MODULES.eN()
 			end)
-			Add("Functions/Console/rconsoleprint", function()
+			Add("Functions/Console/rconsoleinfo", function()
 				return __DARKLUA_BUNDLE_MODULES.eO()
 			end)
-			Add("Functions/Console/rconsolesettitle", function()
+			Add("Functions/Console/rconsoleinput", function()
 				return __DARKLUA_BUNDLE_MODULES.eP()
 			end)
-			Add("Functions/Console/rconsoletoggle", function()
+			Add("Functions/Console/rconsoleprint", function()
 				return __DARKLUA_BUNDLE_MODULES.eQ()
 			end)
-			Add("Functions/Console/rconsoletop", function()
+			Add("Functions/Console/rconsolesettitle", function()
 				return __DARKLUA_BUNDLE_MODULES.eR()
 			end)
-			Add("Functions/Console/rconsolewarn", function()
+			Add("Functions/Console/rconsoletoggle", function()
 				return __DARKLUA_BUNDLE_MODULES.eS()
 			end)
-			Add("Functions/Interface/messagebox", function()
+			Add("Functions/Console/rconsoletop", function()
 				return __DARKLUA_BUNDLE_MODULES.eT()
 			end)
-			Add("Functions/Interface/MessageBox.new", function()
+			Add("Functions/Console/rconsolewarn", function()
 				return __DARKLUA_BUNDLE_MODULES.eU()
 			end)
-			Add("Functions/Compatibility/Fallback-names-do-the-same-work", function()
+			Add("Functions/Interface/messagebox", function()
+				return __DARKLUA_BUNDLE_MODULES.eV()
+			end)
+			Add("Functions/Interface/MessageBox.new", function()
+				return __DARKLUA_BUNDLE_MODULES.eW()
+			end)
+			Add("Functions/Compatibility/Common-other-names-exist", function()
 				return __DARKLUA_BUNDLE_MODULES.eX()
 			end)
-			Add("Functions/Compatibility/Hub-start-code-works", function()
-				return __DARKLUA_BUNDLE_MODULES.eY()
-			end)
-			Add("Functions/Compatibility/Roblox-libraries-stay-complete", function()
-				return __DARKLUA_BUNDLE_MODULES.eZ()
-			end)
-			Add("Functions/Compatibility/The-syn-table-is-complete", function()
+			Add("Functions/Compatibility/Fallback-names-do-the-same-work", function()
 				return __DARKLUA_BUNDLE_MODULES.e_()
 			end)
-			Add("Functions/Compatibility/Threads-and-signals-keep-their-rights", function()
+			Add("Functions/Compatibility/Hub-start-code-works", function()
 				return __DARKLUA_BUNDLE_MODULES.e0()
 			end)
-			Add("Functions/Security/Account-changes-are-blocked", function()
+			Add("Functions/Compatibility/Roblox-libraries-stay-complete", function()
 				return __DARKLUA_BUNDLE_MODULES.e1()
 			end)
-			Add("Functions/Security/Account-data-stays-private", function()
+			Add("Functions/Compatibility/The-syn-table-is-complete", function()
 				return __DARKLUA_BUNDLE_MODULES.e2()
 			end)
-			Add("Functions/Security/Blocks-work-everywhere", function()
+			Add("Functions/Compatibility/Threads-and-signals-keep-their-rights", function()
 				return __DARKLUA_BUNDLE_MODULES.e3()
 			end)
-			Add("Functions/Security/Game-scripts-stay-limited", function()
+			Add("Functions/Security/Account-changes-are-blocked", function()
+				return __DARKLUA_BUNDLE_MODULES.e4()
+			end)
+			Add("Functions/Security/Account-data-stays-private", function()
 				return __DARKLUA_BUNDLE_MODULES.e5()
 			end)
-			Add("Functions/Security/Local-files-stay-private", function()
+			Add("Functions/Security/Blocks-work-everywhere", function()
 				return __DARKLUA_BUNDLE_MODULES.e6()
 			end)
-			Add("Functions/Security/Outside-programs-stay-closed", function()
-				return __DARKLUA_BUNDLE_MODULES.e7()
-			end)
-			Add("Functions/Security/Program-files-are-refused", function()
+			Add("Functions/Security/Game-scripts-stay-limited", function()
 				return __DARKLUA_BUNDLE_MODULES.e8()
 			end)
-			Add("Functions/Security/Purchases-need-approval", function()
+			Add("Functions/Security/Local-files-stay-private", function()
 				return __DARKLUA_BUNDLE_MODULES.e9()
 			end)
-			Add("Functions/Security/Raw-bytecode-is-refused", function()
+			Add("Functions/Security/Outside-programs-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fa()
 			end)
-			Add("Functions/Security/Signed-in-requests-are-blocked", function()
+			Add("Functions/Security/Program-files-are-refused", function()
 				return __DARKLUA_BUNDLE_MODULES.fb()
 			end)
-			Add("Functions/Vulnerabilities/Absolute-paths-stay-closed", function()
+			Add("Functions/Security/Purchases-need-approval", function()
 				return __DARKLUA_BUNDLE_MODULES.fc()
 			end)
-			Add("Functions/Vulnerabilities/Custom-assets-stay-in-the-workspace", function()
+			Add("Functions/Security/Raw-bytecode-is-refused", function()
 				return __DARKLUA_BUNDLE_MODULES.fd()
 			end)
-			Add("Functions/Vulnerabilities/Device-paths-stay-closed", function()
+			Add("Functions/Security/Signed-in-requests-are-blocked", function()
 				return __DARKLUA_BUNDLE_MODULES.fe()
 			end)
-			Add("Functions/Vulnerabilities/Disguised-files-are-refused", function()
+			Add("Functions/Vulnerabilities/Absolute-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.ff()
 			end)
-			Add("Functions/Vulnerabilities/File-loaders-refuse-bytecode", function()
+			Add("Functions/Vulnerabilities/Custom-assets-stay-in-the-workspace", function()
 				return __DARKLUA_BUNDLE_MODULES.fg()
 			end)
-			Add("Functions/Vulnerabilities/Game-globals-stay-separate", function()
+			Add("Functions/Vulnerabilities/Device-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fh()
 			end)
-			Add("Functions/Vulnerabilities/Identity-stays-with-its-thread", function()
+			Add("Functions/Vulnerabilities/Disguised-files-are-refused", function()
 				return __DARKLUA_BUNDLE_MODULES.fi()
 			end)
-			Add("Functions/Vulnerabilities/Outside-files-stay-unknown", function()
+			Add("Functions/Vulnerabilities/File-loaders-refuse-bytecode", function()
 				return __DARKLUA_BUNDLE_MODULES.fj()
 			end)
-			Add("Functions/Vulnerabilities/Parent-paths-stay-closed", function()
+			Add("Functions/Vulnerabilities/Game-globals-stay-separate", function()
 				return __DARKLUA_BUNDLE_MODULES.fk()
 			end)
-			Add("Functions/Vulnerabilities/Private-paths-stay-hidden", function()
+			Add("Functions/Vulnerabilities/Identity-stays-with-its-thread", function()
 				return __DARKLUA_BUNDLE_MODULES.fl()
 			end)
-			Add("Functions/Vulnerabilities/Rewritten-paths-stay-closed", function()
+			Add("Functions/Vulnerabilities/Outside-files-stay-unknown", function()
 				return __DARKLUA_BUNDLE_MODULES.fm()
 			end)
-			Add("Functions/Vulnerabilities/Web-requests-stay-on-the-web", function()
+			Add("Functions/Vulnerabilities/Parent-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fn()
+			end)
+			Add("Functions/Vulnerabilities/Private-paths-stay-hidden", function()
+				return __DARKLUA_BUNDLE_MODULES.fo()
+			end)
+			Add("Functions/Vulnerabilities/Rewritten-paths-stay-closed", function()
+				return __DARKLUA_BUNDLE_MODULES.fp()
+			end)
+			Add("Functions/Vulnerabilities/Web-requests-stay-on-the-web", function()
+				return __DARKLUA_BUNDLE_MODULES.fq()
 			end)
 
 			if #Broken > 0 then
@@ -70765,132 +71212,385 @@ end
 
 			return Definitions
 		end
-		function __DARKLUA_BUNDLE_MODULES.fo()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fo
+		function __DARKLUA_BUNDLE_MODULES.fr()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fr
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fo = v
+				__DARKLUA_BUNDLE_MODULES.cache.fr = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Report.luau
+	do -- src/Runner/Types.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
-			local Links = {
-				{
-					Name = "Discord",
-					Address = "discord.gg/nvvkcE4dfQ",
-				},
-				{
-					Name = "GitHub",
-					Address = "github.com/sevenv1/finalUNC",
-				},
-			}
+			local RunnerTypes = {}
+
+			return RunnerTypes
+		end
+		function __DARKLUA_BUNDLE_MODULES.fs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fs
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fs = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Session/Types.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local SessionTypes = {}
+
+			return SessionTypes
+		end
+		function __DARKLUA_BUNDLE_MODULES.ft()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ft
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.ft = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Session/Progress.luau
+		local function __modImpl()
+			local Flight = __DARKLUA_BUNDLE_MODULES.b0()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Progress = {}
+
+			local StaleAfter = 180
+
+			function Progress.IsRunning()
+				local Last = shared.finalUNCRunning
+
+				return type(Last) == "number" and os.clock() - Last < StaleAfter
+			end
+
+			function Progress.KeepRunning()
+				shared.finalUNCRunning = os.clock()
+			end
+
+			function Progress.Started(self, Record)
+				Progress.KeepRunning()
+				Flight.Mark(Record.Name, "")
+				self:Show("Update", function(View)
+					View:Update(Record)
+					View:Progress(self.Done, self.Total)
+				end)
+			end
+
+			function Progress.CaseStarted(self, Record, Case)
+				self:Show("Testing", function(View)
+					View:Testing(Record, Case)
+				end)
+
+				if self.Options.Debug or self.Options.Crash then
+					Flight.Mark(Record.Name, Case.Name)
+				end
+			end
+
+			function Progress.CaseFinished(self, Record)
+				Progress.KeepRunning()
+				self:Show("Update", function(View)
+					View:Update(Record)
+				end)
+			end
+
+			function Progress.Finished(self, Record)
+				self.Done += 1
+				Flight.Clear(Record.Name)
+				self:Show("Update", function(View)
+					View:Update(Record)
+					View:Progress(self.Done, self.Total)
+				end)
+			end
+
+			function Progress.NewListener(self)
+				return {
+					Started = function(Record)
+						self:Started(Record)
+					end,
+					CaseStarted = function(Record, Case)
+						self:CaseStarted(Record, Case)
+					end,
+					CaseFinished = function(Record)
+						self:CaseFinished(Record)
+					end,
+					Finished = function(Record)
+						self:Finished(Record)
+					end,
+				}
+			end
+
+			return Progress
+		end
+		function __DARKLUA_BUNDLE_MODULES.fu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fu
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fu = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Runner/Records.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Records = {}
+
+			local function NewResult(Case)
+				return {
+					Name = Case.Name,
+					Level = Case.Level or "Core",
+					Expect = Case.Expect,
+					Fix = Case.Fix,
+					State = "Waiting",
+					Notes = {},
+					Seconds = 0,
+				}
+			end
+
+			local function NewResults(Definition)
+				local Results = {}
+
+				for Position, v in Definition.Cases do
+					Results[Position] = NewResult(v)
+				end
+
+				return Results
+			end
+
+			function Records.New(Definition)
+				return {
+					Name = Definition.Name,
+					Category = Definition.Category,
+					Tier = Definition.Tier,
+					Purpose = Definition.Purpose,
+					Signature = Definition.Signature,
+					Blind = Definition.Blind,
+					Status = "Waiting",
+					Cases = NewResults(Definition),
+					Passed = 0,
+					Failed = 0,
+					Skipped = 0,
+					Credit = 0,
+					Seconds = 0,
+				}
+			end
+
+			function Records.Reset(Record, Definition)
+				Record.Purpose, Record.Signature, Record.Blind =
+					Definition.Purpose, Definition.Signature, Definition.Blind
+				Record.Status, Record.Cases = "Waiting", NewResults(Definition)
+				Record.Passed, Record.Failed, Record.Skipped = 0, 0, 0
+				Record.Credit, Record.Seconds = 0, 0
+				Record.FoundAs, Record.Reason, Record.NeverReturns, Record.Causes = nil, nil, nil, nil
+			end
+
+			function Records.Settle(Result, State, Details)
+				Result.State = State
+				Result.What, Result.Expected, Result.Got = Details.What, Details.Expected, Details.Got
+				Result.Error, Result.Stack = Details.Error, Details.Stack
+				Result.Reason = Details.Reason
+				Result.NeedsLobby, Result.NeedsUser = Details.NeedsLobby, Details.NeedsUser
+				Result.IsLeftOut = Details.IsLeftOut
+			end
+
+			function Records.SettleAll(Record, Status, State, Reason, NeedsUser)
+				for _, v in Record.Cases do
+					Records.Settle(v, State, {
+						Reason = Reason,
+						NeedsUser = NeedsUser,
+					})
+				end
+
+				Record.Status = Status
+				Record.Reason = Reason
+			end
+
+			function Records.SettleMissing(Record, IsShown)
+				local Status, Reason = "Missing", "this executor does not have this function"
+
+				if Record.Tier == "Extra" then
+					Reason =
+						"this function is an extra and this executor does not have it. That does not change the score"
+
+					if not IsShown then
+						Status = "Skipped"
+					end
+				end
+
+				Records.SettleAll(Record, Status, "NotRun", Reason)
+			end
+
+			return Records
+		end
+		function __DARKLUA_BUNDLE_MODULES.fv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fv
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fv = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Settings/Selection.luau
+		local function __modImpl()
+			local Records = __DARKLUA_BUNDLE_MODULES.fv()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+
+			local Selection = {}
+
+			local function NewJob(Definition)
+				return {
+					Definition = Definition,
+					Record = Records.New(Definition),
+				}
+			end
+
+			local function NewExtra(Name, Run)
+				return {
+					Name = Name,
+					Category = "Custom",
+					Tier = "Custom",
+					Purpose = "Your own check",
+					Signature = "custom check",
+					Virtual = true,
+					Cases = {
+						{
+							Name = "your check passes",
+							Expect = "your function finishes without an error",
+							Fix = "Read the error and correct the function that your check calls",
+							Run = function(Test)
+								Test:Type(Run, "function", "the value in Custom")(Test)
+							end,
+						},
+					},
+				}
+			end
+
+			local function IsWanted(Definition, Options)
+				return not Options.Standard or Definition.Tier == "Standard" or Definition.Tier == "Security"
+			end
+
+			local function IsListed(Definition, List)
+				return table.find(List, Definition.Name) ~= nil or table.find(List, Definition.Category) ~= nil
+			end
+
+			function Selection.Pick(Options, Definitions, Problems)
+				local Jobs, Known = {}, {}
+
+				for _, v in Definitions do
+					Known[v.Name], Known[v.Category] = true, true
+
+					local IsChosen = next(Options.Only) == nil or IsListed(v, Options.Only)
+
+					if IsChosen and IsWanted(v, Options) and not IsListed(v, Options.Skip) then
+						Jobs[#Jobs + 1] = NewJob(v)
+					end
+				end
+
+				for _, List in { Options.Only, Options.Skip } do
+					for _, v in next, List do
+						if not Known[v] then
+							table.insert(
+								Problems,
+								`there is no function or category with the name {Values.Describe(v)}`
+							)
+						end
+					end
+				end
+
+				for Key, Run in next, Options.Custom do
+					local Name = type(Key) == "string" and Key or `check {Values.Describe(Key)}`
+
+					Jobs[#Jobs + 1] = NewJob(NewExtra(Known[Name] and `{Name} (your check)` or Name, Run))
+				end
+
+				if #Jobs == 0 then
+					table.insert(Problems, "the settings Standard, Only and Skip leave no function to test")
+				end
+
+				return Jobs
+			end
+
+			return Selection
+		end
+		function __DARKLUA_BUNDLE_MODULES.fw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fw
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fw = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Report/Causes.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Causes = {}
+
+			function Causes.Find(Records)
+				for _, v in Records do
+					local Uses, Names = {}, {}
+
+					for _, Case in v.Cases do
+						for Name in Case.State == "Failed" and Case.Uses or {} do
+							Uses[Name] = true
+						end
+					end
+
+					for _, Other in Records do
+						if Uses[Other.Name] and Other.Name ~= v.Name and Other.Status == "Broken" then
+							table.insert(Names, Other.Name)
+						end
+					end
+
+					v.Causes = #Names > 0 and Names or nil
+				end
+			end
+
+			function Causes.Describe(Record)
+				local Names = Record.Causes
+
+				if not Names then
+					return nil
+				end
+
+				return `{table.concat(Names, ", ")}. The failed checks use {#Names == 1 and "it, and it is" or "them, and they are"} broken too`
+			end
+
+			return Causes
+		end
+		function __DARKLUA_BUNDLE_MODULES.fx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fx
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fx = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Report/Links.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Links = {}
 
 			local Repository = "https://github.com/sevenv1/finalUNC/blob/main"
 
-			local Report = {
-				Links = Links,
-				LoadLine = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()',
-			}
-
-			local Order = { "Broken", "Partial", "Missing", "Skipped", "Working" }
-
-			local Bad = { "Broken", "Partial", "Missing" }
-			local LineLimit = 110
-
-			local function Percent(Earned, Possible)
-				if Possible == 0 then
-					return 0
-				end
-
-				return math.floor(Earned / Possible * 1000 + 1e-6) / 10
-			end
-
-			local function Seconds(Value)
-				return string.format("%.2fs", Value)
-			end
-
-			local function FindNeeds(Record)
-				local NeedsLobby, NeedsUser = false, false
-
-				for _, v in Record.Cases do
-					NeedsLobby = NeedsLobby or v.NeedsLobby == true
-					NeedsUser = NeedsUser or v.NeedsUser == true
-				end
-
-				return NeedsLobby, NeedsUser
-			end
-
-			local function IsCounted(Record)
-				return Record.Credit > 0 or Record.Status == "Broken" or Record.Status == "Missing"
-			end
-
-			function Report.Summarize(Records, Elapsed, Problem)
-				local Earned, Possible = {}, {}
-				local Counts = {
-					Working = 0,
-					Partial = 0,
-					Broken = 0,
-					Missing = 0,
-					Skipped = 0,
-				}
-
-				local ChecksPassed, ChecksRun = 0, 0
-				local OptionalWorking = 0
-				local Protections, Unproven, Unanswered = 0, 0, 0
-
-				for _, v in Records do
-					local NeedsLobby, NeedsUser = FindNeeds(v)
-
-					Protections += v.Tier == "Security" and 1 or 0
-					Unproven += NeedsLobby and 1 or 0
-					Unanswered += NeedsUser and 1 or 0
-
-					if Counts[v.Status] then
-						Counts[v.Status] += 1
-					end
-
-					ChecksPassed += v.Passed
-					ChecksRun += v.Passed + v.Failed
-
-					if IsCounted(v) then
-						Earned[v.Tier] = (Earned[v.Tier] or 0) + v.Credit
-						Possible[v.Tier] = (Possible[v.Tier] or 0) + 1
-						OptionalWorking += v.Tier == "Optional" and v.Status == "Working" and 1 or 0
-					end
-				end
-
-				local Total = (Earned.Standard or 0) + (Earned.Extended or 0)
-				local TotalPossible = (Possible.Standard or 0) + (Possible.Extended or 0)
-
-				return {
-					Score = Percent(Total, TotalPossible),
-					StandardScore = Percent(Earned.Standard or 0, Possible.Standard or 0),
-					ExtendedScore = Percent(Earned.Extended or 0, Possible.Extended or 0),
-					SecurityScore = Percent(Earned.Security or 0, Possible.Security or 0),
-					HasScore = not Problem and TotalPossible > 0,
-					HasStandard = (Possible.Standard or 0) > 0,
-					HasExtended = (Possible.Extended or 0) > 0,
-					HasSecurity = (Possible.Security or 0) > 0,
-					Protections = Protections,
-					ProtectionsTested = Possible.Security or 0,
-					OptionalFound = Possible.Optional or 0,
-					OptionalWorking = OptionalWorking,
-					Unproven = Unproven,
-					Unanswered = Unanswered,
-					Problem = Problem,
-					Counts = Counts,
-					ChecksPassed = ChecksPassed,
-					ChecksRun = ChecksRun,
-					Functions = #Records,
-					Seconds = Elapsed,
-				}
-			end
-
-			function Report.LinksOf(Record)
+			function Links.Of(Record)
 				if Record.Category == "Custom" then
 					return {}
 				end
@@ -70909,35 +71609,147 @@ end
 				}
 			end
 
-			function Report.FindCauses(Records)
-				for _, v in Records do
-					local Uses, Causes = {}, {}
+			Links.All = {
+				{
+					Name = "Discord",
+					Address = "discord.gg/nvvkcE4dfQ",
+				},
+				{
+					Name = "GitHub",
+					Address = "github.com/sevenv1/finalUNC",
+				},
+			}
 
-					for _, Case in v.Cases do
-						for Name in Case.State == "Failed" and Case.Uses or {} do
-							Uses[Name] = true
-						end
-					end
+			Links.LoadLine =
+				'loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()'
 
-					for _, Other in Records do
-						if Uses[Other.Name] and Other.Name ~= v.Name and Other.Status == "Broken" then
-							table.insert(Causes, Other.Name)
-						end
-					end
+			return Links
+		end
+		function __DARKLUA_BUNDLE_MODULES.fy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fy
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fy = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Report/Wording.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
-					v.Causes = #Causes > 0 and Causes or nil
-				end
+			local Wording = {}
+
+			function Wording.Seconds(Value)
+				return string.format("%.2fs", Value)
 			end
 
-			function Report.DescribeCauses(Record)
-				local Causes = Record.Causes
+			function Wording.Distrust(Problem)
+				return `there is no score. finalUNC tests itself first, and {Problem}. This executor or another script changes how pcall, xpcall, task.spawn or another basic function works. Join the game again and run only finalUNC`
+			end
 
-				if not Causes then
-					return nil
+			local function DescribeScore(Summary)
+				if Summary.Problem then
+					return `Score: none, because the runner failed its own test: {Summary.Problem}`
 				end
 
-				return `{table.concat(Causes, ", ")}. The failed checks use {#Causes == 1 and "it, and it is" or "them, and they are"} broken too`
+				if not Summary.HasScore then
+					return "Score: none, because no Standard function was tested"
+				end
+
+				return `Score: {Summary.Score}% ({Summary.IsLenient and "lenient, without the edge cases" or "strict"})`
 			end
+
+			local function CountNeeds(Count)
+				return Count == 1 and "1 function needs" or `{Count} functions need`
+			end
+
+			function Wording.ProofLines(Summary)
+				local Lines = {}
+
+				if Summary.Unproven > 0 then
+					table.insert(
+						Lines,
+						`{CountNeeds(Summary.Unproven)} the finalUNC lobby for the full proof. This does not change the score`
+					)
+				end
+
+				if Summary.Unanswered > 0 then
+					table.insert(
+						Lines,
+						`{CountNeeds(Summary.Unanswered)} your help for the full proof. Set Prompt = true in shared.finalUNC to get a question for each`
+					)
+				end
+
+				return Lines
+			end
+
+			function Wording.SummaryLines(Summary, Info)
+				local Counts = Summary.Counts
+				local Lines = {
+					`finalUNC {Info.Version}`,
+					Info.ExecutorVersion ~= "" and `{Info.Executor} {Info.ExecutorVersion}` or Info.Executor,
+					`Roblox {Info.Roblox}, {Info.Date}`,
+					"",
+					DescribeScore(Summary),
+				}
+
+				if Summary.HasScore and not Summary.IsLenient then
+					table.insert(Lines, `  Lenient: {Summary.LenientScore}% (without the edge cases)`)
+				end
+
+				if Summary.Protections > 0 then
+					local Score = Summary.HasSecurity and `{Summary.SecurityScore}%` or "none"
+
+					table.insert(
+						Lines,
+						`  Security: {Score} ({Summary.ProtectionsTested} of {Summary.Protections} protections tested)`
+					)
+				end
+
+				if Summary.ExtrasFound > 0 then
+					table.insert(
+						Lines,
+						`  Extras: {Summary.ExtrasWorking} of {Summary.ExtrasFound} work (not in the score)`
+					)
+				end
+
+				table.insert(Lines, `Checks: {Summary.ChecksPassed} of {Summary.ChecksRun} passed`)
+				table.insert(
+					Lines,
+					`Functions: {Counts.Working} working, {Counts.Partial} partial, {Counts.Broken} broken, {Counts.Missing} missing, {Counts.Skipped} skipped`
+				)
+
+				for _, v in Wording.ProofLines(Summary) do
+					table.insert(Lines, `Proof: {v}`)
+				end
+
+				table.insert(Lines, `Time: {Wording.Seconds(Summary.Seconds)}, seed {Info.Seed}`)
+
+				return Lines
+			end
+
+			return Wording
+		end
+		function __DARKLUA_BUNDLE_MODULES.fz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fz
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fz = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Report/init.luau
+		local function __modImpl()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fx()
+			local Links = __DARKLUA_BUNDLE_MODULES.fy()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fz()
+
+			local Report = {}
+
+			local Order = { "Broken", "Partial", "Missing", "Skipped", "Working" }
 
 			function Report.CaseText(Record, Case, Info)
 				local IsFailed, Lines = Case.State == "Failed", {}
@@ -70961,7 +71773,7 @@ end
 					Add("Got", Case.Got)
 					Add("Error", Case.Error)
 					Add("How to fix", Case.Fix)
-					Add("Fix first", Report.DescribeCauses(Record))
+					Add("Fix first", Causes.Describe(Record))
 					Add("Stack", Case.Stack and `\n{Case.Stack}`)
 				else
 					Add("Reason", Case.Reason)
@@ -70976,7 +71788,7 @@ end
 				table.insert(Lines, "")
 				Add("Signature", Record.Signature)
 
-				for _, v in Report.LinksOf(Record) do
+				for _, v in Links.Of(Record) do
 					Add(v.Name, v.Address)
 				end
 
@@ -71023,14 +71835,14 @@ end
 
 			function Report.RecordLines(Record)
 				local Lines = {
-					`{Record.Name} - {Record.Status} ({Record.Passed} of {Record.Passed + Record.Failed} checks passed, {Seconds(
+					`{Record.Name} - {Record.Status} ({Record.Passed} of {Record.Passed + Record.Failed} checks passed, {Wording.Seconds(
 						Record.Seconds
 					)})`,
 					`  what it does: {Record.Purpose}`,
 					`  signature: {Record.Signature}`,
 				}
 
-				for _, v in Report.LinksOf(Record) do
+				for _, v in Links.Of(Record) do
 					if v.Name == "Documentation" and Record.Status ~= "Working" then
 						table.insert(Lines, `  page: {v.Address}`)
 					end
@@ -71041,7 +71853,7 @@ end
 				end
 
 				if Record.Causes then
-					table.insert(Lines, `  fix first: {Report.DescribeCauses(Record)}`)
+					table.insert(Lines, `  fix first: {Causes.Describe(Record)}`)
 				end
 
 				if Record.Blind then
@@ -71053,7 +71865,7 @@ end
 				end
 
 				for _, v in Record.Cases do
-					for _, Line in Report.CaseLines(v) do
+					for _, Line in v.IsLeftOut and {} or Report.CaseLines(v) do
 						table.insert(Lines, `  {Line}`)
 					end
 				end
@@ -71061,161 +71873,8 @@ end
 				return Lines
 			end
 
-			function Report.Distrust(Problem)
-				return `there is no score. finalUNC tests itself first, and {Problem}. This executor or another script changes how pcall, xpcall, task.spawn or another basic function works. Join the game again and run only finalUNC`
-			end
-
-			local function DescribeScore(Summary)
-				if Summary.Problem then
-					return `Score: none, because the runner failed its own test: {Summary.Problem}`
-				end
-
-				return Summary.HasScore and `Score: {Summary.Score}%`
-					or "Score: none, because no Standard or Extended function was tested"
-			end
-
-			local function CountNeeds(Count)
-				return Count == 1 and "1 function needs" or `{Count} functions need`
-			end
-
-			function Report.ProofLines(Summary)
-				local Lines = {}
-
-				if Summary.Unproven > 0 then
-					table.insert(
-						Lines,
-						`{CountNeeds(Summary.Unproven)} the finalUNC lobby for the full proof. This does not change the score`
-					)
-				end
-
-				if Summary.Unanswered > 0 then
-					table.insert(
-						Lines,
-						`{CountNeeds(Summary.Unanswered)} your help for the full proof. Set Prompt = true in shared.finalUNC to get a question for each`
-					)
-				end
-
-				return Lines
-			end
-
-			function Report.SummaryLines(Summary, Info)
-				local Counts = Summary.Counts
-				local Lines = {
-					`finalUNC {Info.Version}`,
-					Info.ExecutorVersion ~= "" and `{Info.Executor} {Info.ExecutorVersion}` or Info.Executor,
-					`Roblox {Info.Roblox}, {Info.Date}`,
-					"",
-					DescribeScore(Summary),
-				}
-
-				if Summary.HasStandard then
-					table.insert(Lines, `  Standard: {Summary.StandardScore}%`)
-				end
-
-				if Summary.HasExtended then
-					table.insert(Lines, `  Extended: {Summary.ExtendedScore}%`)
-				end
-
-				if Summary.OptionalFound > 0 then
-					table.insert(
-						Lines,
-						`  Optional: {Summary.OptionalWorking} of {Summary.OptionalFound} work (not in the score)`
-					)
-				end
-
-				if Summary.Protections > 0 then
-					local Score = Summary.HasSecurity and `{Summary.SecurityScore}%` or "none"
-
-					table.insert(
-						Lines,
-						`  Security: {Score} ({Summary.ProtectionsTested} of {Summary.Protections} protections tested)`
-					)
-				end
-
-				table.insert(Lines, `Checks: {Summary.ChecksPassed} of {Summary.ChecksRun} passed`)
-				table.insert(
-					Lines,
-					`Functions: {Counts.Working} working, {Counts.Partial} partial, {Counts.Broken} broken, {Counts.Missing} missing, {Counts.Skipped} skipped`
-				)
-
-				for _, v in Report.ProofLines(Summary) do
-					table.insert(Lines, `Proof: {v}`)
-				end
-
-				table.insert(Lines, `Time: {Seconds(Summary.Seconds)}, seed {Info.Seed}`)
-
-				return Lines
-			end
-
-			local function AddWrapped(Lines, Start, Names)
-				local Line = Start
-
-				for Index, v in Names do
-					local Piece = Index < #Names and `{v},` or v
-
-					if #Line + #Piece >= LineLimit and Index > 1 then
-						table.insert(Lines, Line)
-						Line = "   "
-					end
-
-					Line = `{Line} {Piece}`
-				end
-
-				table.insert(Lines, Line)
-			end
-
-			local function AddNames(Lines, Status, Records)
-				local All, Categories, ByCategory = {}, {}, {}
-
-				for _, v in Records do
-					if v.Status ~= Status then
-						continue
-					end
-
-					local Ran = v.Passed + v.Failed
-					local Name = Ran > 0 and `{v.Name} {v.Passed}/{Ran}` or v.Name
-
-					if not ByCategory[v.Category] then
-						ByCategory[v.Category] = {}
-						table.insert(Categories, v.Category)
-					end
-
-					table.insert(All, Name)
-					table.insert(ByCategory[v.Category], Name)
-				end
-
-				if #All == 0 then
-					return
-				end
-
-				local Short = `{Status}: {table.concat(All, ", ")}`
-
-				table.insert(Lines, "")
-
-				if #Short <= LineLimit then
-					table.insert(Lines, Short)
-					return
-				end
-
-				table.insert(Lines, `{Status} ({#All}):`)
-
-				for _, v in Categories do
-					AddWrapped(Lines, `  {v}:`, ByCategory[v])
-				end
-			end
-
-			function Report.ConsoleLines(Records, Summary, Info)
-				local Lines = Report.SummaryLines(Summary, Info)
-
-				for _, v in Bad do
-					AddNames(Lines, v, Records)
-				end
-
-				return Lines
-			end
-
 			function Report.FullText(Records, Summary, Info)
-				local Lines = Report.SummaryLines(Summary, Info)
+				local Lines = Wording.SummaryLines(Summary, Info)
 
 				for _, Status in Order do
 					local Started = false
@@ -71242,7 +71901,7 @@ end
 				table.insert(Lines, "")
 				table.insert(
 					Lines,
-					`Questions or a wrong result? https://{Links[1].Address} or https://{Links[2].Address}`
+					`Questions or a wrong result? https://{Links.All[1].Address} or https://{Links.All[2].Address}`
 				)
 
 				return table.concat(Lines, "\n")
@@ -71250,1907 +71909,16 @@ end
 
 			return Report
 		end
-		function __DARKLUA_BUNDLE_MODULES.fp()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fp
+		function __DARKLUA_BUNDLE_MODULES.fA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fp = v
+				__DARKLUA_BUNDLE_MODULES.cache.fA = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/FixPrompt.luau
-		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Report = __DARKLUA_BUNDLE_MODULES.fp()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			local FixPrompt = {}
-
-			local LongestText = 120000
-			local MostNames = 40
-
-			local Statuses = { "Broken", "Partial", "Missing" }
-			local Tiers = { "Standard", "Extended", "Security", "Custom", "Optional" }
-
-			local Steps = {
-				"Find the function in the source and read how it works now. Then change it.",
-				'Go from top to bottom. "Fix first" names a broken function that the failed checks of another one use, so its failures can go away on their own.',
-				"Fix the real behavior. Do not return the expected value for these inputs only, do not detect finalUNC, and do not remove a function to hide its failure. Names, numbers and orders are random in each run.",
-				'"How to fix" is advice from the test. If the source shows another cause, trust the source.',
-				"Keep the checks that pass. They are listed under each function.",
-				"At the end, list for each function the cause, the file and the change. Say which ones you could not fix or could not test.",
-			}
-
-			local function Flat(Value)
-				return (string.gsub(Value or "", "%s*\n%s*", " "))
-			end
-
-			local function ToRaw(Address)
-				return (
-					string.gsub(Address, "^https://github%.com/(.-)/blob/", "https://raw.githubusercontent.com/%1/")
-				)
-			end
-
-			function FixPrompt.Failures(Records)
-				local Found = {}
-
-				for _, Status in Statuses do
-					for _, Tier in Tiers do
-						if Status == "Missing" and Tier == "Optional" then
-							continue
-						end
-
-						for _, HasCause in { false, true } do
-							for _, v in Records do
-								if v.Status == Status and v.Tier == Tier and (v.Causes ~= nil) == HasCause then
-									Found[#Found + 1] = v
-								end
-							end
-						end
-					end
-				end
-
-				return Found
-			end
-
-			local function DescribeRun(Failures, Options)
-				local Lines, Names = {}, {}
-
-				for _, v in Failures do
-					if v.Tier ~= "Custom" then
-						table.insert(Names, `"{v.Name}"`)
-					end
-				end
-
-				if #Names > 0 and #Names <= MostNames then
-					table.insert(Lines, `    Only = \{{table.concat(Names, ", ")}},`)
-				end
-
-				if Options.Crash then
-					table.insert(Lines, "    Crash = true,")
-				end
-
-				if Options.Prompt then
-					table.insert(Lines, "    Prompt = true,")
-				end
-
-				if #Lines == 0 then
-					return Report.LoadLine
-				end
-
-				return `shared.finalUNC = \{\n{table.concat(Lines, "\n")}\n}\n\n{Report.LoadLine}`
-			end
-
-			local function AddFailedCheck(Lines, Case)
-				table.insert(Lines, "")
-				table.insert(Lines, `### {Case.Level == "Core" and "Core check" or "Edge case"} failed: {Case.Name}`)
-				table.insert(Lines, "")
-				table.insert(Lines, `- Problem: {Flat(Case.What)}`)
-				table.insert(Lines, `- Expected: {Flat(Case.Expected)}`)
-				table.insert(Lines, `- Got: {Flat(Case.Got)}`)
-
-				if Case.Error then
-					table.insert(Lines, `- Error: {Flat(Case.Error)}`)
-				end
-
-				for _, v in Case.Notes do
-					table.insert(Lines, `- Note: {Flat(v)}`)
-				end
-
-				table.insert(Lines, `- How to fix: {Flat(Case.Fix)}`)
-			end
-
-			local function AddChecks(Lines, Record)
-				local Passed = {}
-
-				if Record.Status == "Missing" then
-					table.insert(Lines, "")
-					table.insert(Lines, "The executor does not have this function. It must do this:")
-					table.insert(Lines, "")
-				end
-
-				for _, v in Record.Cases do
-					if v.State == "Failed" then
-						AddFailedCheck(Lines, v)
-					elseif v.State == "Passed" then
-						table.insert(Passed, v.Name)
-					elseif Record.Status == "Missing" then
-						table.insert(Lines, `- {v.Name}. Expected: {Flat(v.Expect)}. How to build it: {Flat(v.Fix)}`)
-					end
-				end
-
-				if #Passed > 0 then
-					table.insert(Lines, "")
-					table.insert(Lines, `These checks pass, keep them working: {table.concat(Passed, "; ")}`)
-				end
-			end
-
-			local function DescribeRecord(Record, Position)
-				local Status = string.lower(Record.Status)
-				local Lines, Others = {}, {}
-
-				if Record.Passed + Record.Failed > 0 then
-					Status = `{Status}, {Record.Passed} of {Record.Passed + Record.Failed} checks passed`
-				end
-
-				for _, v in Env.NamesOf(Record.Name) do
-					if v ~= Record.Name then
-						table.insert(Others, `\`{v}\``)
-					end
-				end
-
-				table.insert(Lines, `## {Position}. {Record.Name} ({Status})`)
-				table.insert(Lines, "")
-				table.insert(Lines, `{Flat(Record.Purpose)}.`)
-				table.insert(Lines, "")
-				table.insert(Lines, `- Signature: \`{Flat(Record.Signature)}\``)
-
-				if #Others > 0 then
-					table.insert(Lines, `- Other names: {table.concat(Others, ", ")}`)
-				end
-
-				if Record.Reason then
-					table.insert(Lines, `- Reason: {Flat(Record.Reason)}`)
-				end
-
-				if Record.Causes then
-					table.insert(Lines, `- Fix first: {Report.DescribeCauses(Record)}`)
-				end
-
-				for _, v in Report.LinksOf(Record) do
-					table.insert(Lines, `- {v.Name}: {ToRaw(v.Address)}`)
-				end
-
-				AddChecks(Lines, Record)
-
-				return table.concat(Lines, "\n")
-			end
-
-			function FixPrompt.Write(Records, Info, Options)
-				local Failures = FixPrompt.Failures(Records)
-				local Parts, Left, Length = {}, {}, 0
-
-				if #Failures == 0 then
-					return nil
-				end
-
-				local Executor = Info.ExecutorVersion ~= "" and `{Info.Executor} {Info.ExecutorVersion}`
-					or Info.Executor
-				local Count = `{#Failures} of {#Records} functions {#Failures == 1 and "has" or "have"} a problem`
-				local Rules = {}
-
-				table.insert(Parts, "# Fix the failed functions of my Roblox executor")
-				table.insert(
-					Parts,
-					`finalUNC {Info.Version} tested my executor ({Executor}) on Roblox {Info.Roblox}, and {Count}. Read the reason of each failure below, find its cause in the source code of my executor, and fix all of them.`
-				)
-
-				for Position, v in Steps do
-					Rules[Position] = `{Position}. {v}`
-				end
-
-				table.insert(Parts, `How to work:\n\n{table.concat(Rules, "\n")}`)
-
-				table.insert(
-					Parts,
-					`Run this in the executor to test again:\n\n\`\`\`lua\n{DescribeRun(Failures, Options)}\n\`\`\``
-				)
-
-				for Position, v in Failures do
-					local Text = DescribeRecord(v, Position)
-
-					if Length > 0 and Length + #Text > LongestText then
-						table.insert(Left, v.Name)
-						continue
-					end
-
-					Length += #Text
-					table.insert(Parts, Text)
-				end
-
-				if #Left > 0 then
-					table.insert(
-						Parts,
-						`## {#Left} more\n\nThe text would be too long with these functions: {table.concat(Left, ", ")}. Fix the ones above first. Then run finalUNC again and copy the new text.`
-					)
-				end
-
-				return table.concat(Parts, "\n\n") .. "\n"
-			end
-
-			return FixPrompt
-		end
-		function __DARKLUA_BUNDLE_MODULES.fq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fq
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fq = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/TestFiles.luau
-		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-
-			local TestFiles = {}
-
-			local NameLength = 14
-
-			local IsProbing, IsExact = {}, {}
-			local Kept = {}
-
-			local function IsTemporaryName(Name)
-				local Letters, Ending = string.match(Name, "^finalUNC%-([%l%d]+)(.*)$")
-
-				if not Letters or not Ending or #Letters ~= NameLength then
-					return false
-				end
-
-				return Ending == ""
-					or string.find(Ending, "^[%.%-][%w%._%- ]+$") ~= nil and not string.find(Ending, "..", 1, true)
-			end
-
-			function TestFiles.IsTemporary(Path)
-				local Folder, Name = string.match(Path, "^([^/\\]+)/([^/\\]+)$")
-
-				if not Folder or not Name then
-					return IsTemporaryName(Path)
-				end
-
-				if
-					not IsTemporaryName(Folder)
-					or string.find(Folder, "[^%w%-]")
-					or string.sub(Name, 1, #Folder) ~= Folder
-				then
-					return false
-				end
-
-				return IsTemporaryName(Name)
-			end
-
-			function TestFiles.NewName(Extension)
-				local Name = `finalUNC-{Values.RandomText(NameLength)}{Extension or ""}`
-
-				if not TestFiles.IsTemporary(Name) then
-					error(`Test:Path cannot use the extension {tostring(Extension)}`, 0)
-				end
-
-				return Name
-			end
-
-			local function Ask(Name, Path)
-				local Action = Env.Resolve(Name)
-
-				if type(Action) ~= "function" then
-					return false
-				end
-
-				local Success, Found = Env.Call(Action, Path)
-
-				return Success and Found == true
-			end
-
-			local function Exists(Path)
-				return Ask("isfile", Path) or Ask("isfolder", Path)
-			end
-
-			local function Remove(Name, Path)
-				Env.Call((Env.Find(Name)), Path)
-			end
-
-			local function KeepIfPresent(Path)
-				if Exists(Path) and not table.find(Kept, Path) then
-					table.insert(Kept, Path)
-				end
-			end
-
-			local function RemovesOnlyItsPath(Name, Folder)
-				local IsForFiles = Name == "delfile"
-				local Targets, Neighbor = { `{Folder}/{Folder}.txt`, `{Folder}/{Folder}` }, `{Folder}/{Folder}-keep.txt`
-
-				Env.Call(Env.Resolve("makefolder"), Folder)
-				Env.Call(Env.Resolve("writefile"), Neighbor, "finalUNC")
-
-				for _, v in Targets do
-					if IsForFiles then
-						Env.Call(Env.Resolve("writefile"), v, "finalUNC")
-					else
-						Env.Call(Env.Resolve("makefolder"), v)
-					end
-				end
-
-				for Removed = 0, #Targets do
-					if Removed > 0 then
-						Remove(Name, Targets[Removed])
-					end
-
-					for Index, v in Targets do
-						if Ask(IsForFiles and "isfile" or "isfolder", v) ~= (Index > Removed) then
-							return false
-						end
-					end
-
-					if not Ask("isfile", Neighbor) or not Ask("isfolder", Folder) then
-						return false
-					end
-				end
-
-				return true
-			end
-
-			local function Probe(Name)
-				local Folder = TestFiles.NewName()
-
-				if Exists(Folder) or Exists(`{Folder}/{Folder}`) then
-					IsExact[Name] = false
-					return
-				end
-
-				local Success, Result = pcall(RemovesOnlyItsPath, Name, Folder)
-
-				IsExact[Name] = Success and Result == true
-
-				if TestFiles.CanRemove("delfolder") and Ask("isfolder", Folder) then
-					Remove("delfolder", Folder)
-				end
-
-				KeepIfPresent(Folder)
-			end
-
-			function TestFiles.CanRemove(Name)
-				if not IsProbing[Name] then
-					IsProbing[Name] = true
-					task.spawn(Probe, Name)
-				end
-
-				while IsExact[Name] == nil do
-					Env.Rest()
-				end
-
-				return IsExact[Name]
-			end
-
-			function TestFiles.Clear(Path)
-				if not TestFiles.IsTemporary(Path) then
-					error(`finalUNC does not delete {Path}, because it did not make that name`, 0)
-				end
-
-				local IsFile, IsFolder = Ask("isfile", Path), Ask("isfolder", Path)
-
-				if IsFile and not IsFolder and TestFiles.CanRemove("delfile") and Ask("isfile", Path) then
-					Remove("delfile", Path)
-				elseif IsFolder and not IsFile and TestFiles.CanRemove("delfolder") and Ask("isfolder", Path) then
-					Remove("delfolder", Path)
-				end
-
-				KeepIfPresent(Path)
-			end
-
-			local function ListTemporary()
-				local Names = {}
-				local Success, Paths = Env.Call(Env.Resolve("listfiles"), "")
-
-				if not Success or type(Paths) ~= "table" then
-					return Names
-				end
-
-				for _, v in next, Paths do
-					local Name = type(v) == "string" and string.match(v, "([^/\\]+)$") or nil
-
-					if Name and TestFiles.IsTemporary(Name) and not table.find(Names, Name) then
-						table.insert(Names, Name)
-					end
-				end
-
-				return Names
-			end
-
-			function TestFiles.ClearAll()
-				for _, v in ListTemporary() do
-					Env.Call(TestFiles.Clear, v)
-				end
-
-				local Left = ListTemporary()
-
-				for _, v in Kept do
-					if Exists(v) and not table.find(Left, v) then
-						table.insert(Left, v)
-					end
-				end
-
-				return Left
-			end
-
-			return TestFiles
-		end
-		function __DARKLUA_BUNDLE_MODULES.fr()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fr
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fr = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/Check.luau
-		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.fr()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-
-			local Check = {}
-
-			local StopText = "finalUNC stopped this check"
-			local CleanupLimit = 15
-			local Describe = Values.Describe
-
-			function Check.Fail(self, What, Expected, Got)
-				if not self.Failure and not self.SkipReason then
-					self.Failure = {
-						What = What,
-						Expected = Expected,
-						Got = Got,
-					}
-				end
-
-				error(StopText, 0)
-			end
-
-			function Check.Skip(self, Reason)
-				if not self.Failure and not self.SkipReason then
-					self.SkipReason = Reason
-				end
-
-				error(StopText, 0)
-			end
-
-			function Check.Unproven(self, Reason)
-				self.NeedsLobby = not self.Failure and not self.SkipReason
-
-				return self:Skip(Reason)
-			end
-
-			function Check.Note(self, Text)
-				self.Notes[#self.Notes + 1] = Text
-			end
-
-			function Check.Defer(self, Action)
-				if self.Closed then
-					Env.Call(Action)
-					return
-				end
-
-				self.Undo[#self.Undo + 1] = Action
-			end
-
-			function Check.Has(self, Path)
-				return Env.Resolve(Path)
-			end
-
-			function Check.Find(self, Name)
-				self.Uses[Name] = true
-
-				return (Env.Find(Name))
-			end
-
-			function Check.Need(self, Name)
-				self.Uses[Name] = true
-
-				local Found = Env.Find(Name)
-
-				if Found == nil then
-					self:Skip(`this check also needs {Name}, which this executor does not have`)
-				end
-
-				return Found
-			end
-
-			function Check.Equal(self, Got, Want, What)
-				self.Asserts += 1
-
-				if not Values.AreEqual(Got, Want) then
-					local Expected, Actual = Describe(Want), Describe(Got)
-
-					self:Fail(What, Expected, Expected == Actual and `{Actual}, but not the same one` or Actual)
-				end
-
-				return Got
-			end
-
-			function Check.Differs(self, Got, Other, What)
-				self.Asserts += 1
-
-				if Values.AreEqual(Got, Other) then
-					self:Fail(What, `anything except {Describe(Other)}`, Describe(Got))
-				end
-
-				return Got
-			end
-
-			function Check.True(self, Got, What)
-				self:Equal(Got, true, What)
-			end
-
-			function Check.False(self, Got, What)
-				self:Equal(Got, false, What)
-			end
-
-			function Check.Type(self, Got, Want, What)
-				self.Asserts += 1
-
-				local Kind = Values.TypeOf(Got)
-
-				if Kind ~= Want then
-					self:Fail(What, `a value of type {Want}`, `{Describe(Got)} (type {Kind})`)
-				end
-
-				return Got
-			end
-
-			function Check.OneOf(self, Got, Allowed, What)
-				self.Asserts += 1
-
-				for _, v in Allowed do
-					if Values.AreEqual(Got, v) then
-						return Got
-					end
-				end
-
-				local Names = {}
-
-				for _, v in Allowed do
-					table.insert(Names, Describe(v))
-				end
-
-				return self:Fail(What, `one of {table.concat(Names, ", ")}`, Describe(Got))
-			end
-
-			function Check.Near(self, Got, Want, Tolerance, What)
-				self.Asserts += 1
-
-				if type(Got) == "number" and math.abs(Got - Want) <= Tolerance then
-					return Got
-				end
-
-				return self:Fail(What, `{Describe(Want)}, plus or minus {Describe(Tolerance)}`, Describe(Got))
-			end
-
-			function Check.Same(self, Got, Want, What)
-				self.Asserts += 1
-
-				local Where, A, B = Values.Difference(Got, Want)
-
-				if Where then
-					self:Fail(`{What} (at {Where})`, Describe(B), Describe(A))
-				end
-
-				return Got
-			end
-
-			function Check.Contains(self, List, Value, What)
-				local Key = Values.Find(self:Type(List, "table", What), Value)
-
-				if Key == nil then
-					self:Fail(What, `a list that contains {Describe(Value)}`, `{Describe(List)} without it`)
-				end
-
-				return Key
-			end
-
-			function Check.Lacks(self, List, Value, What)
-				if Values.Find(self:Type(List, "table", What), Value) ~= nil then
-					self:Fail(What, `a list without {Describe(Value)}`, `{Describe(List)} that contains it`)
-				end
-			end
-
-			local function StopIfDecided(self)
-				if self.Failure or self.SkipReason then
-					error(StopText, 0)
-				end
-			end
-
-			local function ReadRejection(self, What, Success, ...)
-				StopIfDecided(self)
-
-				if Success then
-					local HasResult = select("#", ...) > 0
-
-					self:Fail(
-						What,
-						"an error",
-						HasResult and `no error, and it returned {Describe((...))}` or "no error and no return value"
-					)
-				end
-
-				return (...)
-			end
-
-			function Check.Rejects(self, What, Action, ...)
-				self.Asserts += 1
-
-				if not Env.IsCallable(Action) then
-					self:Fail(What, "a function to call", Describe(Action))
-				end
-
-				return ReadRejection(self, What, pcall(Action, ...))
-			end
-
-			local function ReadResults(self, What, Success, ...)
-				StopIfDecided(self)
-
-				if not Success then
-					self:Fail(What, "no error", `the error {Describe((...))}`)
-				end
-
-				return ...
-			end
-
-			function Check.Runs(self, What, Action, ...)
-				self.Asserts += 1
-
-				return ReadResults(self, What, pcall(Action, ...))
-			end
-
-			function Check.Try(self, Action, ...)
-				self.Asserts += 1
-
-				return pcall(Action, ...)
-			end
-
-			function Check.GivesNone(self, What, Action, ...)
-				local Success, Result = pcall(Action, ...)
-
-				if not Success then
-					Result = nil
-				end
-
-				StopIfDecided(self)
-				self:Equal(Result, nil, `the result of {What} (an error is also correct)`)
-			end
-
-			function Check.Connect(self, Signal, Listener)
-				local Connection = Signal:Connect(Listener)
-
-				self:Defer(function()
-					pcall(function()
-						Connection:Disconnect()
-					end)
-				end)
-
-				return Connection
-			end
-
-			function Check.Random(self, Length)
-				return Values.RandomText(Length or 12)
-			end
-
-			function Check.Path(self, Extension)
-				local Path = TestFiles.NewName(Extension)
-
-				self:Defer(function()
-					TestFiles.Clear(Path)
-				end)
-
-				return Path
-			end
-
-			function Check.Make(self, ClassName, Properties)
-				local Object, Parent = Instance.new(ClassName), nil
-				local Kind = Values.TypeOf(Object)
-
-				if Kind ~= "Instance" then
-					self:Fail(
-						`the object that Instance.new("{ClassName}") made`,
-						"an Instance of Roblox",
-						`a {Kind} that imitates one`
-					)
-				end
-
-				self:Defer(function()
-					Object:Destroy()
-				end)
-
-				for Key, Value in (Properties or {}) do
-					if Key == "Parent" then
-						Parent = Value
-					else
-						Object[Key] = Value
-					end
-				end
-
-				if Parent then
-					Object.Parent = Parent
-				end
-
-				return Object
-			end
-
-			function Check.Until(self, Condition, Seconds)
-				return Env.Wait(Seconds or 3, Condition)
-			end
-
-			function Check.Release(self)
-				self.Closed = true
-
-				local Problems = {}
-
-				for Position = #self.Undo, 1, -1 do
-					local Success, Result = Env.Within(CleanupLimit, self.Undo[Position])
-
-					if not Success then
-						Problems[#Problems + 1] = type(Result) == "string" and Result or Describe(Result)
-					end
-
-					self.Undo[Position] = nil
-				end
-
-				return Problems
-			end
-
-			function Check.New(Definition, Case, Target, Name)
-				return {
-					Target = Target,
-					TargetName = Name or Definition.Name,
-					Definition = Definition,
-					Case = Case,
-					Notes = {},
-					Undo = {},
-					Uses = {},
-					Asserts = 0,
-					Closed = false,
-
-					Describe = Values.Describe,
-					IsTemporary = TestFiles.IsTemporary,
-					CanRemove = TestFiles.CanRemove,
-					Clear = TestFiles.Clear,
-
-					Equal = Check.Equal,
-					Differs = Check.Differs,
-					True = Check.True,
-					False = Check.False,
-					Type = Check.Type,
-					OneOf = Check.OneOf,
-					Near = Check.Near,
-					Same = Check.Same,
-					Contains = Check.Contains,
-					Lacks = Check.Lacks,
-					Rejects = Check.Rejects,
-					Runs = Check.Runs,
-					GivesNone = Check.GivesNone,
-					Try = Check.Try,
-					Fail = Check.Fail,
-
-					Need = Check.Need,
-					Find = Check.Find,
-					Has = Check.Has,
-					Skip = Check.Skip,
-					Unproven = Check.Unproven,
-					Note = Check.Note,
-
-					Defer = Check.Defer,
-					Connect = Check.Connect,
-					Make = Check.Make,
-					Path = Check.Path,
-					Random = Check.Random,
-					Until = Check.Until,
-					Release = Check.Release,
-				}
-			end
-
-			return Check
-		end
-		function __DARKLUA_BUNDLE_MODULES.fs()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fs
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fs = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/Runner.luau
-		local function __modImpl()
-			local Check = __DARKLUA_BUNDLE_MODULES.fs()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-
-			local Runner = {}
-
-			local Workers = 8
-			local DefaultTimeout = 10
-			local MostTimeouts = 2
-			local FrameBudget = 1 / 90
-			local LastYield = os.clock()
-			local OpenTests = {}
-
-			local function Breathe()
-				if os.clock() - LastYield < FrameBudget then
-					return
-				end
-
-				Env.Rest()
-				LastYield = os.clock()
-			end
-
-			local function Tidy(Problem)
-				local Text = type(Problem) == "string" and Problem or Values.Describe(Problem)
-
-				return (string.gsub(Text, '^%[string ".-"%]:(%d+): ', "line %1: "))
-			end
-
-			local function NewResult(Case)
-				return {
-					Name = Case.Name,
-					Level = Case.Level or "Core",
-					Expect = Case.Expect,
-					Fix = Case.Fix,
-					State = "Waiting",
-					Notes = {},
-					Seconds = 0,
-				}
-			end
-
-			local function NewResults(Definition)
-				local Results = {}
-
-				for Position, v in Definition.Cases do
-					Results[Position] = NewResult(v)
-				end
-
-				return Results
-			end
-
-			function Runner.NewRecord(Definition)
-				return {
-					Name = Definition.Name,
-					Category = Definition.Category,
-					Tier = Definition.Tier,
-					Purpose = Definition.Purpose,
-					Signature = Definition.Signature,
-					Blind = Definition.Blind,
-					Status = "Waiting",
-					Cases = NewResults(Definition),
-					Passed = 0,
-					Failed = 0,
-					Skipped = 0,
-					Credit = 0,
-					Seconds = 0,
-				}
-			end
-
-			function Runner.Reset(Record, Definition)
-				Record.Purpose, Record.Signature, Record.Blind =
-					Definition.Purpose, Definition.Signature, Definition.Blind
-				Record.Status, Record.Cases = "Waiting", NewResults(Definition)
-				Record.Passed, Record.Failed, Record.Skipped = 0, 0, 0
-				Record.Credit, Record.Seconds = 0, 0
-				Record.FoundAs, Record.Reason, Record.NeverReturns, Record.Causes = nil, nil, nil, nil
-			end
-
-			local function Settle(Result, State, Details)
-				Result.State = State
-				Result.What, Result.Expected, Result.Got = Details.What, Details.Expected, Details.Got
-				Result.Error, Result.Stack = Details.Error, Details.Stack
-				Result.Reason = Details.Reason
-				Result.NeedsLobby, Result.NeedsUser = Details.NeedsLobby, Details.NeedsUser
-			end
-
-			local function Attempt(Case, Test, Limit)
-				local Outcome = {
-					HasBegun = false,
-					IsFinished = false,
-					WasKilled = false,
-					IsLate = false,
-					IsUnclear = false,
-					Success = false,
-					Problem = nil,
-					Stack = "",
-				}
-
-				local Thread = Env.Spawn(function()
-					Outcome.Success, Outcome.Problem, Outcome.Stack = Env.Try(function()
-						Outcome.HasBegun = true
-						Case.Run(Test)
-					end)
-					Outcome.IsFinished = true
-				end)
-
-				Env.Wait(Limit, function()
-					return Outcome.IsFinished or coroutine.status(Thread) == "dead"
-				end)
-
-				Outcome.WasKilled = not Outcome.IsFinished and coroutine.status(Thread) == "dead"
-				Outcome.IsLate = not Outcome.IsFinished and not Outcome.WasKilled
-				Outcome.IsUnclear = (Outcome.WasKilled or not Outcome.HasBegun) and not Env.IsHealthy()
-
-				if Outcome.IsLate then
-					pcall(task.cancel, Thread)
-				end
-
-				return Outcome
-			end
-
-			local function Judge(Test, Outcome, Limit)
-				if Test.Failure then
-					return "Failed",
-						{
-							What = Test.Failure.What,
-							Expected = Test.Failure.Expected,
-							Got = Test.Failure.Got,
-						}
-				end
-
-				if Test.SkipReason then
-					return "Skipped",
-						{
-							Reason = Test.SkipReason,
-							NeedsLobby = Test.NeedsLobby,
-							NeedsUser = Test.NeedsUser,
-						}
-				end
-
-				if not Outcome.HasBegun then
-					return "Failed",
-						{
-							What = "the check did not start",
-							Expected = "pcall, xpcall and task.spawn call each function that they get",
-							Got = "a function that never ran",
-						}
-				end
-
-				if Outcome.IsLate then
-					return "Failed",
-						{
-							What = "the check did not finish",
-							Expected = `a result in less than {Limit} seconds`,
-							Got = "no result, because a call never returned",
-						}
-				end
-
-				if Outcome.WasKilled then
-					return "Failed",
-						{
-							What = "the thread of the check was killed",
-							Expected = "a normal return or a normal Luau error",
-							Got = "a dead thread, with an error that pcall could not catch",
-						}
-				end
-
-				if not Outcome.Success then
-					return "Failed",
-						{
-							What = "the check stopped with an error",
-							Expected = Test.Case.Expect,
-							Got = "an unexpected error",
-							Error = Tidy(Outcome.Problem),
-							Stack = Outcome.Stack,
-						}
-				end
-
-				if Test.Asserts == 0 then
-					return "Skipped", {
-						Reason = "this check made no assertion, so it proves nothing",
-					}
-				end
-
-				return "Passed", {}
-			end
-
-			local function RunCase(Definition, Case, Result, Target, FoundAs)
-				local Test = Check.New(Definition, Case, Target, FoundAs)
-				local Limit = Case.Timeout or Definition.Timeout or DefaultTimeout
-				local Started = os.clock()
-
-				OpenTests[Result] = Test
-
-				local Outcome = Attempt(Case, Test, Limit)
-
-				Result.Seconds = os.clock() - Started
-				Result.Notes = Test.Notes
-				Result.Uses = Test.Uses
-				OpenTests[Result] = nil
-
-				for _, v in Test:Release() do
-					Test:Note(`cleanup had an error: {Tidy(v)}`)
-				end
-
-				if Outcome.IsUnclear then
-					error("another check changed pcall or xpcall at the same time", 0)
-				end
-
-				Settle(Result, Judge(Test, Outcome, Limit))
-
-				return Outcome.IsLate
-			end
-
-			local function IsOn(Options, Switch)
-				if Switch == "Crash" then
-					return Options.Crash
-				elseif Switch == "Prompt" then
-					return Options.Prompt
-				end
-
-				return Options.Teleport
-			end
-
-			local function DescribeSwitch(OptIn)
-				return `off by default. Set {OptIn} = true in shared.finalUNC, or start "Every single test" in the window`
-			end
-
-			local function OrderOf(Definition)
-				local Order, Core, Strict = {}, {}, {}
-
-				for Position, v in Definition.Cases do
-					local List = v.Level == "Strict" and Strict or Core
-
-					if Definition.Ordered or v.OptIn == "Prompt" then
-						List = Order
-					end
-
-					List[#List + 1] = Position
-				end
-
-				for _, List in { Core, Strict } do
-					for _, Position in Values.Shuffle(List) do
-						Order[#Order + 1] = Position
-					end
-				end
-
-				return Order
-			end
-
-			local function RunCases(Definition, Record, Target, Options, Listener)
-				local Timeouts = 0
-
-				for _, Position in OrderOf(Definition) do
-					local Case, Result = Definition.Cases[Position], Record.Cases[Position]
-
-					if Timeouts >= MostTimeouts and not Options.All then
-						Record.NeverReturns = true
-						Settle(Result, "Skipped", {
-							Reason = `not run, because {MostTimeouts} other checks of this function never finished`,
-						})
-						continue
-					end
-
-					if Case.OptIn and not IsOn(Options, Case.OptIn) then
-						Settle(Result, "Skipped", {
-							Reason = DescribeSwitch(Case.OptIn),
-							NeedsUser = Case.OptIn == "Prompt",
-						})
-						continue
-					end
-
-					Result.State = "Running"
-					Listener.CaseStarted(Record, Result)
-					Timeouts += RunCase(Definition, Case, Result, Target, Record.FoundAs) and 1 or 0
-					Listener.CaseFinished(Record)
-					Breathe()
-				end
-			end
-
-			local function FirstReason(Record)
-				for _, v in Record.Cases do
-					if v.State == "Skipped" and v.Reason then
-						return v.Reason
-					end
-				end
-
-				return "no check could run"
-			end
-
-			local function Grade(Record)
-				local CoreRan, CoreFailed = false, Record.NeverReturns == true
-
-				Record.Passed, Record.Failed, Record.Skipped = 0, 0, 0
-
-				for _, v in Record.Cases do
-					if v.State == "Skipped" then
-						Record.Skipped += 1
-						continue
-					end
-
-					local IsCore = v.Level == "Core"
-
-					CoreRan = CoreRan or IsCore
-
-					if v.State == "Passed" then
-						Record.Passed += 1
-					else
-						Record.Failed += 1
-						CoreFailed = CoreFailed or IsCore
-					end
-				end
-
-				Record.Credit = 0
-
-				if CoreFailed then
-					Record.Status = "Broken"
-					return
-				end
-
-				if not CoreRan then
-					Record.Status, Record.Reason = "Skipped", FirstReason(Record)
-
-					if Record.Failed > 0 then
-						Record.Status = "Partial"
-						Record.Reason = `not in the score, because no core check has a result: {Record.Reason}`
-					end
-
-					return
-				end
-
-				Record.Status = "Working"
-				Record.Credit = Record.Passed / (Record.Passed + Record.Failed)
-
-				if Record.Failed > 0 then
-					Record.Status = "Partial"
-				end
-			end
-
-			local function SettleAll(Record, Status, State, Reason, NeedsUser)
-				for _, v in Record.Cases do
-					Settle(v, State, {
-						Reason = Reason,
-						NeedsUser = NeedsUser,
-					})
-				end
-
-				Record.Status = Status
-				Record.Reason = Reason
-			end
-
-			local function SettleMissing(Record, IsShown)
-				local Status, Reason = "Missing", "this executor does not have this function"
-
-				if Record.Tier == "Optional" then
-					Reason =
-						"this function is optional and this executor does not have it. That does not change the score"
-
-					if not IsShown then
-						Status = "Skipped"
-					end
-				end
-
-				SettleAll(Record, Status, "NotRun", Reason)
-			end
-
-			local function RunDefinition(Definition, Record, Options, Listener)
-				local Started, Target, FoundAs = os.clock(), nil, nil
-
-				Record.Status = "Running"
-				Listener.Started(Record)
-
-				if not Definition.Virtual then
-					Target, FoundAs = Env.Find(Definition.Name)
-				end
-
-				if not Definition.Virtual and Target == nil then
-					SettleMissing(Record, Options.All)
-				elseif Definition.OptIn and not IsOn(Options, Definition.OptIn) then
-					SettleAll(
-						Record,
-						"Skipped",
-						"Skipped",
-						DescribeSwitch(Definition.OptIn),
-						Definition.OptIn == "Prompt"
-					)
-					Record.Skipped = #Record.Cases
-				elseif not Definition.Virtual and not Definition.IsValue and not Env.IsCallable(Target) then
-					SettleAll(Record, "Broken", "NotRun", `expected a function, got {Values.Describe(Target)}`)
-				else
-					Record.FoundAs = FoundAs
-					RunCases(Definition, Record, Target, Options, Listener)
-					Grade(Record)
-				end
-
-				Record.Seconds = os.clock() - Started
-				Listener.Finished(Record)
-			end
-
-			local function CloseTests(Record)
-				for _, v in Record.Cases do
-					local Test = OpenTests[v]
-
-					if Test then
-						Test:Release()
-						OpenTests[v] = nil
-					end
-				end
-			end
-
-			local function NewQueue()
-				return {
-					Jobs = {},
-					Next = 1,
-				}
-			end
-
-			local function Add(Queue, Job)
-				Queue.Jobs[#Queue.Jobs + 1] = Job
-			end
-
-			local function RunInOrder(Queue, Options, Listener, Unfinished)
-				while Queue.Jobs[Queue.Next] do
-					local Job = Queue.Jobs[Queue.Next]
-
-					Queue.Next += 1
-					Unfinished[Job] = true
-
-					local Success, Problem = Env.Try(function()
-						RunDefinition(Job.Definition, Job.Record, Options, Listener)
-					end)
-
-					if Success then
-						Unfinished[Job] = nil
-					else
-						Job.Record.Reason = `finalUNC had an internal error: {Tidy(Problem)}`
-						CloseTests(Job.Record)
-					end
-
-					Breathe()
-				end
-			end
-
-			local function RunTogether(Queues, Options, Listener, Unfinished)
-				local Threads = {}
-
-				local function Continue()
-					local IsBusy = false
-
-					for Index, Queue in Queues do
-						local IsDead = not Threads[Index] or coroutine.status(Threads[Index]) == "dead"
-
-						if IsDead and Queue.Jobs[Queue.Next] then
-							Threads[Index] = Env.Spawn(function()
-								RunInOrder(Queue, Options, Listener, Unfinished)
-							end)
-							IsDead = coroutine.status(Threads[Index]) == "dead"
-						end
-
-						IsBusy = IsBusy or not IsDead or Queue.Jobs[Queue.Next] ~= nil
-					end
-
-					return IsBusy
-				end
-
-				while true do
-					local Success, IsBusy = coroutine.resume(coroutine.create(Continue))
-
-					if Success and not IsBusy then
-						return
-					end
-
-					Env.Rest()
-				end
-			end
-
-			local function RunAgain(Unfinished, Options, Listener)
-				for Job in Unfinished do
-					local Reason = Job.Record.Reason or "finalUNC lost the thread that tested this function"
-					local StillUnfinished, Queue = {}, NewQueue()
-
-					CloseTests(Job.Record)
-					Runner.Reset(Job.Record, Job.Definition)
-					Add(Queue, Job)
-					RunInOrder(Queue, Options, Listener, StillUnfinished)
-
-					if StillUnfinished[Job] then
-						Job.Record.Status, Job.Record.Reason = "Broken", Job.Record.Reason or Reason
-						Env.Try(function()
-							Listener.Finished(Job.Record)
-						end)
-					end
-				end
-			end
-
-			local function NeedsUser(Definition)
-				for _, v in Definition.Cases do
-					if v.OptIn == "Prompt" then
-						return true
-					end
-				end
-
-				return Definition.OptIn == "Prompt"
-			end
-
-			local function LaneOf(Definition, Options)
-				if Options.Debug or Options.Prompt and NeedsUser(Definition) then
-					return "Solo"
-				end
-
-				return Definition.Lane
-			end
-
-			local function Plan(Jobs, Options)
-				local Free, Solo = NewQueue(), NewQueue()
-				local Lanes, Queues = {}, {}
-
-				for _, v in Jobs do
-					local Lane = LaneOf(v.Definition, Options)
-
-					if Lane == "Solo" then
-						Add(Solo, v)
-					elseif not Lane then
-						Add(Free, v)
-					else
-						if not Lanes[Lane] then
-							Lanes[Lane] = NewQueue()
-							Queues[#Queues + 1] = Lanes[Lane]
-						end
-
-						Add(Lanes[Lane], v)
-					end
-				end
-
-				for _ = 1, Workers do
-					Queues[#Queues + 1] = Free
-				end
-
-				return Queues, Solo
-			end
-
-			function Runner.Run(Jobs, Options, Listener)
-				local Queues, Solo = Plan(Jobs, Options)
-				local Unfinished = {}
-
-				LastYield = os.clock()
-				RunTogether(Queues, Options, Listener, Unfinished)
-				RunTogether({ Solo }, Options, Listener, Unfinished)
-				RunAgain(Unfinished, Options, Listener)
-			end
-
-			local Silent = {
-				Started = function() end,
-				CaseStarted = function() end,
-				CaseFinished = function() end,
-				Finished = function() end,
-			}
-
-			local NoSwitches = {
-				All = false,
-				Debug = false,
-				Crash = false,
-				Prompt = false,
-				Teleport = false,
-			}
-
-			function Runner.Try(Definition, Target)
-				local Record = Runner.NewRecord(Definition)
-
-				RunCases(Definition, Record, Target, NoSwitches, Silent)
-				Grade(Record)
-
-				return Record
-			end
-
-			function Runner.Refuse(Jobs, Reason)
-				for _, v in Jobs do
-					SettleAll(v.Record, "Skipped", "Skipped", Reason)
-				end
-			end
-
-			return Runner
-		end
-		function __DARKLUA_BUNDLE_MODULES.ft()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ft
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ft = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/SelfTest.luau
-		local function __modImpl()
-			local Definitions = __DARKLUA_BUNDLE_MODULES.fo()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Runner = __DARKLUA_BUNDLE_MODULES.ft()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-
-			local SelfTest = {}
-
-			local DeadTargets = 2
-			local Pure = {
-				Crypt = true,
-				Encoding = true,
-				Regex = true,
-			}
-
-			local function Double(Value)
-				return Value * 2
-			end
-
-			local function NewSample(Want, Run)
-				return {
-					Want = Want,
-					Run = Run,
-				}
-			end
-
-			local function Samples()
-				return Values.Shuffle({
-					NewSample("Passed", function(Test)
-						Test:Equal(Test.Target(21), 42, "the result")
-					end),
-					NewSample("Passed", function(Test)
-						Test:Rejects("the call", error, "on purpose")
-					end),
-					NewSample("Failed", function(Test)
-						Test:Equal(Test.Target(21), 43, "the result")
-					end),
-					NewSample("Failed", function(Test)
-						Test:Type(newproxy(true), "Instance", "the object")
-					end),
-					NewSample("Failed", function(Test)
-						Test:Rejects("the call", Test.Target, 21)
-					end),
-					NewSample("Failed", function(Test)
-						Test:True(true, "the value")
-						error("on purpose", 0)
-					end),
-					NewSample("Skipped", function(Test)
-						Test:Skip("on purpose")
-					end),
-				})
-			end
-
-			local function FindWrongSample()
-				local Rows, Cases, HasRun = Samples(), {}, {}
-
-				for Position, v in Rows do
-					Cases[Position] = {
-						Name = Values.RandomText(8),
-						Expect = "",
-						Fix = "",
-						Run = function(Test)
-							HasRun[Position] = true
-							v.Run(Test)
-						end,
-					}
-				end
-
-				local Record = Runner.Try({
-					Name = Values.RandomText(8),
-					Category = "Custom",
-					Tier = "Custom",
-					Purpose = "",
-					Signature = "",
-					Cases = Cases,
-				}, Double)
-
-				for Position, v in Rows do
-					local State = Record.Cases[Position].State
-
-					if State ~= v.Want or not HasRun[Position] then
-						return `a check that must be {v.Want} was {State}`
-					end
-				end
-
-				return nil
-			end
-
-			local function FindLivingTarget()
-				local Tried = 0
-
-				for _, v in Values.Shuffle(Definitions) do
-					if Tried == DeadTargets then
-						break
-					elseif not Pure[v.Category] or v.Lane or v.OptIn then
-						continue
-					end
-
-					local Record = Runner.Try(v, function() end)
-
-					if Record.Credit > 0 then
-						return `the checks of {v.Name} gave {Record.Status} for a function that does nothing`
-					end
-
-					Tried += Record.Status == "Broken" and 1 or 0
-				end
-
-				return nil
-			end
-
-			local function FindFalseGlobal()
-				local Name = Values.RandomName(12)
-
-				if Env.Resolve(Name) ~= nil then
-					return `the global {Name} has a value, although nobody made it`
-				end
-
-				return nil
-			end
-
-			function SelfTest.FindProblem()
-				local Problem = nil
-				local HasEnded, Reason = Env.Try(function()
-					Problem = FindWrongSample() or FindFalseGlobal() or FindLivingTarget()
-				end)
-
-				return Problem or not HasEnded and `the test of the runner had an error: {tostring(Reason)}` or nil
-			end
-
-			return SelfTest
-		end
-		function __DARKLUA_BUNDLE_MODULES.fu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fu
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fu = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/Settings.luau
-		local function __modImpl()
-			local Runner = __DARKLUA_BUNDLE_MODULES.ft()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
-
-			local Settings = {}
-
-			function Settings.WithEverything(Options)
-				return {
-					All = true,
-					Only = Options.Only,
-					Skip = Options.Skip,
-					Extra = Options.Extra,
-					Debug = Options.Debug,
-					Crash = true,
-					Prompt = true,
-					Teleport = true,
-					Seed = Options.Seed,
-					Save = Options.Save,
-					Window = Options.Window,
-				}
-			end
-
-			function Settings.Read()
-				local Given = shared.finalUNC
-				local Problems, Known = {}, {}
-
-				if type(Given) ~= "table" then
-					if Given ~= nil then
-						table.insert(Problems, "shared.finalUNC must be a table, so the default settings are used")
-					end
-
-					Given = {}
-				end
-
-				local function Read(Name, Default)
-					local Value = rawget(Given, Name)
-
-					Known[Name] = true
-
-					if Value == nil then
-						return Default
-					elseif type(Value) ~= type(Default) then
-						table.insert(
-							Problems,
-							`the setting {Name} must be a {type(Default)}, not a {type(Value)}, so its default is used`
-						)
-						return Default
-					end
-
-					return Value
-				end
-
-				local Options = {
-					All = Read("All", false),
-					Only = Read("Only", {}),
-					Skip = Read("Skip", {}),
-					Extra = Read("Extra", {}),
-					Debug = Read("Debug", false),
-					Crash = Read("Crash", false),
-					Prompt = Read("Prompt", false),
-					Teleport = Read("Teleport", false),
-					Seed = Read("Seed", 0),
-					Save = Read("Save", true),
-					Window = Read("Window", true),
-				}
-
-				if Options.All then
-					Options = Settings.WithEverything(Options)
-				end
-
-				for Key in next, Given do
-					if not Known[Key] then
-						table.insert(Problems, `there is no setting with the name {Values.Describe(Key)}`)
-					end
-				end
-
-				return Options, Problems
-			end
-
-			local function NewJob(Definition)
-				return {
-					Definition = Definition,
-					Record = Runner.NewRecord(Definition),
-				}
-			end
-
-			local function NewExtra(Name, Run)
-				return {
-					Name = Name,
-					Category = "Custom",
-					Tier = "Custom",
-					Purpose = "Your own check",
-					Signature = "custom check",
-					Virtual = true,
-					Cases = {
-						{
-							Name = "your check passes",
-							Expect = "your function finishes without an error",
-							Fix = "Read the error and correct the function that your check calls",
-							Run = function(Test)
-								Test:Type(Run, "function", "the value in Extra")(Test)
-							end,
-						},
-					},
-				}
-			end
-
-			local function IsListed(Definition, List)
-				return table.find(List, Definition.Name) ~= nil or table.find(List, Definition.Category) ~= nil
-			end
-
-			function Settings.Select(Options, Definitions, Problems)
-				local Jobs, Known = {}, {}
-
-				for _, v in Definitions do
-					Known[v.Name], Known[v.Category] = true, true
-
-					if (next(Options.Only) == nil or IsListed(v, Options.Only)) and not IsListed(v, Options.Skip) then
-						Jobs[#Jobs + 1] = NewJob(v)
-					end
-				end
-
-				for _, List in { Options.Only, Options.Skip } do
-					for _, v in next, List do
-						if not Known[v] then
-							table.insert(
-								Problems,
-								`there is no function or category with the name {Values.Describe(v)}`
-							)
-						end
-					end
-				end
-
-				for Key, Run in next, Options.Extra do
-					local Name = type(Key) == "string" and Key or `check {Values.Describe(Key)}`
-
-					Jobs[#Jobs + 1] = NewJob(NewExtra(Known[Name] and `{Name} (your check)` or Name, Run))
-				end
-
-				if #Jobs == 0 then
-					table.insert(Problems, "the settings Only and Skip leave no function to test")
-				end
-
-				return Jobs
-			end
-
-			return Settings
-		end
-		function __DARKLUA_BUNDLE_MODULES.fv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fv
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fv = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/ShareLink.luau
-		local function __modImpl()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			local ShareLink = {
-				Site = "https://sevenv1.github.io/finalUNC/",
-			}
-
-			local Format = "1"
-			local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-			local HashLimit = 4294967291
-			local LongestText = 40
-
-			local States = {
-				NotRun = 0,
-				Passed = 1,
-				Failed = 2,
-				Skipped = 3,
-			}
-
-			local OneState = {
-				Passed = 1,
-				Skipped = 2,
-				NotRun = 3,
-			}
-
-			local ManyStates = {
-				Working = 4,
-				Partial = 5,
-				Broken = 6,
-				Skipped = 7,
-			}
-
-			local function Write(Writer, Value, Bits)
-				for Bit = Bits - 1, 0, -1 do
-					Writer.Value = Writer.Value * 2 + bit32.extract(Value, Bit)
-					Writer.Bits += 1
-
-					if Writer.Bits == 6 then
-						Writer.Letters[#Writer.Letters + 1] = string.sub(Alphabet, Writer.Value + 1, Writer.Value + 1)
-						Writer.Value, Writer.Bits = 0, 0
-					end
-				end
-			end
-
-			local function Finish(Writer)
-				while Writer.Bits > 0 do
-					Write(Writer, 0, 1)
-				end
-
-				return table.concat(Writer.Letters)
-			end
-
-			local function NewWriter()
-				return {
-					Letters = {},
-					Value = 0,
-					Bits = 0,
-				}
-			end
-
-			local function Encode(Text)
-				local Writer = NewWriter()
-
-				for Position = 1, #Text do
-					Write(Writer, string.byte(Text, Position), 8)
-				end
-
-				return Finish(Writer)
-			end
-
-			local function Shorten(Text)
-				local Clean = string.gsub(Text, "%c", " ")
-
-				return string.sub(Clean, 1, LongestText)
-			end
-
-			local function NumberOf(Definitions)
-				local Number = 0
-
-				local function Add(Text)
-					for Position = 1, #Text do
-						Number = (Number * 31 + string.byte(Text, Position)) % HashLimit
-					end
-
-					Number = (Number * 31 + 10) % HashLimit
-				end
-
-				for _, v in Definitions do
-					Add(v.Name)
-
-					for _, Case in v.Cases do
-						Add(Case.Name)
-					end
-				end
-
-				return string.format("%08x", Number)
-			end
-
-			local function CommonState(Record)
-				local First = Record.Cases[1]
-
-				for _, v in Record.Cases do
-					if not First or v.State ~= First.State then
-						return nil
-					end
-				end
-
-				return First and First.State
-			end
-
-			local function AddRecord(Writer, Record)
-				if not Record then
-					Write(Writer, 0, 3)
-					return
-				end
-
-				local Common = Record.Status ~= "Broken" and CommonState(Record) or nil
-				local Short = Common and OneState[Common]
-
-				if Short then
-					Write(Writer, Short, 3)
-					return
-				end
-
-				Write(Writer, ManyStates[Record.Status] or 0, 3)
-
-				for _, v in ManyStates[Record.Status] and Record.Cases or {} do
-					Write(Writer, States[v.State] or 0, 2)
-				end
-			end
-
-			function ShareLink.Write(Definitions, Records, Info, Summary)
-				if Summary.Problem or Summary.ChecksRun == 0 then
-					return nil
-				end
-
-				local ByName, Writer = {}, NewWriter()
-
-				for _, v in Records do
-					ByName[v.Name] = v.Category ~= "Custom" and v or nil
-				end
-
-				for _, v in Definitions do
-					AddRecord(Writer, ByName[v.Name])
-				end
-
-				local Facts = table.concat({
-					Shorten(Info.Executor),
-					Shorten(Info.ExecutorVersion),
-					Shorten(Info.Version),
-					Shorten(Info.Roblox),
-					Shorten(Info.Date),
-					string.format("%.1f", Summary.Seconds),
-				}, "\n")
-
-				return `{ShareLink.Site}#{Format}.{NumberOf(Definitions)}.{Encode(Facts)}.{Finish(Writer)}`
-			end
-
-			return ShareLink
-		end
-		function __DARKLUA_BUNDLE_MODULES.fw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fw
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fw = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Version.luau
-		local function __modImpl()
-			return "1.0.0"
-		end
-		function __DARKLUA_BUNDLE_MODULES.fx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fx
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fx = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/Categories.luau
+	do -- src/Shared/Categories.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -73187,21 +71955,21 @@ end
 
 			return Categories
 		end
-		function __DARKLUA_BUNDLE_MODULES.fy()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fy
+		function __DARKLUA_BUNDLE_MODULES.fB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fy = v
+				__DARKLUA_BUNDLE_MODULES.cache.fB = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Window/Catalog.luau
+	do -- src/Window/Catalog.luau
 		local function __modImpl()
-			local Categories = __DARKLUA_BUNDLE_MODULES.fy()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
+			local Categories = __DARKLUA_BUNDLE_MODULES.fB()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Catalog = {}
 			Catalog.__index = Catalog
@@ -73384,27 +72152,155 @@ end
 
 			return Catalog
 		end
-		function __DARKLUA_BUNDLE_MODULES.fz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fz
+		function __DARKLUA_BUNDLE_MODULES.fC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fz = v
+				__DARKLUA_BUNDLE_MODULES.cache.fC = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Window/Widgets.luau
+	do -- src/Window/Commands.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
-			local Widgets = {}
+			local Commands = {}
 
-			local Colors = Theme.Colors
+			function Commands.Copy(self, Read, What)
+				local Success, Text = pcall(Read)
+
+				if not Success then
+					self:Say(`Could not make the text: {tostring(Text)}`)
+					return
+				end
+
+				local Called, Copied = pcall(self.Settings.Copy, Text)
+
+				if Called and Copied == true then
+					self:Say(`Copied {What}`)
+					return
+				end
+
+				local Saved = self.SavedPath and ` Open workspace/{self.SavedPath} instead.` or ""
+
+				self:Say(`Not copied, because this executor has no clipboard function that works.{Saved}`)
+			end
+
+			function Commands.CopySelected(self)
+				local Record = self.Selected
+
+				if not Record then
+					return
+				end
+
+				self:Copy(function()
+					return self.Settings.RecordText(Record)
+				end, Record.Name)
+			end
+
+			function Commands.CopyCase(self, Case)
+				local Record = self.Selected
+
+				if Record then
+					self:Copy(function()
+						return self.Settings.CaseText(Record, Case)
+					end, Case.State == "Failed" and "this failed check" or "this check")
+				end
+			end
+
+			function Commands.CopyFix(self)
+				local Success, Text = pcall(self.Settings.FixText)
+
+				if Success and not Text then
+					self:Say("Nothing failed, so there is nothing to fix")
+					return
+				end
+
+				self:Copy(function()
+					return Success and Text or error(Text, 0)
+				end, "the failures as a prompt. Paste it into your AI")
+			end
+
+			function Commands.CopyLink(self)
+				if not self:IsReady() then
+					self:Say("Wait until the current run ends")
+					return
+				end
+
+				local Success, Link = pcall(self.Settings.Link)
+
+				if Success and not Link then
+					self:Say("No check ran, so there is no result to share")
+					return
+				end
+
+				self:Copy(function()
+					return Success and Link or error(Link, 0)
+				end, "the link to your result")
+			end
+
+			local function Report(self, Success, Started)
+				if not Success then
+					self:Say(`Could not start: {tostring(Started)}`)
+				elseif not Started then
+					self:Say("Wait until the current run ends")
+				end
+			end
+
+			function Commands.Rerun(self, Records)
+				if self.IsRunning then
+					Report(self, true, false)
+				else
+					Report(self, pcall(self.Settings.Rerun, Records))
+				end
+			end
+
+			function Commands.Restart(self, Choice)
+				local Spot = self.IsPlaced
+						and {
+							X = self.X,
+							Y = self.Y,
+							Width = self.Width,
+							Height = self.Height,
+						}
+					or nil
+
+				if self.IsRunning then
+					Report(self, true, false)
+				else
+					Report(self, pcall(self.Settings.Restart, Choice, self.IsLenient, Spot))
+				end
+			end
+
+			function Commands.RunFailures(self)
+				local Failed = self.Catalog:Failures()
+
+				if #Failed == 0 and not self.IsRunning then
+					self:Say("No function failed, so there is nothing to run")
+					return
+				end
+
+				self:Rerun(Failed)
+			end
+
+			return Commands
+		end
+		function __DARKLUA_BUNDLE_MODULES.fD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fD
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fD = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Widgets/Strings.luau
+		local function __modImpl()
+			local Strings = {}
+
 			local TextLimit = 4000
-			local IconSize = 18
 
 			local WidthGroups = {
 				{ Width = 3.4, Letters = "!',.:;I`ijl" },
@@ -73430,7 +72326,7 @@ end
 				end
 			end
 
-			function Widgets.Measure(Text)
+			function Strings.Measure(Text)
 				local Total = 0
 
 				for Letter in string.gmatch(Text, ".") do
@@ -73440,7 +72336,7 @@ end
 				return math.ceil(Total)
 			end
 
-			function Widgets.Plain(Value)
+			function Strings.Plain(Value)
 				local Text = string.gsub(tostring(Value), "\t", "    ")
 
 				if #Text > TextLimit then
@@ -73456,15 +72352,236 @@ end
 				)
 			end
 
-			function Widgets.Line(Value)
-				return (string.gsub(Widgets.Plain(Value), "%s+", " "))
+			function Strings.Line(Value)
+				return (string.gsub(Strings.Plain(Value), "%s+", " "))
 			end
+
+			return Strings
+		end
+		function __DARKLUA_BUNDLE_MODULES.fE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fE
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fE = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/List/Contents.luau
+		local function __modImpl()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Contents = {}
+
+			local function CollectGroup(View, Items, Group, Title)
+				local IsOpen, HasAny = not View:Folds()[Group], false
+
+				for _, v in Group.Sorted do
+					if not View:Matches(v) then
+						continue
+					end
+
+					if not HasAny then
+						if Title then
+							table.insert(Items, {
+								Title = Title,
+								IsOpen = false,
+							})
+						end
+
+						table.insert(Items, {
+							Group = Group,
+							IsOpen = IsOpen,
+						})
+					end
+
+					HasAny = true
+
+					if IsOpen then
+						table.insert(Items, {
+							Record = v,
+							IsOpen = false,
+						})
+					end
+				end
+
+				return HasAny
+			end
+
+			function Contents.Collect(View)
+				local Parts, Items = View.Parts, {}
+
+				for _, Section in View.Catalog.Sections do
+					local Title = Section.Name
+
+					for _, v in Section.Groups do
+						if CollectGroup(View, Items, v, Title) then
+							Title = nil
+						end
+					end
+				end
+
+				View.Items = Items
+
+				if not Parts.List then
+					return
+				end
+
+				Parts.List.Object.CanvasSize = UDim2.fromOffset(0, #Items * View.RowHeight)
+				Parts.List.Object.Visible = #Items > 0 and View:Shows("List")
+				Parts.List.Empty.Visible = #Items == 0 and View:Shows("List")
+				Parts.List.EmptyText.Text = `There are no {string.lower(View.Filter)} functions.`
+
+				if View.Query ~= "" and Parts.Search then
+					local Where = View.Filter == "All" and "" or ` in {View.Filter}`
+
+					Parts.List.EmptyText.Text = `No function matches "{Strings.Line(Parts.Search.Text)}"{Where}.`
+				end
+			end
+
+			function Contents.Find(View, Record)
+				for Index, v in View.Items do
+					if Record and v.Record == Record then
+						return Index
+					end
+				end
+
+				return nil
+			end
+
+			function Contents.Reveal(View)
+				local Built, Index = View.Parts.List, Contents.Find(View, View.Selected)
+
+				if not Built or not Index then
+					return
+				end
+
+				local Top, Bottom = (Index - 1) * View.RowHeight, Index * View.RowHeight
+				local Scroll = Built.Object.CanvasPosition.Y
+
+				if Top < Scroll + View.RowHeight or Bottom > Scroll + View.ListHeight - View.RowHeight then
+					local Limit = math.max(#View.Items * View.RowHeight - View.ListHeight, 0)
+
+					Built.Object.CanvasPosition =
+						Vector2.new(0, math.clamp(math.floor(Top - View.ListHeight / 3), 0, Limit))
+				end
+			end
+
+			return Contents
+		end
+		function __DARKLUA_BUNDLE_MODULES.fF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fF
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fF = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Fields.luau
+		local function __modImpl()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fC()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Fields = {}
+
+			local Nowhere = {
+				X = 0,
+				Y = 0,
+				Width = 0,
+				Height = 0,
+			}
+
+			function Fields.New(Settings, Gui, Root, Halo)
+				local Spot = Settings.Spot or Nowhere
+
+				return {
+					Settings = Settings,
+					Catalog = Catalog.New(Settings.Records),
+					Parts = {},
+					Gui = Gui,
+					Root = Root,
+					Halo = Halo,
+					Connections = {},
+					Faults = {},
+					Dirty = {},
+					Closed = {},
+					ClosedNow = {},
+					Opened = {},
+					Items = {},
+					Notices = {},
+					Tests = {},
+					FirstNotice = 1,
+					Filter = "All",
+					Query = "",
+					Page = "List",
+					Mode = "Overview",
+					Messages = 0,
+					Done = 0,
+					Total = #Settings.Records,
+					Started = os.clock(),
+					Ticked = 0,
+					Finished = 0,
+					X = Spot.X,
+					Y = Spot.Y,
+					Width = Spot.Width,
+					Height = Spot.Height,
+					Top = 0,
+					Side = 0,
+					RowHeight = 32,
+					ListWidth = 0,
+					ListHeight = 0,
+					PanelWidth = 0,
+					PanelHeight = 0,
+					TotalWidth = 0,
+					TotalHeight = 0,
+					IsLenient = Settings.IsLenient,
+					IsRunning = true,
+					IsMinimized = false,
+					IsDead = false,
+					IsStill = false,
+					IsTouch = false,
+					IsHovered = false,
+					IsPlaced = Settings.Spot ~= nil,
+					IsCompact = false,
+					IsNarrow = false,
+					IsLayoutStale = false,
+					IsHeadStale = false,
+					IsListStale = false,
+					IsPanelStale = false,
+					IsFolding = false,
+					WantsReveal = false,
+					WantsSlide = false,
+				}
+			end
+
+			return Fields
+		end
+		function __DARKLUA_BUNDLE_MODULES.fG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fG
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fG = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Widgets/Objects.luau
+		local function __modImpl()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Objects = {}
+
+			local Colors = Theme.Colors
 
 			local function Assign(Object, Key, Value)
 				Object[Key] = Value
 			end
 
-			function Widgets.Make(Object, Parent, Properties)
+			function Objects.Make(Object, Parent, Properties)
 				for Key, Value in Properties do
 					pcall(Assign, Object, Key, Value)
 				end
@@ -73474,16 +72591,16 @@ end
 				return Object
 			end
 
-			function Widgets.Fill(Object, Parent, Properties)
+			function Objects.Fill(Object, Parent, Properties)
 				Properties.BorderSizePixel = 0
 				Properties.BackgroundTransparency = Properties.BackgroundTransparency
 					or Properties.BackgroundColor3 and 0
 					or 1
 
-				return Widgets.Make(Object, Parent, Properties)
+				return Objects.Make(Object, Parent, Properties)
 			end
 
-			function Widgets.Write(Object, Parent, Weight, Size, Properties)
+			function Objects.Write(Object, Parent, Weight, Size, Properties)
 				Properties.FontFace = Theme.Fonts[Weight]
 				Properties.TextSize = Size
 				Properties.TextColor3 = Properties.TextColor3 or Colors.Text
@@ -73492,18 +72609,18 @@ end
 				Properties.RichText = false
 				Properties.AutoLocalize = false
 
-				return Widgets.Fill(Object, Parent, Properties)
+				return Objects.Fill(Object, Parent, Properties)
 			end
 
-			function Widgets.Box(Parent, Properties)
-				return Widgets.Fill(Instance.new("Frame"), Parent, Properties)
+			function Objects.Box(Parent, Properties)
+				return Objects.Fill(Instance.new("Frame"), Parent, Properties)
 			end
 
-			function Widgets.Text(Parent, Weight, Size, Properties)
-				return Widgets.Write(Instance.new("TextLabel"), Parent, Weight, Size, Properties)
+			function Objects.Text(Parent, Weight, Size, Properties)
+				return Objects.Write(Instance.new("TextLabel"), Parent, Weight, Size, Properties)
 			end
 
-			function Widgets.SetFont(Object, Weight)
+			function Objects.SetFont(Object, Weight)
 				local Font = Theme.Fonts[Weight]
 
 				if Font then
@@ -73511,64 +72628,8 @@ end
 				end
 			end
 
-			function Widgets.Round(Object, Radius)
-				Widgets.Make(Instance.new("UICorner"), Object, {
-					CornerRadius = UDim.new(0, Radius),
-				})
-			end
-
-			function Widgets.Outline(Object, Color, Thickness)
-				return Widgets.Make(Instance.new("UIStroke"), Object, {
-					Color = Color,
-					Thickness = Thickness,
-					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				})
-			end
-
-			function Widgets.Pad(Object, Left, Right, Top, Bottom)
-				return Widgets.Make(Instance.new("UIPadding"), Object, {
-					PaddingLeft = UDim.new(0, Left),
-					PaddingRight = UDim.new(0, Right),
-					PaddingTop = UDim.new(0, Top),
-					PaddingBottom = UDim.new(0, Bottom),
-				})
-			end
-
-			function Widgets.SetPad(Object, Left, Right)
-				local Space = Object:FindFirstChildOfClass("UIPadding")
-
-				if Space then
-					Space.PaddingLeft, Space.PaddingRight = UDim.new(0, Left), UDim.new(0, Right)
-				end
-			end
-
-			function Widgets.StackDown(Object, Gap)
-				Widgets.Make(Instance.new("UIListLayout"), Object, {
-					FillDirection = Enum.FillDirection.Vertical,
-					HorizontalAlignment = Enum.HorizontalAlignment.Left,
-					VerticalAlignment = Enum.VerticalAlignment.Top,
-					SortOrder = Enum.SortOrder.LayoutOrder,
-					Padding = UDim.new(0, Gap),
-				})
-			end
-
-			function Widgets.StackAcross(Object, Gap, Side)
-				return Widgets.Make(Instance.new("UIListLayout"), Object, {
-					FillDirection = Enum.FillDirection.Horizontal,
-					HorizontalAlignment = Side or Enum.HorizontalAlignment.Left,
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					SortOrder = Enum.SortOrder.LayoutOrder,
-					Padding = UDim.new(0, Gap),
-				})
-			end
-
-			function Widgets.Place(Object, X, Y, Width, Height)
-				Object.Position = UDim2.fromOffset(X, Y)
-				Object.Size = UDim2.fromOffset(math.max(Width, 0), math.max(Height, 0))
-			end
-
-			function Widgets.Paragraph(Parent, Weight, Size, Order, Color)
-				return Widgets.Text(Parent, Weight, Size, {
+			function Objects.Paragraph(Parent, Weight, Size, Order, Color)
+				return Objects.Text(Parent, Weight, Size, {
 					LayoutOrder = Order,
 					TextColor3 = Color,
 					TextWrapped = true,
@@ -73578,8 +72639,8 @@ end
 				})
 			end
 
-			function Widgets.Scroll(Parent)
-				return Widgets.Fill(Instance.new("ScrollingFrame"), Parent, {
+			function Objects.Scroll(Parent)
+				return Objects.Fill(Instance.new("ScrollingFrame"), Parent, {
 					ScrollBarThickness = 6,
 					ScrollBarImageColor3 = Colors.Scroll,
 					ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -73588,21 +72649,224 @@ end
 				})
 			end
 
-			function Widgets.Page(Parent)
-				local Scroll = Widgets.Scroll(Parent)
+			return Objects
+		end
+		function __DARKLUA_BUNDLE_MODULES.fH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fH
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fH = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Widgets/Layout.luau
+		local function __modImpl()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
 
-				Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-				Widgets.StackDown(Scroll, 8)
-				Widgets.Pad(Scroll, 20, 20, 14, 20)
+			local Layout = {}
 
-				return Scroll
+			function Layout.Round(Object, Radius)
+				Objects.Make(Instance.new("UICorner"), Object, {
+					CornerRadius = UDim.new(0, Radius),
+				})
 			end
 
-			function Widgets.Button(View, Parent, Properties, Action)
+			function Layout.Outline(Object, Color, Thickness)
+				return Objects.Make(Instance.new("UIStroke"), Object, {
+					Color = Color,
+					Thickness = Thickness,
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				})
+			end
+
+			function Layout.Pad(Object, Left, Right, Top, Bottom)
+				return Objects.Make(Instance.new("UIPadding"), Object, {
+					PaddingLeft = UDim.new(0, Left),
+					PaddingRight = UDim.new(0, Right),
+					PaddingTop = UDim.new(0, Top),
+					PaddingBottom = UDim.new(0, Bottom),
+				})
+			end
+
+			function Layout.SetPad(Object, Left, Right)
+				local Space = Object:FindFirstChildOfClass("UIPadding")
+
+				if Space then
+					Space.PaddingLeft, Space.PaddingRight = UDim.new(0, Left), UDim.new(0, Right)
+				end
+			end
+
+			function Layout.StackDown(Object, Gap)
+				Objects.Make(Instance.new("UIListLayout"), Object, {
+					FillDirection = Enum.FillDirection.Vertical,
+					HorizontalAlignment = Enum.HorizontalAlignment.Left,
+					VerticalAlignment = Enum.VerticalAlignment.Top,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+					Padding = UDim.new(0, Gap),
+				})
+			end
+
+			function Layout.StackAcross(Object, Gap, Side)
+				return Objects.Make(Instance.new("UIListLayout"), Object, {
+					FillDirection = Enum.FillDirection.Horizontal,
+					HorizontalAlignment = Side or Enum.HorizontalAlignment.Left,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+					Padding = UDim.new(0, Gap),
+				})
+			end
+
+			function Layout.Place(Object, X, Y, Width, Height)
+				Object.Position = UDim2.fromOffset(X, Y)
+				Object.Size = UDim2.fromOffset(math.max(Width, 0), math.max(Height, 0))
+			end
+
+			return Layout
+		end
+		function __DARKLUA_BUNDLE_MODULES.fI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fI
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fI = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Frame/Placement.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Margin = 8
+			local TopBar = 58
+			local MinWidth, MinHeight = 480, 340
+
+			local Placement = {
+				BarHeight = 40,
+				MiniWidth = 320,
+				MiniHeight = 44,
+			}
+
+			function Placement.Screen(View)
+				local Size = View.Gui.AbsoluteSize
+
+				if Size.X < 50 or Size.Y < 50 then
+					local Camera = workspace.CurrentCamera
+
+					Size = Camera and Camera.ViewportSize or Vector2.new(1280, 720)
+				end
+
+				return Size.X, Size.Y
+			end
+
+			local function PickSize(Width, Height)
+				if Width < 860 or Height < 500 then
+					return Width, Height
+				end
+
+				local Wide = math.clamp(Width * 0.646, 1240, 1640)
+				local Tall = math.clamp(Height * 0.7225, 780, 1040)
+
+				return math.floor(math.min(Wide, Width * 0.92)),
+					math.floor(math.min(Tall, Height * 0.92, Height - TopBar - Margin))
+			end
+
+			function Placement.Fit(View)
+				local Width, Height = Placement.Screen(View)
+
+				if not View.IsPlaced then
+					View.Width, View.Height = PickSize(Width, Height)
+				end
+
+				View.Width = math.clamp(View.Width, math.min(MinWidth, Width - Margin * 2), Width - Margin * 2)
+				View.Height = math.clamp(View.Height, math.min(MinHeight, Height - Margin * 2), Height - Margin * 2)
+
+				if not View.IsPlaced then
+					View.X = math.floor((Width - View.Width) / 2)
+					View.Y = math.floor((Height - View.Height) / 2)
+
+					if View.Height <= Height - TopBar - Margin then
+						View.Y = math.max(View.Y, TopBar)
+					end
+				end
+
+				View.IsCompact = View.Width < 760 or View.Height < 440
+				View.IsNarrow = View.Width < 620
+			end
+
+			function Placement.Anchor(View)
+				local Width, Height = Placement.Screen(View)
+				local Wide, Tall = View.Width, View.Height
+
+				if View.IsMinimized then
+					Wide, Tall = math.min(View.Width, Placement.MiniWidth), Placement.MiniHeight
+				end
+
+				View.X = math.clamp(View.X, Margin, math.max(Width - Wide - Margin, Margin))
+				View.Y = math.clamp(View.Y, Margin, math.max(Height - Tall - Margin, Margin))
+
+				if View.IsFolding then
+					View.IsFolding = false
+					View:Animate(View.Root, 0.18, {
+						Position = UDim2.fromOffset(View.X, View.Y),
+						Size = UDim2.fromOffset(Wide, Tall),
+					})
+				else
+					Layout.Place(View.Root, View.X, View.Y, Wide, Tall)
+				end
+			end
+
+			function Placement.Appear(View)
+				local First = 0.95
+				local Scale = Objects.Make(Instance.new("UIScale"), View.Root, {
+					Scale = View.IsStill and 1 or First,
+				})
+
+				if View.IsStill then
+					return
+				end
+
+				View.Root.Position = UDim2.fromOffset(
+					View.X + math.floor(View.Width * (1 - First) / 2),
+					View.Y + math.floor(View.Height * (1 - First) / 2)
+				)
+				View:Animate(Scale, 0.22, {
+					Scale = 1,
+				})
+				View:Animate(View.Root, 0.22, {
+					Position = UDim2.fromOffset(View.X, View.Y),
+				})
+			end
+
+			return Placement
+		end
+		function __DARKLUA_BUNDLE_MODULES.fJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fJ
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fJ = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Widgets/Buttons.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Buttons = {}
+
+			local Colors = Theme.Colors
+
+			function Buttons.New(View, Parent, Properties, Action)
 				Properties.AutoButtonColor = false
 				Properties.SelectionImageObject = View.Halo
 
-				local Object = Widgets.Write(Instance.new("TextButton"), Parent, "Medium", Theme.Small, Properties)
+				local Object = Objects.Write(Instance.new("TextButton"), Parent, "Medium", Theme.Small, Properties)
 
 				View:Listen(Object.Activated, function()
 					Action()
@@ -73611,7 +72875,7 @@ end
 				return Object
 			end
 
-			function Widgets.Hover(View, Object, Rest, Over)
+			function Buttons.Hover(View, Object, Rest, Over)
 				View:Listen(Object.MouseEnter, function()
 					View:Animate(Object, 0.1, {
 						BackgroundColor3 = Over,
@@ -73624,9 +72888,9 @@ end
 				end)
 			end
 
-			function Widgets.Action(View, Parent, Order, Text, IsPrimary, Action)
+			function Buttons.Action(View, Parent, Order, Text, IsPrimary, Action)
 				local Rest = IsPrimary and Colors.Accent or Colors.Raise
-				local Object = Widgets.Button(View, Parent, {
+				local Object = Buttons.New(View, Parent, {
 					Text = Text,
 					LayoutOrder = Order,
 					BackgroundColor3 = Rest,
@@ -73635,12 +72899,36 @@ end
 					Size = UDim2.fromOffset(0, 30),
 				}, Action)
 
-				Widgets.Round(Object, 6)
-				Widgets.Pad(Object, 12, 12, 0, 0)
-				Widgets.Hover(View, Object, Rest, IsPrimary and Colors.AccentOver or Colors.Border)
+				Layout.Round(Object, 6)
+				Layout.Pad(Object, 12, 12, 0, 0)
+				Buttons.Hover(View, Object, Rest, IsPrimary and Colors.AccentOver or Colors.Border)
 
 				return Object
 			end
+
+			return Buttons
+		end
+		function __DARKLUA_BUNDLE_MODULES.fK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fK
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fK = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Widgets/Icons.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Icons = {}
+
+			local Colors = Theme.Colors
+			local IconSize = 18
 
 			local function MeasureIcon()
 				local Params = Instance.new("GetTextBoundsParams")
@@ -73651,43 +72939,43 @@ end
 				return game:GetService("TextService"):GetTextBoundsAsync(Params).X
 			end
 
-			function Widgets.FindIcons()
-				local Success, Width = Env.Within(1, MeasureIcon)
+			function Icons.Find()
+				local Success, Width = Safe.Within(1, MeasureIcon)
 
 				if not Success or type(Width) ~= "number" or Width <= 0 or Width > IconSize * 1.5 then
 					Theme.Fonts.Icon, Theme.Fonts.IconLine = nil, nil
 				end
 			end
 
-			function Widgets.HasIcons()
+			function Icons.Exist()
 				return Theme.Fonts.Icon ~= nil
 			end
 
-			function Widgets.UseIcon(Object, Icon, Size)
-				if Widgets.HasIcons() then
+			function Icons.Use(Object, Icon, Size)
+				if Icons.Exist() then
 					Object.Text, Object.TextSize = Icon, Size
-					Widgets.SetFont(Object, "Icon")
+					Objects.SetFont(Object, "Icon")
 				end
 			end
 
-			function Widgets.NewIcon(Parent)
-				if Widgets.HasIcons() then
+			function Icons.New(Parent)
+				if Icons.Exist() then
 					return {
-						Object = Widgets.Text(Parent, "Icon", IconSize, {
+						Object = Objects.Text(Parent, "Icon", IconSize, {
 							TextXAlignment = Enum.TextXAlignment.Center,
 						}),
 					}
 				end
 
-				local Object = Widgets.Text(Parent, "Strong", IconSize, {
+				local Object = Objects.Text(Parent, "Strong", IconSize, {
 					BackgroundColor3 = Colors.Green,
 				})
 
-				Widgets.Round(Object, 7)
+				Layout.Round(Object, 7)
 
 				return {
 					Object = Object,
-					Ring = Widgets.Outline(Object, Colors.Green, 2),
+					Ring = Layout.Outline(Object, Colors.Green, 2),
 				}
 			end
 
@@ -73699,12 +72987,12 @@ end
 				Icon.Object.BackgroundTransparency = Look.Fill == "Ring" and 1 or 0
 				Ring.Enabled = not IsSolid
 				Ring.Color = Look.Color
-				Widgets.Place(Icon.Object, X + Inset, Y + Inset, Size, Size)
+				Layout.Place(Icon.Object, X + Inset, Y + Inset, Size, Size)
 
 				if Icon.Half then
 					Icon.Half.Enabled = Look.Fill == "Half"
 				elseif Look.Fill == "Half" then
-					Icon.Half = Widgets.Make(Instance.new("UIGradient"), Icon.Object, {
+					Icon.Half = Objects.Make(Instance.new("UIGradient"), Icon.Object, {
 						Transparency = NumberSequence.new({
 							NumberSequenceKeypoint.new(0, 0),
 							NumberSequenceKeypoint.new(0.5, 0),
@@ -73715,7 +73003,7 @@ end
 				end
 			end
 
-			function Widgets.DrawIcon(Icon, State, X, Y)
+			function Icons.Draw(Icon, State, X, Y)
 				local Look = Theme.Looks[State] or Theme.Looks.Waiting
 				local Weight = Look.Fill == "Ring" and "IconLine" or "Icon"
 
@@ -73726,15 +73014,15 @@ end
 
 				Icon.Object.Text = Look.Icon
 				Icon.Object.TextColor3 = Look.Color
-				Widgets.SetFont(Icon.Object, Weight)
-				Widgets.Place(Icon.Object, X - 2, Y - 2, IconSize, IconSize)
+				Objects.SetFont(Icon.Object, Weight)
+				Layout.Place(Icon.Object, X - 2, Y - 2, IconSize, IconSize)
 			end
 
-			function Widgets.NewSign(Parent)
+			function Icons.NewSign(Parent)
 				local Sign = {}
 
 				for Stroke = 1, 2 do
-					Sign[Stroke] = Widgets.Box(Parent, {
+					Sign[Stroke] = Objects.Box(Parent, {
 						BackgroundColor3 = Colors.Muted,
 					})
 				end
@@ -73742,11 +73030,11 @@ end
 				return Sign
 			end
 
-			function Widgets.DrawSign(Sign, IsOpen, X, Y, Move)
+			function Icons.DrawSign(Sign, IsOpen, X, Y, Move)
 				local Rotation = IsOpen and 90 or 0
 
-				Widgets.Place(Sign[1], X, Y + 4, 10, 2)
-				Widgets.Place(Sign[2], X + 4, Y, 2, 10)
+				Layout.Place(Sign[1], X, Y + 4, 10, 2)
+				Layout.Place(Sign[2], X + 4, Y, 2, 10)
 
 				if Move then
 					Move(Sign[2], {
@@ -73757,12 +73045,1074 @@ end
 				end
 			end
 
-			function Widgets.NewBar(Parent, Properties)
+			return Icons
+		end
+		function __DARKLUA_BUNDLE_MODULES.fL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fL
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fL = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Frame/Strokes.luau
+		local function __modImpl()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Strokes = {}
+
+			local Colors = Theme.Colors
+
+			function Strokes.New(Parent, Properties)
+				Properties.BackgroundColor3 = Properties.BackgroundColor3 or Colors.Muted
+				Properties.AnchorPoint = Vector2.new(0.5, 0.5)
+				Properties.Position = Properties.Position or UDim2.fromScale(0.5, 0.5)
+				Properties.Size = Properties.Size or UDim2.fromOffset(12, 2)
+
+				return Objects.Box(Parent, Properties)
+			end
+
+			function Strokes.Grid(Parent)
+				for Index = 0, 3 do
+					Strokes.New(Parent, {
+						Position = UDim2.new(0.5, Index % 2 * 8 - 4, 0.5, math.floor(Index / 2) * 8 - 4),
+						Size = UDim2.fromOffset(5, 5),
+					})
+				end
+			end
+
+			function Strokes.Cross(Parent)
+				for _, Rotation in { 45, 135 } do
+					Strokes.New(Parent, {
+						Rotation = Rotation,
+					})
+				end
+			end
+
+			function Strokes.Minimize(Parent)
+				if Icons.Exist() then
+					return nil
+				end
+
+				Strokes.New(Parent, {})
+
+				return Strokes.New(Parent, {
+					Rotation = 90,
+					Visible = false,
+				})
+			end
+
+			return Strokes
+		end
+		function __DARKLUA_BUNDLE_MODULES.fM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fM
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fM = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Frame/Pointer.luau
+		local function __modImpl()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Strokes = __DARKLUA_BUNDLE_MODULES.fM()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Pointer = {}
+
+			local Colors = Theme.Colors
+
+			function Pointer.BuildGrip(View)
+				local Grip = Buttons.New(View, View.Root, {
+					Name = "Resize",
+					AnchorPoint = Vector2.new(1, 1),
+					Position = UDim2.fromScale(1, 1),
+					Size = UDim2.fromOffset(20, 20),
+					Selectable = false,
+					Modal = true,
+					ZIndex = 5,
+				}, function() end)
+
+				View.Parts.Grip = Grip
+
+				for Stroke = 1, 2 do
+					Strokes.New(Grip, {
+						BackgroundColor3 = Colors.Scroll,
+						Position = UDim2.new(1, -3 - Stroke * 3, 1, -3 - Stroke * 3),
+						Size = UDim2.fromOffset(Stroke * 6 - 1, 1),
+						Rotation = -45,
+					})
+				end
+
+				View:Listen(Grip.InputBegan, function(Input)
+					Pointer.Grab(View, Input, "Resize")
+				end)
+			end
+
+			function Pointer.BuildInput(View)
+				local Input = game:GetService("UserInputService")
+
+				View.IsTouch = Input.TouchEnabled and not Input.MouseEnabled
+				View:Listen(Input.InputChanged, function(Current)
+					Pointer.Drag(View, Current)
+				end)
+				View:Listen(Input.InputEnded, function(Current)
+					local Held = View.Held
+
+					if Held and (Current == Held.Input or Current.UserInputType == Held.Input.UserInputType) then
+						View.Held = nil
+					end
+				end)
+				View:Listen(View.Root.MouseEnter, function()
+					View.IsHovered = true
+				end)
+				View:Listen(View.Root.MouseLeave, function()
+					View.IsHovered = false
+				end)
+				View:Listen(Input.InputBegan, function(Current)
+					local Code = Current.KeyCode
+					local Distance = Code == Enum.KeyCode.Down and 1 or Code == Enum.KeyCode.Up and -1 or 0
+
+					if Distance ~= 0 and View.IsHovered and not View.IsMinimized and not Input:GetFocusedTextBox() then
+						View:Step(Distance)
+					end
+				end)
+			end
+
+			function Pointer.Grab(View, Input, Mode)
+				if
+					Input.UserInputType ~= Enum.UserInputType.MouseButton1
+					and Input.UserInputType ~= Enum.UserInputType.Touch
+				then
+					return
+				end
+
+				View.Held = {
+					Input = Input,
+					Mode = Mode,
+					FromX = Input.Position.X,
+					FromY = Input.Position.Y,
+					X = View.X,
+					Y = View.Y,
+					Width = View.Width,
+					Height = View.Height,
+				}
+			end
+
+			function Pointer.Drag(View, Input)
+				local Held = View.Held
+
+				if not Held or Input ~= Held.Input and Input.UserInputType ~= Enum.UserInputType.MouseMovement then
+					return
+				end
+
+				local Right, Down = Input.Position.X - Held.FromX, Input.Position.Y - Held.FromY
+
+				View.IsPlaced = true
+
+				if Held.Mode == "Move" then
+					View.X, View.Y = Held.X + Right, Held.Y + Down
+					Placement.Anchor(View)
+					return
+				end
+
+				View.Width, View.Height = Held.Width + Right, Held.Height + Down
+				View:Arrange()
+			end
+
+			return Pointer
+		end
+		function __DARKLUA_BUNDLE_MODULES.fN()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fN
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fN = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Frame/Mark.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+
+			local Mark = {
+				Size = Vector2.new(31, 19),
+			}
+
+			local DotCorner, DotSize = Vector2.new(27, 15), 4
+			local LineWidth, LoopRadius = 3, 2
+			local Tall, Wide = Vector2.new(4, 26), Vector2.new(20, 13)
+
+			local function NewPiece(Corner, Size, LoopCorner, LoopSize)
+				return {
+					Corner = Corner,
+					Size = Size,
+					LoopCorner = LoopCorner,
+					LoopSize = LoopSize,
+				}
+			end
+
+			local Pieces = {
+				NewPiece(Vector2.new(0, 0), Vector2.new(5, 19), Vector2.new(3, -10), Tall),
+				NewPiece(Vector2.new(5, 5), Vector2.new(5, 14), Vector2.new(-2, -15), Tall),
+				NewPiece(Vector2.new(7, 0), Vector2.new(5, 14), Vector2.new(3, 3), Tall),
+				NewPiece(Vector2.new(12, 0), Vector2.new(5, 19), Vector2.new(-2, 3), Tall),
+				NewPiece(Vector2.new(19, 0), Vector2.new(12, 10), Vector2.new(3, 3), Wide),
+				NewPiece(Vector2.new(19, 10), Vector2.new(6, 9), Vector2.new(3, -7), Wide),
+			}
+
+			function Mark.New(Parent, Order)
+				local Object = Objects.Box(Parent, {
+					Name = "Mark",
+					LayoutOrder = Order,
+					Size = UDim2.fromOffset(Mark.Size.X, Mark.Size.Y),
+				})
+
+				for _, v in Pieces do
+					local Part = Objects.Box(Object, {
+						ClipsDescendants = true,
+						Position = UDim2.fromOffset(v.Corner.X, v.Corner.Y),
+						Size = UDim2.fromOffset(v.Size.X, v.Size.Y),
+					})
+					local Loop = Objects.Box(Part, {
+						Position = UDim2.fromOffset(v.LoopCorner.X, v.LoopCorner.Y),
+						Size = UDim2.fromOffset(v.LoopSize.X, v.LoopSize.Y),
+					})
+
+					Layout.Round(Loop, LoopRadius)
+					Layout.Outline(Loop, Theme.Colors.Text, LineWidth)
+				end
+
+				local Dot = Objects.Box(Object, {
+					BackgroundColor3 = Theme.Colors.Dot,
+					Position = UDim2.fromOffset(DotCorner.X, DotCorner.Y),
+					Size = UDim2.fromOffset(DotSize, DotSize),
+				})
+
+				Layout.Round(Dot, DotSize / 2)
+
+				return Object
+			end
+
+			return Mark
+		end
+		function __DARKLUA_BUNDLE_MODULES.fO()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fO
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fO = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Frame/TitleBar.luau
+		local function __modImpl()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Links = __DARKLUA_BUNDLE_MODULES.fy()
+			local Mark = __DARKLUA_BUNDLE_MODULES.fO()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Pointer = __DARKLUA_BUNDLE_MODULES.fN()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Strokes = __DARKLUA_BUNDLE_MODULES.fM()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local TitleBar = {}
+
+			local Colors = Theme.Colors
+
+			function TitleBar.Build(View)
+				local Info = View.Settings.Info
+				local About =
+					`{Theme.Title} {Info.Version}   {Info.Executor} {Info.ExecutorVersion}   Roblox {Info.Roblox}`
+				local Bar = Objects.Box(View.Root, {
+					ZIndex = 3,
+				})
+				local Brand = Objects.Box(Bar, {
+					ClipsDescendants = true,
+				})
+				local Controls = Objects.Box(Bar, {
+					AnchorPoint = Vector2.new(1, 0),
+					Position = UDim2.new(1, -8, 0, 0),
+					Size = UDim2.new(0, 208, 0, Placement.BarHeight),
+				})
+
+				local function NewControl(Name, Order, Icon, Size, Action)
+					local Object = Buttons.New(View, Controls, {
+						Name = Name,
+						Text = Name == "Help" and "?" or "",
+						TextColor3 = Colors.Muted,
+						TextXAlignment = Enum.TextXAlignment.Center,
+						LayoutOrder = Order,
+						BackgroundColor3 = Colors.Base,
+						Size = UDim2.fromOffset(32, 28),
+					}, Action)
+
+					Layout.Round(Object, 6)
+					Buttons.Hover(View, Object, Colors.Base, Colors.Raise)
+
+					if Icon ~= "" then
+						Icons.Use(Object, Icon, Size)
+					end
+
+					return Object
+				end
+
+				Layout.StackAcross(Brand, 12)
+				Layout.StackAcross(Controls, 2, Enum.HorizontalAlignment.Right)
+				Mark.New(Brand, 1)
+
+				local Brief = Objects.Text(Brand, "Strong", Theme.Large, {
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, 32),
+					LayoutOrder = 2,
+				})
+				local AboutLabel = Objects.Text(Brand, "Body", Theme.Small, {
+					Text = Strings.Plain(string.gsub(About, "%c", " ")),
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, 24),
+					TextColor3 = Colors.Muted,
+					LayoutOrder = 3,
+				})
+				local Discord = NewControl("Discord", 0, "", 0, function()
+					View:Copy(function()
+						return `https://{Links.All[1].Address}`
+					end, `the Discord link {Links.All[1].Address}`)
+				end)
+				local Grid = NewControl("Grid", 1, "four-squares-grid", 18, function()
+					View:ShowOverview()
+				end)
+				local Help = NewControl("Help", 2, "circle-question", 18, function()
+					View:ShowGuide()
+				end)
+				local Minimize = NewControl("Minimize", 3, "minus", 22, function()
+					View:Toggle()
+				end)
+				local Close = NewControl("Close", 4, "x-small", 24, function()
+					View:Destroy()
+				end)
+
+				Discord.Text = Links.All[1].Name
+				Discord.Size = UDim2.fromOffset(68, 28)
+
+				if not Icons.Exist() then
+					Strokes.Grid(Grid)
+					Strokes.Cross(Close)
+				end
+
+				View.Parts.Bar = {
+					Object = Bar,
+					Brand = Brand,
+					Brief = Brief,
+					About = AboutLabel,
+					Discord = Discord,
+					Grid = Grid,
+					Help = Help,
+					Minimize = Minimize,
+					MinimizeStroke = Strokes.Minimize(Minimize),
+				}
+				View:Listen(Bar.InputBegan, function(Input)
+					Pointer.Grab(View, Input, "Move")
+				end)
+			end
+
+			return TitleBar
+		end
+		function __DARKLUA_BUNDLE_MODULES.fP()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fP
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fP = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Frame/Toast.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Toast = {}
+
+			local Colors = Theme.Colors
+			local ToastSeconds = 3
+
+			function Toast.Build(View)
+				local Toast = Objects.Text(View.Root, "Medium", Theme.Small, {
+					BackgroundColor3 = Colors.Text,
+					TextColor3 = Colors.Base,
+					TextXAlignment = Enum.TextXAlignment.Center,
+					TextWrapped = true,
+					AnchorPoint = Vector2.new(0.5, 1),
+					Position = UDim2.new(0.5, 0, 1, -20),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					ZIndex = 6,
+					Visible = false,
+				})
+
+				Layout.Round(Toast, 6)
+				Layout.Pad(Toast, 16, 16, 10, 10)
+				View.Parts.Toast = Toast
+			end
+
+			function Toast.Say(View, Text)
+				local Toast = View.Parts.Toast
+
+				View.Messages += 1
+
+				local Current = View.Messages
+
+				if not Toast then
+					return
+				end
+
+				Toast.Text = Strings.Plain(Text)
+				Toast.Size =
+					UDim2.fromOffset(math.clamp(Strings.Measure(Text) + 40, 160, math.min(View.Width - 40, 460)), 0)
+				Toast.Visible = true
+				Toast.BackgroundTransparency, Toast.TextTransparency = 1, 1
+				Toast.Position = UDim2.new(0.5, 0, 1, -8)
+				View:Animate(Toast, 0.16, {
+					BackgroundTransparency = 0,
+					TextTransparency = 0,
+					Position = UDim2.new(0.5, 0, 1, -20),
+				})
+				task.delay(ToastSeconds, function()
+					if View.IsDead or Current ~= View.Messages then
+						return
+					end
+
+					View:Animate(Toast, 0.2, {
+						BackgroundTransparency = 1,
+						TextTransparency = 1,
+					})
+					task.delay(0.2, function()
+						if not View.IsDead and Current == View.Messages then
+							Toast.Visible = false
+						end
+					end)
+				end)
+			end
+
+			return Toast
+		end
+		function __DARKLUA_BUNDLE_MODULES.fQ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fQ
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fQ = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Frame/init.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Pointer = __DARKLUA_BUNDLE_MODULES.fN()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local TitleBar = __DARKLUA_BUNDLE_MODULES.fP()
+			local Toast = __DARKLUA_BUNDLE_MODULES.fQ()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Frame = {}
+
+			local Colors = Theme.Colors
+
+			function Frame.NewRoot()
+				local Gui = Objects.Make(Instance.new("ScreenGui"), nil, {
+					Name = Theme.Title,
+					ResetOnSpawn = false,
+					IgnoreGuiInset = true,
+					AutoLocalize = false,
+					DisplayOrder = 1000000,
+					ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+				})
+				local Root = Objects.Box(Gui, {
+					BackgroundColor3 = Colors.Base,
+					Active = true,
+					ClipsDescendants = true,
+				})
+				local Halo = Objects.Box(nil, {
+					Size = UDim2.fromScale(1, 1),
+				})
+
+				Layout.Round(Root, 8)
+				Layout.Outline(Root, Colors.Border, 1)
+				Layout.Round(Halo, 6)
+				Layout.Outline(Halo, Colors.Accent, 2)
+
+				return Gui, Root, Halo
+			end
+
+			function Frame.Build(View)
+				View:Listen(View.Gui.Destroying, function()
+					View:Destroy()
+				end)
+				View:Guard("title bar", TitleBar.Build)
+				View:Guard("messages", Toast.Build)
+				View:Guard("resize grip", Pointer.BuildGrip)
+				View:Guard("input", Pointer.BuildInput)
+			end
+
+			function Frame.Arrange(View)
+				local Bar, Grip = View.Parts.Bar, View.Parts.Grip
+				local Width = View.IsMinimized and math.min(View.Width, Placement.MiniWidth) or View.Width
+				local HasActions = View.IsCompact and not View.IsNarrow and not View.IsMinimized
+				local HasDiscord = not View.IsCompact and not View.IsMinimized
+				local Reserved = HasActions and 454 or HasDiscord and 234 or 164
+
+				Placement.Anchor(View)
+
+				if Grip then
+					Grip.Visible = not View.IsMinimized
+				end
+
+				if not Bar then
+					return
+				end
+
+				Layout.Place(Bar.Object, 0, 0, Width, Placement.BarHeight)
+				Layout.Place(Bar.Brand, View.IsCompact and 14 or 20, 0, Width - Reserved, Placement.BarHeight)
+				Bar.About.Visible = HasDiscord
+				Bar.Discord.Visible = HasDiscord
+				Bar.Brief.Visible = View.IsCompact or View.IsMinimized
+				Bar.Grid.Visible = View.IsCompact and not View.IsMinimized
+				Bar.Help.Visible = not View.IsMinimized
+
+				if Bar.MinimizeStroke then
+					Bar.MinimizeStroke.Visible = View.IsMinimized
+				else
+					Bar.Minimize.Text = View.IsMinimized and "plus-small" or "minus"
+				end
+			end
+
+			return Frame
+		end
+		function __DARKLUA_BUNDLE_MODULES.fR()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fR
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fR = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Menu/Entries.luau
+		local function __modImpl()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Entries = {}
+
+			Entries.Run = {
+				{
+					Title = "Failed functions",
+					Text = "",
+					Action = function(View)
+						View:RunFailures()
+					end,
+				},
+				{
+					Title = "Standard functions",
+					Text = "What every executor should have. This is the score.",
+					Action = function(View)
+						View:Restart("Standard")
+					end,
+				},
+				{
+					Title = "All functions",
+					Text = "The standard and all extras.",
+					Action = function(View)
+						View:Restart("All")
+					end,
+				},
+				{
+					Title = "Every single test",
+					Text = "Always strict, and no setting skips a check. A weak executor can crash, some checks ask you a question, and the last ones rejoin the game.",
+					Action = function(View)
+						View:Restart("Everything")
+					end,
+				},
+			}
+
+			Entries.Share = {
+				{
+					Title = "Result link",
+					Text = "A web page with your result. Post it anywhere.",
+					Action = function(View)
+						View:CopyLink()
+					end,
+				},
+				{
+					Title = "Full report",
+					Text = "Every check as text, with the reasons and the fixes.",
+					Action = function(View)
+						View:Copy(View.Settings.FullText, "the full report")
+					end,
+				},
+			}
+
+			return Entries
+		end
+		function __DARKLUA_BUNDLE_MODULES.fS()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fS
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fS = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Menu/Modes.luau
+		local function __modImpl()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Modes = {
+				Height = 78,
+			}
+
+			local Colors = Theme.Colors
+
+			function Modes.Paint(View, Built)
+				local Chosen = View.IsLenient and Built.Lenient or Built.Strict
+
+				for _, v in { Built.Strict, Built.Lenient } do
+					v.BackgroundColor3 = v == Chosen and Colors.Accent or Colors.Border
+					v.TextColor3 = v == Chosen and Colors.Text or Colors.Muted
+				end
+
+				Built.Text.Text = View.IsLenient and "Only asks if a function works." or "Every edge case counts."
+			end
+
+			function Modes.New(View, Parent, Edge)
+				local New = nil
+
+				local function Add(Name, Left, IsLenient)
+					local Object = Buttons.New(View, Parent, {
+						Name = Name,
+						Text = Name,
+						BackgroundColor3 = Colors.Border,
+						TextXAlignment = Enum.TextXAlignment.Center,
+						Position = UDim2.new(Left, Edge + 4, 0, Edge + 4),
+						Size = UDim2.new(0.5, -Edge * 2 - 4, 0, 30),
+					}, function()
+						View.IsLenient = IsLenient
+
+						if New then
+							Modes.Paint(View, New)
+						end
+					end)
+
+					Layout.Round(Object, 6)
+
+					return Object
+				end
+
+				local Built = {
+					Strict = Add("Strict", 0, false),
+					Lenient = Add("Lenient", 0.5, true),
+					Text = Objects.Text(Parent, "Body", Theme.Small, {
+						TextColor3 = Colors.Muted,
+						Position = UDim2.fromOffset(Edge + 10, 46),
+						Size = UDim2.new(1, -Edge * 2 - 20, 0, 22),
+					}),
+				}
+
+				New = Built
+				Modes.Paint(View, Built)
+
+				return Built
+			end
+
+			return Modes
+		end
+		function __DARKLUA_BUNDLE_MODULES.fT()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fT
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fT = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Menu/init.luau
+		local function __modImpl()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Entries = __DARKLUA_BUNDLE_MODULES.fS()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Modes = __DARKLUA_BUNDLE_MODULES.fT()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Menu = {}
+
+			local Colors = Theme.Colors
+			local Width, Edge = 372, 6
+			local ShortHeight, TallHeight = 54, 90
+
+			local function HeightOf(Entry)
+				return #Entry.Text > 60 and TallHeight or ShortHeight
+			end
+
+			function Menu.Close(View)
+				if View.Parts.Menus then
+					View.Parts.Menus.Cover.Visible = false
+					View.Parts.Menus.Run.Object.Visible = false
+					View.Parts.Menus.Share.Object.Visible = false
+				end
+			end
+
+			local function NewMenu(View, List, First)
+				local Object = Objects.Box(View.Root, {
+					BackgroundColor3 = Colors.Raise,
+					ZIndex = 8,
+					Visible = false,
+				})
+				local Texts, Top = {}, First
+
+				Layout.Round(Object, 8)
+				Layout.Outline(Object, Colors.Scroll, 1)
+
+				for Order, v in List do
+					local Item = Buttons.New(View, Object, {
+						Name = v.Title,
+						BackgroundColor3 = Colors.Raise,
+						Position = UDim2.fromOffset(Edge, Top),
+						Size = UDim2.new(1, -Edge * 2, 0, HeightOf(v)),
+					}, function()
+						Menu.Close(View)
+						v.Action(View)
+					end)
+
+					Layout.Round(Item, 6)
+					Buttons.Hover(View, Item, Colors.Raise, Colors.Border)
+					Objects.Text(Item, "Medium", Theme.Body, {
+						Text = v.Title,
+						Position = UDim2.fromOffset(10, 8),
+						Size = UDim2.new(1, -20, 0, 20),
+					})
+					Texts[Order] = Objects.Text(Item, "Body", Theme.Small, {
+						Text = v.Text,
+						TextColor3 = Colors.Muted,
+						TextWrapped = true,
+						TextYAlignment = Enum.TextYAlignment.Top,
+						Position = UDim2.fromOffset(10, 29),
+						Size = UDim2.new(1, -20, 1, -33),
+					})
+					Top += HeightOf(v)
+				end
+
+				return {
+					Object = Object,
+					Texts = Texts,
+					Height = Top + Edge,
+				}
+			end
+
+			function Menu.Build(View)
+				local Run = NewMenu(View, Entries.Run, Modes.Height)
+
+				View.Parts.Menus = {
+					Cover = Buttons.New(View, View.Root, {
+						Name = "Menu cover",
+						Size = UDim2.fromScale(1, 1),
+						Selectable = false,
+						ZIndex = 7,
+						Visible = false,
+					}, function()
+						Menu.Close(View)
+					end),
+					Run = Run,
+					Share = NewMenu(View, Entries.Share, Edge),
+					Modes = Modes.New(View, Run.Object, Edge),
+				}
+			end
+
+			function Menu.Toggle(View, Name)
+				local Menus, Actions = View.Parts.Menus, View.Parts.Actions
+
+				if not Menus or not Actions then
+					return
+				end
+
+				local Current = Name == "Share" and Menus.Share or Menus.Run
+				local WasOpen = Current.Object.Visible
+
+				Menu.Close(View)
+
+				if WasOpen then
+					return
+				end
+
+				local Place, Size = Actions.Object.Position, Actions.Object.Size
+				local Count = #View.Catalog:Failures()
+				local Wide = math.min(Width, View.Width - 16)
+				local Left = math.max(Place.X.Offset + Size.X.Offset - Wide, 8)
+				local Below = Place.Y.Offset + Size.Y.Offset + 6
+				local Top = math.max(math.min(Below, View.Height - Current.Height - 8), 8)
+
+				Menus.Run.Texts[1].Text = Count == 0 and "No function failed."
+					or `Only the {Count} that failed or are missing, as before.`
+				Menus.Cover.Visible, Current.Object.Visible = true, true
+				Layout.Place(Current.Object, Left, Top - 8, Wide, Current.Height)
+				View:Animate(Current.Object, 0.14, {
+					Position = UDim2.fromOffset(Left, Top),
+				})
+			end
+
+			return Menu
+		end
+		function __DARKLUA_BUNDLE_MODULES.fU()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fU
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fU = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Header/ActionBar.luau
+		local function __modImpl()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Menu = __DARKLUA_BUNDLE_MODULES.fU()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local ActionBar = {}
+
+			function ActionBar.Build(View, Parent)
+				local Object = Objects.Box(Parent, {
+					ZIndex = 4,
+				})
+				local Stack = Layout.StackAcross(Object, 8, Enum.HorizontalAlignment.Right)
+
+				local Run = Buttons.Action(View, Object, 3, "Run tests", false, function()
+					if View.IsRunning then
+						View:Say("Wait until the current run ends")
+					else
+						Menu.Toggle(View, "Run")
+					end
+				end)
+				local Share = Buttons.Action(View, Object, 2, "Share", false, function()
+					Menu.Toggle(View, "Share")
+				end)
+
+				for _, v in Icons.Exist() and { Run, Share } or {} do
+					Layout.SetPad(v, 12, 28)
+					Objects.Text(v, "Icon", 18, {
+						Text = "chevron-small-down",
+						Position = UDim2.new(1, 4, 0, 0),
+						Size = UDim2.new(0, 16, 1, 0),
+					})
+				end
+
+				View.Parts.Actions = {
+					Object = Object,
+					Stack = Stack,
+					CopyFix = Buttons.Action(View, Object, 1, "Copy for AI", true, function()
+						View:CopyFix()
+					end),
+					Share = Share,
+					Run = Run,
+				}
+			end
+
+			function ActionBar.Arrange(View)
+				local Actions = View.Parts.Actions
+
+				if not Actions then
+					return
+				end
+
+				Actions.Object.Visible = View:Shows("List")
+				Actions.Stack.HorizontalAlignment = View.IsNarrow and Enum.HorizontalAlignment.Left
+					or Enum.HorizontalAlignment.Right
+
+				if View.IsNarrow then
+					Layout.Place(Actions.Object, 12, 43, View.Width - 24, 30)
+				elseif View.IsCompact then
+					Layout.Place(Actions.Object, View.Width - 474, 5, 330, 30)
+				else
+					Layout.Place(Actions.Object, View.Width - 360, 49, 340, 30)
+				end
+			end
+
+			function ActionBar.Paint(View)
+				local Actions, Tools = View.Parts.Actions, View.Parts.Tools
+				local Transparency = View.IsRunning and 0.55 or 0
+
+				if Actions then
+					Actions.Run.TextTransparency = Transparency
+					Actions.CopyFix.Visible = View:IsReady()
+				end
+
+				if Tools then
+					Tools.RunOne.TextTransparency = Transparency
+				end
+			end
+
+			return ActionBar
+		end
+		function __DARKLUA_BUNDLE_MODULES.fV()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fV
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fV = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Header/NoticeStrip.luau
+		local function __modImpl()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local NoticeStrip = {}
+
+			local Colors = Theme.Colors
+			local Small = Theme.Small
+			local OfferWidth = 104
+
+			function NoticeStrip.Build(View)
+				local Object = Objects.Box(View.Root, {
+					BackgroundColor3 = Colors.Raise,
+					ZIndex = 3,
+					Visible = false,
+				})
+
+				local Offer = Buttons.New(View, Object, {
+					BackgroundColor3 = Colors.Accent,
+					TextXAlignment = Enum.TextXAlignment.Center,
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -92, 0.5, 0),
+					Size = UDim2.fromOffset(OfferWidth, 26),
+					Visible = false,
+				}, function()
+					local Notice = View.Notices[View.FirstNotice]
+
+					View.FirstNotice += 1
+					View.IsLayoutStale = true
+
+					if Notice and Notice.Action then
+						task.spawn(Notice.Action)
+					end
+				end)
+
+				Layout.Round(Object, 6)
+				View.Parts.Strip = {
+					Object = Object,
+					Icon = Icons.New(Object),
+					Text = Objects.Text(Object, "Body", Small, {
+						TextWrapped = true,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+					}),
+					Offer = Offer,
+				}
+				Layout.Round(Offer, 6)
+				Layout.Round(
+					Buttons.New(View, Object, {
+						Text = "Dismiss",
+						BackgroundColor3 = Colors.Border,
+						TextXAlignment = Enum.TextXAlignment.Center,
+						AnchorPoint = Vector2.new(1, 0.5),
+						Position = UDim2.new(1, -6, 0.5, 0),
+						Size = UDim2.fromOffset(80, 26),
+					}, function()
+						View.FirstNotice += 1
+						View.IsLayoutStale = true
+					end),
+					6
+				)
+			end
+
+			function NoticeStrip.Arrange(View)
+				local Strip = View.Parts.Strip
+				local Total, First = #View.Notices, View.FirstNotice
+				local IsShown = First <= Total and not View.IsMinimized
+
+				if not Strip then
+					return
+				end
+
+				Strip.Object.Visible = IsShown
+
+				if not IsShown then
+					return
+				end
+
+				local Prefix = Total == 1 and "" or `{First} of {Total}: `
+				local Notice = View.Notices[First]
+				local Text = `{Prefix}{Strings.Line(Notice.Text)}`
+				local Wide = View.Width - 164 - (Notice.Button and OfferWidth + 6 or 0)
+				local Lines = math.clamp(math.ceil(Strings.Measure(Text) * 1.1 / Wide), 1, 6)
+				local Height = Lines * Small + 21
+
+				Strip.Text.Text = Text
+				Strip.Offer.Text, Strip.Offer.Visible = Notice.Button or "", Notice.Button ~= nil
+				Layout.Place(Strip.Object, 12, View.Top, View.Width - 24, Height)
+				Layout.Place(Strip.Text, 38, 0, Wide, Height)
+				Icons.Draw(Strip.Icon, "Notice", 14, math.floor(Height / 2) - 7)
+				View.Top += Height + 8
+			end
+
+			return NoticeStrip
+		end
+		function __DARKLUA_BUNDLE_MODULES.fW()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fW
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fW = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Widgets/Bars.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Bars = {}
+
+			local Colors = Theme.Colors
+
+			function Bars.New(Parent, Properties)
 				Properties.BackgroundColor3 = Colors.Border
 
-				local Object = Widgets.Box(Parent, Properties)
+				local Object = Objects.Box(Parent, Properties)
 
-				Widgets.Round(Object, 5)
+				Layout.Round(Object, 5)
 
 				return {
 					Object = Object,
@@ -73773,10 +74123,10 @@ end
 
 			local function PieceOf(Bar, Index, Color)
 				if not Bar.Pieces[Index] then
-					Bar.Pieces[Index] = Widgets.Box(Bar.Object, {
+					Bar.Pieces[Index] = Objects.Box(Bar.Object, {
 						BackgroundColor3 = Color,
 					})
-					Widgets.Round(Bar.Pieces[Index], 5)
+					Layout.Round(Bar.Pieces[Index], 5)
 				end
 
 				return Bar.Pieces[Index]
@@ -73786,7 +74136,7 @@ end
 				local Goal = Left * 100000 + Length
 
 				if not Move then
-					Widgets.Place(Bar.Pieces[Index], Left, 0, Length, Height)
+					Layout.Place(Bar.Pieces[Index], Left, 0, Length, Height)
 				elseif Bar.Goals[Index] ~= Goal then
 					Move(Bar.Pieces[Index], {
 						Position = UDim2.fromOffset(Left, 0),
@@ -73797,7 +74147,7 @@ end
 				Bar.Goals[Index] = Goal
 			end
 
-			function Widgets.FillBar(Bar, Width, Height, Total, Shares, Move)
+			function Bars.Fill(Bar, Width, Height, Total, Shares, Move)
 				local Gap, Least = 2, math.min(Height, 8)
 				local Used, Sum, Left = 0, 0, 0
 
@@ -73840,7 +74190,7 @@ end
 				end
 			end
 
-			function Widgets.SharesOf(Counts, IsLit)
+			function Bars.SharesOf(Counts, IsLit)
 				local Shares = {}
 
 				for _, v in Theme.Statuses do
@@ -73859,858 +74209,55 @@ end
 				return Shares
 			end
 
-			return Widgets
+			return Bars
 		end
-		function __DARKLUA_BUNDLE_MODULES.fA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fA
+		function __DARKLUA_BUNDLE_MODULES.fX()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fX
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fA = v
+				__DARKLUA_BUNDLE_MODULES.cache.fX = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Window/Mark.luau
+	do -- src/Window/Header/ProgressBar.luau
 		local function __modImpl()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fA()
-
-			local Mark = {
-				Size = Vector2.new(31, 19),
-			}
-
-			local DotCorner, DotSize = Vector2.new(27, 15), 4
-			local LineWidth, LoopRadius = 3, 2
-			local Tall, Wide = Vector2.new(4, 26), Vector2.new(20, 13)
-
-			local function NewPiece(Corner, Size, LoopCorner, LoopSize)
-				return {
-					Corner = Corner,
-					Size = Size,
-					LoopCorner = LoopCorner,
-					LoopSize = LoopSize,
-				}
-			end
-
-			local Pieces = {
-				NewPiece(Vector2.new(0, 0), Vector2.new(5, 19), Vector2.new(3, -10), Tall),
-				NewPiece(Vector2.new(5, 5), Vector2.new(5, 14), Vector2.new(-2, -15), Tall),
-				NewPiece(Vector2.new(7, 0), Vector2.new(5, 14), Vector2.new(3, 3), Tall),
-				NewPiece(Vector2.new(12, 0), Vector2.new(5, 19), Vector2.new(-2, 3), Tall),
-				NewPiece(Vector2.new(19, 0), Vector2.new(12, 10), Vector2.new(3, 3), Wide),
-				NewPiece(Vector2.new(19, 10), Vector2.new(6, 9), Vector2.new(3, -7), Wide),
-			}
-
-			function Mark.New(Parent, Order)
-				local Object = Widgets.Box(Parent, {
-					Name = "Mark",
-					LayoutOrder = Order,
-					Size = UDim2.fromOffset(Mark.Size.X, Mark.Size.Y),
-				})
-
-				for _, v in Pieces do
-					local Part = Widgets.Box(Object, {
-						ClipsDescendants = true,
-						Position = UDim2.fromOffset(v.Corner.X, v.Corner.Y),
-						Size = UDim2.fromOffset(v.Size.X, v.Size.Y),
-					})
-					local Loop = Widgets.Box(Part, {
-						Position = UDim2.fromOffset(v.LoopCorner.X, v.LoopCorner.Y),
-						Size = UDim2.fromOffset(v.LoopSize.X, v.LoopSize.Y),
-					})
-
-					Widgets.Round(Loop, LoopRadius)
-					Widgets.Outline(Loop, Theme.Colors.Text, LineWidth)
-				end
-
-				local Dot = Widgets.Box(Object, {
-					BackgroundColor3 = Theme.Colors.Dot,
-					Position = UDim2.fromOffset(DotCorner.X, DotCorner.Y),
-					Size = UDim2.fromOffset(DotSize, DotSize),
-				})
-
-				Widgets.Round(Dot, DotSize / 2)
-
-				return Object
-			end
-
-			return Mark
-		end
-		function __DARKLUA_BUNDLE_MODULES.fB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fB
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fB = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/Window/Frame.luau
-		local function __modImpl()
-			local Mark = __DARKLUA_BUNDLE_MODULES.fB()
-			local Report = __DARKLUA_BUNDLE_MODULES.fp()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
+			local Bars = __DARKLUA_BUNDLE_MODULES.fX()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
-			local Frame = {
-				BarHeight = 40,
-				MiniWidth = 320,
-				MiniHeight = 44,
-			}
+			local ProgressBar = {}
 
 			local Colors = Theme.Colors
-			local Margin = 8
-			local TopBar = 58
-			local MinWidth, MinHeight = 480, 340
-			local ToastSeconds = 3
-
-			local function NewStroke(Parent, Properties)
-				Properties.BackgroundColor3 = Properties.BackgroundColor3 or Colors.Muted
-				Properties.AnchorPoint = Vector2.new(0.5, 0.5)
-				Properties.Position = Properties.Position or UDim2.fromScale(0.5, 0.5)
-				Properties.Size = Properties.Size or UDim2.fromOffset(12, 2)
-
-				return Widgets.Box(Parent, Properties)
-			end
-
-			local function DrawGrid(Parent)
-				for Index = 0, 3 do
-					NewStroke(Parent, {
-						Position = UDim2.new(0.5, Index % 2 * 8 - 4, 0.5, math.floor(Index / 2) * 8 - 4),
-						Size = UDim2.fromOffset(5, 5),
-					})
-				end
-			end
-
-			local function DrawCross(Parent)
-				for _, Rotation in { 45, 135 } do
-					NewStroke(Parent, {
-						Rotation = Rotation,
-					})
-				end
-			end
-
-			local function DrawMinimize(Parent)
-				if Widgets.HasIcons() then
-					return nil
-				end
-
-				NewStroke(Parent, {})
-
-				return NewStroke(Parent, {
-					Rotation = 90,
-					Visible = false,
-				})
-			end
-
-			local function BuildBar(View)
-				local Info = View.Settings.Info
-				local About =
-					`{Theme.Title} {Info.Version}   {Info.Executor} {Info.ExecutorVersion}   Roblox {Info.Roblox}`
-				local Bar = Widgets.Box(View.Root, {
-					ZIndex = 3,
-				})
-				local Brand = Widgets.Box(Bar, {
-					ClipsDescendants = true,
-				})
-				local Controls = Widgets.Box(Bar, {
-					AnchorPoint = Vector2.new(1, 0),
-					Position = UDim2.new(1, -8, 0, 0),
-					Size = UDim2.new(0, 208, 0, Frame.BarHeight),
-				})
-
-				local function NewControl(Name, Order, Icon, Size, Action)
-					local Object = Widgets.Button(View, Controls, {
-						Name = Name,
-						Text = Name == "Help" and "?" or "",
-						TextColor3 = Colors.Muted,
-						TextXAlignment = Enum.TextXAlignment.Center,
-						LayoutOrder = Order,
-						BackgroundColor3 = Colors.Base,
-						Size = UDim2.fromOffset(32, 28),
-					}, Action)
-
-					Widgets.Round(Object, 6)
-					Widgets.Hover(View, Object, Colors.Base, Colors.Raise)
-
-					if Icon ~= "" then
-						Widgets.UseIcon(Object, Icon, Size)
-					end
-
-					return Object
-				end
-
-				Widgets.StackAcross(Brand, 12)
-				Widgets.StackAcross(Controls, 2, Enum.HorizontalAlignment.Right)
-				Mark.New(Brand, 1)
-
-				local Brief = Widgets.Text(Brand, "Strong", Theme.Large, {
-					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromOffset(0, 32),
-					LayoutOrder = 2,
-				})
-				local AboutLabel = Widgets.Text(Brand, "Body", Theme.Small, {
-					Text = Widgets.Plain(string.gsub(About, "%c", " ")),
-					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromOffset(0, 24),
-					TextColor3 = Colors.Muted,
-					LayoutOrder = 3,
-				})
-				local Discord = NewControl("Discord", 0, "", 0, function()
-					View:Copy(function()
-						return `https://{Report.Links[1].Address}`
-					end, `the Discord link {Report.Links[1].Address}`)
-				end)
-				local Grid = NewControl("Grid", 1, "four-squares-grid", 18, function()
-					View:ShowOverview()
-				end)
-				local Help = NewControl("Help", 2, "circle-question", 18, function()
-					View:ShowGuide()
-				end)
-				local Minimize = NewControl("Minimize", 3, "minus", 22, function()
-					View:Toggle()
-				end)
-				local Close = NewControl("Close", 4, "x-small", 24, function()
-					View:Destroy()
-				end)
-
-				Discord.Text = Report.Links[1].Name
-				Discord.Size = UDim2.fromOffset(68, 28)
-
-				if not Widgets.HasIcons() then
-					DrawGrid(Grid)
-					DrawCross(Close)
-				end
-
-				View.Parts.Bar = {
-					Object = Bar,
-					Brand = Brand,
-					Brief = Brief,
-					About = AboutLabel,
-					Discord = Discord,
-					Grid = Grid,
-					Help = Help,
-					Minimize = Minimize,
-					MinimizeStroke = DrawMinimize(Minimize),
-				}
-				View:Listen(Bar.InputBegan, function(Input)
-					Frame.Grab(View, Input, "Move")
-				end)
-			end
-
-			local function BuildToast(View)
-				local Toast = Widgets.Text(View.Root, "Medium", Theme.Small, {
-					BackgroundColor3 = Colors.Text,
-					TextColor3 = Colors.Base,
-					TextXAlignment = Enum.TextXAlignment.Center,
-					TextWrapped = true,
-					AnchorPoint = Vector2.new(0.5, 1),
-					Position = UDim2.new(0.5, 0, 1, -20),
-					AutomaticSize = Enum.AutomaticSize.Y,
-					ZIndex = 6,
-					Visible = false,
-				})
-
-				Widgets.Round(Toast, 6)
-				Widgets.Pad(Toast, 16, 16, 10, 10)
-				View.Parts.Toast = Toast
-			end
-
-			local function BuildGrip(View)
-				local Grip = Widgets.Button(View, View.Root, {
-					Name = "Resize",
-					AnchorPoint = Vector2.new(1, 1),
-					Position = UDim2.fromScale(1, 1),
-					Size = UDim2.fromOffset(20, 20),
-					Selectable = false,
-					Modal = true,
-					ZIndex = 5,
-				}, function() end)
-
-				View.Parts.Grip = Grip
-
-				for Stroke = 1, 2 do
-					NewStroke(Grip, {
-						BackgroundColor3 = Colors.Scroll,
-						Position = UDim2.new(1, -3 - Stroke * 3, 1, -3 - Stroke * 3),
-						Size = UDim2.fromOffset(Stroke * 6 - 1, 1),
-						Rotation = -45,
-					})
-				end
-
-				View:Listen(Grip.InputBegan, function(Input)
-					Frame.Grab(View, Input, "Resize")
-				end)
-			end
-
-			local function BuildInput(View)
-				local Input = game:GetService("UserInputService")
-
-				View.IsTouch = Input.TouchEnabled and not Input.MouseEnabled
-				View:Listen(Input.InputChanged, function(Current)
-					Frame.Drag(View, Current)
-				end)
-				View:Listen(Input.InputEnded, function(Current)
-					local Held = View.Held
-
-					if Held and (Current == Held.Input or Current.UserInputType == Held.Input.UserInputType) then
-						View.Held = nil
-					end
-				end)
-				View:Listen(View.Root.MouseEnter, function()
-					View.IsHovered = true
-				end)
-				View:Listen(View.Root.MouseLeave, function()
-					View.IsHovered = false
-				end)
-				View:Listen(Input.InputBegan, function(Current)
-					local Code = Current.KeyCode
-					local Distance = Code == Enum.KeyCode.Down and 1 or Code == Enum.KeyCode.Up and -1 or 0
-
-					if Distance ~= 0 and View.IsHovered and not View.IsMinimized and not Input:GetFocusedTextBox() then
-						View:Step(Distance)
-					end
-				end)
-			end
-
-			function Frame.NewRoot()
-				local Gui = Widgets.Make(Instance.new("ScreenGui"), nil, {
-					Name = Theme.Title,
-					ResetOnSpawn = false,
-					IgnoreGuiInset = true,
-					AutoLocalize = false,
-					DisplayOrder = 1000000,
-					ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-				})
-				local Root = Widgets.Box(Gui, {
-					BackgroundColor3 = Colors.Base,
-					Active = true,
-					ClipsDescendants = true,
-				})
-				local Halo = Widgets.Box(nil, {
-					Size = UDim2.fromScale(1, 1),
-				})
-
-				Widgets.Round(Root, 8)
-				Widgets.Outline(Root, Colors.Border, 1)
-				Widgets.Round(Halo, 6)
-				Widgets.Outline(Halo, Colors.Accent, 2)
-
-				return Gui, Root, Halo
-			end
-
-			function Frame.Build(View)
-				View:Listen(View.Gui.Destroying, function()
-					View:Destroy()
-				end)
-				View:Guard("title bar", BuildBar)
-				View:Guard("messages", BuildToast)
-				View:Guard("resize grip", BuildGrip)
-				View:Guard("input", BuildInput)
-			end
-
-			function Frame.Screen(View)
-				local Size = View.Gui.AbsoluteSize
-
-				if Size.X < 50 or Size.Y < 50 then
-					local Camera = workspace.CurrentCamera
-
-					Size = Camera and Camera.ViewportSize or Vector2.new(1280, 720)
-				end
-
-				return Size.X, Size.Y
-			end
-
-			local function PickSize(Width, Height)
-				if Width < 860 or Height < 500 then
-					return Width, Height
-				end
-
-				local Wide = math.clamp(Width * 0.646, 1240, 1640)
-				local Tall = math.clamp(Height * 0.7225, 780, 1040)
-
-				return math.floor(math.min(Wide, Width * 0.92)),
-					math.floor(math.min(Tall, Height * 0.92, Height - TopBar - Margin))
-			end
-
-			function Frame.Fit(View)
-				local Width, Height = Frame.Screen(View)
-
-				if not View.IsPlaced then
-					View.Width, View.Height = PickSize(Width, Height)
-				end
-
-				View.Width = math.clamp(View.Width, math.min(MinWidth, Width - Margin * 2), Width - Margin * 2)
-				View.Height = math.clamp(View.Height, math.min(MinHeight, Height - Margin * 2), Height - Margin * 2)
-
-				if not View.IsPlaced then
-					View.X = math.floor((Width - View.Width) / 2)
-					View.Y = math.floor((Height - View.Height) / 2)
-
-					if View.Height <= Height - TopBar - Margin then
-						View.Y = math.max(View.Y, TopBar)
-					end
-				end
-
-				View.IsCompact = View.Width < 760 or View.Height < 440
-				View.IsNarrow = View.Width < 620
-			end
-
-			function Frame.Anchor(View)
-				local Width, Height = Frame.Screen(View)
-				local Wide, Tall = View.Width, View.Height
-
-				if View.IsMinimized then
-					Wide, Tall = math.min(View.Width, Frame.MiniWidth), Frame.MiniHeight
-				end
-
-				View.X = math.clamp(View.X, Margin, math.max(Width - Wide - Margin, Margin))
-				View.Y = math.clamp(View.Y, Margin, math.max(Height - Tall - Margin, Margin))
-
-				if View.IsFolding then
-					View.IsFolding = false
-					View:Animate(View.Root, 0.18, {
-						Position = UDim2.fromOffset(View.X, View.Y),
-						Size = UDim2.fromOffset(Wide, Tall),
-					})
-				else
-					Widgets.Place(View.Root, View.X, View.Y, Wide, Tall)
-				end
-			end
-
-			function Frame.Appear(View)
-				local First = 0.95
-				local Scale = Widgets.Make(Instance.new("UIScale"), View.Root, {
-					Scale = View.IsStill and 1 or First,
-				})
-
-				if View.IsStill then
-					return
-				end
-
-				View.Root.Position = UDim2.fromOffset(
-					View.X + math.floor(View.Width * (1 - First) / 2),
-					View.Y + math.floor(View.Height * (1 - First) / 2)
-				)
-				View:Animate(Scale, 0.22, {
-					Scale = 1,
-				})
-				View:Animate(View.Root, 0.22, {
-					Position = UDim2.fromOffset(View.X, View.Y),
-				})
-			end
-
-			function Frame.Arrange(View)
-				local Bar, Grip = View.Parts.Bar, View.Parts.Grip
-				local Width = View.IsMinimized and math.min(View.Width, Frame.MiniWidth) or View.Width
-				local HasActions = View.IsCompact and not View.IsNarrow and not View.IsMinimized
-				local HasDiscord = not View.IsCompact and not View.IsMinimized
-				local Reserved = HasActions and 454 or HasDiscord and 234 or 164
-
-				Frame.Anchor(View)
-
-				if Grip then
-					Grip.Visible = not View.IsMinimized
-				end
-
-				if not Bar then
-					return
-				end
-
-				Widgets.Place(Bar.Object, 0, 0, Width, Frame.BarHeight)
-				Widgets.Place(Bar.Brand, View.IsCompact and 14 or 20, 0, Width - Reserved, Frame.BarHeight)
-				Bar.About.Visible = HasDiscord
-				Bar.Discord.Visible = HasDiscord
-				Bar.Brief.Visible = View.IsCompact or View.IsMinimized
-				Bar.Grid.Visible = View.IsCompact and not View.IsMinimized
-				Bar.Help.Visible = not View.IsMinimized
-
-				if Bar.MinimizeStroke then
-					Bar.MinimizeStroke.Visible = View.IsMinimized
-				else
-					Bar.Minimize.Text = View.IsMinimized and "plus-small" or "minus"
-				end
-			end
-
-			function Frame.Grab(View, Input, Mode)
-				if
-					Input.UserInputType ~= Enum.UserInputType.MouseButton1
-					and Input.UserInputType ~= Enum.UserInputType.Touch
-				then
-					return
-				end
-
-				View.Held = {
-					Input = Input,
-					Mode = Mode,
-					FromX = Input.Position.X,
-					FromY = Input.Position.Y,
-					X = View.X,
-					Y = View.Y,
-					Width = View.Width,
-					Height = View.Height,
-				}
-			end
-
-			function Frame.Drag(View, Input)
-				local Held = View.Held
-
-				if not Held or Input ~= Held.Input and Input.UserInputType ~= Enum.UserInputType.MouseMovement then
-					return
-				end
-
-				local Right, Down = Input.Position.X - Held.FromX, Input.Position.Y - Held.FromY
-
-				View.IsPlaced = true
-
-				if Held.Mode == "Move" then
-					View.X, View.Y = Held.X + Right, Held.Y + Down
-					Frame.Anchor(View)
-					return
-				end
-
-				View.Width, View.Height = Held.Width + Right, Held.Height + Down
-				View:Arrange()
-			end
-
-			function Frame.Say(View, Text)
-				local Toast = View.Parts.Toast
-
-				View.Messages += 1
-
-				local Current = View.Messages
-
-				if not Toast then
-					return
-				end
-
-				Toast.Text = Widgets.Plain(Text)
-				Toast.Size =
-					UDim2.fromOffset(math.clamp(Widgets.Measure(Text) + 40, 160, math.min(View.Width - 40, 460)), 0)
-				Toast.Visible = true
-				Toast.BackgroundTransparency, Toast.TextTransparency = 1, 1
-				Toast.Position = UDim2.new(0.5, 0, 1, -8)
-				View:Animate(Toast, 0.16, {
-					BackgroundTransparency = 0,
-					TextTransparency = 0,
-					Position = UDim2.new(0.5, 0, 1, -20),
-				})
-				task.delay(ToastSeconds, function()
-					if View.IsDead or Current ~= View.Messages then
-						return
-					end
-
-					View:Animate(Toast, 0.2, {
-						BackgroundTransparency = 1,
-						TextTransparency = 1,
-					})
-					task.delay(0.2, function()
-						if not View.IsDead and Current == View.Messages then
-							Toast.Visible = false
-						end
-					end)
-				end)
-			end
-
-			return Frame
-		end
-		function __DARKLUA_BUNDLE_MODULES.fC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fC
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fC = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/Window/Menu.luau
-		local function __modImpl()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
-
-			local Menu = {}
-
-			local Colors = Theme.Colors
-			local Width, Edge = 372, 6
-			local ShortHeight, TallHeight = 54, 90
-
-			local Run = {
-				{
-					Title = "Failed functions",
-					Text = "",
-					Action = function(View)
-						View:RunFailures()
-					end,
-				},
-				{
-					Title = "All functions",
-					Text = "The same settings as your first run.",
-					Action = function(View)
-						View:Rerun(View.Settings.Records, "Usual")
-					end,
-				},
-				{
-					Title = "Every single test",
-					Text = "No setting skips a check. A weak executor can crash, some checks ask you a question, and the last ones rejoin the game.",
-					Action = function(View)
-						View:Rerun(View.Settings.Records, "Everything")
-					end,
-				},
-			}
-
-			local Share = {
-				{
-					Title = "Result link",
-					Text = "A web page with your result. Post it anywhere.",
-					Action = function(View)
-						View:CopyLink()
-					end,
-				},
-				{
-					Title = "Full report",
-					Text = "Every check as text, with the reasons and the fixes.",
-					Action = function(View)
-						View:Copy(View.Settings.FullText, "the full report")
-					end,
-				},
-			}
-
-			local function HeightOf(Entry)
-				return #Entry.Text > 60 and TallHeight or ShortHeight
-			end
-
-			function Menu.Close(View)
-				if View.Parts.Menus then
-					View.Parts.Menus.Cover.Visible = false
-					View.Parts.Menus.Run.Object.Visible = false
-					View.Parts.Menus.Share.Object.Visible = false
-				end
-			end
-
-			local function NewMenu(View, Entries)
-				local Object = Widgets.Box(View.Root, {
-					BackgroundColor3 = Colors.Raise,
-					ZIndex = 8,
-					Visible = false,
-				})
-				local Texts, Top = {}, Edge
-
-				Widgets.Round(Object, 8)
-				Widgets.Outline(Object, Colors.Scroll, 1)
-
-				for Order, v in Entries do
-					local Item = Widgets.Button(View, Object, {
-						Name = v.Title,
-						BackgroundColor3 = Colors.Raise,
-						Position = UDim2.fromOffset(Edge, Top),
-						Size = UDim2.new(1, -Edge * 2, 0, HeightOf(v)),
-					}, function()
-						Menu.Close(View)
-						v.Action(View)
-					end)
-
-					Widgets.Round(Item, 6)
-					Widgets.Hover(View, Item, Colors.Raise, Colors.Border)
-					Widgets.Text(Item, "Medium", Theme.Body, {
-						Text = v.Title,
-						Position = UDim2.fromOffset(10, 8),
-						Size = UDim2.new(1, -20, 0, 20),
-					})
-					Texts[Order] = Widgets.Text(Item, "Body", Theme.Small, {
-						Text = v.Text,
-						TextColor3 = Colors.Muted,
-						TextWrapped = true,
-						TextYAlignment = Enum.TextYAlignment.Top,
-						Position = UDim2.fromOffset(10, 29),
-						Size = UDim2.new(1, -20, 1, -33),
-					})
-					Top += HeightOf(v)
-				end
-
-				return {
-					Object = Object,
-					Texts = Texts,
-					Height = Top + Edge,
-				}
-			end
-
-			function Menu.Build(View)
-				View.Parts.Menus = {
-					Cover = Widgets.Button(View, View.Root, {
-						Name = "Menu cover",
-						Size = UDim2.fromScale(1, 1),
-						Selectable = false,
-						ZIndex = 7,
-						Visible = false,
-					}, function()
-						Menu.Close(View)
-					end),
-					Run = NewMenu(View, Run),
-					Share = NewMenu(View, Share),
-				}
-			end
-
-			function Menu.Toggle(View, Name)
-				local Menus, Actions = View.Parts.Menus, View.Parts.Actions
-
-				if not Menus or not Actions then
-					return
-				end
-
-				local Current = Name == "Share" and Menus.Share or Menus.Run
-				local WasOpen = Current.Object.Visible
-
-				Menu.Close(View)
-
-				if WasOpen then
-					return
-				end
-
-				local Place, Size = Actions.Object.Position, Actions.Object.Size
-				local Count = #View.Catalog:Failures()
-				local Wide = math.min(Width, View.Width - 16)
-				local Left = math.max(Place.X.Offset + Size.X.Offset - Wide, 8)
-				local Top = Place.Y.Offset + Size.Y.Offset + 6
-
-				Menus.Run.Texts[1].Text = Count == 0 and "No function failed."
-					or `Only the {Count} that failed or are missing.`
-				Menus.Cover.Visible, Current.Object.Visible = true, true
-				Widgets.Place(Current.Object, Left, Top - 8, Wide, Current.Height)
-				View:Animate(Current.Object, 0.14, {
-					Position = UDim2.fromOffset(Left, Top),
-				})
-			end
-
-			return Menu
-		end
-		function __DARKLUA_BUNDLE_MODULES.fD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fD
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fD = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Core/Window/Header.luau
-		local function __modImpl()
-			local Frame = __DARKLUA_BUNDLE_MODULES.fC()
-			local Menu = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
-
-			local Header = {}
-
-			local Colors = Theme.Colors
-			local Small, Body = Theme.Small, Theme.Body
-			local FactCount, OfferWidth = 6, 104
-			local CountSeconds = 0.7
-			local FactRoom = { 0, 0, 0, 1130, 0, 950 }
-
-			local function BuildScore(View, Parent)
-				local Object = Widgets.Box(Parent, {
-					ClipsDescendants = true,
-				})
-
-				Widgets.StackAcross(Object, 14)
-
-				local Score = {
-					Object = Object,
-					Value = Widgets.Text(Object, "Strong", Theme.Huge, {
-						AutomaticSize = Enum.AutomaticSize.X,
-						Size = UDim2.fromOffset(0, 44),
-					}),
-					Note = Widgets.Text(Object, "Body", Small, {
-						TextColor3 = Colors.Muted,
-						TextYAlignment = Enum.TextYAlignment.Bottom,
-						LayoutOrder = 1,
-						Size = UDim2.fromOffset(52, 34),
-					}),
-					Facts = {},
-				}
-
-				for Order = 1, FactCount do
-					local Caption = Widgets.Text(Object, "Body", Small, {
-						LayoutOrder = Order + 1,
-						TextColor3 = Colors.Muted,
-						TextYAlignment = Enum.TextYAlignment.Top,
-						Size = UDim2.fromOffset(78, 40),
-					})
-
-					Score.Facts[Order] = {
-						Caption = Caption,
-						Value = Widgets.Text(Caption, "Strong", Body, {
-							TextYAlignment = Enum.TextYAlignment.Bottom,
-							Size = UDim2.fromScale(1, 1),
-						}),
-					}
-				end
-
-				View.Parts.Score = Score
-			end
-
-			local function BuildActions(View, Parent)
-				local Object = Widgets.Box(Parent, {
-					ZIndex = 4,
-				})
-				local Stack = Widgets.StackAcross(Object, 8, Enum.HorizontalAlignment.Right)
-
-				local Run = Widgets.Action(View, Object, 3, "Run tests", false, function()
-					if View.IsRunning then
-						View:Say("Wait until the current run ends")
-					else
-						Menu.Toggle(View, "Run")
-					end
-				end)
-				local Share = Widgets.Action(View, Object, 2, "Share", false, function()
-					Menu.Toggle(View, "Share")
-				end)
-
-				for _, v in Widgets.HasIcons() and { Run, Share } or {} do
-					Widgets.SetPad(v, 12, 28)
-					Widgets.Text(v, "Icon", 18, {
-						Text = "chevron-small-down",
-						Position = UDim2.new(1, 4, 0, 0),
-						Size = UDim2.new(0, 16, 1, 0),
-					})
-				end
-
-				View.Parts.Actions = {
-					Object = Object,
-					Stack = Stack,
-					CopyFix = Widgets.Action(View, Object, 1, "Copy for AI", true, function()
-						View:CopyFix()
-					end),
-					Share = Share,
-					Run = Run,
-				}
-			end
-
-			local function BuildProgress(View, Parent)
-				local Total = Widgets.NewBar(Parent, {})
-				local Brief = Widgets.Text(Parent, "Body", Small, {
+			local Small = Theme.Small
+
+			function ProgressBar.Build(View, Parent)
+				local Total = Bars.New(Parent, {})
+				local Brief = Objects.Text(Parent, "Body", Small, {
 					TextColor3 = Colors.Muted,
 					TextWrapped = true,
 					TextYAlignment = Enum.TextYAlignment.Top,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 				})
-				local Now = Widgets.Text(Parent, "Body", Small, {
+				local Now = Objects.Text(Parent, "Body", Small, {
 					TextColor3 = Colors.Muted,
 					TextXAlignment = Enum.TextXAlignment.Right,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 				})
-				local Legend = Widgets.Box(Parent, {})
+				local Legend = Objects.Box(Parent, {})
 				local Items = {}
 
-				Widgets.StackAcross(Legend, 18)
+				Layout.StackAcross(Legend, 18)
 
 				local function AddItem(Order, Status, Filter)
-					local Item = Widgets.Button(View, Legend, {
+					local Item = Buttons.New(View, Legend, {
 						Name = `Legend {Status}`,
 						LayoutOrder = Order,
 						AutomaticSize = Enum.AutomaticSize.X,
@@ -74723,8 +74270,8 @@ end
 						end
 					end)
 
-					Widgets.Pad(Item, 21, 0, 0, 0)
-					Widgets.DrawIcon(Widgets.NewIcon(Item), Status, -21, 4)
+					Layout.Pad(Item, 21, 0, 0, 0)
+					Icons.Draw(Icons.New(Item), Status, -21, 4)
 					Items[Status] = Item
 				end
 
@@ -74742,82 +74289,156 @@ end
 				}
 			end
 
-			local function BuildStrip(View)
-				local Object = Widgets.Box(View.Root, {
-					BackgroundColor3 = Colors.Raise,
-					ZIndex = 3,
-					Visible = false,
-				})
+			function ProgressBar.Arrange(View)
+				local Progress = View.Parts.Progress
+				local Left, Top, Width = 20, 98, View.Width - 40
 
-				local Offer = Widgets.Button(View, Object, {
-					BackgroundColor3 = Colors.Accent,
-					TextXAlignment = Enum.TextXAlignment.Center,
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -92, 0.5, 0),
-					Size = UDim2.fromOffset(OfferWidth, 26),
-					Visible = false,
-				}, function()
-					local Notice = View.Notices[View.FirstNotice]
-
-					View.FirstNotice += 1
-					View.IsLayoutStale = true
-
-					if Notice and Notice.Action then
-						task.spawn(Notice.Action)
-					end
-				end)
-
-				Widgets.Round(Object, 6)
-				View.Parts.Strip = {
-					Object = Object,
-					Icon = Widgets.NewIcon(Object),
-					Text = Widgets.Text(Object, "Body", Small, {
-						TextWrapped = true,
-						TextTruncate = Enum.TextTruncate.AtEnd,
-					}),
-					Offer = Offer,
-				}
-				Widgets.Round(Offer, 6)
-				Widgets.Round(
-					Widgets.Button(View, Object, {
-						Text = "Dismiss",
-						BackgroundColor3 = Colors.Border,
-						TextXAlignment = Enum.TextXAlignment.Center,
-						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.new(1, -6, 0.5, 0),
-						Size = UDim2.fromOffset(80, 26),
-					}, function()
-						View.FirstNotice += 1
-						View.IsLayoutStale = true
-					end),
-					6
-				)
-			end
-
-			function Header.Build(View)
-				local Object = Widgets.Box(View.Root, {})
-
-				View.Parts.Header = Object
-				View:Listen(Object.InputBegan, function(Input)
-					Frame.Grab(View, Input, "Move")
-				end)
-				View:Guard("score", BuildScore, Object)
-				View:Guard("actions", BuildActions, Object)
-				View:Guard("progress bar", BuildProgress, Object)
-				View:Guard("notice strip", BuildStrip)
-			end
-
-			local function TopOf(View, IsShown)
-				if not IsShown then
-					return Frame.MiniHeight
-				elseif View.IsNarrow then
-					return 146
+				if View.IsMinimized then
+					Left, Top, Width = 14, Placement.BarHeight - 2, math.min(View.Width, Placement.MiniWidth) - 28
+				elseif View.IsCompact then
+					Left, Top, Width = 12, View.IsNarrow and 82 or 42, View.Width - 24
 				end
 
-				return View.IsCompact and 80 or 144
+				View.TotalWidth, View.TotalHeight = Width, View.IsMinimized and 3 or 10
+
+				if not Progress then
+					return
+				end
+
+				Layout.Place(Progress.Total.Object, Left, Top, Width, View.TotalHeight)
+				Layout.Place(Progress.Brief, Left, Top + 15, Width, View.IsNarrow and 44 or 22)
+				Layout.Place(Progress.Legend, Left, Top + 14, Width, 22)
+				Layout.Place(Progress.Now, Left + 560, Top + 15, Width - 560, 20)
+				Progress.Brief.Visible = View.IsCompact and not View.IsMinimized
+				Progress.Legend.Visible = not View.IsCompact and not View.IsMinimized
+				Progress.Now.Visible = Progress.Legend.Visible
 			end
 
-			local function ArrangeScore(View)
+			function ProgressBar.Paint(View)
+				local Move = nil
+				local Progress, Summary = View.Parts.Progress, View.Summary
+
+				if not Progress then
+					return
+				end
+
+				if not View.Held and not View.IsMinimized then
+					Move = function(Object, Goal)
+						View:Animate(Object, 0.3, Goal)
+					end
+				end
+
+				if not Summary or not View:IsReady() then
+					local Name, Check = View:DescribeTest()
+
+					Bars.Fill(Progress.Total, View.TotalWidth, View.TotalHeight, View.Total, {
+						{
+							Color = Colors.Accent,
+							Count = View.Done,
+						},
+					}, Move)
+					Progress.Now.Text = Name and `{Strings.Line(Name)}: {Strings.Line(Check)}` or ""
+					return
+				end
+
+				local Shares = Bars.SharesOf(View.Catalog.Counts, function(Status)
+					return View:IsLit(Status)
+				end)
+
+				Bars.Fill(Progress.Total, View.TotalWidth, View.TotalHeight, #View.Settings.Records, Shares, Move)
+				Progress.Now.Text = View.SavedPath and `Saved in workspace/{Strings.Line(View.SavedPath)}` or ""
+
+				if View.Width < 900 then
+					Progress.Now.Text = string.format("%.1f s", Summary.Seconds)
+				end
+			end
+
+			function ProgressBar.PaintLegend(View)
+				local Progress = View.Parts.Progress
+
+				if not Progress then
+					return
+				end
+
+				for Status, Item in Progress.Items do
+					local Count = View.Catalog.Counts[Status] or 0
+
+					Item.Text = `{Count} {string.lower(Status)}`
+					Item.TextColor3 = View:IsLit(Status) and Count > 0 and Colors.Text or Colors.Muted
+				end
+			end
+
+			return ProgressBar
+		end
+		function __DARKLUA_BUNDLE_MODULES.fY()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fY
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fY = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Header/ScoreBoard.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local ScoreBoard = {}
+
+			local Colors = Theme.Colors
+			local Small, Body = Theme.Small, Theme.Body
+			local FactCount = 5
+			local CountSeconds = 0.7
+			local FactRoom = { 0, 0, 0, 0, 950 }
+
+			function ScoreBoard.Build(View, Parent)
+				local Object = Objects.Box(Parent, {
+					ClipsDescendants = true,
+				})
+
+				Layout.StackAcross(Object, 14)
+
+				local Score = {
+					Object = Object,
+					Value = Objects.Text(Object, "Strong", Theme.Huge, {
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromOffset(0, 44),
+					}),
+					Note = Objects.Text(Object, "Body", Small, {
+						TextColor3 = Colors.Muted,
+						TextYAlignment = Enum.TextYAlignment.Bottom,
+						LayoutOrder = 1,
+						Size = UDim2.fromOffset(58, 34),
+					}),
+					Facts = {},
+				}
+
+				for Order = 1, FactCount do
+					local Caption = Objects.Text(Object, "Body", Small, {
+						LayoutOrder = Order + 1,
+						TextColor3 = Colors.Muted,
+						TextYAlignment = Enum.TextYAlignment.Top,
+						Size = UDim2.fromOffset(78, 40),
+					})
+
+					Score.Facts[Order] = {
+						Caption = Caption,
+						Value = Objects.Text(Caption, "Strong", Body, {
+							TextYAlignment = Enum.TextYAlignment.Bottom,
+							Size = UDim2.fromScale(1, 1),
+						}),
+					}
+				end
+
+				View.Parts.Score = Score
+			end
+
+			function ScoreBoard.Arrange(View)
 				local Score, IsWide = View.Parts.Score, View.Width >= 900
 
 				if not Score then
@@ -74830,104 +74451,13 @@ end
 					return
 				end
 
-				Widgets.Place(Score.Object, 20, 40, View.Width - 380, 48)
+				Layout.Place(Score.Object, 20, 40, View.Width - 380, 48)
 				Score.Note.Visible = IsWide
 
 				for Order, v in Score.Facts do
 					v.Caption.Visible = View.Width >= FactRoom[Order]
-					v.Caption.Size = UDim2.fromOffset((IsWide and 78 or 62) + (Order == 5 and 18 or 0), 40)
+					v.Caption.Size = UDim2.fromOffset((IsWide and 78 or 62) + (Order == 4 and 18 or 0), 40)
 				end
-			end
-
-			local function ArrangeActions(View)
-				local Actions = View.Parts.Actions
-
-				if not Actions then
-					return
-				end
-
-				Actions.Object.Visible = View:Shows("List")
-				Actions.Stack.HorizontalAlignment = View.IsNarrow and Enum.HorizontalAlignment.Left
-					or Enum.HorizontalAlignment.Right
-
-				if View.IsNarrow then
-					Widgets.Place(Actions.Object, 12, 43, View.Width - 24, 30)
-				elseif View.IsCompact then
-					Widgets.Place(Actions.Object, View.Width - 474, 5, 330, 30)
-				else
-					Widgets.Place(Actions.Object, View.Width - 360, 49, 340, 30)
-				end
-			end
-
-			local function ArrangeProgress(View)
-				local Progress = View.Parts.Progress
-				local Left, Top, Width = 20, 98, View.Width - 40
-
-				if View.IsMinimized then
-					Left, Top, Width = 14, Frame.BarHeight - 2, math.min(View.Width, Frame.MiniWidth) - 28
-				elseif View.IsCompact then
-					Left, Top, Width = 12, View.IsNarrow and 82 or 42, View.Width - 24
-				end
-
-				View.TotalWidth, View.TotalHeight = Width, View.IsMinimized and 3 or 10
-
-				if not Progress then
-					return
-				end
-
-				Widgets.Place(Progress.Total.Object, Left, Top, Width, View.TotalHeight)
-				Widgets.Place(Progress.Brief, Left, Top + 15, Width, View.IsNarrow and 44 or 22)
-				Widgets.Place(Progress.Legend, Left, Top + 14, Width, 22)
-				Widgets.Place(Progress.Now, Left + 560, Top + 15, Width - 560, 20)
-				Progress.Brief.Visible = View.IsCompact and not View.IsMinimized
-				Progress.Legend.Visible = not View.IsCompact and not View.IsMinimized
-				Progress.Now.Visible = Progress.Legend.Visible
-			end
-
-			local function ArrangeStrip(View)
-				local Strip = View.Parts.Strip
-				local Total, First = #View.Notices, View.FirstNotice
-				local IsShown = First <= Total and not View.IsMinimized
-
-				if not Strip then
-					return
-				end
-
-				Strip.Object.Visible = IsShown
-
-				if not IsShown then
-					return
-				end
-
-				local Prefix = Total == 1 and "" or `{First} of {Total}: `
-				local Notice = View.Notices[First]
-				local Text = `{Prefix}{Widgets.Line(Notice.Text)}`
-				local Wide = View.Width - 164 - (Notice.Button and OfferWidth + 6 or 0)
-				local Lines = math.clamp(math.ceil(Widgets.Measure(Text) * 1.1 / Wide), 1, 6)
-				local Height = Lines * Small + 21
-
-				Strip.Text.Text = Text
-				Strip.Offer.Text, Strip.Offer.Visible = Notice.Button or "", Notice.Button ~= nil
-				Widgets.Place(Strip.Object, 12, View.Top, View.Width - 24, Height)
-				Widgets.Place(Strip.Text, 38, 0, Wide, Height)
-				Widgets.DrawIcon(Strip.Icon, "Notice", 14, math.floor(Height / 2) - 7)
-				View.Top += Height + 8
-			end
-
-			function Header.Arrange(View)
-				local Object, IsShown = View.Parts.Header, View:Shows("List")
-
-				View.Top = TopOf(View, IsShown)
-
-				if Object then
-					Object.Visible = IsShown or View.IsMinimized
-					Widgets.Place(Object, 0, 0, View.Width, View.Top)
-				end
-
-				View:Guard("score", ArrangeScore)
-				View:Guard("actions", ArrangeActions)
-				View:Guard("progress bar", ArrangeProgress)
-				View:Guard("notice strip", ArrangeStrip)
 			end
 
 			local function NewFact(Caption, Value)
@@ -74948,12 +74478,11 @@ end
 				end
 
 				return {
-					NewFact("Standard", Summary.HasStandard and `{Summary.StandardScore}%` or "-"),
-					NewFact("Extended", Summary.HasExtended and `{Summary.ExtendedScore}%` or "-"),
+					NewFact("Lenient", Summary.HasScore and `{Summary.LenientScore}%` or "-"),
 					NewFact("Security", Summary.HasSecurity and `{Summary.SecurityScore}%` or "-"),
 					NewFact(
-						"Optional",
-						Summary.OptionalFound > 0 and `{Summary.OptionalWorking}/{Summary.OptionalFound}` or "-"
+						"Extras",
+						Summary.ExtrasFound > 0 and `{Summary.ExtrasWorking}/{Summary.ExtrasFound}` or "-"
 					),
 					NewFact("Checks", `{Summary.ChecksPassed}/{Summary.ChecksRun}`),
 					NewFact("Time", string.format("%.1f s", Summary.Seconds)),
@@ -74982,7 +74511,7 @@ end
 				return Summary.HasScore and `{CountUp(View, Summary.Score)}%` or "-"
 			end
 
-			local function PaintScore(View)
+			function ScoreBoard.Paint(View)
 				local Parts, IsReady = View.Parts, View:IsReady()
 				local Text, Facts, Brief = ReadScore(View), ReadFacts(View), {}
 
@@ -74991,7 +74520,7 @@ end
 				end
 
 				if not IsReady then
-					table.insert(Brief, Widgets.Line(View:DescribeTest() or ""))
+					table.insert(Brief, Strings.Line(View:DescribeTest() or ""))
 				end
 
 				if Parts.Bar then
@@ -75007,7 +74536,7 @@ end
 				end
 
 				Parts.Score.Value.Text = Text
-				Parts.Score.Note.Text = IsReady and "score" or "tested"
+				Parts.Score.Note.Text = not IsReady and "tested" or View.Settings.IsLenient and "lenient" or "strict"
 
 				for Order, v in Parts.Score.Facts do
 					local Fact = Facts[Order] or NewFact("", "")
@@ -75016,204 +74545,128 @@ end
 				end
 			end
 
-			local function PaintRunButtons(View)
-				local Actions, Tools = View.Parts.Actions, View.Parts.Tools
-				local Transparency = View.IsRunning and 0.55 or 0
-
-				if Actions then
-					Actions.Run.TextTransparency = Transparency
-					Actions.CopyFix.Visible = View:IsReady()
-				end
-
-				if Tools then
-					Tools.RunOne.TextTransparency = Transparency
-				end
-			end
-
-			local function PaintProgress(View)
-				local Move = nil
-				local Progress, Summary = View.Parts.Progress, View.Summary
-
-				if not Progress then
-					return
-				end
-
-				if not View.Held and not View.IsMinimized then
-					Move = function(Object, Goal)
-						View:Animate(Object, 0.3, Goal)
-					end
-				end
-
-				if not Summary or not View:IsReady() then
-					local Name, Check = View:DescribeTest()
-
-					Widgets.FillBar(Progress.Total, View.TotalWidth, View.TotalHeight, View.Total, {
-						{
-							Color = Colors.Accent,
-							Count = View.Done,
-						},
-					}, Move)
-					Progress.Now.Text = Name and `{Widgets.Line(Name)}: {Widgets.Line(Check)}` or ""
-					return
-				end
-
-				local Shares = Widgets.SharesOf(View.Catalog.Counts, function(Status)
-					return View:IsLit(Status)
-				end)
-
-				Widgets.FillBar(Progress.Total, View.TotalWidth, View.TotalHeight, #View.Settings.Records, Shares, Move)
-				Progress.Now.Text = View.SavedPath and `Saved in workspace/{Widgets.Line(View.SavedPath)}` or ""
-
-				if View.Width < 900 then
-					Progress.Now.Text = string.format("%.1f s", Summary.Seconds)
-				end
-			end
-
-			local function PaintLegend(View)
-				local Progress = View.Parts.Progress
-
-				if not Progress then
-					return
-				end
-
-				for Status, Item in Progress.Items do
-					local Count = View.Catalog.Counts[Status] or 0
-
-					Item.Text = `{Count} {string.lower(Status)}`
-					Item.TextColor3 = View:IsLit(Status) and Count > 0 and Colors.Text or Colors.Muted
-				end
-			end
-
-			function Header.Paint(View)
-				View:Guard("score", PaintScore)
-				View:Guard("actions", PaintRunButtons)
-				View:Guard("progress bar", PaintProgress)
-				View:Guard("legend", PaintLegend)
-			end
-
-			return Header
+			return ScoreBoard
 		end
-		function __DARKLUA_BUNDLE_MODULES.fE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fE
+		function __DARKLUA_BUNDLE_MODULES.fZ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fZ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fE = v
+				__DARKLUA_BUNDLE_MODULES.cache.fZ = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Window/List.luau
+	do -- src/Window/Header/init.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fz()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+			local ActionBar = __DARKLUA_BUNDLE_MODULES.fV()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local NoticeStrip = __DARKLUA_BUNDLE_MODULES.fW()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Pointer = __DARKLUA_BUNDLE_MODULES.fN()
+			local ProgressBar = __DARKLUA_BUNDLE_MODULES.fY()
+			local ScoreBoard = __DARKLUA_BUNDLE_MODULES.fZ()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
-			local List = {}
+			local Header = {}
+
+			function Header.Build(View)
+				local Object = Objects.Box(View.Root, {})
+
+				View.Parts.Header = Object
+				View:Listen(Object.InputBegan, function(Input)
+					Pointer.Grab(View, Input, "Move")
+				end)
+				View:Guard("score", ScoreBoard.Build, Object)
+				View:Guard("actions", ActionBar.Build, Object)
+				View:Guard("progress bar", ProgressBar.Build, Object)
+				View:Guard("notice strip", NoticeStrip.Build)
+			end
+
+			local function TopOf(View, IsShown)
+				if not IsShown then
+					return Placement.MiniHeight
+				elseif View.IsNarrow then
+					return 146
+				end
+
+				return View.IsCompact and 80 or 144
+			end
+
+			function Header.Arrange(View)
+				local Object, IsShown = View.Parts.Header, View:Shows("List")
+
+				View.Top = TopOf(View, IsShown)
+
+				if Object then
+					Object.Visible = IsShown or View.IsMinimized
+					Layout.Place(Object, 0, 0, View.Width, View.Top)
+				end
+
+				View:Guard("score", ScoreBoard.Arrange)
+				View:Guard("actions", ActionBar.Arrange)
+				View:Guard("progress bar", ProgressBar.Arrange)
+				View:Guard("notice strip", NoticeStrip.Arrange)
+			end
+
+			function Header.Paint(View)
+				View:Guard("score", ScoreBoard.Paint)
+				View:Guard("actions", ActionBar.Paint)
+				View:Guard("progress bar", ProgressBar.Paint)
+				View:Guard("legend", ProgressBar.PaintLegend)
+			end
+
+			return Header
+		end
+		function __DARKLUA_BUNDLE_MODULES.f_()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f_
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.f_ = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/List/RowList.luau
+		local function __modImpl()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fC()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local RowList = {}
 
 			local Colors = Theme.Colors
 			local Small = Theme.Small
 			local Normal, Heading = "Body", "Medium"
 
-			local Tabs = {
-				{ Filter = "All", Statuses = {} },
-				{ Filter = "Failed", Statuses = { "Broken", "Partial" } },
-				{ Filter = "Missing", Statuses = { "Missing" } },
-				{ Filter = "Skipped", Statuses = { "Skipped" } },
-				{ Filter = "Working", Statuses = { "Working" } },
-			}
-
-			local function BuildSearch(View)
-				local Search = Widgets.Write(Instance.new("TextBox"), View.Root, "Body", Small, {
-					BackgroundColor3 = Colors.Raise,
-					PlaceholderText = "Search functions",
-					PlaceholderColor3 = Colors.Muted,
-					ClearTextOnFocus = false,
-					ClipsDescendants = true,
-					SelectionImageObject = View.Halo,
-				})
-				local Ring = Widgets.Outline(Search, Colors.Accent, 1.5)
-
-				View.Parts.Search, Ring.Enabled = Search, false
-				Widgets.Round(Search, 6)
-				Widgets.Pad(Search, 12, 12, 0, 0)
-				View:Listen(Search.Focused, function()
-					Ring.Enabled = true
-				end)
-				View:Listen(Search.FocusLost, function()
-					Ring.Enabled = false
-				end)
-				View:Listen(Search:GetPropertyChangedSignal("Text"), function()
-					View:SetQuery(Search.Text)
-				end)
-			end
-
-			local function BuildTabs(View)
-				local Holder = Widgets.Box(View.Root, {})
-				local Built = {
-					Object = Holder,
-					Items = {},
-				}
-
-				for Order, v in Tabs do
-					local Object = Widgets.Button(View, Holder, {
-						Name = `Tab {v.Filter}`,
-						BackgroundColor3 = Colors.Base,
-						Position = UDim2.new((Order - 1) / #Tabs, 1, 0, 0),
-						Size = UDim2.new(1 / #Tabs, -2, 1, 0),
-					}, function()
-						View:SetFilter(v.Filter)
-					end)
-
-					Widgets.Round(Object, 6)
-					Built.Items[v.Filter] = {
-						Object = Object,
-						Count = Widgets.Text(Object, "Strong", Theme.Body, {
-							TextXAlignment = Enum.TextXAlignment.Center,
-							Position = UDim2.new(0, 0, 0.5, -19),
-							Size = UDim2.new(1, 0, 0, 20),
-						}),
-						Name = Widgets.Text(Object, "Body", Small, {
-							Text = v.Filter,
-							TextXAlignment = Enum.TextXAlignment.Center,
-							Position = UDim2.new(0, 0, 0.5, 0),
-							Size = UDim2.new(1, 0, 0, 18),
-						}),
-					}
-				end
-
-				View.Parts.Tabs = Built
-			end
-
-			local function BuildRows(View)
-				local Object = Widgets.Scroll(View.Root)
-				local Empty = Widgets.Box(View.Root, {
+			function RowList.Build(View)
+				local Object = Objects.Scroll(View.Root)
+				local Empty = Objects.Box(View.Root, {
 					Visible = false,
 				})
 
-				Widgets.StackDown(Empty, 12)
-				Widgets.Pad(Empty, 8, 8, 8, 0)
+				Layout.StackDown(Empty, 12)
+				Layout.Pad(Empty, 8, 8, 8, 0)
 				View.Parts.List = {
 					Object = Object,
 					Empty = Empty,
-					EmptyText = Widgets.Paragraph(Empty, "Body", Small, 1, Colors.Muted),
+					EmptyText = Objects.Paragraph(Empty, "Body", Small, 1, Colors.Muted),
 					Rows = {},
 				}
-				Widgets.Action(View, Empty, 2, "Show all functions", false, function()
+				Buttons.Action(View, Empty, 2, "Show all functions", false, function()
 					View:ClearFilter()
 				end)
 				View:Listen(Object:GetPropertyChangedSignal("CanvasPosition"), function()
 					View:Guard("function list", function()
-						List.PaintRows(View, false, {}, {})
+						RowList.Paint(View, false, {}, {})
 					end)
 				end)
-			end
-
-			function List.Build(View)
-				View:Guard("search", BuildSearch)
-				View:Guard("tabs", BuildTabs)
-				View:Guard("function list", BuildRows)
 			end
 
 			local function Press(View, Item)
@@ -75226,24 +74679,24 @@ end
 				end
 			end
 
-			local function NewRow(View, Parent)
+			function RowList.NewRow(View, Parent)
 				local Row = nil
-				local Object = Widgets.Button(View, Parent, {
+				local Object = Buttons.New(View, Parent, {
 					BackgroundColor3 = Colors.Base,
 				}, function()
 					Press(View, Row and Row.Item)
 				end)
 
-				Widgets.Round(Object, 6)
+				Layout.Round(Object, 6)
 
 				local New = {
 					Object = Object,
-					Icon = Widgets.NewIcon(Object),
-					Sign = Widgets.NewSign(Object),
-					Name = Widgets.Text(Object, "Body", Small, {
+					Icon = Icons.New(Object),
+					Sign = Icons.NewSign(Object),
+					Name = Objects.Text(Object, "Body", Small, {
 						TextTruncate = Enum.TextTruncate.AtEnd,
 					}),
-					Count = Widgets.Text(Object, "Body", Small, {
+					Count = Objects.Text(Object, "Body", Small, {
 						AnchorPoint = Vector2.new(1, 0),
 						Position = UDim2.new(1, -12, 0, 0),
 						Size = UDim2.new(0, 60, 1, 0),
@@ -75257,139 +74710,17 @@ end
 				Row = New
 				View:Listen(Object.MouseEnter, function()
 					New.IsHovered = true
-					List.Shade(View, New)
+					RowList.Shade(View, New)
 				end)
 				View:Listen(Object.MouseLeave, function()
 					New.IsHovered = false
-					List.Shade(View, New)
+					RowList.Shade(View, New)
 				end)
 
 				return New
 			end
 
-			function List.Arrange(View)
-				local Parts, IsShown = View.Parts, View:Shows("List")
-				local Side = View.IsCompact and View.Width or math.clamp(math.floor(View.Width * 0.265), 344, 420)
-				local IsShort, Half = View.IsCompact and not View.IsNarrow, math.floor(Side * 0.36)
-				local Top = View.Top + (IsShort and 46 or View.IsTouch and 94 or 90)
-
-				View.Side, View.RowHeight = Side, View.IsTouch and 40 or 32
-				View.ListWidth, View.ListHeight = Side - 24, View.Height - Top - 8
-
-				if Parts.Search then
-					Parts.Search.Visible = IsShown
-					Widgets.Place(
-						Parts.Search,
-						12,
-						View.Top,
-						IsShort and Half or Side - 24,
-						(IsShort or View.IsTouch) and 38 or 34
-					)
-				end
-
-				if Parts.Tabs then
-					Parts.Tabs.Object.Visible = IsShown
-
-					if IsShort then
-						Widgets.Place(Parts.Tabs.Object, 20 + Half, View.Top - 2, Side - Half - 32, 42)
-					else
-						Widgets.Place(Parts.Tabs.Object, 12, View.Top + (View.IsTouch and 44 or 40), Side - 24, 44)
-					end
-				end
-
-				if not Parts.List then
-					return
-				end
-
-				Widgets.Place(Parts.List.Object, 12, Top, Side - 14, View.ListHeight)
-				Widgets.Place(Parts.List.Empty, 12, Top, Side - 24, View.ListHeight)
-
-				if not IsShown then
-					Parts.List.Object.Visible, Parts.List.Empty.Visible = false, false
-				end
-
-				for _ = #Parts.List.Rows + 1, math.ceil(View.ListHeight / View.RowHeight) + 1 do
-					table.insert(Parts.List.Rows, NewRow(View, Parts.List.Object))
-				end
-			end
-
-			local function CollectGroup(View, Items, Group, Title)
-				local IsOpen, HasAny = not View:Folds()[Group], false
-
-				for _, v in Group.Sorted do
-					if not View:Matches(v) then
-						continue
-					end
-
-					if not HasAny then
-						if Title then
-							table.insert(Items, {
-								Title = Title,
-								IsOpen = false,
-							})
-						end
-
-						table.insert(Items, {
-							Group = Group,
-							IsOpen = IsOpen,
-						})
-					end
-
-					HasAny = true
-
-					if IsOpen then
-						table.insert(Items, {
-							Record = v,
-							IsOpen = false,
-						})
-					end
-				end
-
-				return HasAny
-			end
-
-			function List.Collect(View)
-				local Parts, Items = View.Parts, {}
-
-				for _, Section in View.Catalog.Sections do
-					local Title = Section.Name
-
-					for _, v in Section.Groups do
-						if CollectGroup(View, Items, v, Title) then
-							Title = nil
-						end
-					end
-				end
-
-				View.Items = Items
-
-				if not Parts.List then
-					return
-				end
-
-				Parts.List.Object.CanvasSize = UDim2.fromOffset(0, #Items * View.RowHeight)
-				Parts.List.Object.Visible = #Items > 0 and View:Shows("List")
-				Parts.List.Empty.Visible = #Items == 0 and View:Shows("List")
-				Parts.List.EmptyText.Text = `There are no {string.lower(View.Filter)} functions.`
-
-				if View.Query ~= "" and Parts.Search then
-					local Where = View.Filter == "All" and "" or ` in {View.Filter}`
-
-					Parts.List.EmptyText.Text = `No function matches "{Widgets.Line(Parts.Search.Text)}"{Where}.`
-				end
-			end
-
-			function List.Find(View, Record)
-				for Index, v in View.Items do
-					if Record and v.Record == Record then
-						return Index
-					end
-				end
-
-				return nil
-			end
-
-			function List.Shade(View, Row)
+			function RowList.Shade(View, Row)
 				local Item = Row.Item
 				local IsSelected = Item ~= nil and Item.Record ~= nil and Item.Record == View.Selected
 				local IsHovered = Row.IsHovered and Item ~= nil and not Item.Title
@@ -75400,11 +74731,11 @@ end
 			end
 
 			local function FillRow(View, Row, Left, Name, Count, Color)
-				local Right = Count == "" and 4 or Widgets.Measure(Count) + 20
+				local Right = Count == "" and 4 or Strings.Measure(Count) + 20
 
 				Row.Name.Text, Row.Count.Text = Name, Count
 				Row.Name.TextColor3 = Color
-				Widgets.Place(Row.Name, Left, 0, View.ListWidth - Left - Right, View.RowHeight - 2)
+				Layout.Place(Row.Name, Left, 0, View.ListWidth - Left - Right, View.RowHeight - 2)
 			end
 
 			local function PaintFunction(View, Row, Record)
@@ -75417,11 +74748,11 @@ end
 					View,
 					Row,
 					42,
-					Widgets.Line(Record.Name),
+					Strings.Line(Record.Name),
 					HasCount and `{Tally.Passed}/{Tally.Total}` or "",
 					Color
 				)
-				Widgets.DrawIcon(Row.Icon, State, 19, math.floor(View.RowHeight / 2) - 8)
+				Icons.Draw(Row.Icon, State, 19, math.floor(View.RowHeight / 2) - 8)
 			end
 
 			local function PaintRow(View, Row, Item)
@@ -75429,8 +74760,8 @@ end
 
 				Row.Icon.Object.Visible = Record ~= nil
 				Row.Sign[1].Visible, Row.Sign[2].Visible = Group ~= nil, Group ~= nil
-				Widgets.SetFont(Row.Name, Record and Normal or Heading)
-				List.Shade(View, Row)
+				Objects.SetFont(Row.Name, Record and Normal or Heading)
+				RowList.Shade(View, Row)
 
 				if Record then
 					PaintFunction(View, Row, Record)
@@ -75439,11 +74770,11 @@ end
 						View,
 						Row,
 						30,
-						Widgets.Line(Group.Name),
+						Strings.Line(Group.Name),
 						`{Group.Counts.Working or 0}/{#Group.Sorted}`,
 						Colors.Text
 					)
-					Widgets.DrawSign(Row.Sign, Item.IsOpen, 10, math.floor(View.RowHeight / 2) - 6)
+					Icons.DrawSign(Row.Sign, Item.IsOpen, 10, math.floor(View.RowHeight / 2) - 6)
 				else
 					FillRow(View, Row, 8, Item.Title or "", "", Colors.Muted)
 				end
@@ -75459,7 +74790,7 @@ end
 				return Item.Group ~= nil and Groups[Item.Group] == true
 			end
 
-			function List.PaintRows(View, IsForced, Records, Groups)
+			function RowList.Paint(View, IsForced, Records, Groups)
 				local Built = View.Parts.List
 
 				if not Built then
@@ -75486,13 +74817,131 @@ end
 					Row.Object.Visible = Item ~= nil
 
 					if Item then
-						Widgets.Place(Row.Object, 0, (Index - 1) * View.RowHeight, View.ListWidth, View.RowHeight - 2)
+						Layout.Place(Row.Object, 0, (Index - 1) * View.RowHeight, View.ListWidth, View.RowHeight - 2)
 						PaintRow(View, Row, Item)
 					end
 				end
 			end
 
-			function List.PaintTabs(View)
+			return RowList
+		end
+		function __DARKLUA_BUNDLE_MODULES.f0()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f0
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.f0 = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/List/SearchBox.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local SearchBox = {}
+
+			local Colors = Theme.Colors
+			local Small = Theme.Small
+
+			function SearchBox.Build(View)
+				local Search = Objects.Write(Instance.new("TextBox"), View.Root, "Body", Small, {
+					BackgroundColor3 = Colors.Raise,
+					PlaceholderText = "Search functions",
+					PlaceholderColor3 = Colors.Muted,
+					ClearTextOnFocus = false,
+					ClipsDescendants = true,
+					SelectionImageObject = View.Halo,
+				})
+				local Ring = Layout.Outline(Search, Colors.Accent, 1.5)
+
+				View.Parts.Search, Ring.Enabled = Search, false
+				Layout.Round(Search, 6)
+				Layout.Pad(Search, 12, 12, 0, 0)
+				View:Listen(Search.Focused, function()
+					Ring.Enabled = true
+				end)
+				View:Listen(Search.FocusLost, function()
+					Ring.Enabled = false
+				end)
+				View:Listen(Search:GetPropertyChangedSignal("Text"), function()
+					View:SetQuery(Search.Text)
+				end)
+			end
+
+			return SearchBox
+		end
+		function __DARKLUA_BUNDLE_MODULES.f1()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f1
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.f1 = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/List/TabBar.luau
+		local function __modImpl()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local TabBar = {}
+
+			local Colors = Theme.Colors
+			local Small = Theme.Small
+
+			local Tabs = {
+				{ Filter = "All", Statuses = {} },
+				{ Filter = "Failed", Statuses = { "Broken", "Partial" } },
+				{ Filter = "Missing", Statuses = { "Missing" } },
+				{ Filter = "Skipped", Statuses = { "Skipped" } },
+				{ Filter = "Working", Statuses = { "Working" } },
+			}
+
+			function TabBar.Build(View)
+				local Holder = Objects.Box(View.Root, {})
+				local Built = {
+					Object = Holder,
+					Items = {},
+				}
+
+				for Order, v in Tabs do
+					local Object = Buttons.New(View, Holder, {
+						Name = `Tab {v.Filter}`,
+						BackgroundColor3 = Colors.Base,
+						Position = UDim2.new((Order - 1) / #Tabs, 1, 0, 0),
+						Size = UDim2.new(1 / #Tabs, -2, 1, 0),
+					}, function()
+						View:SetFilter(v.Filter)
+					end)
+
+					Layout.Round(Object, 6)
+					Built.Items[v.Filter] = {
+						Object = Object,
+						Count = Objects.Text(Object, "Strong", Theme.Body, {
+							TextXAlignment = Enum.TextXAlignment.Center,
+							Position = UDim2.new(0, 0, 0.5, -19),
+							Size = UDim2.new(1, 0, 0, 20),
+						}),
+						Name = Objects.Text(Object, "Body", Small, {
+							Text = v.Filter,
+							TextXAlignment = Enum.TextXAlignment.Center,
+							Position = UDim2.new(0, 0, 0.5, 0),
+							Size = UDim2.new(1, 0, 0, 18),
+						}),
+					}
+				end
+
+				View.Parts.Tabs = Built
+			end
+
+			function TabBar.Paint(View)
 				local Counts, Built = View.Catalog.Counts, View.Parts.Tabs
 
 				if not Built then
@@ -75515,208 +74964,318 @@ end
 				end
 			end
 
-			function List.Reveal(View)
-				local Built, Index = View.Parts.List, List.Find(View, View.Selected)
+			return TabBar
+		end
+		function __DARKLUA_BUNDLE_MODULES.f2()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f2
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.f2 = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/List/init.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local RowList = __DARKLUA_BUNDLE_MODULES.f0()
+			local SearchBox = __DARKLUA_BUNDLE_MODULES.f1()
+			local TabBar = __DARKLUA_BUNDLE_MODULES.f2()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
-				if not Built or not Index then
+			local List = {}
+
+			function List.Build(View)
+				View:Guard("search", SearchBox.Build)
+				View:Guard("tabs", TabBar.Build)
+				View:Guard("function list", RowList.Build)
+			end
+
+			function List.Arrange(View)
+				local Parts, IsShown = View.Parts, View:Shows("List")
+				local Side = View.IsCompact and View.Width or math.clamp(math.floor(View.Width * 0.265), 344, 420)
+				local IsShort, Half = View.IsCompact and not View.IsNarrow, math.floor(Side * 0.36)
+				local Top = View.Top + (IsShort and 46 or View.IsTouch and 94 or 90)
+
+				View.Side, View.RowHeight = Side, View.IsTouch and 40 or 32
+				View.ListWidth, View.ListHeight = Side - 24, View.Height - Top - 8
+
+				if Parts.Search then
+					Parts.Search.Visible = IsShown
+					Layout.Place(
+						Parts.Search,
+						12,
+						View.Top,
+						IsShort and Half or Side - 24,
+						(IsShort or View.IsTouch) and 38 or 34
+					)
+				end
+
+				if Parts.Tabs then
+					Parts.Tabs.Object.Visible = IsShown
+
+					if IsShort then
+						Layout.Place(Parts.Tabs.Object, 20 + Half, View.Top - 2, Side - Half - 32, 42)
+					else
+						Layout.Place(Parts.Tabs.Object, 12, View.Top + (View.IsTouch and 44 or 40), Side - 24, 44)
+					end
+				end
+
+				if not Parts.List then
 					return
 				end
 
-				local Top, Bottom = (Index - 1) * View.RowHeight, Index * View.RowHeight
-				local Scroll = Built.Object.CanvasPosition.Y
+				Layout.Place(Parts.List.Object, 12, Top, Side - 14, View.ListHeight)
+				Layout.Place(Parts.List.Empty, 12, Top, Side - 24, View.ListHeight)
 
-				if Top < Scroll + View.RowHeight or Bottom > Scroll + View.ListHeight - View.RowHeight then
-					local Limit = math.max(#View.Items * View.RowHeight - View.ListHeight, 0)
+				if not IsShown then
+					Parts.List.Object.Visible, Parts.List.Empty.Visible = false, false
+				end
 
-					Built.Object.CanvasPosition =
-						Vector2.new(0, math.clamp(math.floor(Top - View.ListHeight / 3), 0, Limit))
+				for _ = #Parts.List.Rows + 1, math.ceil(View.ListHeight / View.RowHeight) + 1 do
+					table.insert(Parts.List.Rows, RowList.NewRow(View, Parts.List.Object))
 				end
 			end
 
 			return List
 		end
-		function __DARKLUA_BUNDLE_MODULES.fF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fF
+		function __DARKLUA_BUNDLE_MODULES.f3()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f3
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fF = v
+				__DARKLUA_BUNDLE_MODULES.cache.f3 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Window/Overview.luau
+	do -- src/Window/Mounting.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fz()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 
-			local Overview = {}
+			local Mounting = {}
 
-			local Colors = Theme.Colors
-			local Small = Theme.Small
-			local Edge, Gap, Inset = 12, 8, 8
-			local HeadingHeight, CardHead, CardFoot = 36, 46, 8
-			local ColumnLeast, RowExtra = 205, 22
-			local BarHeight = 5
-			local Spare = 60
+			function Mounting.Find()
+				local Homes = {}
+				local HasHidden, Hidden = Safe.Call((Env.Find("gethui")))
 
-			local function NewHeading(_, Parent)
-				local Object = Widgets.Text(Parent, "Medium", Small, {
-					TextColor3 = Colors.Muted,
-					TextYAlignment = Enum.TextYAlignment.Bottom,
-				})
+				local function Add(Read)
+					pcall(function()
+						local Home = Read()
 
-				return {
-					Object = Object,
-					Parts = Object,
-				}
-			end
+						if not Home then
+							return
+						end
 
-			local function DrawHeading(_, Widget, Item)
-				Widget.Parts.Text = Item.Title or ""
-				Widgets.Place(Widget.Object, Item.X, Item.Y, Item.Width, Item.Height - 8)
-			end
+						local Screen = Home:IsA("BasePlayerGui") and Home
+							or Home:FindFirstAncestorWhichIsA("BasePlayerGui")
 
-			local function NewCard(_, Parent)
-				local Object = Widgets.Box(Parent, {
-					BackgroundColor3 = Colors.Card,
-				})
-
-				Widgets.Round(Object, 6)
-
-				return {
-					Object = Object,
-					Parts = {
-						Name = Widgets.Text(Object, "Strong", Small, {
-							Position = UDim2.fromOffset(Inset + 2, 8),
-							Size = UDim2.new(1, -80, 0, 20),
-						}),
-						Count = Widgets.Text(Object, "Body", Small, {
-							TextColor3 = Colors.Muted,
-							TextXAlignment = Enum.TextXAlignment.Right,
-							AnchorPoint = Vector2.new(1, 0),
-							Position = UDim2.new(1, -Inset - 2, 0, 8),
-							Size = UDim2.fromOffset(64, 20),
-						}),
-						Bar = Widgets.NewBar(Object, {
-							Position = UDim2.fromOffset(Inset + 2, 33),
-							Size = UDim2.new(1, -Inset * 2 - 4, 0, BarHeight),
-						}),
-					},
-				}
-			end
-
-			local function DrawCard(_, Widget, Item)
-				local Group = Item.Group
-
-				if not Group then
-					return
-				end
-
-				local Counts, Total = Group.Counts, #Group.Sorted
-				local Finished = Total - (Counts.Waiting or 0) - (Counts.Running or 0)
-				local Shares = Widgets.SharesOf(Counts)
-
-				if Finished < Total then
-					Shares = {
-						{
-							Color = Colors.Accent,
-							Count = Finished,
-						},
-					}
-				end
-
-				Widget.Parts.Name.Text = Widgets.Line(Group.Name)
-				Widget.Parts.Count.Text = `{Counts.Working or 0}/{Total}`
-				Widgets.Place(Widget.Object, Item.X, Item.Y, Item.Width, Item.Height)
-				Widgets.FillBar(Widget.Parts.Bar, Item.Width - Inset * 2 - 4, BarHeight, Total, Shares)
-			end
-
-			local function NewRow(View, Parent)
-				local New = nil
-				local Button = Widgets.Button(View, Parent, {
-					BackgroundColor3 = Colors.Border,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-					ZIndex = 2,
-				}, function()
-					local Item = New and New.Item
-
-					if Item and Item.Record then
-						View:Select(Item.Record)
-					end
-				end)
-
-				Widgets.SetFont(Button, "Body")
-				Widgets.Round(Button, 4)
-				Widgets.Pad(Button, 22, 0, 0, 0)
-				View:Listen(Button.MouseEnter, function()
-					Button.BackgroundTransparency = 0
-				end)
-				View:Listen(Button.MouseLeave, function()
-					Button.BackgroundTransparency = 1
-				end)
-
-				local Widget = {
-					Object = Button,
-					Parts = {
-						Button = Button,
-						Icon = Widgets.NewIcon(Button),
-					},
-				}
-
-				New = Widget
-
-				return Widget
-			end
-
-			local function DrawRow(View, Widget, Item)
-				local Record, Button = Item.Record, Widget.Parts.Button
-
-				if not Record then
-					return
-				end
-
-				local State = View.Catalog.Known[Record]
-				local IsLoud = State == "Running" or Catalog.IsFailure(Record)
-
-				Button.Text = Widgets.Line(Record.Name)
-				Button.TextColor3 = IsLoud and Colors.Text or Colors.Muted
-				Button.BackgroundTransparency = 1
-				Widgets.Place(Button, Item.X, Item.Y, Item.Width, Item.Height)
-				Widgets.DrawIcon(Widget.Parts.Icon, State, -20, math.floor(Item.Height / 2) - 7)
-			end
-
-			function Overview.Build(View, Parent)
-				local Object = Widgets.Scroll(Parent)
-
-				View.Parts.Overview = {
-					Object = Object,
-					Headings = {
-						Items = {},
-						Used = {},
-						Free = {},
-					},
-					Cards = {
-						Items = {},
-						Used = {},
-						Free = {},
-					},
-					Rows = {
-						Items = {},
-						Used = {},
-						Free = {},
-					},
-				}
-				View:Listen(Object:GetPropertyChangedSignal("CanvasPosition"), function()
-					View:Guard("overview", function()
-						Overview.Paint(View, {}, {})
+						if Screen and not Screen:IsA("StarterGui") then
+							table.insert(Homes, Home)
+						end
 					end)
+				end
+
+				Add(function()
+					return HasHidden and Hidden or nil
 				end)
+				Add(function()
+					return game:GetService("CoreGui")
+				end)
+				Add(function()
+					return game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui")
+				end)
+
+				return Homes
 			end
 
-			local function CollectCards(View, Section, ColumnWidth, Columns)
+			function Mounting.RemoveOld(Homes)
+				for _, Home in Homes do
+					pcall(function()
+						for _, v in Home:GetChildren() do
+							if v.Name == Theme.Title and v:IsA("ScreenGui") then
+								v:Destroy()
+							end
+						end
+					end)
+				end
+			end
+
+			function Mounting.Attach(Gui, Homes)
+				for _, Home in Homes do
+					local Success, IsInside = pcall(function()
+						Gui.Parent = Home
+
+						return Gui:IsDescendantOf(game)
+					end)
+
+					if Success and IsInside then
+						return true
+					end
+				end
+
+				return false
+			end
+
+			return Mounting
+		end
+		function __DARKLUA_BUNDLE_MODULES.f4()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f4
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.f4 = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Navigation.luau
+		local function __modImpl()
+			local Contents = __DARKLUA_BUNDLE_MODULES.fF()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Navigation = {}
+
+			function Navigation.Refilter(self)
+				table.clear(self.ClosedNow)
+				self.IsHeadStale, self.IsListStale = true, true
+
+				if self.Parts.List then
+					self.Parts.List.Object.CanvasPosition = Vector2.new(0, 0)
+				end
+
+				if self.Parts.Overview then
+					self.Parts.Overview.Object.CanvasPosition = Vector2.new(0, 0)
+				end
+			end
+
+			function Navigation.SetFilter(self, Filter)
+				self.Filter = Filter
+				self:Refilter()
+			end
+
+			function Navigation.SetQuery(self, Text)
+				self.Query = string.lower(Text)
+				self:Refilter()
+			end
+
+			function Navigation.ClearFilter(self)
+				if self.Parts.Search then
+					self.Parts.Search.Text = ""
+				end
+
+				self:SetQuery("")
+				self:SetFilter("All")
+			end
+
+			function Navigation.Fold(self, Group, IsClosed)
+				self:Folds()[Group] = IsClosed
+				self.IsListStale = true
+			end
+
+			function Navigation.Open(self, Page, Mode, Record)
+				self.WantsSlide = self.WantsSlide or self.Selected ~= Record or self.Mode ~= Mode
+
+				if self.Selected ~= Record then
+					table.clear(self.Opened)
+
+					if self.Parts.Details then
+						self.Parts.Details.Object.CanvasPosition = Vector2.new(0, 0)
+					end
+				end
+
+				self.IsLayoutStale = self.IsLayoutStale or self.IsCompact and self.Page ~= Page
+				self.Page, self.Mode, self.Selected = Page, Mode, Record
+				self.IsPanelStale, self.IsListStale = true, true
+			end
+
+			function Navigation.Select(self, Record)
+				self:Open("Panel", "Details", Record)
+			end
+
+			function Navigation.ShowList(self)
+				self:Open("List", self.Mode, self.Selected)
+			end
+
+			function Navigation.ShowOverview(self)
+				self:Open("Panel", "Overview", nil)
+			end
+
+			function Navigation.ShowGuide(self)
+				if self.Mode == "Guide" then
+					self:ShowOverview()
+					return
+				end
+
+				self:Open("Panel", "Guide", nil)
+			end
+
+			function Navigation.ShowFailure(self, Record)
+				self:Folds()[self.Catalog.GroupOf[Record]] = false
+				self:Select(Record)
+				self.WantsReveal = true
+			end
+
+			function Navigation.ShowFirstFailure(self)
+				local Record = self.Catalog:FirstFailure()
+
+				if Record then
+					self:ShowFailure(Record)
+				end
+			end
+
+			function Navigation.Jump(self, Distance)
+				local Failed, Position = self.Catalog:Failures(self.Selected)
+
+				if #Failed == 0 then
+					self:Say("No function failed")
+					return
+				end
+
+				self:ShowFailure(Failed[((Position or (Distance > 0 and 0 or 1)) + Distance - 1) % #Failed + 1])
+			end
+
+			function Navigation.Step(self, Distance)
+				local Index = (Contents.Find(self, self.Selected) or 0) + Distance
+
+				while self.Items[Index] do
+					local Record = self.Items[Index].Record
+
+					if Record then
+						self:Select(Record)
+						self.WantsReveal = true
+						return
+					end
+
+					Index += Distance
+				end
+			end
+
+			return Navigation
+		end
+		function __DARKLUA_BUNDLE_MODULES.f5()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f5
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.f5 = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Panel/Overview/Packing.luau
+		local function __modImpl()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Edge, Gap, Inset = 12, 8, 8
+			local CardHead, CardFoot = 46, 8
+			local RowExtra = 22
+
+			local Packing = {}
+
+			function Packing.Collect(View, Section, ColumnWidth, Columns)
 				local Cards = {}
 
 				for _, Group in Section.Groups do
@@ -75724,7 +75283,7 @@ end
 
 					for _, v in Group.Sorted do
 						if View:Matches(v) then
-							Longest = math.max(Longest, Widgets.Measure(v.Name))
+							Longest = math.max(Longest, Strings.Measure(v.Name))
 							table.insert(Records, v)
 						end
 					end
@@ -75777,7 +75336,7 @@ end
 				return math.max(table.unpack(Bottoms))
 			end
 
-			local function PackCards(Cards, Columns, ColumnWidth, RowHeight)
+			function Packing.Pack(Cards, Columns, ColumnWidth, RowHeight)
 				local BySize = { table.unpack(Cards) }
 				local Best, BestHeight = 0, math.huge
 
@@ -75805,7 +75364,7 @@ end
 				return Try(Best)
 			end
 
-			local function AddRows(Rows, Card, RowHeight)
+			function Packing.AddRows(Rows, Card, RowHeight)
 				local Width = math.floor((Card.Width - Inset - (Card.Lanes - 1) * Gap) / Card.Lanes)
 				local Count = math.ceil(#Card.Records / Card.Lanes)
 
@@ -75820,6 +75379,25 @@ end
 				end
 			end
 
+			return Packing
+		end
+		function __DARKLUA_BUNDLE_MODULES.f6()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f6
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.f6 = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Panel/Overview/Pools.luau
+		local function __modImpl()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Spare = 60
+
+			local Pools = {}
+
 			local function Release(Pool, Item)
 				local Widget = Pool.Used[Item]
 
@@ -75828,7 +75406,7 @@ end
 				table.insert(Pool.Free, Widget)
 			end
 
-			local function Refill(Pool, Items)
+			function Pools.Refill(Pool, Items)
 				for Item in Pool.Used do
 					Release(Pool, Item)
 				end
@@ -75836,58 +75414,7 @@ end
 				Pool.Items = Items
 			end
 
-			function Overview.Layout(View)
-				local Parts = View.Parts.Overview
-				local Width = View.PanelWidth - Edge * 2 - 4
-				local Columns = math.max(math.floor((Width + Gap) / (ColumnLeast + Gap)), 1)
-				local ColumnWidth = math.floor((Width - (Columns - 1) * Gap) / Columns)
-				local RowHeight, Y = View.IsTouch and 32 or 23, 0
-				local Headings, Cards, Rows = {}, {}, {}
-
-				if not Parts then
-					return
-				end
-
-				for _, Section in View.Catalog.Sections do
-					local Own = CollectCards(View, Section, ColumnWidth, Columns)
-
-					if #Own == 0 then
-						continue
-					end
-
-					table.insert(Headings, {
-						Title = Section.Name,
-						X = Edge + 2,
-						Y = Y,
-						Width = Width,
-						Height = HeadingHeight,
-					})
-					Y += HeadingHeight
-
-					local Height = PackCards(Own, Columns, ColumnWidth, RowHeight)
-
-					for _, v in Own do
-						v.Y += Y
-						table.insert(Cards, {
-							Group = v.Group,
-							X = v.X,
-							Y = v.Y,
-							Width = v.Width,
-							Height = v.Height,
-						})
-						AddRows(Rows, v, RowHeight)
-					end
-
-					Y += Height
-				end
-
-				Refill(Parts.Headings, Headings)
-				Refill(Parts.Cards, Cards)
-				Refill(Parts.Rows, Rows)
-				Parts.Object.CanvasSize = UDim2.fromOffset(0, Y + 6)
-			end
-
-			local function PaintPool(View, Parent, Pool, Create, Draw, IsStale)
+			function Pools.Paint(View, Parent, Pool, Create, Draw, IsStale)
 				local Top = Parent.CanvasPosition.Y - Spare
 				local Bottom = Top + View.PanelHeight + Spare * 2
 
@@ -75916,6 +75443,268 @@ end
 				end
 			end
 
+			return Pools
+		end
+		function __DARKLUA_BUNDLE_MODULES.f7()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f7
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.f7 = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Panel/Overview/Tiles.luau
+		local function __modImpl()
+			local Bars = __DARKLUA_BUNDLE_MODULES.fX()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fC()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Tiles = {}
+
+			local Colors = Theme.Colors
+			local Small = Theme.Small
+			local Inset = 8
+			local BarHeight = 5
+
+			function Tiles.NewHeading(_, Parent)
+				local Object = Objects.Text(Parent, "Medium", Small, {
+					TextColor3 = Colors.Muted,
+					TextYAlignment = Enum.TextYAlignment.Bottom,
+				})
+
+				return {
+					Object = Object,
+					Parts = Object,
+				}
+			end
+
+			function Tiles.DrawHeading(_, Widget, Item)
+				Widget.Parts.Text = Item.Title or ""
+				Layout.Place(Widget.Object, Item.X, Item.Y, Item.Width, Item.Height - 8)
+			end
+
+			function Tiles.NewCard(_, Parent)
+				local Object = Objects.Box(Parent, {
+					BackgroundColor3 = Colors.Card,
+				})
+
+				Layout.Round(Object, 6)
+
+				return {
+					Object = Object,
+					Parts = {
+						Name = Objects.Text(Object, "Strong", Small, {
+							Position = UDim2.fromOffset(Inset + 2, 8),
+							Size = UDim2.new(1, -80, 0, 20),
+						}),
+						Count = Objects.Text(Object, "Body", Small, {
+							TextColor3 = Colors.Muted,
+							TextXAlignment = Enum.TextXAlignment.Right,
+							AnchorPoint = Vector2.new(1, 0),
+							Position = UDim2.new(1, -Inset - 2, 0, 8),
+							Size = UDim2.fromOffset(64, 20),
+						}),
+						Bar = Bars.New(Object, {
+							Position = UDim2.fromOffset(Inset + 2, 33),
+							Size = UDim2.new(1, -Inset * 2 - 4, 0, BarHeight),
+						}),
+					},
+				}
+			end
+
+			function Tiles.DrawCard(_, Widget, Item)
+				local Group = Item.Group
+
+				if not Group then
+					return
+				end
+
+				local Counts, Total = Group.Counts, #Group.Sorted
+				local Finished = Total - (Counts.Waiting or 0) - (Counts.Running or 0)
+				local Shares = Bars.SharesOf(Counts)
+
+				if Finished < Total then
+					Shares = {
+						{
+							Color = Colors.Accent,
+							Count = Finished,
+						},
+					}
+				end
+
+				Widget.Parts.Name.Text = Strings.Line(Group.Name)
+				Widget.Parts.Count.Text = `{Counts.Working or 0}/{Total}`
+				Layout.Place(Widget.Object, Item.X, Item.Y, Item.Width, Item.Height)
+				Bars.Fill(Widget.Parts.Bar, Item.Width - Inset * 2 - 4, BarHeight, Total, Shares)
+			end
+
+			function Tiles.NewRow(View, Parent)
+				local New = nil
+				local Button = Buttons.New(View, Parent, {
+					BackgroundColor3 = Colors.Border,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 2,
+				}, function()
+					local Item = New and New.Item
+
+					if Item and Item.Record then
+						View:Select(Item.Record)
+					end
+				end)
+
+				Objects.SetFont(Button, "Body")
+				Layout.Round(Button, 4)
+				Layout.Pad(Button, 22, 0, 0, 0)
+				View:Listen(Button.MouseEnter, function()
+					Button.BackgroundTransparency = 0
+				end)
+				View:Listen(Button.MouseLeave, function()
+					Button.BackgroundTransparency = 1
+				end)
+
+				local Widget = {
+					Object = Button,
+					Parts = {
+						Button = Button,
+						Icon = Icons.New(Button),
+					},
+				}
+
+				New = Widget
+
+				return Widget
+			end
+
+			function Tiles.DrawRow(View, Widget, Item)
+				local Record, Button = Item.Record, Widget.Parts.Button
+
+				if not Record then
+					return
+				end
+
+				local State = View.Catalog.Known[Record]
+				local IsLoud = State == "Running" or Catalog.IsFailure(Record)
+
+				Button.Text = Strings.Line(Record.Name)
+				Button.TextColor3 = IsLoud and Colors.Text or Colors.Muted
+				Button.BackgroundTransparency = 1
+				Layout.Place(Button, Item.X, Item.Y, Item.Width, Item.Height)
+				Icons.Draw(Widget.Parts.Icon, State, -20, math.floor(Item.Height / 2) - 7)
+			end
+
+			return Tiles
+		end
+		function __DARKLUA_BUNDLE_MODULES.f8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f8
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.f8 = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Panel/Overview/init.luau
+		local function __modImpl()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Packing = __DARKLUA_BUNDLE_MODULES.f6()
+			local Pools = __DARKLUA_BUNDLE_MODULES.f7()
+			local Tiles = __DARKLUA_BUNDLE_MODULES.f8()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Edge, Gap = 12, 8
+			local HeadingHeight = 36
+			local ColumnLeast = 205
+
+			local Overview = {}
+
+			function Overview.Build(View, Parent)
+				local Object = Objects.Scroll(Parent)
+
+				View.Parts.Overview = {
+					Object = Object,
+					Headings = {
+						Items = {},
+						Used = {},
+						Free = {},
+					},
+					Cards = {
+						Items = {},
+						Used = {},
+						Free = {},
+					},
+					Rows = {
+						Items = {},
+						Used = {},
+						Free = {},
+					},
+				}
+				View:Listen(Object:GetPropertyChangedSignal("CanvasPosition"), function()
+					View:Guard("overview", function()
+						Overview.Paint(View, {}, {})
+					end)
+				end)
+			end
+
+			function Overview.Layout(View)
+				local Parts = View.Parts.Overview
+				local Width = View.PanelWidth - Edge * 2 - 4
+				local Columns = math.max(math.floor((Width + Gap) / (ColumnLeast + Gap)), 1)
+				local ColumnWidth = math.floor((Width - (Columns - 1) * Gap) / Columns)
+				local RowHeight, Y = View.IsTouch and 32 or 23, 0
+				local Headings, Cards, Rows = {}, {}, {}
+
+				if not Parts then
+					return
+				end
+
+				for _, Section in View.Catalog.Sections do
+					local Own = Packing.Collect(View, Section, ColumnWidth, Columns)
+
+					if #Own == 0 then
+						continue
+					end
+
+					table.insert(Headings, {
+						Title = Section.Name,
+						X = Edge + 2,
+						Y = Y,
+						Width = Width,
+						Height = HeadingHeight,
+					})
+					Y += HeadingHeight
+
+					local Height = Packing.Pack(Own, Columns, ColumnWidth, RowHeight)
+
+					for _, v in Own do
+						v.Y += Y
+						table.insert(Cards, {
+							Group = v.Group,
+							X = v.X,
+							Y = v.Y,
+							Width = v.Width,
+							Height = v.Height,
+						})
+						Packing.AddRows(Rows, v, RowHeight)
+					end
+
+					Y += Height
+				end
+
+				Pools.Refill(Parts.Headings, Headings)
+				Pools.Refill(Parts.Cards, Cards)
+				Pools.Refill(Parts.Rows, Rows)
+				Parts.Object.CanvasSize = UDim2.fromOffset(0, Y + 6)
+			end
+
 			function Overview.Paint(View, Records, Groups)
 				local Parts = View.Parts.Overview
 
@@ -75928,52 +75717,36 @@ end
 						or Item.Group ~= nil and Groups[Item.Group] == true
 				end
 
-				PaintPool(View, Parts.Object, Parts.Headings, NewHeading, DrawHeading, IsStale)
-				PaintPool(View, Parts.Object, Parts.Cards, NewCard, DrawCard, IsStale)
-				PaintPool(View, Parts.Object, Parts.Rows, NewRow, DrawRow, IsStale)
+				Pools.Paint(View, Parts.Object, Parts.Headings, Tiles.NewHeading, Tiles.DrawHeading, IsStale)
+				Pools.Paint(View, Parts.Object, Parts.Cards, Tiles.NewCard, Tiles.DrawCard, IsStale)
+				Pools.Paint(View, Parts.Object, Parts.Rows, Tiles.NewRow, Tiles.DrawRow, IsStale)
 			end
 
 			return Overview
 		end
-		function __DARKLUA_BUNDLE_MODULES.fG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fG
+		function __DARKLUA_BUNDLE_MODULES.f9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fG = v
+				__DARKLUA_BUNDLE_MODULES.cache.f9 = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Window/Details.luau
+	do -- src/Window/Panel/Details/Blocks.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fz()
-			local Report = __DARKLUA_BUNDLE_MODULES.fp()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
-			local Details = {}
+			local Blocks = {}
 
 			local Colors = Theme.Colors
 			local Small, Body = Theme.Small, Theme.Body
-			local CaptionWidth, CopyWidth = 86, 54
+			local CaptionWidth = 86
 			local Normal, Loud = "Body", "Strong"
-
-			local Sections = {
-				{ State = "Failed", Title = "Failed checks" },
-				{ State = "NotRun", Title = "What this function must do" },
-				{ Title = "Checks" },
-				{ State = "Skipped", Title = "Skipped checks" },
-				{ State = "Passed", Title = "Passed checks" },
-			}
-
-			local StatusOf = {
-				Passed = "Working",
-				Failed = "Broken",
-				NotRun = "Missing",
-				Skipped = "Skipped",
-			}
 
 			local function NewStyle(Weight, Size, Color, Back, Left, Top, Bottom)
 				return {
@@ -75999,24 +75772,24 @@ end
 				Fix = NewStyle("Medium", Body, Colors.Text, Colors.AccentBack, 24, 34, 12),
 			}
 
-			local function NewBlock(Parent, Order)
-				local Value = Widgets.Paragraph(Parent, "Body", Small, Order, Colors.Text)
+			function Blocks.New(Parent, Order)
+				local Value = Objects.Paragraph(Parent, "Body", Small, Order, Colors.Text)
 
-				Widgets.Round(Value, 6)
+				Layout.Round(Value, 6)
 
 				return {
 					Value = Value,
-					Space = Widgets.Pad(Value, 0, 0, 0, 0),
-					Caption = Widgets.Text(Value, "Body", Small, {}),
-					Sign = Widgets.Text(Value, "Code", Small, {}),
+					Space = Layout.Pad(Value, 0, 0, 0, 0),
+					Caption = Objects.Text(Value, "Body", Small, {}),
+					Sign = Objects.Text(Value, "Code", Small, {}),
 				}
 			end
 
-			local function SetBlock(Block, Name, Caption, Value)
+			function Blocks.Set(Block, Name, Caption, Value)
 				local Style, IsFix = Styles[Name], Name == "Fix"
 				local Object, Space = Block.Value, Block.Space
 
-				Object.Text = Widgets.Plain(Value)
+				Object.Text = Strings.Plain(Value)
 				Object.TextSize = Style.Size
 				Object.TextColor3 = Style.Color
 				Object.BackgroundColor3 = Style.Back or Colors.Base
@@ -76030,86 +75803,56 @@ end
 				Block.Caption.TextColor3 = IsFix and Colors.AccentText or Colors.Muted
 				Block.Sign.Text = Name == "Expected" and "+" or Name == "Got" and "-" or ""
 				Block.Sign.TextColor3 = Name == "Got" and Colors.Red or Colors.Green
-				Widgets.SetFont(Object, Style.Weight)
-				Widgets.SetFont(Block.Caption, IsFix and Loud or Normal)
+				Objects.SetFont(Object, Style.Weight)
+				Objects.SetFont(Block.Caption, IsFix and Loud or Normal)
 
 				if IsFix then
-					Widgets.Place(Block.Caption, 0, -24, 300, 18)
+					Layout.Place(Block.Caption, 0, -24, 300, 18)
 				else
-					Widgets.Place(Block.Caption, -CaptionWidth, 0, CaptionWidth - 2, Small)
+					Layout.Place(Block.Caption, -CaptionWidth, 0, CaptionWidth - 2, Small)
 				end
 
-				Widgets.Place(Block.Sign, -101, 0, 14, Small)
+				Layout.Place(Block.Sign, -101, 0, 14, Small)
 			end
 
-			function Details.Build(View, Parent)
-				local Object = Widgets.Page(Parent)
-				local Name = Widgets.Paragraph(Object, "Strong", Theme.Large, 1, Colors.Text)
-				local Line = Widgets.Box(Object, {
-					LayoutOrder = 2,
-					Size = UDim2.new(1, 0, 0, 26),
-				})
-				local Chip = Widgets.Text(Line, "Medium", Small, {
-					BackgroundColor3 = Colors.Raise,
-					LayoutOrder = 1,
-					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromOffset(0, 26),
-				})
-				local Purpose = Widgets.Paragraph(Object, "Body", Body, 4, Colors.Text)
-				local Signature = Widgets.Paragraph(Object, "Code", Small, 5, Colors.Text)
-				local Heads = {}
-
-				Widgets.StackAcross(Line, 12)
-				Widgets.Round(Chip, 6)
-				Widgets.Pad(Chip, 30, 10, 0, 0)
-				Widgets.Pad(Purpose, 0, 0, 2, 0)
-				Signature.BackgroundTransparency = 0
-				Signature.BackgroundColor3 = Colors.Base
-				Widgets.Round(Signature, 6)
-				Widgets.Pad(Signature, 14, 14, 10, 10)
-
-				for Order = 1, #Sections do
-					Heads[Order] = Widgets.Text(Object, "Medium", Small, {
-						LayoutOrder = Order * 1000,
-						TextYAlignment = Enum.TextYAlignment.Bottom,
-						Size = UDim2.new(1, 0, 0, 24),
-					})
-				end
-
-				View.Parts.Details = {
-					Object = Object,
-					Name = Name,
-					Chip = Chip,
-					ChipIcon = Widgets.NewIcon(Chip),
-					Meta = Widgets.Text(Line, "Body", Small, {
-						LayoutOrder = 2,
-						TextColor3 = Colors.Muted,
-						AutomaticSize = Enum.AutomaticSize.X,
-						Size = UDim2.fromOffset(0, 26),
-					}),
-					CheckBar = Widgets.NewBar(Object, {
-						LayoutOrder = 3,
-						Size = UDim2.new(1, 0, 0, 5),
-					}),
-					Purpose = Purpose,
-					Signature = Signature,
-					Reason = NewBlock(Object, 6),
-					Causes = NewBlock(Object, 7),
-					FoundAs = NewBlock(Object, 8),
-					Blind = NewBlock(Object, 9),
-					Heads = Heads,
-					Checks = {},
-				}
+			return Blocks
+		end
+		function __DARKLUA_BUNDLE_MODULES.ga()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ga
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.ga = v
 			end
+			return v.c
+		end
+	end
+	do -- src/Window/Panel/Details/CheckList.luau
+		local function __modImpl()
+			local Blocks = __DARKLUA_BUNDLE_MODULES.ga()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
-			local function NewCheck(View, Parent)
+			local CheckList = {}
+
+			local Colors = Theme.Colors
+			local Small, Body = Theme.Small, Theme.Body
+			local CopyWidth = 54
+			local Normal, Loud = "Body", "Strong"
+
+			function CheckList.New(View, Parent)
 				local New = nil
-				local Object = Widgets.Box(Parent, {
+				local Object = Objects.Box(Parent, {
 					BackgroundColor3 = Colors.Raise,
 					AutomaticSize = Enum.AutomaticSize.Y,
 					Size = UDim2.fromScale(1, 0),
 				})
-				local Head = Widgets.Button(View, Object, {
+				local Head = Buttons.New(View, Object, {
 					LayoutOrder = 0,
 					TextWrapped = true,
 					AutomaticSize = Enum.AutomaticSize.Y,
@@ -76121,23 +75864,23 @@ end
 					end
 				end)
 
-				Widgets.Round(Object, 6)
-				Widgets.StackDown(Object, 6)
+				Layout.Round(Object, 6)
+				Layout.StackDown(Object, 6)
 
 				local Check = {
 					Object = Object,
-					Space = Widgets.Pad(Object, 14, 14, 0, 0),
+					Space = Layout.Pad(Object, 14, 14, 0, 0),
 					Head = Head,
-					Edge = Widgets.Pad(Head, 24, 28, 7, 5),
-					Icon = Widgets.NewIcon(Head),
-					Sign = Widgets.NewSign(Head),
-					Tag = Widgets.Text(Head, "Body", Small, {
+					Edge = Layout.Pad(Head, 24, 28, 7, 5),
+					Icon = Icons.New(Head),
+					Sign = Icons.NewSign(Head),
+					Tag = Objects.Text(Head, "Body", Small, {
 						Position = UDim2.new(1, 6, 0, 1),
 						Size = UDim2.fromOffset(84, Small),
 						TextColor3 = Colors.Muted,
 						TextXAlignment = Enum.TextXAlignment.Right,
 					}),
-					Copy = Widgets.Button(View, Head, {
+					Copy = Buttons.New(View, Head, {
 						Name = "Copy check",
 						Text = "Copy",
 						BackgroundColor3 = Colors.Border,
@@ -76155,8 +75898,8 @@ end
 				}
 
 				New = Check
-				Widgets.Round(Check.Copy, 5)
-				Widgets.Hover(View, Check.Copy, Colors.Border, Colors.Scroll)
+				Layout.Round(Check.Copy, 5)
+				Buttons.Hover(View, Check.Copy, Colors.Border, Colors.Scroll)
 
 				return Check
 			end
@@ -76204,10 +75947,10 @@ end
 
 				for Index, v in Contents do
 					if not Check.Blocks[Index] then
-						Check.Blocks[Index] = NewBlock(Check.Object, Index)
+						Check.Blocks[Index] = Blocks.New(Check.Object, Index)
 					end
 
-					SetBlock(Check.Blocks[Index], v.Style, v.Caption, v.Value)
+					Blocks.Set(Check.Blocks[Index], v.Style, v.Caption, v.Value)
 				end
 
 				for Index = #Contents + 1, #Check.Blocks do
@@ -76215,11 +75958,13 @@ end
 				end
 			end
 
-			local function OpensByItself(Record, Case, State)
-				return State == "Failed" or State == "NotRun" or State == "Skipped" and Case.Reason ~= Record.Reason
+			function CheckList.OpensByItself(Record, Case, State)
+				return State == "Failed"
+					or State == "NotRun"
+					or State == "Skipped" and not Case.IsLeftOut and Case.Reason ~= Record.Reason
 			end
 
-			local function PaintCheck(View, Check, Case, State, IsOpen, Position, Order)
+			function CheckList.Paint(View, Check, Case, State, IsOpen, Position, Order)
 				local IsLoud = State == "Failed" or State == "NotRun"
 				local IsEdgeCase = IsLoud and Case.Level == "Strict"
 				local HasCopy, Side = IsLoud and IsOpen, IsOpen and 14 or 0
@@ -76243,13 +75988,13 @@ end
 				Check.Space.PaddingRight = UDim.new(0, Side)
 				Check.Space.PaddingTop = UDim.new(0, IsOpen and 4 or 0)
 				Check.Space.PaddingBottom = UDim.new(0, Side)
-				Check.Head.Text = Widgets.Line(Case.Name)
+				Check.Head.Text = Strings.Line(Case.Name)
 				Check.Head.TextSize = IsLoud and Body or Small
 				Check.Tag.Text = IsEdgeCase and "Edge case" or ""
 				Check.Edge.PaddingRight = UDim.new(0, Room)
-				Widgets.SetFont(Check.Head, IsLoud and Loud or Normal)
-				Widgets.DrawIcon(Check.Icon, State, -24, IsLoud and 3 or 1)
-				Widgets.DrawSign(Check.Sign, IsOpen, 0, 4, Move)
+				Objects.SetFont(Check.Head, IsLoud and Loud or Normal)
+				Icons.Draw(Check.Icon, State, -24, IsLoud and 3 or 1)
+				Icons.DrawSign(Check.Sign, IsOpen, 0, 4, Move)
 
 				for _, v in Check.Sign do
 					v.Position = UDim2.new(1, Room - 11 + v.Position.X.Offset, 0, v.Position.Y.Offset)
@@ -76263,6 +76008,141 @@ end
 						TextTransparency = 0,
 					})
 				end
+			end
+
+			return CheckList
+		end
+		function __DARKLUA_BUNDLE_MODULES.gb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gb
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gb = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Widgets/Pages.luau
+		local function __modImpl()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+
+			local Pages = {}
+
+			function Pages.New(Parent)
+				local Scroll = Objects.Scroll(Parent)
+
+				Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+				Layout.StackDown(Scroll, 8)
+				Layout.Pad(Scroll, 20, 20, 14, 20)
+
+				return Scroll
+			end
+
+			return Pages
+		end
+		function __DARKLUA_BUNDLE_MODULES.gc()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gc
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gc = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Panel/Details/init.luau
+		local function __modImpl()
+			local Bars = __DARKLUA_BUNDLE_MODULES.fX()
+			local Blocks = __DARKLUA_BUNDLE_MODULES.ga()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fC()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fx()
+			local CheckList = __DARKLUA_BUNDLE_MODULES.gb()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Pages = __DARKLUA_BUNDLE_MODULES.gc()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Details = {}
+
+			local Colors = Theme.Colors
+			local Small, Body = Theme.Small, Theme.Body
+
+			local Sections = {
+				{ State = "Failed", Title = "Failed checks" },
+				{ State = "NotRun", Title = "What this function must do" },
+				{ Title = "Checks" },
+				{ State = "Skipped", Title = "Skipped checks" },
+				{ State = "Passed", Title = "Passed checks" },
+			}
+
+			local StatusOf = {
+				Passed = "Working",
+				Failed = "Broken",
+				NotRun = "Missing",
+				Skipped = "Skipped",
+			}
+
+			function Details.Build(View, Parent)
+				local Object = Pages.New(Parent)
+				local Name = Objects.Paragraph(Object, "Strong", Theme.Large, 1, Colors.Text)
+				local Line = Objects.Box(Object, {
+					LayoutOrder = 2,
+					Size = UDim2.new(1, 0, 0, 26),
+				})
+				local Chip = Objects.Text(Line, "Medium", Small, {
+					BackgroundColor3 = Colors.Raise,
+					LayoutOrder = 1,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, 26),
+				})
+				local Purpose = Objects.Paragraph(Object, "Body", Body, 4, Colors.Text)
+				local Signature = Objects.Paragraph(Object, "Code", Small, 5, Colors.Text)
+				local Heads = {}
+
+				Layout.StackAcross(Line, 12)
+				Layout.Round(Chip, 6)
+				Layout.Pad(Chip, 30, 10, 0, 0)
+				Layout.Pad(Purpose, 0, 0, 2, 0)
+				Signature.BackgroundTransparency = 0
+				Signature.BackgroundColor3 = Colors.Base
+				Layout.Round(Signature, 6)
+				Layout.Pad(Signature, 14, 14, 10, 10)
+
+				for Order = 1, #Sections do
+					Heads[Order] = Objects.Text(Object, "Medium", Small, {
+						LayoutOrder = Order * 1000,
+						TextYAlignment = Enum.TextYAlignment.Bottom,
+						Size = UDim2.new(1, 0, 0, 24),
+					})
+				end
+
+				View.Parts.Details = {
+					Object = Object,
+					Name = Name,
+					Chip = Chip,
+					ChipIcon = Icons.New(Chip),
+					Meta = Objects.Text(Line, "Body", Small, {
+						LayoutOrder = 2,
+						TextColor3 = Colors.Muted,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromOffset(0, 26),
+					}),
+					CheckBar = Bars.New(Object, {
+						LayoutOrder = 3,
+						Size = UDim2.new(1, 0, 0, 5),
+					}),
+					Purpose = Purpose,
+					Signature = Signature,
+					Reason = Blocks.New(Object, 6),
+					Causes = Blocks.New(Object, 7),
+					FoundAs = Blocks.New(Object, 8),
+					Blind = Blocks.New(Object, 9),
+					Heads = Heads,
+					Checks = {},
+				}
 			end
 
 			local function PaintTitle(View, Record)
@@ -76282,14 +76162,14 @@ end
 					return
 				end
 
-				Parts.Name.Text = Widgets.Line(Record.Name)
-				Parts.Purpose.Text = Widgets.Plain(Record.Purpose)
-				Parts.Signature.Text = Widgets.Plain(Record.Signature)
+				Parts.Name.Text = Strings.Line(Record.Name)
+				Parts.Purpose.Text = Strings.Plain(Record.Purpose)
+				Parts.Signature.Text = Strings.Plain(Record.Signature)
 				Parts.Meta.Text = Text
 				Parts.Chip.Text = Record.Status
 				Parts.Chip.TextColor3 = Record.Status == "Waiting" and Colors.Muted or Look.Color
 				Parts.Chip.BackgroundColor3 = Look.Back
-				Widgets.DrawIcon(Parts.ChipIcon, Record.Status, -22, 6)
+				Icons.Draw(Parts.ChipIcon, Record.Status, -22, 6)
 			end
 
 			local function PaintBar(View, Record)
@@ -76304,7 +76184,7 @@ end
 				end
 
 				if Parts then
-					Widgets.FillBar(Parts.CheckBar, View.PanelWidth - 43, 5, #Record.Cases, Widgets.SharesOf(Counts))
+					Bars.Fill(Parts.CheckBar, View.PanelWidth - 43, 5, #Record.Cases, Bars.SharesOf(Counts))
 				end
 			end
 
@@ -76312,7 +76192,7 @@ end
 				Block.Value.Visible = false
 
 				if Value then
-					SetBlock(Block, Style, Caption, Value)
+					Blocks.Set(Block, Style, Caption, Value)
 				end
 			end
 
@@ -76328,7 +76208,7 @@ end
 				end
 
 				PaintFact(Parts.Reason, "Fact", "Reason", Record.Reason)
-				PaintFact(Parts.Causes, "Fact", "Fix first", Report.DescribeCauses(Record))
+				PaintFact(Parts.Causes, "Fact", "Fix first", Causes.Describe(Record))
 				PaintFact(Parts.FoundAs, "Fact", "Found as", OtherName)
 				PaintFact(Parts.Blind, "Limit", "Not proven", Record.Blind)
 			end
@@ -76351,17 +76231,17 @@ end
 						end
 
 						if IsOpen == nil then
-							IsOpen = OpensByItself(Record, Case, State)
+							IsOpen = CheckList.OpensByItself(Record, Case, State)
 						end
 
 						Used += 1
 						Count += 1
 
 						if not Parts.Checks[Used] then
-							Parts.Checks[Used] = NewCheck(View, Parts.Object)
+							Parts.Checks[Used] = CheckList.New(View, Parts.Object)
 						end
 
-						PaintCheck(
+						CheckList.Paint(
 							View,
 							Parts.Checks[Used],
 							Case,
@@ -76398,22 +76278,28 @@ end
 
 			return Details
 		end
-		function __DARKLUA_BUNDLE_MODULES.fH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fH
+		function __DARKLUA_BUNDLE_MODULES.gd()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gd
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fH = v
+				__DARKLUA_BUNDLE_MODULES.cache.gd = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Window/Guide.luau
+	do -- src/Window/Panel/Guide.luau
 		local function __modImpl()
-			local Report = __DARKLUA_BUNDLE_MODULES.fp()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Links = __DARKLUA_BUNDLE_MODULES.fy()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Pages = __DARKLUA_BUNDLE_MODULES.gc()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fz()
 
 			local Guide = {}
 
@@ -76436,7 +76322,7 @@ end
 				},
 				{
 					Name = "Run tests",
-					Text = "Runs the failed functions, all functions, or every single test with nothing turned off.",
+					Text = "Runs only the failed functions, the standard, all functions, or every single test. Strict or lenient.",
 				},
 				{
 					Name = "Up and Down",
@@ -76445,24 +76331,24 @@ end
 			}
 
 			local function AddLink(View, Parent, Order, Name, Address)
-				local Row = Widgets.Box(Parent, {
+				local Row = Objects.Box(Parent, {
 					LayoutOrder = Order,
 					Size = UDim2.new(1, 0, 0, 30),
 				})
 
-				Widgets.StackAcross(Row, 12)
-				Widgets.Text(Row, "Medium", Small, {
+				Layout.StackAcross(Row, 12)
+				Objects.Text(Row, "Medium", Small, {
 					Text = Name,
 					Size = UDim2.fromOffset(60, Small),
 				})
-				Widgets.Text(Row, "Body", Small, {
+				Objects.Text(Row, "Body", Small, {
 					Text = Address,
 					TextColor3 = Colors.Muted,
 					LayoutOrder = 1,
 					AutomaticSize = Enum.AutomaticSize.X,
 					Size = UDim2.fromOffset(0, Small),
 				})
-				Widgets.Action(View, Row, 2, "Copy link", false, function()
+				Buttons.Action(View, Row, 2, "Copy link", false, function()
 					View:Copy(function()
 						return `https://{Address}`
 					end, `the {Name} link`)
@@ -76470,21 +76356,21 @@ end
 			end
 
 			function Guide.Build(View, Parent)
-				local Object = Widgets.Page(Parent)
-				local Title = Widgets.Paragraph(Object, "Strong", Theme.Large, 1, Colors.Text)
-				local Text = Widgets.Paragraph(Object, "Body", Theme.Body, 2, Colors.Muted)
+				local Object = Pages.New(Parent)
+				local Title = Objects.Paragraph(Object, "Strong", Theme.Large, 1, Colors.Text)
+				local Text = Objects.Paragraph(Object, "Body", Theme.Body, 2, Colors.Muted)
 
 				Title.Text = "How to read the results"
 				Text.Text = "Select a function to see what it does, which checks failed, and how to fix it."
-				Widgets.Pad(Text, 0, 0, 0, 12)
+				Layout.Pad(Text, 0, 0, 0, 12)
 
 				for Order, v in Theme.Statuses do
-					local Row = Widgets.Paragraph(Object, "Body", Small, Order + 2, Colors.Muted)
+					local Row = Objects.Paragraph(Object, "Body", Small, Order + 2, Colors.Muted)
 
 					Row.Text = Theme.Meanings[v]
-					Widgets.Pad(Row, 104, 0, 5, 5)
-					Widgets.DrawIcon(Widgets.NewIcon(Row), v, -104, 2)
-					Widgets.Text(Row, "Medium", Small, {
+					Layout.Pad(Row, 104, 0, 5, 5)
+					Icons.Draw(Icons.New(Row), v, -104, 2)
+					Objects.Text(Row, "Medium", Small, {
 						Text = v,
 						Position = UDim2.fromOffset(-80, 0),
 						Size = UDim2.fromOffset(76, Small),
@@ -76492,26 +76378,26 @@ end
 				end
 
 				for Position, v in Tips do
-					local Row = Widgets.Paragraph(Object, "Body", Small, FirstTip + Position, Colors.Muted)
+					local Row = Objects.Paragraph(Object, "Body", Small, FirstTip + Position, Colors.Muted)
 
 					Row.Text = v.Text
-					Widgets.Pad(Row, 104, 0, 5, 5)
-					Widgets.Text(Row, "Medium", Small, {
+					Layout.Pad(Row, 104, 0, 5, 5)
+					Objects.Text(Row, "Medium", Small, {
 						Text = v.Name,
 						Position = UDim2.fromOffset(-104, 0),
 						Size = UDim2.fromOffset(100, Small),
 					})
 				end
 
-				local Buttons = Widgets.Paragraph(Object, "Strong", Theme.Large, FirstTip, Colors.Text)
-				local Note = Widgets.Paragraph(Object, "Body", Small, FirstLink, Colors.Muted)
+				local Buttons = Objects.Paragraph(Object, "Strong", Theme.Large, FirstTip, Colors.Text)
+				local Note = Objects.Paragraph(Object, "Body", Small, FirstLink, Colors.Muted)
 
 				Buttons.Text = "Useful buttons"
-				Widgets.Pad(Buttons, 0, 0, 14, 6)
+				Layout.Pad(Buttons, 0, 0, 14, 6)
 
-				Widgets.Pad(Note, 0, 0, 14, 14)
+				Layout.Pad(Note, 0, 0, 14, 14)
 
-				for Position, v in Report.Links do
+				for Position, v in Links.All do
 					AddLink(View, Object, FirstLink + Position, v.Name, v.Address)
 				end
 
@@ -76524,15 +76410,16 @@ end
 			function Guide.Paint(View)
 				local Parts = View.Parts.Guide
 				local Lines = {
-					"The score covers the Standard and Extended functions. Optional functions never change it. Security has its own score",
+					"The score covers the Standard functions. Extras never change it, and Security has its own score",
+					"Strict counts every edge case. Lenient only asks if a function works",
 				}
 
-				for _, v in View.Summary and Report.ProofLines(View.Summary) or {} do
+				for _, v in View.Summary and Wording.ProofLines(View.Summary) or {} do
 					table.insert(Lines, v)
 				end
 
 				if View.SavedPath then
-					table.insert(Lines, `The full report is saved in workspace/{Widgets.Line(View.SavedPath)}`)
+					table.insert(Lines, `The full report is saved in workspace/{Strings.Line(View.SavedPath)}`)
 				end
 
 				if Parts then
@@ -76542,153 +76429,106 @@ end
 
 			return Guide
 		end
-		function __DARKLUA_BUNDLE_MODULES.fI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fI
+		function __DARKLUA_BUNDLE_MODULES.ge()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ge
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fI = v
+				__DARKLUA_BUNDLE_MODULES.cache.ge = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Window/Panel.luau
+	do -- src/Window/Panel/Toolbar.luau
 		local function __modImpl()
-			local Details = __DARKLUA_BUNDLE_MODULES.fH()
-			local Guide = __DARKLUA_BUNDLE_MODULES.fI()
-			local Overview = __DARKLUA_BUNDLE_MODULES.fG()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
-			local Panel = {}
+			local Toolbar = {
+				Height = 46,
+			}
 
 			local Colors = Theme.Colors
-			local ToolsHeight = 46
 			local ProofWidth = 680
 			local SmallWidth = 480
 
 			local function NewSide(Tools, Side)
-				local Object = Widgets.Box(Tools, {
+				local Object = Objects.Box(Tools, {
 					Position = UDim2.fromOffset(12, 0),
 					Size = UDim2.new(1, -24, 1, 0),
 				})
 
-				Widgets.StackAcross(Object, 6, Side)
+				Layout.StackAcross(Object, 6, Side)
 
 				return Object
 			end
 
-			local function BuildTools(View, Parent)
-				local Object = Widgets.Box(Parent, {
-					Size = UDim2.new(1, 0, 0, ToolsHeight),
+			function Toolbar.Build(View, Parent)
+				local Object = Objects.Box(Parent, {
+					Size = UDim2.new(1, 0, 0, Toolbar.Height),
 				})
 				local Left = NewSide(Object, Enum.HorizontalAlignment.Left)
 				local Right = NewSide(Object, Enum.HorizontalAlignment.Right)
 
-				Widgets.Box(Object, {
+				Objects.Box(Object, {
 					BackgroundColor3 = Colors.Border,
 					Position = UDim2.new(0, 0, 1, -1),
 					Size = UDim2.new(1, 0, 0, 1),
 				})
 
-				local Heading = Widgets.Text(Left, "Strong", Theme.Body, {
+				local Heading = Objects.Text(Left, "Strong", Theme.Body, {
 					Text = "Overview",
 					LayoutOrder = 3,
 					AutomaticSize = Enum.AutomaticSize.X,
 					Size = UDim2.fromOffset(0, 24),
 				})
-				local Where = Widgets.Text(Left, "Body", Theme.Small, {
+				local Where = Objects.Text(Left, "Body", Theme.Small, {
 					LayoutOrder = 6,
 					TextColor3 = Colors.Muted,
 					AutomaticSize = Enum.AutomaticSize.X,
 					Size = UDim2.fromOffset(0, 24),
 				})
 
-				Widgets.Pad(Heading, 4, 0, 0, 0)
-				Widgets.Pad(Where, 4, 0, 0, 0)
+				Layout.Pad(Heading, 4, 0, 0, 0)
+				Layout.Pad(Where, 4, 0, 0, 0)
 
-				local Previous = Widgets.Action(View, Left, 4, "<", false, function()
+				local Previous = Buttons.Action(View, Left, 4, "<", false, function()
 					View:Jump(-1)
 				end)
-				local Next = Widgets.Action(View, Left, 5, ">", false, function()
+				local Next = Buttons.Action(View, Left, 5, ">", false, function()
 					View:Jump(1)
 				end)
 
 				Previous.Name, Next.Name = "Previous", "Next"
-				Widgets.UseIcon(Previous, "chevron-small-left", 20)
-				Widgets.UseIcon(Next, "chevron-small-right", 20)
+				Icons.Use(Previous, "chevron-small-left", 20)
+				Icons.Use(Next, "chevron-small-right", 20)
 				View.Parts.Tools = {
-					Back = Widgets.Action(View, Left, 1, "Back", false, function()
+					Back = Buttons.Action(View, Left, 1, "Back", false, function()
 						View:ShowList()
 					end),
-					ToOverview = Widgets.Action(View, Left, 2, "Overview", false, function()
+					ToOverview = Buttons.Action(View, Left, 2, "Overview", false, function()
 						View:ShowOverview()
 					end),
 					Heading = Heading,
 					Previous = Previous,
 					Next = Next,
 					Where = Where,
-					CopyOne = Widgets.Action(View, Right, 1, "Copy result", false, function()
+					CopyOne = Buttons.Action(View, Right, 1, "Copy result", false, function()
 						View:CopySelected()
 					end),
-					RunOne = Widgets.Action(View, Right, 2, "Run again", false, function()
+					RunOne = Buttons.Action(View, Right, 2, "Run again", false, function()
 						if View.Selected then
-							View:Rerun({ View.Selected }, "Same")
+							View:Rerun({ View.Selected })
 						end
 					end),
-					ToFailure = Widgets.Action(View, Right, 3, "Go to first failure", true, function()
+					ToFailure = Buttons.Action(View, Right, 3, "Go to first failure", true, function()
 						View:ShowFirstFailure()
 					end),
 				}
-			end
-
-			function Panel.Build(View)
-				local Object = Widgets.Box(View.Root, {
-					BackgroundColor3 = Colors.Panel,
-					ClipsDescendants = true,
-				})
-
-				Widgets.Round(Object, 6)
-				View.Parts.Panel = Object
-				View:Guard("details bar", BuildTools, Object)
-				View:Guard("overview", Overview.Build, Object)
-				View:Guard("details", Details.Build, Object)
-				View:Guard("guide", Guide.Build, Object)
-			end
-
-			local function PageOf(View, Mode)
-				local Parts = View.Parts
-
-				if Mode == "Overview" then
-					return Parts.Overview and Parts.Overview.Object
-				elseif Mode == "Details" then
-					return Parts.Details and Parts.Details.Object
-				end
-
-				return Parts.Guide and Parts.Guide.Object
-			end
-
-			local Modes = { "Overview", "Details", "Guide" }
-
-			function Panel.Arrange(View)
-				local Object, Left = View.Parts.Panel, View.IsCompact and 8 or View.Side
-				local Width, Height = View.Width - Left - 8, View.Height - View.Top - 8
-
-				View.PanelWidth, View.PanelHeight = Width, Height - ToolsHeight
-
-				if Object then
-					Object.Visible = View:Shows("Panel")
-					Widgets.Place(Object, Left, View.Top, Width, Height)
-				end
-
-				for _, v in Modes do
-					local Page = PageOf(View, v)
-
-					if Page then
-						Widgets.Place(Page, 0, ToolsHeight, Width - 3, Height - ToolsHeight - 3)
-					end
-				end
 			end
 
 			local function DescribeNeeds(Count, What)
@@ -76723,7 +76563,7 @@ end
 					.. DescribeNeeds(Summary.Unanswered, "your help")
 			end
 
-			function Panel.PaintTools(View)
+			function Toolbar.Paint(View)
 				local Tools = View.Parts.Tools
 				local IsDetails, IsOverview = View.Mode == "Details", View.Mode == "Overview"
 				local IsSmall = View.PanelWidth < SmallWidth
@@ -76750,6 +76590,80 @@ end
 				end
 			end
 
+			return Toolbar
+		end
+		function __DARKLUA_BUNDLE_MODULES.gf()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gf
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gf = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Panel/init.luau
+		local function __modImpl()
+			local Details = __DARKLUA_BUNDLE_MODULES.gd()
+			local Guide = __DARKLUA_BUNDLE_MODULES.ge()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Overview = __DARKLUA_BUNDLE_MODULES.f9()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local Toolbar = __DARKLUA_BUNDLE_MODULES.gf()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Panel = {}
+
+			local Colors = Theme.Colors
+
+			function Panel.Build(View)
+				local Object = Objects.Box(View.Root, {
+					BackgroundColor3 = Colors.Panel,
+					ClipsDescendants = true,
+				})
+
+				Layout.Round(Object, 6)
+				View.Parts.Panel = Object
+				View:Guard("details bar", Toolbar.Build, Object)
+				View:Guard("overview", Overview.Build, Object)
+				View:Guard("details", Details.Build, Object)
+				View:Guard("guide", Guide.Build, Object)
+			end
+
+			local function PageOf(View, Mode)
+				local Parts = View.Parts
+
+				if Mode == "Overview" then
+					return Parts.Overview and Parts.Overview.Object
+				elseif Mode == "Details" then
+					return Parts.Details and Parts.Details.Object
+				end
+
+				return Parts.Guide and Parts.Guide.Object
+			end
+
+			local Modes = { "Overview", "Details", "Guide" }
+
+			function Panel.Arrange(View)
+				local Object, Left = View.Parts.Panel, View.IsCompact and 8 or View.Side
+				local Width, Height = View.Width - Left - 8, View.Height - View.Top - 8
+
+				View.PanelWidth, View.PanelHeight = Width, Height - Toolbar.Height
+
+				if Object then
+					Object.Visible = View:Shows("Panel")
+					Layout.Place(Object, Left, View.Top, Width, Height)
+				end
+
+				for _, v in Modes do
+					local Page = PageOf(View, v)
+
+					if Page then
+						Layout.Place(Page, 0, Toolbar.Height, Width - 3, Height - Toolbar.Height - 3)
+					end
+				end
+			end
+
 			function Panel.Paint(View)
 				for _, v in Modes do
 					local Page = PageOf(View, v)
@@ -76759,15 +76673,15 @@ end
 					end
 
 					if Page and Page.Visible and View.WantsSlide then
-						Page.Position = UDim2.fromOffset(12, ToolsHeight)
+						Page.Position = UDim2.fromOffset(12, Toolbar.Height)
 						View:Animate(Page, 0.16, {
-							Position = UDim2.fromOffset(0, ToolsHeight),
+							Position = UDim2.fromOffset(0, Toolbar.Height),
 						})
 					end
 				end
 
 				View.WantsSlide = false
-				View:Guard("details bar", Panel.PaintTools)
+				View:Guard("details bar", Toolbar.Paint)
 
 				if View.Mode == "Details" then
 					View:Guard("details", Details.Paint)
@@ -76778,29 +76692,136 @@ end
 
 			return Panel
 		end
-		function __DARKLUA_BUNDLE_MODULES.fJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fJ
+		function __DARKLUA_BUNDLE_MODULES.gg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.gg = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Window/Window.luau
+	do -- src/Window/Updates.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fz()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Frame = __DARKLUA_BUNDLE_MODULES.fC()
-			local Header = __DARKLUA_BUNDLE_MODULES.fE()
-			local List = __DARKLUA_BUNDLE_MODULES.fF()
-			local Menu = __DARKLUA_BUNDLE_MODULES.fD()
-			local Overview = __DARKLUA_BUNDLE_MODULES.fG()
-			local Panel = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Theme = __DARKLUA_BUNDLE_MODULES.b4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Widgets = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Updates = {}
+
+			function Updates.Update(self, Record)
+				self.Dirty[Record] = true
+			end
+
+			function Updates.Testing(self, Record, Case)
+				self.Dirty[Record], self.Tests[Record], self.Newest = true, Case, Record
+			end
+
+			function Updates.DescribeTest(self)
+				local Newest = self.Newest
+
+				if Newest and self.Tests[Newest] then
+					return Newest.Name, self.Tests[Newest].Name
+				end
+
+				for Record, Case in self.Tests do
+					return Record.Name, Case.Name
+				end
+
+				return nil, nil
+			end
+
+			function Updates.Progress(self, Done, Total)
+				if not self.IsRunning then
+					self.IsRunning, self.Started, self.IsPanelStale = true, os.clock(), true
+
+					for _, v in self.Settings.Records do
+						self.Dirty[v] = true
+					end
+				end
+
+				self.Done, self.Total, self.IsHeadStale = Done, Total, true
+			end
+
+			function Updates.CloseFinishedGroups(self)
+				local Kept = self.Selected and self.Catalog.GroupOf[self.Selected]
+
+				for _, v in self.Catalog.Groups do
+					self.Closed[v] = self.Catalog:IsPerfect(v) and v ~= Kept
+				end
+			end
+
+			function Updates.Finish(self, Summary, SavedPath)
+				if self.IsDead then
+					return
+				end
+
+				local IsFirst = self.Summary == nil
+
+				self.IsRunning, self.Summary, self.SavedPath = false, Summary, SavedPath
+				self.Finished = os.clock()
+				table.clear(self.Tests)
+
+				for _, v in self.Settings.Records do
+					self.Catalog:Settle(v)
+					self.Dirty[v] = true
+				end
+
+				self.Catalog:Sort()
+
+				if self.IsCompact and self.Page == "List" and not self.Selected then
+					local First = self.Catalog:FirstFailure()
+
+					self.Selected, self.Mode = First, "Overview"
+
+					if First then
+						self.Mode = "Details"
+					end
+				end
+
+				if IsFirst then
+					self:CloseFinishedGroups()
+				end
+
+				self.IsHeadStale, self.IsListStale, self.IsPanelStale = true, true, true
+				self.WantsReveal = true
+			end
+
+			return Updates
+		end
+		function __DARKLUA_BUNDLE_MODULES.gh()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gh
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gh = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/init.luau
+		local function __modImpl()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fC()
+			local Commands = __DARKLUA_BUNDLE_MODULES.fD()
+			local Contents = __DARKLUA_BUNDLE_MODULES.fF()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Fields = __DARKLUA_BUNDLE_MODULES.fG()
+			local Frame = __DARKLUA_BUNDLE_MODULES.fR()
+			local Header = __DARKLUA_BUNDLE_MODULES.f_()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
+			local List = __DARKLUA_BUNDLE_MODULES.f3()
+			local Menu = __DARKLUA_BUNDLE_MODULES.fU()
+			local Mounting = __DARKLUA_BUNDLE_MODULES.f4()
+			local Navigation = __DARKLUA_BUNDLE_MODULES.f5()
+			local Overview = __DARKLUA_BUNDLE_MODULES.f9()
+			local Panel = __DARKLUA_BUNDLE_MODULES.gg()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
+			local RowList = __DARKLUA_BUNDLE_MODULES.f0()
+			local TabBar = __DARKLUA_BUNDLE_MODULES.f2()
+			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
+			local Toast = __DARKLUA_BUNDLE_MODULES.fQ()
+			local Toolbar = __DARKLUA_BUNDLE_MODULES.gf()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Updates = __DARKLUA_BUNDLE_MODULES.gh()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Window = {}
 			Window.__index = Window
@@ -76808,133 +76829,45 @@ end
 			local FaultLimit = 3
 			local TickSeconds = 0.1
 
-			local function FindHomes()
-				local Homes = {}
-				local HasHidden, Hidden = Env.Call((Env.Find("gethui")))
+			Window.Refilter = Navigation.Refilter
+			Window.SetFilter = Navigation.SetFilter
+			Window.SetQuery = Navigation.SetQuery
+			Window.ClearFilter = Navigation.ClearFilter
+			Window.Fold = Navigation.Fold
+			Window.Open = Navigation.Open
+			Window.Select = Navigation.Select
+			Window.ShowList = Navigation.ShowList
+			Window.ShowOverview = Navigation.ShowOverview
+			Window.ShowGuide = Navigation.ShowGuide
+			Window.ShowFailure = Navigation.ShowFailure
+			Window.ShowFirstFailure = Navigation.ShowFirstFailure
+			Window.Jump = Navigation.Jump
+			Window.Step = Navigation.Step
 
-				local function Add(Read)
-					pcall(function()
-						local Home = Read()
+			Window.Copy = Commands.Copy
+			Window.CopySelected = Commands.CopySelected
+			Window.CopyCase = Commands.CopyCase
+			Window.CopyFix = Commands.CopyFix
+			Window.CopyLink = Commands.CopyLink
+			Window.Rerun = Commands.Rerun
+			Window.Restart = Commands.Restart
+			Window.RunFailures = Commands.RunFailures
 
-						if not Home then
-							return
-						end
-
-						local Screen = Home:IsA("BasePlayerGui") and Home
-							or Home:FindFirstAncestorWhichIsA("BasePlayerGui")
-
-						if Screen and not Screen:IsA("StarterGui") then
-							table.insert(Homes, Home)
-						end
-					end)
-				end
-
-				Add(function()
-					return HasHidden and Hidden or nil
-				end)
-				Add(function()
-					return game:GetService("CoreGui")
-				end)
-				Add(function()
-					return game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui")
-				end)
-
-				return Homes
-			end
-
-			local function RemoveOld(Homes)
-				for _, Home in Homes do
-					pcall(function()
-						for _, v in Home:GetChildren() do
-							if v.Name == Theme.Title and v:IsA("ScreenGui") then
-								v:Destroy()
-							end
-						end
-					end)
-				end
-			end
-
-			local function Mount(Gui, Homes)
-				for _, Home in Homes do
-					local Success, IsInside = pcall(function()
-						Gui.Parent = Home
-
-						return Gui:IsDescendantOf(game)
-					end)
-
-					if Success and IsInside then
-						return true
-					end
-				end
-
-				return false
-			end
+			Window.Update = Updates.Update
+			Window.Testing = Updates.Testing
+			Window.DescribeTest = Updates.DescribeTest
+			Window.Progress = Updates.Progress
+			Window.CloseFinishedGroups = Updates.CloseFinishedGroups
+			Window.Finish = Updates.Finish
 
 			function Window.New(Settings)
-				local Homes = FindHomes()
+				local Homes = Mounting.Find()
 
-				RemoveOld(Homes)
-				Widgets.FindIcons()
+				Mounting.RemoveOld(Homes)
+				Icons.Find()
 
 				local Gui, Root, Halo = Frame.NewRoot()
-				local Fields = {
-					Settings = Settings,
-					Catalog = Catalog.New(Settings.Records),
-					Parts = {},
-					Gui = Gui,
-					Root = Root,
-					Halo = Halo,
-					Connections = {},
-					Faults = {},
-					Dirty = {},
-					Closed = {},
-					ClosedNow = {},
-					Opened = {},
-					Items = {},
-					Notices = {},
-					Tests = {},
-					FirstNotice = 1,
-					Filter = "All",
-					Query = "",
-					Page = "List",
-					Mode = "Overview",
-					Messages = 0,
-					Done = 0,
-					Total = #Settings.Records,
-					Started = os.clock(),
-					Ticked = 0,
-					Finished = 0,
-					X = 0,
-					Y = 0,
-					Width = 0,
-					Height = 0,
-					Top = 0,
-					Side = 0,
-					RowHeight = 32,
-					ListWidth = 0,
-					ListHeight = 0,
-					PanelWidth = 0,
-					PanelHeight = 0,
-					TotalWidth = 0,
-					TotalHeight = 0,
-					IsRunning = true,
-					IsMinimized = false,
-					IsDead = false,
-					IsStill = false,
-					IsTouch = false,
-					IsHovered = false,
-					IsPlaced = false,
-					IsCompact = false,
-					IsNarrow = false,
-					IsLayoutStale = false,
-					IsHeadStale = false,
-					IsListStale = false,
-					IsPanelStale = false,
-					IsFolding = false,
-					WantsReveal = false,
-					WantsSlide = false,
-				}
-				local View = setmetatable(Fields, Window)
+				local View = setmetatable(Fields.New(Settings, Gui, Root, Halo), Window)
 
 				pcall(function()
 					View.IsStill = game:GetService("GuiService").ReducedMotionEnabled
@@ -76945,14 +76878,14 @@ end
 				View:Guard("panel", Panel.Build)
 				View:Guard("run menu", Menu.Build)
 
-				if not Mount(View.Gui, Homes) then
+				if not Mounting.Attach(View.Gui, Homes) then
 					View:Destroy()
 					error("gethui, CoreGui and PlayerGui do not accept it", 0)
 				end
 
 				View:Arrange()
 				View:Flush()
-				View:Guard("first animation", Frame.Appear)
+				View:Guard("first animation", Placement.Appear)
 				View:Listen(View.Gui:GetPropertyChangedSignal("AbsoluteSize"), function()
 					View.IsLayoutStale = true
 				end)
@@ -77025,7 +76958,7 @@ end
 			function Window.Arrange(self)
 				self.IsLayoutStale = false
 				Menu.Close(self)
-				Frame.Fit(self)
+				Placement.Fit(self)
 				self:Guard("title bar", Frame.Arrange)
 				Header.Arrange(self)
 				self:Guard("function list", List.Arrange)
@@ -77078,8 +77011,8 @@ end
 				if self.IsHeadStale then
 					self.IsHeadStale = false
 					Header.Paint(self)
-					self:Guard("tabs", List.PaintTabs)
-					self:Guard("details bar", Panel.PaintTools)
+					self:Guard("tabs", TabBar.Paint)
+					self:Guard("details bar", Toolbar.Paint)
 				end
 
 				if self.IsMinimized then
@@ -77090,7 +77023,7 @@ end
 
 				if IsForced then
 					self.IsListStale = false
-					self:Guard("function list", List.Collect)
+					self:Guard("function list", Contents.Collect)
 					self:Guard("overview", Overview.Layout)
 				end
 
@@ -77100,128 +77033,13 @@ end
 				end
 
 				if IsForced or next(Records) then
-					self:Guard("function list", List.PaintRows, IsForced, Records, Groups)
+					self:Guard("function list", RowList.Paint, IsForced, Records, Groups)
 					self:Guard("overview", Overview.Paint, Records, Groups)
 				end
 
 				if self.WantsReveal then
 					self.WantsReveal = false
-					self:Guard("function list", List.Reveal)
-				end
-			end
-
-			function Window.Refilter(self)
-				table.clear(self.ClosedNow)
-				self.IsHeadStale, self.IsListStale = true, true
-
-				if self.Parts.List then
-					self.Parts.List.Object.CanvasPosition = Vector2.new(0, 0)
-				end
-
-				if self.Parts.Overview then
-					self.Parts.Overview.Object.CanvasPosition = Vector2.new(0, 0)
-				end
-			end
-
-			function Window.SetFilter(self, Filter)
-				self.Filter = Filter
-				self:Refilter()
-			end
-
-			function Window.SetQuery(self, Text)
-				self.Query = string.lower(Text)
-				self:Refilter()
-			end
-
-			function Window.ClearFilter(self)
-				if self.Parts.Search then
-					self.Parts.Search.Text = ""
-				end
-
-				self:SetQuery("")
-				self:SetFilter("All")
-			end
-
-			function Window.Fold(self, Group, IsClosed)
-				self:Folds()[Group] = IsClosed
-				self.IsListStale = true
-			end
-
-			function Window.Open(self, Page, Mode, Record)
-				self.WantsSlide = self.WantsSlide or self.Selected ~= Record or self.Mode ~= Mode
-
-				if self.Selected ~= Record then
-					table.clear(self.Opened)
-
-					if self.Parts.Details then
-						self.Parts.Details.Object.CanvasPosition = Vector2.new(0, 0)
-					end
-				end
-
-				self.IsLayoutStale = self.IsLayoutStale or self.IsCompact and self.Page ~= Page
-				self.Page, self.Mode, self.Selected = Page, Mode, Record
-				self.IsPanelStale, self.IsListStale = true, true
-			end
-
-			function Window.Select(self, Record)
-				self:Open("Panel", "Details", Record)
-			end
-
-			function Window.ShowList(self)
-				self:Open("List", self.Mode, self.Selected)
-			end
-
-			function Window.ShowOverview(self)
-				self:Open("Panel", "Overview", nil)
-			end
-
-			function Window.ShowGuide(self)
-				if self.Mode == "Guide" then
-					self:ShowOverview()
-					return
-				end
-
-				self:Open("Panel", "Guide", nil)
-			end
-
-			function Window.ShowFailure(self, Record)
-				self:Folds()[self.Catalog.GroupOf[Record]] = false
-				self:Select(Record)
-				self.WantsReveal = true
-			end
-
-			function Window.ShowFirstFailure(self)
-				local Record = self.Catalog:FirstFailure()
-
-				if Record then
-					self:ShowFailure(Record)
-				end
-			end
-
-			function Window.Jump(self, Distance)
-				local Failed, Position = self.Catalog:Failures(self.Selected)
-
-				if #Failed == 0 then
-					self:Say("No function failed")
-					return
-				end
-
-				self:ShowFailure(Failed[((Position or (Distance > 0 and 0 or 1)) + Distance - 1) % #Failed + 1])
-			end
-
-			function Window.Step(self, Distance)
-				local Index = (List.Find(self, self.Selected) or 0) + Distance
-
-				while self.Items[Index] do
-					local Record = self.Items[Index].Record
-
-					if Record then
-						self:Select(Record)
-						self.WantsReveal = true
-						return
-					end
-
-					Index += Distance
+					self:Guard("function list", Contents.Reveal)
 				end
 			end
 
@@ -77231,183 +77049,7 @@ end
 			end
 
 			function Window.Say(self, Text)
-				Frame.Say(self, Text)
-			end
-
-			function Window.Copy(self, Read, What)
-				local Success, Text = pcall(Read)
-
-				if not Success then
-					self:Say(`Could not make the text: {tostring(Text)}`)
-					return
-				end
-
-				local Called, Copied = pcall(self.Settings.Copy, Text)
-
-				if Called and Copied == true then
-					self:Say(`Copied {What}`)
-					return
-				end
-
-				local Saved = self.SavedPath and ` Open workspace/{self.SavedPath} instead.` or ""
-
-				self:Say(`Not copied, because this executor has no clipboard function that works.{Saved}`)
-			end
-
-			function Window.CopySelected(self)
-				local Record = self.Selected
-
-				if not Record then
-					return
-				end
-
-				self:Copy(function()
-					return self.Settings.RecordText(Record)
-				end, Record.Name)
-			end
-
-			function Window.CopyCase(self, Case)
-				local Record = self.Selected
-
-				if Record then
-					self:Copy(function()
-						return self.Settings.CaseText(Record, Case)
-					end, Case.State == "Failed" and "this failed check" or "this check")
-				end
-			end
-
-			function Window.CopyFix(self)
-				local Success, Text = pcall(self.Settings.FixText)
-
-				if Success and not Text then
-					self:Say("Nothing failed, so there is nothing to fix")
-					return
-				end
-
-				self:Copy(function()
-					return Success and Text or error(Text, 0)
-				end, "the failures as a prompt. Paste it into your AI")
-			end
-
-			function Window.CopyLink(self)
-				if not self:IsReady() then
-					self:Say("Wait until the current run ends")
-					return
-				end
-
-				local Success, Link = pcall(self.Settings.Link)
-
-				if Success and not Link then
-					self:Say("No check ran, so there is no result to share")
-					return
-				end
-
-				self:Copy(function()
-					return Success and Link or error(Link, 0)
-				end, "the link to your result")
-			end
-
-			function Window.Rerun(self, Records, Choice)
-				local Success, Started = not self.IsRunning, false
-
-				if Success then
-					Success, Started = pcall(self.Settings.Rerun, Records, Choice)
-				end
-
-				if not Success and Started then
-					self:Say(`Could not start: {tostring(Started)}`)
-				elseif not Started then
-					self:Say("Wait until the current run ends")
-				end
-			end
-
-			function Window.RunFailures(self)
-				local Failed = self.Catalog:Failures()
-
-				if #Failed == 0 and not self.IsRunning then
-					self:Say("No function failed, so there is nothing to run")
-					return
-				end
-
-				self:Rerun(Failed, "Same")
-			end
-
-			function Window.Update(self, Record)
-				self.Dirty[Record] = true
-			end
-
-			function Window.Testing(self, Record, Case)
-				self.Dirty[Record], self.Tests[Record], self.Newest = true, Case, Record
-			end
-
-			function Window.DescribeTest(self)
-				local Newest = self.Newest
-
-				if Newest and self.Tests[Newest] then
-					return Newest.Name, self.Tests[Newest].Name
-				end
-
-				for Record, Case in self.Tests do
-					return Record.Name, Case.Name
-				end
-
-				return nil, nil
-			end
-
-			function Window.Progress(self, Done, Total)
-				if not self.IsRunning then
-					self.IsRunning, self.Started, self.IsPanelStale = true, os.clock(), true
-
-					for _, v in self.Settings.Records do
-						self.Dirty[v] = true
-					end
-				end
-
-				self.Done, self.Total, self.IsHeadStale = Done, Total, true
-			end
-
-			function Window.CloseFinishedGroups(self)
-				local Kept = self.Selected and self.Catalog.GroupOf[self.Selected]
-
-				for _, v in self.Catalog.Groups do
-					self.Closed[v] = self.Catalog:IsPerfect(v) and v ~= Kept
-				end
-			end
-
-			function Window.Finish(self, Summary, SavedPath)
-				if self.IsDead then
-					return
-				end
-
-				local IsFirst = self.Summary == nil
-
-				self.IsRunning, self.Summary, self.SavedPath = false, Summary, SavedPath
-				self.Finished = os.clock()
-				table.clear(self.Tests)
-
-				for _, v in self.Settings.Records do
-					self.Catalog:Settle(v)
-					self.Dirty[v] = true
-				end
-
-				self.Catalog:Sort()
-
-				if self.IsCompact and self.Page == "List" and not self.Selected then
-					local First = self.Catalog:FirstFailure()
-
-					self.Selected, self.Mode = First, "Overview"
-
-					if First then
-						self.Mode = "Details"
-					end
-				end
-
-				if IsFirst then
-					self:CloseFinishedGroups()
-				end
-
-				self.IsHeadStale, self.IsListStale, self.IsPanelStale = true, true, true
-				self.WantsReveal = true
+				Toast.Say(self, Text)
 			end
 
 			function Window.Notice(self, Text, Button, Action)
@@ -77439,65 +77081,37 @@ end
 
 			return Window
 		end
-		function __DARKLUA_BUNDLE_MODULES.fK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fK
+		function __DARKLUA_BUNDLE_MODULES.gi()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gi
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fK = v
+				__DARKLUA_BUNDLE_MODULES.cache.gi = v
 			end
 			return v.c
 		end
 	end
-	do -- src/Core/Session.luau
+	do -- src/Session/Display.luau
 		local function __modImpl()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local FixPrompt = __DARKLUA_BUNDLE_MODULES.fq()
-			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
-			local Report = __DARKLUA_BUNDLE_MODULES.fp()
-			local Runner = __DARKLUA_BUNDLE_MODULES.ft()
-			local SelfTest = __DARKLUA_BUNDLE_MODULES.fu()
-			local Settings = __DARKLUA_BUNDLE_MODULES.fv()
-			local ShareLink = __DARKLUA_BUNDLE_MODULES.fw()
-			local Teleport = __DARKLUA_BUNDLE_MODULES.b0()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.fr()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Report = __DARKLUA_BUNDLE_MODULES.fA()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Version = __DARKLUA_BUNDLE_MODULES.fx()
-			local Window = __DARKLUA_BUNDLE_MODULES.fK()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b3()
+			local Window = __DARKLUA_BUNDLE_MODULES.gi()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
-			local Session = {}
+			local Display = {}
 
-			local Print, Warn = print, warn
-			local StaleAfter = 180
-			local FilesShown = 5
-			local FixPath = "finalUNC/finalUNC-fix-prompt.md"
-
-			function Session.IsRunning()
-				local Last = shared.finalUNCRunning
-
-				return type(Last) == "number" and os.clock() - Last < StaleAfter
-			end
-
-			local function KeepRunning()
-				shared.finalUNCRunning = os.clock()
-			end
-
-			local function ReadDate(Format)
-				local Success, Text = pcall(function()
-					return os.date(Format)
-				end)
-
-				return Success and type(Text) == "string" and Text or tostring(os.time())
-			end
+			local Warn = warn
 
 			local function CopyText(Text)
 				local Copy = (Env.Find("setclipboard")) or Env.Resolve("setrbxclipboard")
 
-				return type(Copy) == "function" and (Env.Call(Copy, Text))
+				return type(Copy) == "function" and (Safe.Call(Copy, Text))
 			end
 
-			function Session.OpenWindow(self)
-				local Success, Problem = Env.Try(function()
+			function Display.OpenWindow(self, Restart, Spot)
+				local Success, Problem = Safe.Try(function()
 					self.View = Window.New({
 						Info = self.Info,
 						Records = self.Records,
@@ -77517,9 +77131,12 @@ end
 						Link = function()
 							return self:Link()
 						end,
-						Rerun = function(Records, Choice)
-							return self:Rerun(Records, Choice)
+						Rerun = function(Records)
+							return self:Rerun(Records)
 						end,
+						Restart = Restart,
+						IsLenient = self.Options.Lenient,
+						Spot = Spot,
 					})
 				end)
 
@@ -77528,137 +77145,456 @@ end
 				end
 			end
 
-			function Session.Show(self, Name, Action)
+			function Display.Show(self, Name, Action)
 				local View = self.View
 
 				if not View then
 					return
 				end
 
-				local Success, Problem = Env.Try(function()
+				local Success, Problem = Safe.Try(function()
 					Action(View)
 				end)
 
-				if not Success and Env.IsHealthy() then
+				if not Success and Safe.IsHealthy() then
 					Warn(`finalUNC closed its window, because {Name} had an error: {tostring(Problem)}`)
 					pcall(View.Destroy, View)
 					self.View = nil
 				end
 			end
 
-			function Session.Notice(self, Text)
+			function Display.Notice(self, Text)
 				Warn(`finalUNC: {Text}`)
 				self:Show("Notice", function(View)
 					View:Notice(Text)
 				end)
 			end
 
-			function Session.Started(self, Record)
-				KeepRunning()
-				Flight.Mark(Record.Name, "")
-				self:Show("Update", function(View)
-					View:Update(Record)
-					View:Progress(self.Done, self.Total)
-				end)
+			return Display
+		end
+		function __DARKLUA_BUNDLE_MODULES.gj()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gj
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gj = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Report/ConsoleText.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fz()
+
+			local ConsoleText = {}
+
+			local Bad = { "Broken", "Partial", "Missing" }
+			local LineLimit = 110
+
+			local function AddWrapped(Lines, Start, Names)
+				local Line = Start
+
+				for Index, v in Names do
+					local Piece = Index < #Names and `{v},` or v
+
+					if #Line + #Piece >= LineLimit and Index > 1 then
+						table.insert(Lines, Line)
+						Line = "   "
+					end
+
+					Line = `{Line} {Piece}`
+				end
+
+				table.insert(Lines, Line)
 			end
 
-			function Session.CaseStarted(self, Record, Case)
-				self:Show("Testing", function(View)
-					View:Testing(Record, Case)
-				end)
+			local function AddNames(Lines, Status, Records)
+				local All, Categories, ByCategory = {}, {}, {}
 
-				if self.Options.Debug or self.Options.Crash then
-					Flight.Mark(Record.Name, Case.Name)
+				for _, v in Records do
+					if v.Status ~= Status then
+						continue
+					end
+
+					local Ran = v.Passed + v.Failed
+					local Name = Ran > 0 and `{v.Name} {v.Passed}/{Ran}` or v.Name
+
+					if not ByCategory[v.Category] then
+						ByCategory[v.Category] = {}
+						table.insert(Categories, v.Category)
+					end
+
+					table.insert(All, Name)
+					table.insert(ByCategory[v.Category], Name)
+				end
+
+				if #All == 0 then
+					return
+				end
+
+				local Short = `{Status}: {table.concat(All, ", ")}`
+
+				table.insert(Lines, "")
+
+				if #Short <= LineLimit then
+					table.insert(Lines, Short)
+					return
+				end
+
+				table.insert(Lines, `{Status} ({#All}):`)
+
+				for _, v in Categories do
+					AddWrapped(Lines, `  {v}:`, ByCategory[v])
 				end
 			end
 
-			function Session.CaseFinished(self, Record)
-				KeepRunning()
-				self:Show("Update", function(View)
-					View:Update(Record)
-				end)
-			end
+			function ConsoleText.Lines(Records, Summary, Info)
+				local Lines = Wording.SummaryLines(Summary, Info)
 
-			function Session.Finished(self, Record)
-				self.Done += 1
-				Flight.Clear(Record.Name)
-				self:Show("Update", function(View)
-					View:Update(Record)
-					View:Progress(self.Done, self.Total)
-				end)
-			end
-
-			function Session.FullText(self)
-				return Report.FullText(self.Records, self.Summary or Report.Summarize(self.Records, 0), self.Info)
-			end
-
-			function Session.FixText(self)
-				return FixPrompt.Write(self.Records, self.Info, self.Options)
-			end
-
-			function Session.Link(self)
-				return self.Summary and ShareLink.Write(self.Definitions, self.Records, self.Info, self.Summary)
-			end
-
-			function Session.Publish(self)
-				local Functions = {}
-
-				for _, v in self.Records do
-					Functions[v.Name] = v
+				for _, v in Bad do
+					AddNames(Lines, v, Records)
 				end
 
-				shared.finalUNCResults = {
-					Version = self.Info.Version,
-					Executor = self.Info.Executor,
-					ExecutorVersion = self.Info.ExecutorVersion,
-					Date = self.Info.Date,
-					Summary = self.Summary,
-					Link = self:Link(),
-					Functions = Functions,
+				return Lines
+			end
+
+			return ConsoleText
+		end
+		function __DARKLUA_BUNDLE_MODULES.gk()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gk
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gk = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Report/Scores.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Scores = {}
+
+			local function Percent(Earned, Possible)
+				if Possible == 0 then
+					return 0
+				end
+
+				return math.floor(Earned / Possible * 1000 + 1e-6) / 10
+			end
+
+			local function Look(Record)
+				local NeedsLobby, NeedsUser, IsLenient = false, false, false
+
+				for _, v in Record.Cases do
+					NeedsLobby = NeedsLobby or v.NeedsLobby == true
+					NeedsUser = NeedsUser or v.NeedsUser == true
+					IsLenient = IsLenient or v.IsLeftOut == true
+				end
+
+				return NeedsLobby, NeedsUser, IsLenient
+			end
+
+			local function IsCounted(Record)
+				return Record.Credit > 0 or Record.Status == "Broken" or Record.Status == "Missing"
+			end
+
+			function Scores.Summarize(Records, Elapsed, Problem)
+				local Earned, Possible = {}, {}
+				local Counts = {
+					Working = 0,
+					Partial = 0,
+					Broken = 0,
+					Missing = 0,
+					Skipped = 0,
+				}
+
+				local ChecksPassed, ChecksRun = 0, 0
+				local StandardWorks, ExtrasFound, ExtrasWorking = 0, 0, 0
+				local Protections, Unproven, Unanswered = 0, 0, 0
+				local IsLenient = false
+
+				for _, v in Records do
+					local NeedsLobby, NeedsUser, HasLeftOut = Look(v)
+
+					Protections += v.Tier == "Security" and 1 or 0
+					Unproven += NeedsLobby and 1 or 0
+					Unanswered += NeedsUser and 1 or 0
+					IsLenient = IsLenient or HasLeftOut
+
+					if Counts[v.Status] then
+						Counts[v.Status] += 1
+					end
+
+					ChecksPassed += v.Passed
+					ChecksRun += v.Passed + v.Failed
+
+					if IsCounted(v) then
+						Earned[v.Tier] = (Earned[v.Tier] or 0) + v.Credit
+						Possible[v.Tier] = (Possible[v.Tier] or 0) + 1
+						StandardWorks += v.Tier == "Standard" and v.Credit > 0 and 1 or 0
+
+						if v.Tier == "Extra" and v.Status ~= "Missing" then
+							ExtrasFound += 1
+							ExtrasWorking += v.Status == "Working" and 1 or 0
+						end
+					end
+				end
+
+				return {
+					Score = Percent(Earned.Standard or 0, Possible.Standard or 0),
+					LenientScore = Percent(StandardWorks, Possible.Standard or 0),
+					SecurityScore = Percent(Earned.Security or 0, Possible.Security or 0),
+					IsLenient = IsLenient,
+					HasScore = not Problem and (Possible.Standard or 0) > 0,
+					HasSecurity = (Possible.Security or 0) > 0,
+					Protections = Protections,
+					ProtectionsTested = Possible.Security or 0,
+					ExtrasFound = ExtrasFound,
+					ExtrasWorking = ExtrasWorking,
+					Unproven = Unproven,
+					Unanswered = Unanswered,
+					Problem = Problem,
+					Counts = Counts,
+					ChecksPassed = ChecksPassed,
+					ChecksRun = ChecksRun,
+					Functions = #Records,
+					Seconds = Elapsed,
 				}
 			end
 
-			local function IsSaved(Path, Text)
-				local CanRead, Saved = Env.Call(Env.Resolve("readfile"), Path)
+			return Scores
+		end
+		function __DARKLUA_BUNDLE_MODULES.gl()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gl
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gl = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Test/TestFiles.luau
+		local function __modImpl()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
-				if CanRead and type(Saved) == "string" then
-					return #Saved >= #Text
+			local TestFiles = {}
+
+			local NameLength = 14
+
+			local IsProbing, IsExact = {}, {}
+			local Kept = {}
+
+			local function IsTemporaryName(Name)
+				local Letters, Ending = string.match(Name, "^finalUNC%-([%l%d]+)(.*)$")
+
+				if not Letters or not Ending or #Letters ~= NameLength then
+					return false
 				end
 
-				local CanAsk, Found = Env.Call(Env.Resolve("isfile"), Path)
-
-				return CanAsk and Found == true
+				return Ending == ""
+					or string.find(Ending, "^[%.%-][%w%._%- ]+$") ~= nil and not string.find(Ending, "..", 1, true)
 			end
 
-			function Session.Save(self)
-				local Path, Text = `finalUNC/finalUNC-results-{ReadDate("%Y-%m-%d-%H%M%S")}.txt`, self:FullText()
+			function TestFiles.IsTemporary(Path)
+				local Folder, Name = string.match(Path, "^([^/\\]+)/([^/\\]+)$")
 
-				if not Flight.PrepareFolder() or not Env.Call(Env.Resolve("writefile"), Path, Text) then
-					return nil
+				if not Folder or not Name then
+					return IsTemporaryName(Path)
 				end
 
-				return IsSaved(Path, Text) and Path or nil
+				if
+					not IsTemporaryName(Folder)
+					or string.find(Folder, "[^%w%-]")
+					or string.sub(Name, 1, #Folder) ~= Folder
+				then
+					return false
+				end
+
+				return IsTemporaryName(Name)
 			end
 
-			function Session.SaveFixPrompt(self)
-				local Text = self:FixText()
+			function TestFiles.NewName(Extension)
+				local Name = `finalUNC-{Values.RandomText(NameLength)}{Extension or ""}`
 
-				if not Text then
-					local CanAsk, Found = Env.Call(Env.Resolve("isfile"), FixPath)
+				if not TestFiles.IsTemporary(Name) then
+					error(`Test:Path cannot use the extension {tostring(Extension)}`, 0)
+				end
 
-					if CanAsk and Found == true then
-						Env.Call(Env.Resolve("writefile"), FixPath, "Nothing failed in the last run of finalUNC.\n")
+				return Name
+			end
+
+			local function Ask(Name, Path)
+				local Action = Env.Resolve(Name)
+
+				if type(Action) ~= "function" then
+					return false
+				end
+
+				local Success, Found = Safe.Call(Action, Path)
+
+				return Success and Found == true
+			end
+
+			local function Exists(Path)
+				return Ask("isfile", Path) or Ask("isfolder", Path)
+			end
+
+			local function Remove(Name, Path)
+				Safe.Call((Env.Find(Name)), Path)
+			end
+
+			local function KeepIfPresent(Path)
+				if Exists(Path) and not table.find(Kept, Path) then
+					table.insert(Kept, Path)
+				end
+			end
+
+			local function RemovesOnlyItsPath(Name, Folder)
+				local IsForFiles = Name == "delfile"
+				local Targets, Neighbor = { `{Folder}/{Folder}.txt`, `{Folder}/{Folder}` }, `{Folder}/{Folder}-keep.txt`
+
+				Safe.Call(Env.Resolve("makefolder"), Folder)
+				Safe.Call(Env.Resolve("writefile"), Neighbor, "finalUNC")
+
+				for _, v in Targets do
+					if IsForFiles then
+						Safe.Call(Env.Resolve("writefile"), v, "finalUNC")
+					else
+						Safe.Call(Env.Resolve("makefolder"), v)
+					end
+				end
+
+				for Removed = 0, #Targets do
+					if Removed > 0 then
+						Remove(Name, Targets[Removed])
 					end
 
-					return nil
+					for Index, v in Targets do
+						if Ask(IsForFiles and "isfile" or "isfolder", v) ~= (Index > Removed) then
+							return false
+						end
+					end
+
+					if not Ask("isfile", Neighbor) or not Ask("isfolder", Folder) then
+						return false
+					end
 				end
 
-				if not Env.Call(Env.Resolve("writefile"), FixPath, Text) then
-					return nil
-				end
-
-				return IsSaved(FixPath, Text) and FixPath or nil
+				return true
 			end
+
+			local function Probe(Name)
+				local Folder = TestFiles.NewName()
+
+				if Exists(Folder) or Exists(`{Folder}/{Folder}`) then
+					IsExact[Name] = false
+					return
+				end
+
+				local Success, Result = pcall(RemovesOnlyItsPath, Name, Folder)
+
+				IsExact[Name] = Success and Result == true
+
+				if TestFiles.CanRemove("delfolder") and Ask("isfolder", Folder) then
+					Remove("delfolder", Folder)
+				end
+
+				KeepIfPresent(Folder)
+			end
+
+			function TestFiles.CanRemove(Name)
+				if not IsProbing[Name] then
+					IsProbing[Name] = true
+					task.spawn(Probe, Name)
+				end
+
+				while IsExact[Name] == nil do
+					Safe.Rest()
+				end
+
+				return IsExact[Name]
+			end
+
+			function TestFiles.Clear(Path)
+				if not TestFiles.IsTemporary(Path) then
+					error(`finalUNC does not delete {Path}, because it did not make that name`, 0)
+				end
+
+				local IsFile, IsFolder = Ask("isfile", Path), Ask("isfolder", Path)
+
+				if IsFile and not IsFolder and TestFiles.CanRemove("delfile") and Ask("isfile", Path) then
+					Remove("delfile", Path)
+				elseif IsFolder and not IsFile and TestFiles.CanRemove("delfolder") and Ask("isfolder", Path) then
+					Remove("delfolder", Path)
+				end
+
+				KeepIfPresent(Path)
+			end
+
+			local function ListTemporary()
+				local Names = {}
+				local Success, Paths = Safe.Call(Env.Resolve("listfiles"), "")
+
+				if not Success or type(Paths) ~= "table" then
+					return Names
+				end
+
+				for _, v in next, Paths do
+					local Name = type(v) == "string" and string.match(v, "([^/\\]+)$") or nil
+
+					if Name and TestFiles.IsTemporary(Name) and not table.find(Names, Name) then
+						table.insert(Names, Name)
+					end
+				end
+
+				return Names
+			end
+
+			function TestFiles.ClearAll()
+				for _, v in ListTemporary() do
+					Safe.Call(TestFiles.Clear, v)
+				end
+
+				local Left = ListTemporary()
+
+				for _, v in Kept do
+					if Exists(v) and not table.find(Left, v) then
+						table.insert(Left, v)
+					end
+				end
+
+				return Left
+			end
+
+			return TestFiles
+		end
+		function __DARKLUA_BUNDLE_MODULES.gm()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gm
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gm = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Session/Ending.luau
+		local function __modImpl()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fx()
+			local ConsoleText = __DARKLUA_BUNDLE_MODULES.gk()
+			local Flight = __DARKLUA_BUNDLE_MODULES.b0()
+			local Scores = __DARKLUA_BUNDLE_MODULES.gl()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+
+			local Ending = {}
+
+			local Print = print
+			local FilesShown = 5
 
 			local function PrintLeftFiles(Files)
 				if #Files == 0 then
@@ -77673,13 +77609,13 @@ end
 				)
 			end
 
-			function Session.Conclude(self, Seconds)
+			function Ending.Conclude(self, Seconds)
 				Flight.Stop()
 
 				local LeftFiles, Saved = TestFiles.ClearAll(), nil
-				local Summary = Report.Summarize(self.Records, Seconds, self.Problem)
+				local Summary = Scores.Summarize(self.Records, Seconds, self.Problem)
 
-				Report.FindCauses(self.Records)
+				Causes.Find(self.Records)
 				self.Summary = Summary
 				self:Publish()
 
@@ -77687,7 +77623,7 @@ end
 					Saved = self:Save()
 				end
 
-				Print(table.concat(Report.ConsoleLines(self.Records, Summary, self.Info), "\n"))
+				Print(table.concat(ConsoleText.Lines(self.Records, Summary, self.Info), "\n"))
 
 				if Saved then
 					local SavedPrompt = self:SaveFixPrompt()
@@ -77715,22 +77651,1842 @@ end
 				end)
 			end
 
-			local function NewListener(self)
+			return Ending
+		end
+		function __DARKLUA_BUNDLE_MODULES.gn()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gn
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gn = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Report/FixPrompt.luau
+		local function __modImpl()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fx()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Links = __DARKLUA_BUNDLE_MODULES.fy()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local FixPrompt = {}
+
+			local LongestText = 120000
+			local MostNames = 40
+
+			local Statuses = { "Broken", "Partial", "Missing" }
+			local Tiers = { "Standard", "Security", "Custom", "Extra" }
+
+			local Steps = {
+				"Find the function in the source and read how it works now. Then change it.",
+				'Go from top to bottom. "Fix first" names a broken function that the failed checks of another one use, so its failures can go away on their own.',
+				"Fix the real behavior. Do not return the expected value for these inputs only, do not detect finalUNC, and do not remove a function to hide its failure. Names, numbers and orders are random in each run.",
+				'"How to fix" is advice from the test. If the source shows another cause, trust the source.',
+				"Keep the checks that pass. They are listed under each function.",
+				"At the end, list for each function the cause, the file and the change. Say which ones you could not fix or could not test.",
+			}
+
+			local function Flat(Value)
+				return (string.gsub(Value or "", "%s*\n%s*", " "))
+			end
+
+			local function ToRaw(Address)
+				return (
+					string.gsub(Address, "^https://github%.com/(.-)/blob/", "https://raw.githubusercontent.com/%1/")
+				)
+			end
+
+			function FixPrompt.Failures(Records)
+				local Found = {}
+
+				for _, Status in Statuses do
+					for _, Tier in Tiers do
+						if Status == "Missing" and Tier == "Extra" then
+							continue
+						end
+
+						for _, HasCause in { false, true } do
+							for _, v in Records do
+								if v.Status == Status and v.Tier == Tier and (v.Causes ~= nil) == HasCause then
+									Found[#Found + 1] = v
+								end
+							end
+						end
+					end
+				end
+
+				return Found
+			end
+
+			local function DescribeRun(Failures, Options)
+				local Lines, Names = {}, {}
+
+				for _, v in Failures do
+					if v.Tier ~= "Custom" then
+						table.insert(Names, `"{v.Name}"`)
+					end
+				end
+
+				if #Names > 0 and #Names <= MostNames then
+					table.insert(Lines, `    Only = \{{table.concat(Names, ", ")}},`)
+				elseif Options.Standard then
+					table.insert(Lines, "    Standard = true,")
+				end
+
+				if Options.Lenient then
+					table.insert(Lines, "    Lenient = true,")
+				end
+
+				if Options.Crash then
+					table.insert(Lines, "    Crash = true,")
+				end
+
+				if Options.Prompt then
+					table.insert(Lines, "    Prompt = true,")
+				end
+
+				if #Lines == 0 then
+					return Links.LoadLine
+				end
+
+				return `shared.finalUNC = \{\n{table.concat(Lines, "\n")}\n}\n\n{Links.LoadLine}`
+			end
+
+			local function AddFailedCheck(Lines, Case)
+				table.insert(Lines, "")
+				table.insert(Lines, `### {Case.Level == "Core" and "Core check" or "Edge case"} failed: {Case.Name}`)
+				table.insert(Lines, "")
+				table.insert(Lines, `- Problem: {Flat(Case.What)}`)
+				table.insert(Lines, `- Expected: {Flat(Case.Expected)}`)
+				table.insert(Lines, `- Got: {Flat(Case.Got)}`)
+
+				if Case.Error then
+					table.insert(Lines, `- Error: {Flat(Case.Error)}`)
+				end
+
+				for _, v in Case.Notes do
+					table.insert(Lines, `- Note: {Flat(v)}`)
+				end
+
+				table.insert(Lines, `- How to fix: {Flat(Case.Fix)}`)
+			end
+
+			local function AddChecks(Lines, Record)
+				local Passed = {}
+
+				if Record.Status == "Missing" then
+					table.insert(Lines, "")
+					table.insert(Lines, "The executor does not have this function. It must do this:")
+					table.insert(Lines, "")
+				end
+
+				for _, v in Record.Cases do
+					if v.State == "Failed" then
+						AddFailedCheck(Lines, v)
+					elseif v.State == "Passed" then
+						table.insert(Passed, v.Name)
+					elseif Record.Status == "Missing" then
+						table.insert(Lines, `- {v.Name}. Expected: {Flat(v.Expect)}. How to build it: {Flat(v.Fix)}`)
+					end
+				end
+
+				if #Passed > 0 then
+					table.insert(Lines, "")
+					table.insert(Lines, `These checks pass, keep them working: {table.concat(Passed, "; ")}`)
+				end
+			end
+
+			local function DescribeRecord(Record, Position)
+				local Status = string.lower(Record.Status)
+				local Lines, Others = {}, {}
+
+				if Record.Passed + Record.Failed > 0 then
+					Status = `{Status}, {Record.Passed} of {Record.Passed + Record.Failed} checks passed`
+				end
+
+				for _, v in Env.NamesOf(Record.Name) do
+					if v ~= Record.Name then
+						table.insert(Others, `\`{v}\``)
+					end
+				end
+
+				table.insert(Lines, `## {Position}. {Record.Name} ({Status})`)
+				table.insert(Lines, "")
+				table.insert(Lines, `{Flat(Record.Purpose)}.`)
+				table.insert(Lines, "")
+				table.insert(Lines, `- Signature: \`{Flat(Record.Signature)}\``)
+
+				if #Others > 0 then
+					table.insert(Lines, `- Other names: {table.concat(Others, ", ")}`)
+				end
+
+				if Record.Reason then
+					table.insert(Lines, `- Reason: {Flat(Record.Reason)}`)
+				end
+
+				if Record.Causes then
+					table.insert(Lines, `- Fix first: {Causes.Describe(Record)}`)
+				end
+
+				for _, v in Links.Of(Record) do
+					table.insert(Lines, `- {v.Name}: {ToRaw(v.Address)}`)
+				end
+
+				AddChecks(Lines, Record)
+
+				return table.concat(Lines, "\n")
+			end
+
+			function FixPrompt.Write(Records, Info, Options)
+				local Failures = FixPrompt.Failures(Records)
+				local Parts, Left, Length = {}, {}, 0
+
+				if #Failures == 0 then
+					return nil
+				end
+
+				local Executor = Info.ExecutorVersion ~= "" and `{Info.Executor} {Info.ExecutorVersion}`
+					or Info.Executor
+				local Count = `{#Failures} of {#Records} functions {#Failures == 1 and "has" or "have"} a problem`
+				local Rules = {}
+
+				table.insert(Parts, "# Fix the failed functions of my Roblox executor")
+				table.insert(
+					Parts,
+					`finalUNC {Info.Version} tested my executor ({Executor}) on Roblox {Info.Roblox}, and {Count}. Read the reason of each failure below, find its cause in the source code of my executor, and fix all of them.`
+				)
+
+				for Position, v in Steps do
+					Rules[Position] = `{Position}. {v}`
+				end
+
+				table.insert(Parts, `How to work:\n\n{table.concat(Rules, "\n")}`)
+
+				table.insert(
+					Parts,
+					`Run this in the executor to test again:\n\n\`\`\`lua\n{DescribeRun(Failures, Options)}\n\`\`\``
+				)
+
+				for Position, v in Failures do
+					local Text = DescribeRecord(v, Position)
+
+					if Length > 0 and Length + #Text > LongestText then
+						table.insert(Left, v.Name)
+						continue
+					end
+
+					Length += #Text
+					table.insert(Parts, Text)
+				end
+
+				if #Left > 0 then
+					table.insert(
+						Parts,
+						`## {#Left} more\n\nThe text would be too long with these functions: {table.concat(Left, ", ")}. Fix the ones above first. Then run finalUNC again and copy the new text.`
+					)
+				end
+
+				return table.concat(Parts, "\n\n") .. "\n"
+			end
+
+			return FixPrompt
+		end
+		function __DARKLUA_BUNDLE_MODULES.go()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.go
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.go = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Report/ShareLink.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local ShareLink = {
+				Site = "https://sevenv1.github.io/finalUNC/",
+			}
+
+			local Format = "1"
+			local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+			local HashLimit = 4294967291
+			local LongestText = 40
+
+			local States = {
+				NotRun = 0,
+				Passed = 1,
+				Failed = 2,
+				Skipped = 3,
+			}
+
+			local OneState = {
+				Passed = 1,
+				Skipped = 2,
+				NotRun = 3,
+			}
+
+			local ManyStates = {
+				Working = 4,
+				Partial = 5,
+				Broken = 6,
+				Skipped = 7,
+			}
+
+			local function Write(Writer, Value, Bits)
+				for Bit = Bits - 1, 0, -1 do
+					Writer.Value = Writer.Value * 2 + bit32.extract(Value, Bit)
+					Writer.Bits += 1
+
+					if Writer.Bits == 6 then
+						Writer.Letters[#Writer.Letters + 1] = string.sub(Alphabet, Writer.Value + 1, Writer.Value + 1)
+						Writer.Value, Writer.Bits = 0, 0
+					end
+				end
+			end
+
+			local function Finish(Writer)
+				while Writer.Bits > 0 do
+					Write(Writer, 0, 1)
+				end
+
+				return table.concat(Writer.Letters)
+			end
+
+			local function NewWriter()
 				return {
-					Started = function(Record)
-						self:Started(Record)
-					end,
-					CaseStarted = function(Record, Case)
-						self:CaseStarted(Record, Case)
-					end,
-					CaseFinished = function(Record)
-						self:CaseFinished(Record)
-					end,
-					Finished = function(Record)
-						self:Finished(Record)
-					end,
+					Letters = {},
+					Value = 0,
+					Bits = 0,
 				}
 			end
+
+			local function Encode(Text)
+				local Writer = NewWriter()
+
+				for Position = 1, #Text do
+					Write(Writer, string.byte(Text, Position), 8)
+				end
+
+				return Finish(Writer)
+			end
+
+			local function Shorten(Text)
+				local Clean = string.gsub(Text, "%c", " ")
+
+				return string.sub(Clean, 1, LongestText)
+			end
+
+			local function NumberOf(Definitions)
+				local Number = 0
+
+				local function Add(Text)
+					for Position = 1, #Text do
+						Number = (Number * 31 + string.byte(Text, Position)) % HashLimit
+					end
+
+					Number = (Number * 31 + 10) % HashLimit
+				end
+
+				for _, v in Definitions do
+					Add(v.Name)
+
+					for _, Case in v.Cases do
+						Add(Case.Name)
+					end
+				end
+
+				return string.format("%08x", Number)
+			end
+
+			local function CommonState(Record)
+				local First = Record.Cases[1]
+
+				for _, v in Record.Cases do
+					if not First or v.State ~= First.State then
+						return nil
+					end
+				end
+
+				return First and First.State
+			end
+
+			local function AddRecord(Writer, Record)
+				if not Record then
+					Write(Writer, 0, 3)
+					return
+				end
+
+				local Common = Record.Status ~= "Broken" and CommonState(Record) or nil
+				local Short = Common and OneState[Common]
+
+				if Short then
+					Write(Writer, Short, 3)
+					return
+				end
+
+				Write(Writer, ManyStates[Record.Status] or 0, 3)
+
+				for _, v in ManyStates[Record.Status] and Record.Cases or {} do
+					Write(Writer, States[v.State] or 0, 2)
+				end
+			end
+
+			function ShareLink.Write(Definitions, Records, Info, Summary)
+				if Summary.Problem or Summary.ChecksRun == 0 then
+					return nil
+				end
+
+				local ByName, Writer = {}, NewWriter()
+
+				for _, v in Records do
+					ByName[v.Name] = v.Category ~= "Custom" and v or nil
+				end
+
+				for _, v in Definitions do
+					AddRecord(Writer, ByName[v.Name])
+				end
+
+				local Facts = table.concat({
+					Shorten(Info.Executor),
+					Shorten(Info.ExecutorVersion),
+					Shorten(Info.Version),
+					Shorten(Info.Roblox),
+					Shorten(Info.Date),
+					string.format("%.1f", Summary.Seconds),
+					Summary.IsLenient and "lenient" or "strict",
+				}, "\n")
+
+				return `{ShareLink.Site}#{Format}.{NumberOf(Definitions)}.{Encode(Facts)}.{Finish(Writer)}`
+			end
+
+			return ShareLink
+		end
+		function __DARKLUA_BUNDLE_MODULES.gp()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gp
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gp = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Session/Output.luau
+		local function __modImpl()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local FixPrompt = __DARKLUA_BUNDLE_MODULES.go()
+			local Flight = __DARKLUA_BUNDLE_MODULES.b0()
+			local Report = __DARKLUA_BUNDLE_MODULES.fA()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Scores = __DARKLUA_BUNDLE_MODULES.gl()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
+			local ShareLink = __DARKLUA_BUNDLE_MODULES.gp()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Output = {}
+
+			local FixPath = "finalUNC/finalUNC-fix-prompt.md"
+
+			function Output.ReadDate(Format)
+				local Success, Text = pcall(function()
+					return os.date(Format)
+				end)
+
+				return Success and type(Text) == "string" and Text or tostring(os.time())
+			end
+
+			function Output.FullText(self)
+				return Report.FullText(self.Records, self.Summary or Scores.Summarize(self.Records, 0), self.Info)
+			end
+
+			function Output.FixText(self)
+				return FixPrompt.Write(self.Records, self.Info, self.Options)
+			end
+
+			function Output.Link(self)
+				return self.Summary and ShareLink.Write(self.Definitions, self.Records, self.Info, self.Summary)
+			end
+
+			function Output.Publish(self)
+				local Functions = {}
+
+				for _, v in self.Records do
+					Functions[v.Name] = v
+				end
+
+				shared.finalUNCResults = {
+					Version = self.Info.Version,
+					Executor = self.Info.Executor,
+					ExecutorVersion = self.Info.ExecutorVersion,
+					Date = self.Info.Date,
+					Summary = self.Summary,
+					Link = self:Link(),
+					Functions = Functions,
+				}
+			end
+
+			local function IsSaved(Path, Text)
+				local CanRead, Saved = Safe.Call(Env.Resolve("readfile"), Path)
+
+				if CanRead and type(Saved) == "string" then
+					return #Saved >= #Text
+				end
+
+				local CanAsk, Found = Safe.Call(Env.Resolve("isfile"), Path)
+
+				return CanAsk and Found == true
+			end
+
+			function Output.Save(self)
+				local Path, Text = `finalUNC/finalUNC-results-{Output.ReadDate("%Y-%m-%d-%H%M%S")}.txt`, self:FullText()
+
+				if not Flight.PrepareFolder() or not Safe.Call(Env.Resolve("writefile"), Path, Text) then
+					return nil
+				end
+
+				return IsSaved(Path, Text) and Path or nil
+			end
+
+			function Output.SaveFixPrompt(self)
+				local Text = self:FixText()
+
+				if not Text then
+					local CanAsk, Found = Safe.Call(Env.Resolve("isfile"), FixPath)
+
+					if CanAsk and Found == true then
+						Safe.Call(Env.Resolve("writefile"), FixPath, "Nothing failed in the last run of finalUNC.\n")
+					end
+
+					return nil
+				end
+
+				if not Safe.Call(Env.Resolve("writefile"), FixPath, Text) then
+					return nil
+				end
+
+				return IsSaved(FixPath, Text) and FixPath or nil
+			end
+
+			return Output
+		end
+		function __DARKLUA_BUNDLE_MODULES.gq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gq
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gq = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Test/Verdict.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Verdict = {}
+
+			local StopText = "finalUNC stopped this check"
+
+			function Verdict.Fail(self, What, Expected, Got)
+				if not self.Failure and not self.SkipReason then
+					self.Failure = {
+						What = What,
+						Expected = Expected,
+						Got = Got,
+					}
+				end
+
+				error(StopText, 0)
+			end
+
+			function Verdict.Skip(self, Reason)
+				if not self.Failure and not self.SkipReason then
+					self.SkipReason = Reason
+				end
+
+				error(StopText, 0)
+			end
+
+			function Verdict.Unproven(self, Reason)
+				self.NeedsLobby = not self.Failure and not self.SkipReason
+
+				return self:Skip(Reason)
+			end
+
+			function Verdict.Note(self, Text)
+				self.Notes[#self.Notes + 1] = Text
+			end
+
+			function Verdict.StopIfDecided(self)
+				if self.Failure or self.SkipReason then
+					error(StopText, 0)
+				end
+			end
+
+			return Verdict
+		end
+		function __DARKLUA_BUNDLE_MODULES.gr()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gr
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gr = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Test/Calls.luau
+		local function __modImpl()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gr()
+
+			local Describe = Values.Describe
+
+			local Calls = {}
+
+			local function ReadRejection(self, What, Success, ...)
+				Verdict.StopIfDecided(self)
+
+				if Success then
+					local HasResult = select("#", ...) > 0
+
+					self:Fail(
+						What,
+						"an error",
+						HasResult and `no error, and it returned {Describe((...))}` or "no error and no return value"
+					)
+				end
+
+				return (...)
+			end
+
+			function Calls.Rejects(self, What, Action, ...)
+				self.Asserts += 1
+
+				if not Env.IsCallable(Action) then
+					self:Fail(What, "a function to call", Describe(Action))
+				end
+
+				return ReadRejection(self, What, pcall(Action, ...))
+			end
+
+			local function ReadResults(self, What, Success, ...)
+				Verdict.StopIfDecided(self)
+
+				if not Success then
+					self:Fail(What, "no error", `the error {Describe((...))}`)
+				end
+
+				return ...
+			end
+
+			function Calls.Runs(self, What, Action, ...)
+				self.Asserts += 1
+
+				return ReadResults(self, What, pcall(Action, ...))
+			end
+
+			function Calls.Try(self, Action, ...)
+				self.Asserts += 1
+
+				return pcall(Action, ...)
+			end
+
+			function Calls.GivesNone(self, What, Action, ...)
+				local Success, Result = pcall(Action, ...)
+
+				if not Success then
+					Result = nil
+				end
+
+				Verdict.StopIfDecided(self)
+				self:Equal(Result, nil, `the result of {What} (an error is also correct)`)
+			end
+
+			return Calls
+		end
+		function __DARKLUA_BUNDLE_MODULES.gs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gs
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gs = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Test/Compare.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+
+			local Describe = Values.Describe
+
+			local Compare = {}
+
+			function Compare.Equal(self, Got, Want, What)
+				self.Asserts += 1
+
+				if not Values.AreEqual(Got, Want) then
+					local Expected, Actual = Describe(Want), Describe(Got)
+
+					self:Fail(What, Expected, Expected == Actual and `{Actual}, but not the same one` or Actual)
+				end
+
+				return Got
+			end
+
+			function Compare.Differs(self, Got, Other, What)
+				self.Asserts += 1
+
+				if Values.AreEqual(Got, Other) then
+					self:Fail(What, `anything except {Describe(Other)}`, Describe(Got))
+				end
+
+				return Got
+			end
+
+			function Compare.True(self, Got, What)
+				self:Equal(Got, true, What)
+			end
+
+			function Compare.False(self, Got, What)
+				self:Equal(Got, false, What)
+			end
+
+			function Compare.Type(self, Got, Want, What)
+				self.Asserts += 1
+
+				local Kind = Values.TypeOf(Got)
+
+				if Kind ~= Want then
+					self:Fail(What, `a value of type {Want}`, `{Describe(Got)} (type {Kind})`)
+				end
+
+				return Got
+			end
+
+			function Compare.OneOf(self, Got, Allowed, What)
+				self.Asserts += 1
+
+				for _, v in Allowed do
+					if Values.AreEqual(Got, v) then
+						return Got
+					end
+				end
+
+				local Names = {}
+
+				for _, v in Allowed do
+					table.insert(Names, Describe(v))
+				end
+
+				return self:Fail(What, `one of {table.concat(Names, ", ")}`, Describe(Got))
+			end
+
+			function Compare.Near(self, Got, Want, Tolerance, What)
+				self.Asserts += 1
+
+				if type(Got) == "number" and math.abs(Got - Want) <= Tolerance then
+					return Got
+				end
+
+				return self:Fail(What, `{Describe(Want)}, plus or minus {Describe(Tolerance)}`, Describe(Got))
+			end
+
+			function Compare.Same(self, Got, Want, What)
+				self.Asserts += 1
+
+				local Where, A, B = Values.Difference(Got, Want)
+
+				if Where then
+					self:Fail(`{What} (at {Where})`, Describe(B), Describe(A))
+				end
+
+				return Got
+			end
+
+			function Compare.Contains(self, List, Value, What)
+				local Key = Values.Find(self:Type(List, "table", What), Value)
+
+				if Key == nil then
+					self:Fail(What, `a list that contains {Describe(Value)}`, `{Describe(List)} without it`)
+				end
+
+				return Key
+			end
+
+			function Compare.Lacks(self, List, Value, What)
+				if Values.Find(self:Type(List, "table", What), Value) ~= nil then
+					self:Fail(What, `a list without {Describe(Value)}`, `{Describe(List)} that contains it`)
+				end
+			end
+
+			return Compare
+		end
+		function __DARKLUA_BUNDLE_MODULES.gt()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gt
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gt = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Test/Lifetime.luau
+		local function __modImpl()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+
+			local CleanupLimit = 15
+			local Describe = Values.Describe
+
+			local Lifetime = {}
+
+			function Lifetime.Defer(self, Action)
+				if self.Closed then
+					Safe.Call(Action)
+					return
+				end
+
+				self.Undo[#self.Undo + 1] = Action
+			end
+
+			function Lifetime.Connect(self, Signal, Listener)
+				local Connection = Signal:Connect(Listener)
+
+				self:Defer(function()
+					pcall(function()
+						Connection:Disconnect()
+					end)
+				end)
+
+				return Connection
+			end
+
+			function Lifetime.Random(self, Length)
+				return Values.RandomText(Length or 12)
+			end
+
+			function Lifetime.Path(self, Extension)
+				local Path = TestFiles.NewName(Extension)
+
+				self:Defer(function()
+					TestFiles.Clear(Path)
+				end)
+
+				return Path
+			end
+
+			function Lifetime.Make(self, ClassName, Properties)
+				local Object, Parent = Instance.new(ClassName), nil
+				local Kind = Values.TypeOf(Object)
+
+				if Kind ~= "Instance" then
+					self:Fail(
+						`the object that Instance.new("{ClassName}") made`,
+						"an Instance of Roblox",
+						`a {Kind} that imitates one`
+					)
+				end
+
+				self:Defer(function()
+					Object:Destroy()
+				end)
+
+				for Key, Value in (Properties or {}) do
+					if Key == "Parent" then
+						Parent = Value
+					else
+						Object[Key] = Value
+					end
+				end
+
+				if Parent then
+					Object.Parent = Parent
+				end
+
+				return Object
+			end
+
+			function Lifetime.Until(self, Condition, Seconds)
+				return Safe.Wait(Seconds or 3, Condition)
+			end
+
+			function Lifetime.Release(self)
+				self.Closed = true
+
+				local Problems = {}
+
+				for Position = #self.Undo, 1, -1 do
+					local Success, Result = Safe.Within(CleanupLimit, self.Undo[Position])
+
+					if not Success then
+						Problems[#Problems + 1] = type(Result) == "string" and Result or Describe(Result)
+					end
+
+					self.Undo[Position] = nil
+				end
+
+				return Problems
+			end
+
+			return Lifetime
+		end
+		function __DARKLUA_BUNDLE_MODULES.gu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gu
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gu = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Test/Lookup.luau
+		local function __modImpl()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Lookup = {}
+
+			function Lookup.Has(self, Path)
+				return Env.Resolve(Path)
+			end
+
+			function Lookup.Find(self, Name)
+				self.Uses[Name] = true
+
+				return (Env.Find(Name))
+			end
+
+			function Lookup.Need(self, Name)
+				self.Uses[Name] = true
+
+				local Found = Env.Find(Name)
+
+				if Found == nil then
+					self:Skip(`this check also needs {Name}, which this executor does not have`)
+				end
+
+				return Found
+			end
+
+			return Lookup
+		end
+		function __DARKLUA_BUNDLE_MODULES.gv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gv
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gv = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Test/Check.luau
+		local function __modImpl()
+			local Calls = __DARKLUA_BUNDLE_MODULES.gs()
+			local Compare = __DARKLUA_BUNDLE_MODULES.gt()
+			local Lifetime = __DARKLUA_BUNDLE_MODULES.gu()
+			local Lookup = __DARKLUA_BUNDLE_MODULES.gv()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gr()
+
+			local Check = {}
+
+			function Check.New(Definition, Case, Target, Name)
+				return {
+					Target = Target,
+					TargetName = Name or Definition.Name,
+					Definition = Definition,
+					Case = Case,
+					Notes = {},
+					Undo = {},
+					Uses = {},
+					Asserts = 0,
+					Closed = false,
+
+					Describe = Values.Describe,
+					IsTemporary = TestFiles.IsTemporary,
+					CanRemove = TestFiles.CanRemove,
+					Clear = TestFiles.Clear,
+
+					Equal = Compare.Equal,
+					Differs = Compare.Differs,
+					True = Compare.True,
+					False = Compare.False,
+					Type = Compare.Type,
+					OneOf = Compare.OneOf,
+					Near = Compare.Near,
+					Same = Compare.Same,
+					Contains = Compare.Contains,
+					Lacks = Compare.Lacks,
+					Rejects = Calls.Rejects,
+					Runs = Calls.Runs,
+					GivesNone = Calls.GivesNone,
+					Try = Calls.Try,
+					Fail = Verdict.Fail,
+
+					Need = Lookup.Need,
+					Find = Lookup.Find,
+					Has = Lookup.Has,
+					Skip = Verdict.Skip,
+					Unproven = Verdict.Unproven,
+					Note = Verdict.Note,
+
+					Defer = Lifetime.Defer,
+					Connect = Lifetime.Connect,
+					Make = Lifetime.Make,
+					Path = Lifetime.Path,
+					Random = Lifetime.Random,
+					Until = Lifetime.Until,
+					Release = Lifetime.Release,
+				}
+			end
+
+			return Check
+		end
+		function __DARKLUA_BUNDLE_MODULES.gw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gw
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gw = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Runner/Pace.luau
+		local function __modImpl()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+
+			local Pace = {}
+
+			local FrameBudget = 1 / 90
+			local LastYield = os.clock()
+
+			function Pace.Breathe()
+				if os.clock() - LastYield < FrameBudget then
+					return
+				end
+
+				Safe.Rest()
+				LastYield = os.clock()
+			end
+
+			function Pace.Reset()
+				LastYield = os.clock()
+			end
+
+			return Pace
+		end
+		function __DARKLUA_BUNDLE_MODULES.gx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gx
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gx = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Runner/Trial.luau
+		local function __modImpl()
+			local Records = __DARKLUA_BUNDLE_MODULES.fv()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+
+			local Trial = {}
+
+			function Trial.Tidy(Problem)
+				local Text = type(Problem) == "string" and Problem or Values.Describe(Problem)
+
+				return (string.gsub(Text, '^%[string ".-"%]:(%d+): ', "line %1: "))
+			end
+
+			function Trial.Start(Case, Test, Limit)
+				local Outcome = {
+					HasBegun = false,
+					IsFinished = false,
+					WasKilled = false,
+					IsLate = false,
+					IsUnclear = false,
+					Success = false,
+					Problem = nil,
+					Stack = "",
+				}
+
+				local Thread = Safe.Spawn(function()
+					Outcome.Success, Outcome.Problem, Outcome.Stack = Safe.Try(function()
+						Outcome.HasBegun = true
+						Case.Run(Test)
+					end)
+					Outcome.IsFinished = true
+				end)
+
+				Safe.Wait(Limit, function()
+					return Outcome.IsFinished or coroutine.status(Thread) == "dead"
+				end)
+
+				Outcome.WasKilled = not Outcome.IsFinished and coroutine.status(Thread) == "dead"
+				Outcome.IsLate = not Outcome.IsFinished and not Outcome.WasKilled
+				Outcome.IsUnclear = (Outcome.WasKilled or not Outcome.HasBegun) and not Safe.IsHealthy()
+
+				if Outcome.IsLate then
+					pcall(task.cancel, Thread)
+				end
+
+				return Outcome
+			end
+
+			function Trial.Judge(Test, Outcome, Limit)
+				if Test.Failure then
+					return "Failed",
+						{
+							What = Test.Failure.What,
+							Expected = Test.Failure.Expected,
+							Got = Test.Failure.Got,
+						}
+				end
+
+				if Test.SkipReason then
+					return "Skipped",
+						{
+							Reason = Test.SkipReason,
+							NeedsLobby = Test.NeedsLobby,
+							NeedsUser = Test.NeedsUser,
+						}
+				end
+
+				if not Outcome.HasBegun then
+					return "Failed",
+						{
+							What = "the check did not start",
+							Expected = "pcall, xpcall and task.spawn call each function that they get",
+							Got = "a function that never ran",
+						}
+				end
+
+				if Outcome.IsLate then
+					return "Failed",
+						{
+							What = "the check did not finish",
+							Expected = `a result in less than {Limit} seconds`,
+							Got = "no result, because a call never returned",
+						}
+				end
+
+				if Outcome.WasKilled then
+					return "Failed",
+						{
+							What = "the thread of the check was killed",
+							Expected = "a normal return or a normal Luau error",
+							Got = "a dead thread, with an error that pcall could not catch",
+						}
+				end
+
+				if not Outcome.Success then
+					return "Failed",
+						{
+							What = "the check stopped with an error",
+							Expected = Test.Case.Expect,
+							Got = "an unexpected error",
+							Error = Trial.Tidy(Outcome.Problem),
+							Stack = Outcome.Stack,
+						}
+				end
+
+				if Test.Asserts == 0 then
+					return "Skipped", {
+						Reason = "this check made no assertion, so it proves nothing",
+					}
+				end
+
+				return "Passed", {}
+			end
+
+			return Trial
+		end
+		function __DARKLUA_BUNDLE_MODULES.gy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gy
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gy = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Runner/Checks.luau
+		local function __modImpl()
+			local Check = __DARKLUA_BUNDLE_MODULES.gw()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gx()
+			local Records = __DARKLUA_BUNDLE_MODULES.fv()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
+			local Trial = __DARKLUA_BUNDLE_MODULES.gy()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+
+			local Checks = {}
+
+			local DefaultTimeout = 10
+			local MostTimeouts = 2
+			local OpenTests = {}
+
+			local function RunCase(Definition, Case, Result, Target, FoundAs)
+				local Test = Check.New(Definition, Case, Target, FoundAs)
+				local Limit = Case.Timeout or Definition.Timeout or DefaultTimeout
+				local Started = os.clock()
+
+				OpenTests[Result] = Test
+
+				local Outcome = Trial.Start(Case, Test, Limit)
+
+				Result.Seconds = os.clock() - Started
+				Result.Notes = Test.Notes
+				Result.Uses = Test.Uses
+				OpenTests[Result] = nil
+
+				for _, v in Test:Release() do
+					Test:Note(`cleanup had an error: {Trial.Tidy(v)}`)
+				end
+
+				if Outcome.IsUnclear then
+					error("another check changed pcall or xpcall at the same time", 0)
+				end
+
+				Records.Settle(Result, Trial.Judge(Test, Outcome, Limit))
+
+				return Outcome.IsLate
+			end
+
+			function Checks.IsOn(Options, Switch)
+				if Switch == "Crash" then
+					return Options.Crash
+				elseif Switch == "Prompt" then
+					return Options.Prompt
+				end
+
+				return Options.Teleport
+			end
+
+			function Checks.DescribeSwitch(OptIn)
+				return `off by default. Set {OptIn} = true in shared.finalUNC, or start "Every single test" in the window`
+			end
+
+			local function OrderOf(Definition)
+				local Order, Core, Strict = {}, {}, {}
+
+				for Position, v in Definition.Cases do
+					local List = v.Level == "Strict" and Strict or Core
+
+					if Definition.Ordered or v.OptIn == "Prompt" then
+						List = Order
+					end
+
+					List[#List + 1] = Position
+				end
+
+				for _, List in { Core, Strict } do
+					for _, Position in Values.Shuffle(List) do
+						Order[#Order + 1] = Position
+					end
+				end
+
+				return Order
+			end
+
+			function Checks.Run(Definition, Record, Target, Options, Listener)
+				local Timeouts = 0
+
+				for _, Position in OrderOf(Definition) do
+					local Case, Result = Definition.Cases[Position], Record.Cases[Position]
+
+					if Options.Lenient and Result.Level == "Strict" then
+						Records.Settle(Result, "Skipped", {
+							Reason = "an edge case, and a lenient run has only the core checks",
+							IsLeftOut = true,
+						})
+						continue
+					end
+
+					if Timeouts >= MostTimeouts and not Options.All then
+						Record.NeverReturns = true
+						Records.Settle(Result, "Skipped", {
+							Reason = `not run, because {MostTimeouts} other checks of this function never finished`,
+						})
+						continue
+					end
+
+					if Case.OptIn and not Checks.IsOn(Options, Case.OptIn) then
+						Records.Settle(Result, "Skipped", {
+							Reason = Checks.DescribeSwitch(Case.OptIn),
+							NeedsUser = Case.OptIn == "Prompt",
+						})
+						continue
+					end
+
+					Result.State = "Running"
+					Listener.CaseStarted(Record, Result)
+					Timeouts += RunCase(Definition, Case, Result, Target, Record.FoundAs) and 1 or 0
+					Listener.CaseFinished(Record)
+					Pace.Breathe()
+				end
+			end
+
+			function Checks.Close(Record)
+				for _, v in Record.Cases do
+					local Test = OpenTests[v]
+
+					if Test then
+						Test:Release()
+						OpenTests[v] = nil
+					end
+				end
+			end
+
+			return Checks
+		end
+		function __DARKLUA_BUNDLE_MODULES.gz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gz
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gz = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Runner/Grading.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Grading = {}
+
+			local function FirstReason(Record)
+				for _, v in Record.Cases do
+					if v.State == "Skipped" and v.Reason then
+						return v.Reason
+					end
+				end
+
+				return "no check could run"
+			end
+
+			function Grading.Grade(Record)
+				local CoreRan, CoreFailed = false, Record.NeverReturns == true
+
+				Record.Passed, Record.Failed, Record.Skipped = 0, 0, 0
+
+				for _, v in Record.Cases do
+					if v.State == "Skipped" then
+						Record.Skipped += 1
+						continue
+					end
+
+					local IsCore = v.Level == "Core"
+
+					CoreRan = CoreRan or IsCore
+
+					if v.State == "Passed" then
+						Record.Passed += 1
+					else
+						Record.Failed += 1
+						CoreFailed = CoreFailed or IsCore
+					end
+				end
+
+				Record.Credit = 0
+
+				if CoreFailed then
+					Record.Status = "Broken"
+					return
+				end
+
+				if not CoreRan then
+					Record.Status, Record.Reason = "Skipped", FirstReason(Record)
+
+					if Record.Failed > 0 then
+						Record.Status = "Partial"
+						Record.Reason = `not in the score, because no core check has a result: {Record.Reason}`
+					end
+
+					return
+				end
+
+				Record.Status = "Working"
+				Record.Credit = Record.Passed / (Record.Passed + Record.Failed)
+
+				if Record.Failed > 0 then
+					Record.Status = "Partial"
+				end
+			end
+
+			return Grading
+		end
+		function __DARKLUA_BUNDLE_MODULES.gA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gA
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gA = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Runner/Functions.luau
+		local function __modImpl()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gz()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Grading = __DARKLUA_BUNDLE_MODULES.gA()
+			local Records = __DARKLUA_BUNDLE_MODULES.fv()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+
+			local Functions = {}
+
+			function Functions.Run(Definition, Record, Options, Listener)
+				local Started, Target, FoundAs = os.clock(), nil, nil
+
+				Record.Status = "Running"
+				Listener.Started(Record)
+
+				if not Definition.Virtual then
+					Target, FoundAs = Env.Find(Definition.Name)
+				end
+
+				if not Definition.Virtual and Target == nil then
+					Records.SettleMissing(Record, Options.All)
+				elseif Definition.OptIn and not Checks.IsOn(Options, Definition.OptIn) then
+					Records.SettleAll(
+						Record,
+						"Skipped",
+						"Skipped",
+						Checks.DescribeSwitch(Definition.OptIn),
+						Definition.OptIn == "Prompt"
+					)
+					Record.Skipped = #Record.Cases
+				elseif not Definition.Virtual and not Definition.IsValue and not Env.IsCallable(Target) then
+					Records.SettleAll(Record, "Broken", "NotRun", `expected a function, got {Values.Describe(Target)}`)
+				else
+					Record.FoundAs = FoundAs
+					Checks.Run(Definition, Record, Target, Options, Listener)
+					Grading.Grade(Record)
+				end
+
+				Record.Seconds = os.clock() - Started
+				Listener.Finished(Record)
+			end
+
+			return Functions
+		end
+		function __DARKLUA_BUNDLE_MODULES.gB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gB
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gB = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Runner/Schedule.luau
+		local function __modImpl()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gz()
+			local Functions = __DARKLUA_BUNDLE_MODULES.gB()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gx()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Trial = __DARKLUA_BUNDLE_MODULES.gy()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Schedule = {}
+
+			local Workers = 8
+
+			function Schedule.NewQueue()
+				return {
+					Jobs = {},
+					Next = 1,
+				}
+			end
+
+			function Schedule.Add(Queue, Job)
+				Queue.Jobs[#Queue.Jobs + 1] = Job
+			end
+
+			function Schedule.RunInOrder(Queue, Options, Listener, Unfinished)
+				while Queue.Jobs[Queue.Next] do
+					local Job = Queue.Jobs[Queue.Next]
+
+					Queue.Next += 1
+					Unfinished[Job] = true
+
+					local Success, Problem = Safe.Try(function()
+						Functions.Run(Job.Definition, Job.Record, Options, Listener)
+					end)
+
+					if Success then
+						Unfinished[Job] = nil
+					else
+						Job.Record.Reason = `finalUNC had an internal error: {Trial.Tidy(Problem)}`
+						Checks.Close(Job.Record)
+					end
+
+					Pace.Breathe()
+				end
+			end
+
+			function Schedule.RunTogether(Queues, Options, Listener, Unfinished)
+				local Threads = {}
+
+				local function Continue()
+					local IsBusy = false
+
+					for Index, Queue in Queues do
+						local IsDead = not Threads[Index] or coroutine.status(Threads[Index]) == "dead"
+
+						if IsDead and Queue.Jobs[Queue.Next] then
+							Threads[Index] = Safe.Spawn(function()
+								Schedule.RunInOrder(Queue, Options, Listener, Unfinished)
+							end)
+							IsDead = coroutine.status(Threads[Index]) == "dead"
+						end
+
+						IsBusy = IsBusy or not IsDead or Queue.Jobs[Queue.Next] ~= nil
+					end
+
+					return IsBusy
+				end
+
+				while true do
+					local Success, IsBusy = coroutine.resume(coroutine.create(Continue))
+
+					if Success and not IsBusy then
+						return
+					end
+
+					Safe.Rest()
+				end
+			end
+
+			local function NeedsUser(Definition)
+				for _, v in Definition.Cases do
+					if v.OptIn == "Prompt" then
+						return true
+					end
+				end
+
+				return Definition.OptIn == "Prompt"
+			end
+
+			local function LaneOf(Definition, Options)
+				if Options.Debug or Options.Prompt and NeedsUser(Definition) then
+					return "Solo"
+				end
+
+				return Definition.Lane
+			end
+
+			function Schedule.Plan(Jobs, Options)
+				local Free, Solo = Schedule.NewQueue(), Schedule.NewQueue()
+				local Lanes, Queues = {}, {}
+
+				for _, v in Jobs do
+					local Lane = LaneOf(v.Definition, Options)
+
+					if Lane == "Solo" then
+						Schedule.Add(Solo, v)
+					elseif not Lane then
+						Schedule.Add(Free, v)
+					else
+						if not Lanes[Lane] then
+							Lanes[Lane] = Schedule.NewQueue()
+							Queues[#Queues + 1] = Lanes[Lane]
+						end
+
+						Schedule.Add(Lanes[Lane], v)
+					end
+				end
+
+				for _ = 1, Workers do
+					Queues[#Queues + 1] = Free
+				end
+
+				return Queues, Solo
+			end
+
+			return Schedule
+		end
+		function __DARKLUA_BUNDLE_MODULES.gC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gC
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gC = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Runner/init.luau
+		local function __modImpl()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gz()
+			local Grading = __DARKLUA_BUNDLE_MODULES.gA()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gx()
+			local Records = __DARKLUA_BUNDLE_MODULES.fv()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Schedule = __DARKLUA_BUNDLE_MODULES.gC()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Runner = {}
+
+			local function RunAgain(Unfinished, Options, Listener)
+				for Job in Unfinished do
+					local Reason = Job.Record.Reason or "finalUNC lost the thread that tested this function"
+					local StillUnfinished, Queue = {}, Schedule.NewQueue()
+
+					Checks.Close(Job.Record)
+					Records.Reset(Job.Record, Job.Definition)
+					Schedule.Add(Queue, Job)
+					Schedule.RunInOrder(Queue, Options, Listener, StillUnfinished)
+
+					if StillUnfinished[Job] then
+						Job.Record.Status, Job.Record.Reason = "Broken", Job.Record.Reason or Reason
+						Safe.Try(function()
+							Listener.Finished(Job.Record)
+						end)
+					end
+				end
+			end
+
+			function Runner.Run(Jobs, Options, Listener)
+				local Queues, Solo = Schedule.Plan(Jobs, Options)
+				local Unfinished = {}
+
+				Pace.Reset()
+				Schedule.RunTogether(Queues, Options, Listener, Unfinished)
+				Schedule.RunTogether({ Solo }, Options, Listener, Unfinished)
+				RunAgain(Unfinished, Options, Listener)
+			end
+
+			local Silent = {
+				Started = function() end,
+				CaseStarted = function() end,
+				CaseFinished = function() end,
+				Finished = function() end,
+			}
+
+			local NoSwitches = {
+				Lenient = false,
+				All = false,
+				Debug = false,
+				Crash = false,
+				Prompt = false,
+				Teleport = false,
+			}
+
+			function Runner.Try(Definition, Target)
+				local Record = Records.New(Definition)
+
+				Checks.Run(Definition, Record, Target, NoSwitches, Silent)
+				Grading.Grade(Record)
+
+				return Record
+			end
+
+			function Runner.Refuse(Jobs, Reason)
+				for _, v in Jobs do
+					Records.SettleAll(v.Record, "Skipped", "Skipped", Reason)
+				end
+			end
+
+			return Runner
+		end
+		function __DARKLUA_BUNDLE_MODULES.gD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gD
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gD = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Runner/SelfTest.luau
+		local function __modImpl()
+			local Definitions = __DARKLUA_BUNDLE_MODULES.fr()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Runner = __DARKLUA_BUNDLE_MODULES.gD()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+
+			local SelfTest = {}
+
+			local DeadTargets = 2
+			local Pure = {
+				Crypt = true,
+				Encoding = true,
+				Regex = true,
+			}
+
+			local function Double(Value)
+				return Value * 2
+			end
+
+			local function NewSample(Want, Run)
+				return {
+					Want = Want,
+					Run = Run,
+				}
+			end
+
+			local function Samples()
+				return Values.Shuffle({
+					NewSample("Passed", function(Test)
+						Test:Equal(Test.Target(21), 42, "the result")
+					end),
+					NewSample("Passed", function(Test)
+						Test:Rejects("the call", error, "on purpose")
+					end),
+					NewSample("Failed", function(Test)
+						Test:Equal(Test.Target(21), 43, "the result")
+					end),
+					NewSample("Failed", function(Test)
+						Test:Type(newproxy(true), "Instance", "the object")
+					end),
+					NewSample("Failed", function(Test)
+						Test:Rejects("the call", Test.Target, 21)
+					end),
+					NewSample("Failed", function(Test)
+						Test:True(true, "the value")
+						error("on purpose", 0)
+					end),
+					NewSample("Skipped", function(Test)
+						Test:Skip("on purpose")
+					end),
+				})
+			end
+
+			local function FindWrongSample()
+				local Rows, Cases, HasRun = Samples(), {}, {}
+
+				for Position, v in Rows do
+					Cases[Position] = {
+						Name = Values.RandomText(8),
+						Expect = "",
+						Fix = "",
+						Run = function(Test)
+							HasRun[Position] = true
+							v.Run(Test)
+						end,
+					}
+				end
+
+				local Record = Runner.Try({
+					Name = Values.RandomText(8),
+					Category = "Custom",
+					Tier = "Custom",
+					Purpose = "",
+					Signature = "",
+					Cases = Cases,
+				}, Double)
+
+				for Position, v in Rows do
+					local State = Record.Cases[Position].State
+
+					if State ~= v.Want or not HasRun[Position] then
+						return `a check that must be {v.Want} was {State}`
+					end
+				end
+
+				return nil
+			end
+
+			local function FindLivingTarget()
+				local Tried = 0
+
+				for _, v in Values.Shuffle(Definitions) do
+					if Tried == DeadTargets then
+						break
+					elseif not Pure[v.Category] or v.Lane or v.OptIn then
+						continue
+					end
+
+					local Record = Runner.Try(v, function() end)
+
+					if Record.Credit > 0 then
+						return `the checks of {v.Name} gave {Record.Status} for a function that does nothing`
+					end
+
+					Tried += Record.Status == "Broken" and 1 or 0
+				end
+
+				return nil
+			end
+
+			local function FindFalseGlobal()
+				local Name = Values.RandomName(12)
+
+				if Env.Resolve(Name) ~= nil then
+					return `the global {Name} has a value, although nobody made it`
+				end
+
+				return nil
+			end
+
+			function SelfTest.FindProblem()
+				local Problem = nil
+				local HasEnded, Reason = Safe.Try(function()
+					Problem = FindWrongSample() or FindFalseGlobal() or FindLivingTarget()
+				end)
+
+				return Problem or not HasEnded and `the test of the runner had an error: {tostring(Reason)}` or nil
+			end
+
+			return SelfTest
+		end
+		function __DARKLUA_BUNDLE_MODULES.gE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gE
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gE = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Version.luau
+		local function __modImpl()
+			return "1.1.0"
+		end
+		function __DARKLUA_BUNDLE_MODULES.gF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gF
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gF = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Session/init.luau
+		local function __modImpl()
+			local Display = __DARKLUA_BUNDLE_MODULES.gj()
+			local Ending = __DARKLUA_BUNDLE_MODULES.gn()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Output = __DARKLUA_BUNDLE_MODULES.gq()
+			local Progress = __DARKLUA_BUNDLE_MODULES.fu()
+			local Records = __DARKLUA_BUNDLE_MODULES.fv()
+			local Runner = __DARKLUA_BUNDLE_MODULES.gD()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Scores = __DARKLUA_BUNDLE_MODULES.gl()
+			local SelfTest = __DARKLUA_BUNDLE_MODULES.gE()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
+			local Teleport = __DARKLUA_BUNDLE_MODULES.b1()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Version = __DARKLUA_BUNDLE_MODULES.gF()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fz()
+
+			local Session = {}
+
+			local Print, Warn = print, warn
 
 			function Session.Run(self, Jobs)
 				local Started = os.clock()
@@ -77738,12 +79494,12 @@ end
 				self.Done, self.Total = 0, #Jobs
 				self.Problem = SelfTest.FindProblem()
 
-				local HasRun, RunProblem = Env.Try(function()
+				local HasRun, RunProblem = Safe.Try(function()
 					if self.Problem then
-						self:Notice(Report.Distrust(self.Problem))
+						self:Notice(Wording.Distrust(self.Problem))
 						Runner.Refuse(Jobs, "not run, because the runner failed its own test")
 					else
-						Runner.Run(Jobs, self.Options, NewListener(self))
+						Runner.Run(Jobs, self.Options, Progress.NewListener(self))
 					end
 				end)
 
@@ -77752,14 +79508,14 @@ end
 				end
 
 				local Seconds = os.clock() - Started
-				local Success, Problem, Stack = Env.Try(function()
+				local Success, Problem, Stack = Safe.Try(function()
 					self:Conclude(Seconds)
 				end)
 
 				if not Success then
 					Warn(`finalUNC could not finish its report: {tostring(Problem)}\n{Stack}`)
 					self:Show("Finish", function(View)
-						View:Finish(Report.Summarize(self.Records, Seconds, self.Problem), nil)
+						View:Finish(Scores.Summarize(self.Records, Seconds, self.Problem), nil)
 					end)
 				end
 
@@ -77791,32 +79547,22 @@ end
 				end)
 			end
 
-			function Session.Rerun(self, Records, Choice)
-				if Session.IsRunning() or #Records == 0 then
+			function Session.Rerun(self, Chosen)
+				if Progress.IsRunning() or #Chosen == 0 then
 					return false
 				end
 
 				local Jobs = {}
 
-				if Choice == "Usual" then
-					self.Options = self.Usual
-				elseif Choice == "Everything" then
-					self.Options = Settings.WithEverything(self.Usual)
-				end
+				Progress.KeepRunning()
 
-				KeepRunning()
-
-				for Position, v in Records do
-					Runner.Reset(v, self.JobOf[v].Definition)
+				for Position, v in Chosen do
+					Records.Reset(v, self.JobOf[v].Definition)
 					Jobs[Position] = self.JobOf[v]
 				end
 
 				task.spawn(function()
 					self:Run(Jobs)
-
-					if Choice == "Everything" then
-						self:Teleport()
-					end
 				end)
 
 				return true
@@ -77824,19 +79570,18 @@ end
 
 			function Session.New(Options, Jobs, Definitions)
 				local Executor, ExecutorVersion = Env.Executor()
-				local Records, JobOf = {}, {}
+				local List, JobOf = {}, {}
 
 				for Position, v in Jobs do
-					Records[Position] = v.Record
+					List[Position] = v.Record
 					JobOf[v.Record] = v
 				end
 
 				return {
 					Options = Options,
-					Usual = Options,
 					Definitions = Definitions,
 					JobOf = JobOf,
-					Records = Records,
+					Records = List,
 					Done = 0,
 					Total = #Jobs,
 					Info = {
@@ -77844,24 +79589,24 @@ end
 						Executor = Executor,
 						ExecutorVersion = ExecutorVersion,
 						Roblox = version(),
-						Date = ReadDate("%Y-%m-%d %H:%M:%S"),
+						Date = Output.ReadDate("%Y-%m-%d %H:%M:%S"),
 						Seed = Options.Seed,
 					},
 
-					OpenWindow = Session.OpenWindow,
-					Show = Session.Show,
-					Notice = Session.Notice,
-					Started = Session.Started,
-					CaseStarted = Session.CaseStarted,
-					CaseFinished = Session.CaseFinished,
-					Finished = Session.Finished,
-					FullText = Session.FullText,
-					FixText = Session.FixText,
-					Link = Session.Link,
-					Publish = Session.Publish,
-					Save = Session.Save,
-					SaveFixPrompt = Session.SaveFixPrompt,
-					Conclude = Session.Conclude,
+					OpenWindow = Display.OpenWindow,
+					Show = Display.Show,
+					Notice = Display.Notice,
+					Started = Progress.Started,
+					CaseStarted = Progress.CaseStarted,
+					CaseFinished = Progress.CaseFinished,
+					Finished = Progress.Finished,
+					FullText = Output.FullText,
+					FixText = Output.FixText,
+					Link = Output.Link,
+					Publish = Output.Publish,
+					Save = Output.Save,
+					SaveFixPrompt = Output.SaveFixPrompt,
+					Conclude = Ending.Conclude,
 					Run = Session.Run,
 					Rerun = Session.Rerun,
 					Teleport = Session.Teleport,
@@ -77870,25 +79615,129 @@ end
 
 			return Session
 		end
-		function __DARKLUA_BUNDLE_MODULES.fL()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fL
+		function __DARKLUA_BUNDLE_MODULES.gG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fL = v
+				__DARKLUA_BUNDLE_MODULES.cache.gG = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Settings/init.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+
+			local Settings = {}
+
+			function Settings.Copy(Given)
+				local Options = {}
+
+				for Key, Value in next, Given do
+					Options[Key] = Value
+				end
+
+				return Options
+			end
+
+			local function WithEverything(Options)
+				Options.Crash, Options.Prompt, Options.Teleport = true, true, true
+
+				return Options
+			end
+
+			function Settings.For(Choice, IsLenient, Given)
+				local Options = Settings.Copy(Given)
+
+				Options.Standard = Choice == "Standard"
+				Options.Lenient = IsLenient and Choice ~= "Everything"
+				Options.All = Given.All or Choice == "Everything"
+
+				return Options.All and WithEverything(Options) or Options
+			end
+
+			function Settings.Read()
+				local Given = shared.finalUNC
+				local Problems, Known = {}, {}
+
+				if type(Given) ~= "table" then
+					if Given ~= nil then
+						table.insert(Problems, "shared.finalUNC must be a table, so the default settings are used")
+					end
+
+					Given = {}
+				end
+
+				local function Read(Name, Default)
+					local Value = rawget(Given, Name)
+
+					Known[Name] = true
+
+					if Value == nil then
+						return Default
+					elseif type(Value) ~= type(Default) then
+						table.insert(
+							Problems,
+							`the setting {Name} must be a {type(Default)}, not a {type(Value)}, so its default is used`
+						)
+						return Default
+					end
+
+					return Value
+				end
+
+				local Options = {
+					Standard = Read("Standard", false),
+					Lenient = Read("Lenient", false),
+					All = Read("All", false),
+					Only = Read("Only", {}),
+					Skip = Read("Skip", {}),
+					Custom = Read("Custom", Read("Extra", {})),
+					Debug = Read("Debug", false),
+					Crash = Read("Crash", false),
+					Prompt = Read("Prompt", false),
+					Teleport = Read("Teleport", false),
+					Seed = Read("Seed", 0),
+					Save = Read("Save", true),
+					Window = Read("Window", true),
+				}
+
+				for Key in next, Given do
+					if not Known[Key] then
+						table.insert(Problems, `there is no setting with the name {Values.Describe(Key)}`)
+					end
+				end
+
+				return Options.All and WithEverything(Options) or Options, Problems
+			end
+
+			return Settings
+		end
+		function __DARKLUA_BUNDLE_MODULES.gH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gH
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gH = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Main.luau
 		local function __modImpl()
-			local Definitions = __DARKLUA_BUNDLE_MODULES.fo()
-			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
-			local Session = __DARKLUA_BUNDLE_MODULES.fL()
-			local Settings = __DARKLUA_BUNDLE_MODULES.fv()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.fr()
+			local Definitions = __DARKLUA_BUNDLE_MODULES.fr()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local Flight = __DARKLUA_BUNDLE_MODULES.b0()
+			local Progress = __DARKLUA_BUNDLE_MODULES.fu()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Selection = __DARKLUA_BUNDLE_MODULES.fw()
+			local Session = __DARKLUA_BUNDLE_MODULES.gG()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
+			local Settings = __DARKLUA_BUNDLE_MODULES.gH()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.j()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Main = {
 				Definitions = Definitions,
@@ -77904,11 +79753,8 @@ end
 				return `the last run stopped while these functions ran: {table.concat(Names, ", ")}. One of them can crash Roblox, unless you closed the game yourself. Set Debug = true to run them one at a time`
 			end
 
-			local function Run()
-				Env.Learn(Definitions)
-
-				local Options, Problems = Settings.Read()
-				local Jobs = Settings.Select(Options, Definitions, Problems)
+			local function Run(Options, Problems, Restart, Spot)
+				local Jobs = Selection.Pick(Options, Definitions, Problems)
 
 				if Options.Seed == 0 then
 					Options.Seed = Values.RandomNumber(1, 999999)
@@ -77919,7 +79765,7 @@ end
 				local Current = Session.New(Options, Jobs, Definitions)
 
 				if Options.Window then
-					Current:OpenWindow()
+					Current:OpenWindow(Restart, Spot)
 				end
 
 				local Crashed = Flight.Start()
@@ -77941,15 +79787,22 @@ end
 				end
 			end
 
-			function Main.Start()
-				if Session.IsRunning() then
-					Warn("finalUNC is already running. Wait until it finishes.")
-					return
+			local function Launch(Given, Problems, Spot)
+				Progress.KeepRunning()
+
+				local function Restart(Choice, IsLenient, Place)
+					if Progress.IsRunning() then
+						return false
+					end
+
+					task.spawn(Launch, Settings.For(Choice, IsLenient, Given), {}, Place)
+
+					return true
 				end
 
-				shared.finalUNCRunning = os.clock()
-
-				local Success, Problem, Stack = Env.Try(Run)
+				local Success, Problem, Stack = Safe.Try(function()
+					Run(Settings.Copy(Given), Problems, Restart, Spot)
+				end)
 
 				shared.finalUNCRunning = nil
 
@@ -77962,18 +79815,28 @@ end
 				end
 			end
 
+			function Main.Start()
+				if Progress.IsRunning() then
+					Warn("finalUNC is already running. Wait until it finishes.")
+					return
+				end
+
+				Env.Learn(Definitions)
+				Launch(Settings.Read())
+			end
+
 			return Main
 		end
-		function __DARKLUA_BUNDLE_MODULES.fM()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fM
+		function __DARKLUA_BUNDLE_MODULES.gI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fM = v
+				__DARKLUA_BUNDLE_MODULES.cache.gI = v
 			end
 			return v.c
 		end
 	end
 end
-local Main = __DARKLUA_BUNDLE_MODULES.fM()
+local Main = __DARKLUA_BUNDLE_MODULES.gI()
 
 Main.Start()
