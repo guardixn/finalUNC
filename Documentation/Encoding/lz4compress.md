@@ -2,12 +2,23 @@
 
 Compresses a string to one raw LZ4 block. LZ4 is very fast, so it fits data that you save often. [zstdcompress](zstdcompress.md) gives smaller results.
 
-**Standard** | Encoding | Aliases: `crypt.lz4compress`, `crypt.lz4.compress`, `lz4.compress`, `lz4_compress`
+**Standard** | [Encoding](../README.md#encoding) | Also named `crypt.lz4compress`, `crypt.lz4.compress`, `lz4.compress`, `lz4_compress`
 
 ## Syntax
 
 ```luau
 lz4compress(Data: string): string
+```
+
+## Example
+
+```luau
+local Save = string.rep("position = 0, 5, 0\n", 200)
+local Block = lz4compress(Save)
+
+print(#Save) --> 3800
+print(#Block < 400) --> true
+print(lz4decompress(Block, #Save) == Save) --> true
 ```
 
 ## Parameters
@@ -33,18 +44,7 @@ lz4compress(Data: string): string
 
 A missing argument and a table raise an error. The effect of a number is not defined.
 
-## Example
-
-```luau
-local Save = string.rep("position = 0, 5, 0\n", 200)
-local Block = lz4compress(Save)
-
-print(#Save) --> 3800
-print(#Block < 400) --> true
-print(lz4decompress(Block, #Save) == Save) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Allocate `LZ4_compressBound(Length)` bytes.
 2. Call `LZ4_compress_default`.
@@ -63,16 +63,81 @@ Usual mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| writes a raw block (LZ4 block format, literals only) | Core | 5 and 12 bytes of text give one token byte and then the text, because short data has only one legal block | Use LZ4_compress_default and return only the block. LZ4F_compressFrame adds a frame header, and some wrappers add the size in front |
-| gives a block that another decoder can read (LZ4 block format) | Core | a decoder inside finalUNC gets the original data from repeated text, random bytes, the sUNC sample and all 256 byte values | Return exactly the number of bytes that the compressor reports, with lua_pushlstring. Each match needs a 2-byte offset with the low byte first |
-| makes repeated data smaller | Core | 1600 bytes of repeated text give less than 400 bytes | Search for matches with a hash table of 4-byte sequences. Return the written size, not the size of the buffer from LZ4_compressBound |
-| keeps zero bytes | Strict | 100 zero bytes and the text a, 0, b are complete in the block | Read the data with luaL_checklstring and push the block with lua_pushlstring. A short offset has a zero byte, so lua_pushstring cuts the block |
-| stays in the size limit for data without repeats (LZ4_compressBound) | Strict | the 256 different byte values give at most 273 bytes | Return the number that LZ4_compress_default gives, not the size of the buffer. The limit is Length + Length / 255 + 16 |
-| follows the end rules of the LZ4 block format | Strict | the last 5 bytes are literals, and the last match starts 12 or more bytes before the end of the data | Stop the search for matches 12 bytes before the end, and end each match 5 bytes before the end. The fast decoders of liblz4 refuse other blocks |
-| compresses 256 KiB (LZ4 block format) | Strict | 262144 bytes of repeated text come back complete from the block | Use size_t for positions and lengths, and limit the offset to 65535. Positions in 16 bits overflow after 64 KiB |
-| refuses data that is not text | Strict | nil and a table raise an error | Read argument 1 with luaL_checklstring. lua_tolstring gives a null pointer for these types, and the client can crash |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"lz4compress"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>writes a raw block (LZ4 block format, literals only)</summary>
+
+**Expected:** 5 and 12 bytes of text give one token byte and then the text, because short data has only one legal block
+
+**How to fix:** Use LZ4\_compress\_default and return only the block. LZ4F\_compressFrame adds a frame header, and some wrappers add the size in front
+
+</details>
+<details>
+<summary>gives a block that another decoder can read (LZ4 block format)</summary>
+
+**Expected:** a decoder inside finalUNC gets the original data from repeated text, random bytes, the sUNC sample and all 256 byte values
+
+**How to fix:** Return exactly the number of bytes that the compressor reports, with lua\_pushlstring. Each match needs a 2-byte offset with the low byte first
+
+</details>
+<details>
+<summary>makes repeated data smaller</summary>
+
+**Expected:** 1600 bytes of repeated text give less than 400 bytes
+
+**How to fix:** Search for matches with a hash table of 4-byte sequences. Return the written size, not the size of the buffer from LZ4\_compressBound
+
+</details>
+
+**Edge cases (5)**
+
+<details>
+<summary>keeps zero bytes</summary>
+
+**Expected:** 100 zero bytes and the text a, 0, b are complete in the block
+
+**How to fix:** Read the data with luaL\_checklstring and push the block with lua\_pushlstring. A short offset has a zero byte, so lua\_pushstring cuts the block
+
+</details>
+<details>
+<summary>stays in the size limit for data without repeats (LZ4_compressBound)</summary>
+
+**Expected:** the 256 different byte values give at most 273 bytes
+
+**How to fix:** Return the number that LZ4\_compress\_default gives, not the size of the buffer. The limit is Length + Length / 255 + 16
+
+</details>
+<details>
+<summary>follows the end rules of the LZ4 block format</summary>
+
+**Expected:** the last 5 bytes are literals, and the last match starts 12 or more bytes before the end of the data
+
+**How to fix:** Stop the search for matches 12 bytes before the end, and end each match 5 bytes before the end. The fast decoders of liblz4 refuse other blocks
+
+</details>
+<details>
+<summary>compresses 256 KiB (LZ4 block format)</summary>
+
+**Expected:** 262144 bytes of repeated text come back complete from the block
+
+**How to fix:** Use size\_t for positions and lengths, and limit the offset to 65535. Positions in 16 bits overflow after 64 KiB
+
+</details>
+<details>
+<summary>refuses data that is not text</summary>
+
+**Expected:** nil and a table raise an error
+
+**How to fix:** Read argument 1 with luaL\_checklstring. lua\_tolstring gives a null pointer for these types, and the client can crash
+
+</details>
 <!-- checks:end -->
 
 ## See also

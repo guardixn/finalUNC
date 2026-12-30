@@ -2,12 +2,31 @@
 
 Converts JSON text like [json.decode](json.decode.md), but returns false for bad text in place of an error. Use it for data that you do not control, such as a file that the user can edit.
 
-**Optional** | Encoding | Aliases: `json.tryDecode`
+**Optional** | [Encoding](../README.md#encoding) | Also named `json.tryDecode`
 
 ## Syntax
 
 ```luau
 json.decodeSafe(Text: string, Options: any?): (boolean, any, string?, number?)
+```
+
+## Example
+
+```luau
+local function Load(Text)
+    local Success, Value, Message = json.decodeSafe(Text)
+
+    if not Success then
+        return {}, Message
+    end
+
+    return Value
+end
+
+local Settings, Problem = Load('{"speed":')
+
+print(Problem ~= nil, Settings.speed) --> true nil
+print(Load('{"speed":16}').speed) --> 16
 ```
 
 ## Parameters
@@ -35,26 +54,7 @@ json.decodeSafe(Text: string, Options: any?): (boolean, any, string?, number?)
 
 Bad JSON raises no error. In Real, an argument that is not a string still does.
 
-## Example
-
-```luau
-local function Load(Text)
-    local Success, Value, Message = json.decodeSafe(Text)
-
-    if not Success then
-        return {}, Message
-    end
-
-    return Value
-end
-
-local Settings, Problem = Load('{"speed":')
-
-print(Problem ~= nil, Settings.speed) --> true nil
-print(Load('{"speed":16}').speed) --> 16
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Check the type of the argument first.
 2. Run the parser and catch its error inside the C function.
@@ -65,12 +65,49 @@ The usual mistake is to take the first result from the value. The text `false` t
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns true and the value | Core | [5] gives true and a list with 5 | Push true first and the value after it, and return both from the C function |
-| returns false for bad text | Core | { and [1] x give false and nil, and raise no error | Catch the error of the parser inside the C function. Push false, nil, the message and the position |
-| keeps the value false apart from an error | Strict | the text false gives true and false | Set the first result from the state of the parser, not from the value that it read |
-| tells the reason and the position | Strict | bad text gives a message as the third result and a byte position as the fourth result | Pass the message of the parser on as a text, and its position as a number. The user needs both to find the mistake |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"json.decodeSafe"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>returns true and the value</summary>
+
+**Expected:** \[5\] gives true and a list with 5
+
+**How to fix:** Push true first and the value after it, and return both from the C function
+
+</details>
+<details>
+<summary>returns false for bad text</summary>
+
+**Expected:** { and \[1\] x give false and nil, and raise no error
+
+**How to fix:** Catch the error of the parser inside the C function. Push false, nil, the message and the position
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>keeps the value false apart from an error</summary>
+
+**Expected:** the text false gives true and false
+
+**How to fix:** Set the first result from the state of the parser, not from the value that it read
+
+</details>
+<details>
+<summary>tells the reason and the position</summary>
+
+**Expected:** bad text gives a message as the third result and a byte position as the fourth result
+
+**How to fix:** Pass the message of the parser on as a text, and its position as a number. The user needs both to find the mistake
+
+</details>
 <!-- checks:end -->
 
 ## See also

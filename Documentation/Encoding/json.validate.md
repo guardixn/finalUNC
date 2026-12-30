@@ -2,12 +2,20 @@
 
 Tells if a text is exactly one complete JSON value. Use it before you save or send a text that a person wrote.
 
-**Optional** | Encoding
+**Optional** | [Encoding](../README.md#encoding)
 
 ## Syntax
 
 ```luau
 json.validate(Text: string, Options: any?): (boolean, string?, number?)
+```
+
+## Example
+
+```luau
+print((json.validate('{"value":42}'))) --> true
+print((json.validate('{"value":42,}'))) --> false
+print((json.validate(""))) --> false
 ```
 
 ## Parameters
@@ -35,15 +43,7 @@ json.validate(Text: string, Options: any?): (boolean, string?, number?)
 
 Bad JSON raises no error. In Real, an argument that is not a string does.
 
-## Example
-
-```luau
-print((json.validate('{"value":42}'))) --> true
-print((json.validate('{"value":42,}'))) --> false
-print((json.validate(""))) --> false
-```
-
-## Notes for executor developers
+## How to build it
 
 Run the parser of `json.decode` over the full text and catch its error. Two results are easy to get wrong:
 
@@ -53,11 +53,41 @@ Run the parser of `json.decode` over the full text and catch its error. Two resu
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns true for JSON text (RFC 8259) | Core | an object, a list, a number, null and a text with escapes give true | Run the parser of json.decode over the full text, and return true when it reports no error |
-| returns false for other text (RFC 8259) | Core | cut text, extra text, a comma before } and an empty text give false, and raise no error | Catch the error of the parser and return false. Also return false when characters remain after the first value |
-| tells the reason | Strict | bad text gives a message as the second result | Return the message of the parser after false, and its position after the message |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"json.validate"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>returns true for JSON text (RFC 8259)</summary>
+
+**Expected:** an object, a list, a number, null and a text with escapes give true
+
+**How to fix:** Run the parser of json.decode over the full text, and return true when it reports no error
+
+</details>
+<details>
+<summary>returns false for other text (RFC 8259)</summary>
+
+**Expected:** cut text, extra text, a comma before } and an empty text give false, and raise no error
+
+**How to fix:** Catch the error of the parser and return false. Also return false when characters remain after the first value
+
+</details>
+
+**Edge cases (1)**
+
+<details>
+<summary>tells the reason</summary>
+
+**Expected:** bad text gives a message as the second result
+
+**How to fix:** Return the message of the parser after false, and its position after the message
+
+</details>
 <!-- checks:end -->
 
 ## See also

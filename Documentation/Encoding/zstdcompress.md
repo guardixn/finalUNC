@@ -2,7 +2,7 @@
 
 Compresses a string to one Zstandard frame (RFC 8878). Use it for data that must be small, such as a saved map or a large log.
 
-**Optional** | Encoding | Aliases: `crypt.zstdcompress`, `crypt.zstd.compress`
+**Optional** | [Encoding](../README.md#encoding) | Also named `crypt.zstdcompress`, `crypt.zstd.compress`
 
 > [!NOTE]
 > UNC and sUNC do not describe this function. Volt, Lynx, Madium, Opiumware and Solara document it.
@@ -11,6 +11,16 @@ Compresses a string to one Zstandard frame (RFC 8878). Use it for data that must
 
 ```luau
 zstdcompress(Data: string, Level: number?): string
+```
+
+## Example
+
+```luau
+local Log = string.rep("[12:00:01] Player joined\n", 100)
+local Frame = zstdcompress(Log, 19)
+
+print(#Frame < #Log / 4) --> true
+print(zstddecompress(Frame) == Log) --> true
 ```
 
 ## Parameters
@@ -38,17 +48,7 @@ zstdcompress(Data: string, Level: number?): string
 
 A missing argument and a table raise an error. The effect of a number is not defined.
 
-## Example
-
-```luau
-local Log = string.rep("[12:00:01] Player joined\n", 100)
-local Frame = zstdcompress(Log, 19)
-
-print(#Frame < #Log / 4) --> true
-print(zstddecompress(Frame) == Log) --> true
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Allocate `ZSTD_compressBound(Length)` bytes.
 2. Call `ZSTD_compress` with the level as a signed number.
@@ -67,15 +67,73 @@ Usual mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| writes a frame with the magic number of RFC 8878 | Core | the result starts with the bytes 28 B5 2F FD | Return the output of ZSTD_compress without a change. Do not add a size in front, and do not use the magicless format |
-| gives a frame that zstddecompress can read | Core | random bytes, repeated text and all 256 byte values come back without a change | Read the data with luaL_checklstring and push the frame with lua_pushlstring. Frames often have zero bytes, so lua_pushstring cuts them |
-| makes repeated data smaller | Core | 1300 bytes of repeated text give less than 325 bytes | Return the size that ZSTD_compress gives, not the size of the buffer from ZSTD_compressBound |
-| gives a frame that Roblox can read (EncodingService) | Strict | EncodingService:DecompressBuffer gives the original data | Use one normal frame of RFC 8878. A frame of a custom dictionary or of an old library version is not readable for other programs |
-| accepts the levels -7, 1 and 22 | Strict | each level gives a frame that zstddecompress can read | Read argument 2 as a signed integer and pass it to ZSTD_compress. The range is -7 to 22, and negative levels are the fast ones |
-| compresses an empty string | Strict | the empty string gives a frame, and zstddecompress gives the empty string back | Do not return early when the length is 0. ZSTD_compress writes a legal frame for it |
-| refuses data that is not text | Strict | nil and a table raise an error | Read argument 1 with luaL_checklstring. lua_tolstring gives a null pointer for these types, and the client can crash |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"zstdcompress"}}
+```
+
+**Core checks (3)**
+
+<details>
+<summary>writes a frame with the magic number of RFC 8878</summary>
+
+**Expected:** the result starts with the bytes 28 B5 2F FD
+
+**How to fix:** Return the output of ZSTD\_compress without a change. Do not add a size in front, and do not use the magicless format
+
+</details>
+<details>
+<summary>gives a frame that zstddecompress can read</summary>
+
+**Expected:** random bytes, repeated text and all 256 byte values come back without a change
+
+**How to fix:** Read the data with luaL\_checklstring and push the frame with lua\_pushlstring. Frames often have zero bytes, so lua\_pushstring cuts them
+
+</details>
+<details>
+<summary>makes repeated data smaller</summary>
+
+**Expected:** 1300 bytes of repeated text give less than 325 bytes
+
+**How to fix:** Return the size that ZSTD\_compress gives, not the size of the buffer from ZSTD\_compressBound
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>gives a frame that Roblox can read (EncodingService)</summary>
+
+**Expected:** EncodingService:DecompressBuffer gives the original data
+
+**How to fix:** Use one normal frame of RFC 8878. A frame of a custom dictionary or of an old library version is not readable for other programs
+
+</details>
+<details>
+<summary>accepts the levels -7, 1 and 22</summary>
+
+**Expected:** each level gives a frame that zstddecompress can read
+
+**How to fix:** Read argument 2 as a signed integer and pass it to ZSTD\_compress. The range is -7 to 22, and negative levels are the fast ones
+
+</details>
+<details>
+<summary>compresses an empty string</summary>
+
+**Expected:** the empty string gives a frame, and zstddecompress gives the empty string back
+
+**How to fix:** Do not return early when the length is 0. ZSTD\_compress writes a legal frame for it
+
+</details>
+<details>
+<summary>refuses data that is not text</summary>
+
+**Expected:** nil and a table raise an error
+
+**How to fix:** Read argument 1 with luaL\_checklstring. lua\_tolstring gives a null pointer for these types, and the client can crash
+
+</details>
 <!-- checks:end -->
 
 ## See also
