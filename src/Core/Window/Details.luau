@@ -1,4 +1,5 @@
 local Catalog = require("@finalUNC/Core/Window/Catalog")
+local Report = require("@finalUNC/Core/Report")
 local Theme = require("@finalUNC/Core/Window/Theme")
 local Types = require("@finalUNC/Types")
 local Widgets = require("@finalUNC/Core/Window/Widgets")
@@ -180,8 +181,9 @@ function Details.Build(View: View, Parent: Frame): ()
         Purpose = Purpose,
         Signature = Signature,
         Reason = NewBlock(Object, 6),
-        FoundAs = NewBlock(Object, 7),
-        Blind = NewBlock(Object, 8),
+        Causes = NewBlock(Object, 7),
+        FoundAs = NewBlock(Object, 8),
+        Blind = NewBlock(Object, 9),
         Heads = Heads,
         Checks = {},
     }
@@ -421,6 +423,7 @@ local function PaintFacts(View: View, Record: Types.Record): ()
     end
 
     PaintFact(Parts.Reason, "Fact", "Reason", Record.Reason)
+    PaintFact(Parts.Causes, "Fact", "Fix first", Report.DescribeCauses(Record))
     PaintFact(Parts.FoundAs, "Fact", "Found as", OtherName)
     PaintFact(Parts.Blind, "Limit", "Not proven", Record.Blind)
 end

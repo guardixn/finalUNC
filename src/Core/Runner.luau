@@ -114,7 +114,7 @@ function Runner.Reset(Record: Types.Record, Definition: Types.Definition): ()
     Record.Status, Record.Cases = "Waiting", NewResults(Definition)
     Record.Passed, Record.Failed, Record.Skipped = 0, 0, 0
     Record.Credit, Record.Seconds = 0, 0
-    Record.FoundAs, Record.Reason, Record.NeverReturns = nil, nil, nil
+    Record.FoundAs, Record.Reason, Record.NeverReturns, Record.Causes = nil, nil, nil, nil
 end
 
 local function Settle(Result: Types.CaseResult, State: Types.State, Details: Details): ()
@@ -243,6 +243,7 @@ local function RunCase(
 
     Result.Seconds = os.clock() - Started
     Result.Notes = Test.Notes
+    Result.Uses = Test.Uses
     OpenTests[Result] = nil
 
     for _, v: string in Test:Release() do

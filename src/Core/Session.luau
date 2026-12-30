@@ -248,6 +248,7 @@ function Session.Conclude(self: Session, Seconds: number): ()
     local LeftFiles: { string }, Saved: string? = TestFiles.ClearAll(), nil
     local Summary: Types.Summary = Report.Summarize(self.Records, Seconds, self.Problem)
 
+    Report.FindCauses(self.Records)
     self.Summary = Summary
     self:Publish()
 

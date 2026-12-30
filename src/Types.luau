@@ -174,6 +174,7 @@ export type TestBase = {
     SkipReason: string?,
     NeedsLobby: boolean?,
     NeedsUser: boolean?,
+    Uses: { [string]: boolean },
 
     read Describe: (Value: unknown) -> string,
     read IsTemporary: (Path: string) -> boolean,
@@ -244,6 +245,7 @@ export type CaseResult = {
     Reason: string?,
     NeedsLobby: boolean?,
     NeedsUser: boolean?,
+    Uses: { [string]: boolean }?,
 }
 
 export type Record = {
@@ -263,6 +265,7 @@ export type Record = {
     FoundAs: string?,
     Reason: string?,
     NeverReturns: boolean?,
+    Causes: { string }?,
 }
 
 export type Job = {

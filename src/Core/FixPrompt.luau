@@ -12,7 +12,7 @@ local Tiers: { Types.Tier } = { "Standard", "Extended", "Security", "Custom", "O
 
 local Steps: { string } = {
     "Find the function in the source and read how it works now. Then change it.",
-    "Start with the broken functions. Many failures often share one cause, so look for that cause before you fix them one by one.",
+    'Go from top to bottom. "Fix first" names a broken function that the failed checks of another one use, so its failures can go away on their own.',
     "Fix the real behavior. Do not return the expected value for these inputs only, do not detect finalUNC, and do not remove a function to hide its failure. Names, numbers and orders are random in each run.",
     '"How to fix" is advice from the test. If the source shows another cause, trust the source.',
     "Keep the checks that pass. They are listed under each function.",
@@ -36,9 +36,11 @@ function FixPrompt.Failures(Records: { Types.Record }): { Types.Record }
                 continue
             end
 
-            for _, v: Types.Record in Records do
-                if v.Status == Status and v.Tier == Tier then
-                    Found[#Found + 1] = v
+            for _, HasCause: boolean in { false, true } do
+                for _, v: Types.Record in Records do
+                    if v.Status == Status and v.Tier == Tier and (v.Causes ~= nil) == HasCause then
+                        Found[#Found + 1] = v
+                    end
                 end
             end
         end
@@ -145,6 +147,10 @@ local function DescribeRecord(Record: Types.Record, Position: number): string
 
     if Record.Reason then
         table.insert(Lines, `- Reason: {Flat(Record.Reason)}`)
+    end
+
+    if Record.Causes then
+        table.insert(Lines, `- Fix first: {Report.DescribeCauses(Record)}`)
     end
 
     for _, v: Report.Link in Report.LinksOf(Record) do

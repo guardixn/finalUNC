@@ -236,6 +236,7 @@ export type Parts = {
         Signature: TextLabel,
         Reason: Block,
         FoundAs: Block,
+        Causes: Block,
         Blind: Block,
         Heads: { TextLabel },
         Checks: { Check },

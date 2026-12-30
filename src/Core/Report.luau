@@ -136,6 +136,36 @@ function Report.LinksOf(Record: Types.Record): { Link }
     }
 end
 
+function Report.FindCauses(Records: { Types.Record }): ()
+    for _, v: Types.Record in Records do
+        local Uses: { [string]: boolean }, Causes: { string } = {}, {}
+
+        for _, Case: Types.CaseResult in v.Cases do
+            for Name: string in Case.State == "Failed" and Case.Uses or {} do
+                Uses[Name] = true
+            end
+        end
+
+        for _, Other: Types.Record in Records do
+            if Uses[Other.Name] and Other.Name ~= v.Name and Other.Status == "Broken" then
+                table.insert(Causes, Other.Name)
+            end
+        end
+
+        v.Causes = #Causes > 0 and Causes or nil
+    end
+end
+
+function Report.DescribeCauses(Record: Types.Record): string?
+    local Causes: { string }? = Record.Causes
+
+    if not Causes then
+        return nil
+    end
+
+    return `{table.concat(Causes, ", ")}. The failed checks use {#Causes == 1 and "it, and it is" or "them, and they are"} broken too`
+end
+
 function Report.CaseText(Record: Types.Record, Case: Types.CaseResult, Info: Types.Info): string
     local IsFailed: boolean, Lines: { string } = Case.State == "Failed", {}
 
@@ -155,6 +185,7 @@ function Report.CaseText(Record: Types.Record, Case: Types.CaseResult, Info: Typ
         Add("Got", Case.Got)
         Add("Error", Case.Error)
         Add("How to fix", Case.Fix)
+        Add("Fix first", Report.DescribeCauses(Record))
         Add("Stack", Case.Stack and `\n{Case.Stack}`)
     else
         Add("Reason", Case.Reason)
@@ -231,6 +262,10 @@ function Report.RecordLines(Record: Types.Record): { string }
 
     if Record.Reason then
         table.insert(Lines, `  reason: {Record.Reason}`)
+    end
+
+    if Record.Causes then
+        table.insert(Lines, `  fix first: {Report.DescribeCauses(Record)}`)
     end
 
     if Record.Blind then

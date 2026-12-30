@@ -55,10 +55,14 @@ function Check.Has(self: Test, Path: string): any
 end
 
 function Check.Find(self: Test, Name: string): any
+    self.Uses[Name] = true
+
     return (Env.Find(Name))
 end
 
 function Check.Need(self: Test, Name: string): any
+    self.Uses[Name] = true
+
     local Found: any = Env.Find(Name)
 
     if Found == nil then
@@ -318,6 +322,7 @@ function Check.New(Definition: Types.Definition, Case: Types.Case, Target: any, 
         Case = Case,
         Notes = {},
         Undo = {},
+        Uses = {},
         Asserts = 0,
         Closed = false,
 
