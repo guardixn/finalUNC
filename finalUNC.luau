@@ -5985,6 +5985,26 @@ end
 						end,
 					},
 					{
+						Name = "a native hook keeps its error text",
+						Level = "Strict",
+						Expect = "with string.rep as the hook, a call without arguments gives the error of string.rep, for a Luau target and for a C target",
+						Fix = "Call the hook closure itself, so the VM finds the debugname of the hook. If you copy only c.f into the target, the error has the name of the target",
+						Run = function(Test)
+							local _, Want = pcall(string.rep)
+
+							for _, v in { Closures.Luau, Closures.Native } do
+								local Target = v.Make(Test, Closures.Echo("old"))
+
+								Hooks.Replace(Test, Target, string.rep)
+
+								local Success, Got = pcall(Target)
+
+								Test:False(Success, `whether {v.Name} with the hook string.rep accepts no arguments`)
+								Test:Equal(Got, Want, `the error of {v.Name} with the hook string.rep`)
+							end
+						end,
+					},
+					{
 						Name = "rejects bad arguments",
 						Level = "Strict",
 						Expect = "a call without two functions raises an error, and the target keeps its behavior",
@@ -10035,6 +10055,25 @@ end
 						end,
 					},
 					{
+						Name = "wraps a native function",
+						Level = "Strict",
+						Expect = "a wrapper of string.rep gives its result, and a wrapper of error raises the given value",
+						Fix = "Accept each function type. The wrapper only calls what it gets, so it makes no difference if that is Luau or C",
+						Run = function(Test)
+							local Value = { Test:Random() }
+							local Repeat, Raise = Test.Target(string.rep), Test.Target(error)
+							local Success, Problem = pcall(Raise, Value)
+
+							Test:Equal(
+								Test:Runs("the wrapper of string.rep", Repeat, "ab", 2),
+								"abab",
+								"the result of the wrapper"
+							)
+							Test:False(Success, "whether the wrapper of error returns")
+							Test:Equal(Problem, Value, "the value that the wrapper of error raised")
+						end,
+					},
+					{
 						Name = "rejects values that are not functions",
 						Level = "Strict",
 						Expect = "a number, a string, a table and nil raise an error",
@@ -10735,6 +10774,39 @@ end
 								Before,
 								"the error text of the copy of math.frexp"
 							)
+						end,
+					},
+					{
+						Name = "two functions that hook each other go back",
+						Level = "Strict",
+						Expect = "after A gets the hook B and B gets the hook A, a restore of both gives each one its own result",
+						Fix = "Save the first code of each closure at its first hook. If the second hook reads the code of A at that moment, it saves the hook as the original of B",
+						Run = function(Test)
+							for _, v in Closures.Kinds(Test) do
+								local First, Second =
+									v.Make(Test, Closures.Echo("first")), v.Make(Test, Closures.Echo("second"))
+
+								for _, Pair in { { First, Second }, { Second, First }, { Second, First } } do
+									Hooks.Replace(Test, Pair[1], Pair[2])
+								end
+
+								Test:Runs(`restorefunction for the first function, {v.Name}`, Test.Target, First)
+								Test:Runs(`restorefunction for the second function, {v.Name}`, Test.Target, Second)
+								Closures.Gives(
+									Test,
+									`the results of the first function, {v.Name}`,
+									table.pack("first", 1),
+									First,
+									1
+								)
+								Closures.Gives(
+									Test,
+									`the results of the second function, {v.Name}`,
+									table.pack("second", 1),
+									Second,
+									1
+								)
+							end
 						end,
 					},
 					{
@@ -12219,6 +12291,23 @@ end
 						end,
 					},
 					{
+						Name = "an impossible index or level raises an error",
+						Level = "Strict",
+						Expect = "index 0 and 2^56, and the stack levels 0 and 2^60, each raise an error",
+						Fix = "Read the number with luaL_checknumber and compare it before you cast it. 2^56 becomes 0 as an int, and then a test for a large index lets it through. Level 0 is debug.getconstant itself, a C function",
+						Run = function(Test)
+							local Sample = Debug.New(Test, "Words")
+
+							for _, Index in { 0, 2 ^ 56 } do
+								Test:Rejects(`index {Index} of a function with constants`, Test.Target, Sample, Index)
+							end
+
+							for _, Level in { 0, 2 ^ 60 } do
+								Test:Rejects(`the stack level {Level}`, Test.Target, Level, 1)
+							end
+						end,
+					},
+					{
 						Name = "index out of range gives no value",
 						Level = "Strict",
 						Expect = "the index after the last one and index 0 each give nil (sUNC) or an error (UNC)",
@@ -12525,6 +12614,17 @@ end
 
 							for Position = 1, 1000 do
 								Test:Equal(Seen[`{Base}{Position}`], 1, `the count of the string {Base}{Position}`)
+							end
+						end,
+					},
+					{
+						Name = "an impossible level raises an error",
+						Level = "Strict",
+						Expect = "the stack levels 0, 1000 and 2^48 each raise an error",
+						Fix = "Compare the number before you cast it to int, then call lua_getinfo and raise an error when it returns 0. Level 0 is debug.getconstants itself, a C function",
+						Run = function(Test)
+							for _, Level in { 0, 1000, 2 ^ 48 } do
+								Test:Rejects(`the stack level {Level}`, Test.Target, Level)
 							end
 						end,
 					},
@@ -13005,6 +13105,50 @@ end
 
 								Test:Equal(debug.info(Closure, "n"), Name, `the name of entry {tostring(Key)}`)
 							end
+						end,
+					},
+					{
+						Name = "an impossible index raises an error",
+						Level = "Strict",
+						Expect = "index 0 and 2^56 of a function without inner functions raise an error, with and without the active mode",
+						Fix = "Check the index for both modes before you search. If the active mode only searches the heap and finds nothing, an empty table hides the mistake of the script",
+						Run = function(Test)
+							local Reply = Debug.New(Test, "Reply")
+
+							for _, Index in { 0, 2 ^ 56 } do
+								for _, Active in { false, true } do
+									Test:Rejects(
+										`index {Index} with Active = {Active}`,
+										Test.Target,
+										Reply,
+										Index,
+										Active
+									)
+								end
+							end
+						end,
+					},
+					{
+						Name = "an inactive proto keeps its debug information",
+						Level = "Strict",
+						Expect = "debug.info gives the same source, line, name and parameters for the inactive proto as for the real inner function",
+						Fix = "Make the inactive closure from the Proto itself with luaF_newLclosure. A new function that you compile in its place has its own source and line",
+						Run = function(Test)
+							local function Outer()
+								local function Inner(First, Second, ...)
+									return First, Second, ...
+								end
+
+								return Inner
+							end
+
+							local Proto = Test:Type(Test.Target(Outer, 1), "function", "the inactive proto")
+
+							Test:Same(
+								table.pack(debug.info(Proto, "slna")),
+								table.pack(debug.info(Outer(), "slna")),
+								"the debug information of the inactive proto"
+							)
 						end,
 					},
 					{
@@ -15959,6 +16103,37 @@ end
 							end
 
 							Test:Equal(Make(Values.RandomName())(Test.Target, New), New, "upvalue 1 after the change")
+						end,
+					},
+					{
+						Name = "an impossible level raises an error",
+						Level = "Strict",
+						Expect = "the stack levels 0 and 2^31 raise an error",
+						Fix = "Compare the number before you cast it to int, then call lua_getinfo and raise an error when it returns 0. Level 0 is debug.setupvalue itself, a C function",
+						Run = function(Test)
+							for _, Level in { 0, 2 ^ 31 } do
+								Test:Rejects(`the stack level {Level}`, Test.Target, Level, 1, 1)
+							end
+						end,
+					},
+					{
+						Name = "an impossible index raises an error",
+						Level = "Strict",
+						OptIn = "Crash",
+						Expect = "index 0 and 2^31 of a function without upvalues raise an error",
+						Fix = "Compare the index with nupvalues as unsigned numbers before you write. Without this test the write lands in the object next to the closure",
+						Run = function(Test)
+							local function Empty() end
+
+							for _, Index in { 0, 2 ^ 31 } do
+								Test:Rejects(
+									`index {Index} of a function without upvalues`,
+									Test.Target,
+									Empty,
+									Index,
+									0
+								)
+							end
 						end,
 					},
 					{
@@ -22727,6 +22902,64 @@ end
 						end,
 					},
 					{
+						Name = "an empty filter matches every function",
+						Level = "Strict",
+						Expect = "a call with an empty table gives a list that is not empty",
+						Fix = "Start with a match and let each given option remove it. If no option is there, nothing removes it",
+						Run = function(Test)
+							local List =
+								Test:Type(Test.Target("function", {}), "table", "the result for an empty filter")
+
+							Test:Differs(next(List), nil, "the first key of the list")
+						end,
+					},
+					{
+						Name = "finds a value that is not equal to itself",
+						Level = "Strict",
+						Expect = "a function with NaN as an upvalue, or as a constant, is found by Upvalues and Constants with NaN",
+						Fix = "Compare numbers by their bits, or treat two NaN values as equal. luaO_rawequalObj uses ==, and NaN == NaN is false",
+						Run = function(Test)
+							local Zero, Secret = Values.RandomNumber(0, 0), Test:Random()
+							local Value = Zero / Zero
+							local function Hold()
+								return Value, Secret
+							end
+
+							CheckFound(
+								Test,
+								"function",
+								IncludeOwn(Test, Hold, {
+									Name = Environment.CheckName(Test, Hold),
+									Upvalues = { Value, Secret },
+								}),
+								Hold,
+								"the list has the function with NaN as an upvalue"
+							)
+
+							local Name, Word = Values.RandomName(), Values.RandomName()
+							local Chunk =
+								Compile.Need(Test, `local function {Name}() return 0 / 0, "{Word}" end return {Name}`)()
+							local GetConstants = Test:Find("debug.getconstants")
+							local HasNaN = false
+
+							for _, v in GetConstants and GetConstants(Chunk) or {} do
+								HasNaN = HasNaN or v ~= v
+							end
+
+							if HasNaN then
+								CheckFound(
+									Test,
+									"function",
+									IncludeOwn(Test, Chunk, {
+										Constants = { Value, Word },
+									}),
+									Chunk,
+									"the list has the function with NaN as a constant"
+								)
+							end
+						end,
+					},
+					{
 						Name = "rejects wrong arguments",
 						Level = "Strict",
 						Expect = "an unknown filter type and options that are not a table raise an error",
@@ -23856,11 +24089,328 @@ end
 			return v.c
 		end
 	end
+	do -- src/Support/LiveScripts.luau
+		local function __modImpl()
+			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
+			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local LiveScripts = {}
+
+			local Poses = { "idle", "walk", "run", "jump", "fall", "climb", "sit", "toolnone" }
+			local HasUnusualAnimate = false
+			local TimeBetween, MostTries = 0.15, 5
+
+			local function LobbyFixture(Test)
+				return {
+					Script = Lobby.NeedFixture(Test, "Scripts", "Waiting", "a script that waits"),
+					Waits = true,
+					Stopped = false,
+					GetSecond = function()
+						return Lobby.NeedFixture(
+							Test,
+							"Shared",
+							"Scripts.ClientContext",
+							"a Script that runs on the client"
+						)
+					end,
+					GetDisabled = function()
+						return Lobby.NeedFixture(Test, "Scripts", "Disabled", "a disabled script")
+					end,
+					ReadHistory = function() end,
+				}
+			end
+
+			local function NeedAnimate(Test)
+				local Player = game:GetService("Players").LocalPlayer
+				local Source = Player and Player.Character and Player.Character:FindFirstChild("Animate")
+
+				if not Source or not Source:IsA("LocalScript") or not Source.Enabled then
+					return Test:Skip("the character has no Animate script, and this check runs a copy of it")
+				end
+
+				for _, v in Poses do
+					if not Source:FindFirstChild(v) then
+						Test:Skip("this game replaced the default Animate script, and this check runs a copy of it")
+					end
+				end
+
+				return Source
+			end
+
+			local function NeedContainer(Test)
+				local Player = game:GetService("Players").LocalPlayer
+
+				return GameModules.PlayerScripts()
+					or Player and Player:FindFirstChildOfClass("PlayerGui")
+					or Test:Skip("this game has no PlayerScripts and no PlayerGui, so a script cannot run there")
+			end
+
+			function LiveScripts.NewCopy(Test)
+				local Source, Name = NeedAnimate(Test), Test:Random()
+				local LogService = game:GetService("LogService")
+				local Folder = Test:Make("Folder", {
+					Name = Test:Random(16),
+					Parent = NeedContainer(Test),
+				})
+
+				local function Add(IsEnabled)
+					local Copy = Source:Clone() or Test:Skip("the Animate script of this game cannot be copied")
+
+					Copy.Name, Copy.Enabled = Name, IsEnabled
+					Copy.Parent = Folder
+
+					for _ = 1, IsEnabled and 2 or 0 do
+						task.wait()
+					end
+
+					return Copy
+				end
+
+				local Fixture = {
+					Script = Source,
+					Waits = false,
+					Stopped = false,
+					GetSecond = function()
+						return Add(true)
+					end,
+					GetDisabled = function()
+						return Add(false)
+					end,
+					ReadHistory = function() end,
+				}
+
+				local function Read(Text, Kind)
+					if string.find(Text, Folder.Name, 1, true) then
+						Fixture.Waits = Fixture.Waits or Kind == Enum.MessageType.MessageWarning
+						Fixture.Stopped = Fixture.Stopped or Kind == Enum.MessageType.MessageError
+					end
+				end
+
+				function Fixture.ReadHistory()
+					pcall(function()
+						for _, v in LogService:GetLogHistory() do
+							Read(v.message, v.messageType)
+						end
+					end)
+				end
+
+				Test:Connect(LogService.MessageOut, Read)
+				Fixture.Script = Add(true)
+
+				return Fixture
+			end
+
+			function LiveScripts.New(Test)
+				if Lobby.Find("Scripts", "Waiting") then
+					return LobbyFixture(Test)
+				end
+
+				return LiveScripts.NewCopy(Test)
+			end
+
+			function LiveScripts.CheckHidden(Test, Finds, What)
+				local Script = LiveScripts.NewCopy(Test).Script
+
+				local function Try()
+					for _ = 1, MostTries do
+						if Finds(Script) then
+							return true
+						end
+
+						task.wait(TimeBetween)
+					end
+
+					return false
+				end
+
+				if not Try() then
+					Test:Skip(
+						"the function does not find this script while it has a parent either, see its other checks"
+					)
+				end
+
+				Test:Defer(function()
+					Script:Destroy()
+				end)
+				Script.Parent = nil
+				Test:True(Try(), What)
+			end
+
+			local function OwnsThread(Test, Script)
+				local GetThread, GetScript = Test:Find("getscriptthread"), Test:Find("getscriptfromthread")
+
+				if not GetThread or not GetScript or GetThread == Test.Target then
+					return false
+				end
+
+				local Success, Result = pcall(function()
+					local Thread = GetThread(Script)
+
+					return Thread ~= nil and coroutine.status(Thread) == "suspended" and GetScript(Thread) == Script
+				end)
+
+				return Success and Result
+			end
+
+			function LiveScripts.Expect(Test, Fixture, Condition, What, Expected)
+				local Got, Asked = "nothing", 0
+
+				local function Check()
+					if os.clock() - Asked < TimeBetween then
+						return false
+					end
+
+					Asked = os.clock()
+
+					local Success, Text = Condition()
+
+					Got = Text
+
+					return Success
+				end
+
+				if Test:Until(Check, HasUnusualAnimate and 1 or 3) then
+					Test:True(true, What)
+					return
+				end
+
+				Test:Until(function()
+					return Fixture.Waits or Fixture.Stopped
+				end, HasUnusualAnimate and 0 or 8)
+
+				if not Fixture.Waits and not Fixture.Stopped then
+					Fixture.ReadHistory()
+				end
+
+				if Fixture.Waits then
+					Test:Fail(What, Expected, `{Got}, although the script is alive and waits`)
+				end
+
+				if not Fixture.Stopped and OwnsThread(Test, Fixture.Script) then
+					Test:Fail(
+						What,
+						Expected,
+						`{Got}, although getscriptthread and getscriptfromthread show that the script has a thread that waits`
+					)
+				end
+
+				HasUnusualAnimate = true
+
+				if Fixture.Stopped then
+					Test:Skip(
+						"the Animate script of this game is not the default one, so its copy stopped with an error"
+					)
+				end
+
+				Test:Skip(
+					`the function did not find the copy of the Animate script (it gave {Got}), and nothing shows if the copy still runs. If this game has the default Animate script, the function is wrong`
+				)
+			end
+
+			local function NeedEnvironment(Test, Script)
+				local GetEnvironment, Space = Test:Need("getsenv"), nil
+
+				Test:Until(function()
+					local Success, Result = pcall(GetEnvironment, Script)
+
+					Space = Success and type(Result) == "table" and rawget(Result, "script") == Script and Result or nil
+
+					return Space ~= nil
+				end, 3)
+
+				return Space
+					or Test:Skip(
+						"getsenv did not give the environment of the running script, see the result of getsenv"
+					)
+			end
+
+			function LiveScripts.WithScript(Test, Fixture, Script, Action)
+				local Space = NeedEnvironment(Test, Fixture.Script)
+
+				Space.script = Script
+
+				local Success, Result = pcall(Action)
+
+				Space.script = Fixture.Script
+
+				if not Success then
+					Test:Fail(
+						`{Test.TargetName} while the script global is changed`,
+						"no error",
+						`the error {tostring(Result)}`
+					)
+				end
+
+				return Result
+			end
+
+			function LiveScripts.NeedThread(Test, Script)
+				local GetThread, Found = Test:Need("getscriptthread"), nil
+
+				Test:Until(function()
+					local Success, Result = pcall(GetThread, Script)
+
+					Found = Success and type(Result) == "thread" and coroutine.status(Result) == "suspended" and Result
+						or nil
+
+					return Found ~= nil
+				end, 3)
+
+				if not Found or GetThread(Script) ~= Found then
+					return Test:Skip(
+						"getscriptthread did not give the thread of a running script, see the result of getscriptthread"
+					)
+				end
+
+				return Found
+			end
+
+			function LiveScripts.CallWithFalseScript(Test, Action)
+				local Results, Space =
+					nil, setmetatable({
+						script = Test:Make("LocalScript"),
+					}, {
+						__index = getfenv(),
+					})
+
+				local function Body()
+					setfenv(0, Space)
+					Results = table.pack(pcall(Action))
+				end
+
+				setfenv(Body, Space)
+				task.spawn(Body)
+				Test:Until(function()
+					return Results ~= nil
+				end, 3)
+
+				local Result =
+					Test:Type(Results, "table", "the results of the call in a thread with a false script global")
+
+				Test:True(Result[1], "the call in a thread with a false script global returned without an error")
+
+				return Result[2]
+			end
+
+			return LiveScripts
+		end
+		function __DARKLUA_BUNDLE_MODULES.a8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a8
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.a8 = v
+			end
+			return v.c
+		end
+	end
 	do -- src/Functions/Environment/getsenv.luau
 		local function __modImpl()
 			local Environment = __DARKLUA_BUNDLE_MODULES.a0()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Judge = __DARKLUA_BUNDLE_MODULES.x()
+			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.j()
@@ -23983,6 +24533,35 @@ end
 						end,
 					},
 					{
+						Name = "gives the environment of a running script without a parent",
+						Level = "Strict",
+						Expect = "a LocalScript that lost its parent while its thread waits still gives its environment",
+						Fix = "Find the thread that belongs to the script, and do not ask if the script is in the game. A script keeps running after its parent becomes nil",
+						Run = function(Test)
+							LiveScripts.CheckHidden(Test, function(Script)
+								local Success, Space = pcall(Test.Target, Script)
+
+								return Success and type(Space) == "table" and rawget(Space, "script") == Script
+							end, "the script gives its environment after it lost its parent")
+						end,
+					},
+					{
+						Name = "does not need the script global",
+						Level = "Strict",
+						Expect = "a running script gives its environment while its script global is nil",
+						Fix = "Compare the script reference that the engine keeps for each thread. The global script is a normal value that game code can change",
+						Run = function(Test)
+							local Fixture = LiveScripts.New(Test)
+							local Space, Found = Test.Target(Fixture.Script), nil
+
+							Found = LiveScripts.WithScript(Test, Fixture, nil, function()
+								return Test.Target(Fixture.Script)
+							end)
+							Test:Type(Space, "table", "the environment of the script")
+							Test:Equal(Found, Space, "the environment while the script global is nil")
+						end,
+					},
+					{
 						Name = "gives nothing for a script that never ran",
 						Level = "Strict",
 						Expect = "a new LocalScript has no environment, so the call raises an error or returns nil",
@@ -24041,11 +24620,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.a8()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a8
+		function __DARKLUA_BUNDLE_MODULES.a9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.a9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a8 = v
+				__DARKLUA_BUNDLE_MODULES.cache.a9 = v
 			end
 			return v.c
 		end
@@ -24219,11 +24798,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.a9()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.a9
+		function __DARKLUA_BUNDLE_MODULES.ba()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ba
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.a9 = v
+				__DARKLUA_BUNDLE_MODULES.cache.ba = v
 			end
 			return v.c
 		end
@@ -24427,11 +25006,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ba()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ba
+		function __DARKLUA_BUNDLE_MODULES.bb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bb
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ba = v
+				__DARKLUA_BUNDLE_MODULES.cache.bb = v
 			end
 			return v.c
 		end
@@ -24520,11 +25099,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bb()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bb
+		function __DARKLUA_BUNDLE_MODULES.bc()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bc
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bb = v
+				__DARKLUA_BUNDLE_MODULES.cache.bc = v
 			end
 			return v.c
 		end
@@ -24651,11 +25230,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bc()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bc
+		function __DARKLUA_BUNDLE_MODULES.bd()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bd
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bc = v
+				__DARKLUA_BUNDLE_MODULES.cache.bd = v
 			end
 			return v.c
 		end
@@ -24777,11 +25356,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bd()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bd
+		function __DARKLUA_BUNDLE_MODULES.be()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.be
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bd = v
+				__DARKLUA_BUNDLE_MODULES.cache.be = v
 			end
 			return v.c
 		end
@@ -24861,18 +25440,18 @@ end
 
 			return Compression
 		end
-		function __DARKLUA_BUNDLE_MODULES.be()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.be
+		function __DARKLUA_BUNDLE_MODULES.bf()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bf
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.be = v
+				__DARKLUA_BUNDLE_MODULES.cache.bf = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Support/ModelFiles.luau
 		local function __modImpl()
-			local Compression = __DARKLUA_BUNDLE_MODULES.be()
+			local Compression = __DARKLUA_BUNDLE_MODULES.bf()
 			local Env = __DARKLUA_BUNDLE_MODULES.c()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -25259,11 +25838,11 @@ end
 
 			return ModelFiles
 		end
-		function __DARKLUA_BUNDLE_MODULES.bf()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bf
+		function __DARKLUA_BUNDLE_MODULES.bg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.bg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bf = v
+				__DARKLUA_BUNDLE_MODULES.cache.bg = v
 			end
 			return v.c
 		end
@@ -25271,7 +25850,7 @@ end
 	do -- src/Functions/Scripts/game.GetObjects.luau
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.c()
-			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bf()
+			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Load(Test)
@@ -25411,283 +25990,6 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.bg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.bg
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.bg = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Support/LiveScripts.luau
-		local function __modImpl()
-			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			local LiveScripts = {}
-
-			local Poses = { "idle", "walk", "run", "jump", "fall", "climb", "sit", "toolnone" }
-			local HasUnusualAnimate = false
-
-			local function LobbyFixture(Test)
-				return {
-					Script = Lobby.NeedFixture(Test, "Scripts", "Waiting", "a script that waits"),
-					Waits = true,
-					Stopped = false,
-					GetSecond = function()
-						return Lobby.NeedFixture(
-							Test,
-							"Shared",
-							"Scripts.ClientContext",
-							"a Script that runs on the client"
-						)
-					end,
-					GetDisabled = function()
-						return Lobby.NeedFixture(Test, "Scripts", "Disabled", "a disabled script")
-					end,
-					ReadHistory = function() end,
-				}
-			end
-
-			local function NeedAnimate(Test)
-				local Player = game:GetService("Players").LocalPlayer
-				local Source = Player and Player.Character and Player.Character:FindFirstChild("Animate")
-
-				if not Source or not Source:IsA("LocalScript") or not Source.Enabled then
-					return Test:Skip("the character has no Animate script, and this check runs a copy of it")
-				end
-
-				for _, v in Poses do
-					if not Source:FindFirstChild(v) then
-						Test:Skip("this game replaced the default Animate script, and this check runs a copy of it")
-					end
-				end
-
-				return Source
-			end
-
-			local function NeedContainer(Test)
-				local Player = game:GetService("Players").LocalPlayer
-
-				return GameModules.PlayerScripts()
-					or Player and Player:FindFirstChildOfClass("PlayerGui")
-					or Test:Skip("this game has no PlayerScripts and no PlayerGui, so a script cannot run there")
-			end
-
-			function LiveScripts.New(Test)
-				if Lobby.Find("Scripts", "Waiting") then
-					return LobbyFixture(Test)
-				end
-
-				local Source, Name = NeedAnimate(Test), Test:Random()
-				local LogService = game:GetService("LogService")
-				local Folder = Test:Make("Folder", {
-					Name = Test:Random(16),
-					Parent = NeedContainer(Test),
-				})
-
-				local function Add(IsEnabled)
-					local Copy = Source:Clone() or Test:Skip("the Animate script of this game cannot be copied")
-
-					Copy.Name, Copy.Enabled = Name, IsEnabled
-					Copy.Parent = Folder
-
-					for _ = 1, IsEnabled and 2 or 0 do
-						task.wait()
-					end
-
-					return Copy
-				end
-
-				local Fixture = {
-					Script = Source,
-					Waits = false,
-					Stopped = false,
-					GetSecond = function()
-						return Add(true)
-					end,
-					GetDisabled = function()
-						return Add(false)
-					end,
-					ReadHistory = function() end,
-				}
-
-				local function Read(Text, Kind)
-					if string.find(Text, Folder.Name, 1, true) then
-						Fixture.Waits = Fixture.Waits or Kind == Enum.MessageType.MessageWarning
-						Fixture.Stopped = Fixture.Stopped or Kind == Enum.MessageType.MessageError
-					end
-				end
-
-				function Fixture.ReadHistory()
-					pcall(function()
-						for _, v in LogService:GetLogHistory() do
-							Read(v.message, v.messageType)
-						end
-					end)
-				end
-
-				Test:Connect(LogService.MessageOut, Read)
-				Fixture.Script = Add(true)
-
-				return Fixture
-			end
-
-			local function OwnsThread(Test, Script)
-				local GetThread, GetScript = Test:Find("getscriptthread"), Test:Find("getscriptfromthread")
-
-				if not GetThread or not GetScript or GetThread == Test.Target then
-					return false
-				end
-
-				local Success, Result = pcall(function()
-					local Thread = GetThread(Script)
-
-					return Thread ~= nil and coroutine.status(Thread) == "suspended" and GetScript(Thread) == Script
-				end)
-
-				return Success and Result
-			end
-
-			function LiveScripts.Expect(Test, Fixture, Condition, What, Expected)
-				local Got = "nothing"
-
-				local function Check()
-					local Success, Text = Condition()
-
-					Got = Text
-
-					return Success
-				end
-
-				if Test:Until(Check, HasUnusualAnimate and 1 or 3) then
-					Test:True(true, What)
-					return
-				end
-
-				Test:Until(function()
-					return Fixture.Waits or Fixture.Stopped
-				end, HasUnusualAnimate and 0 or 8)
-
-				if not Fixture.Waits and not Fixture.Stopped then
-					Fixture.ReadHistory()
-				end
-
-				if Fixture.Waits then
-					Test:Fail(What, Expected, `{Got}, although the script is alive and waits`)
-				end
-
-				if not Fixture.Stopped and OwnsThread(Test, Fixture.Script) then
-					Test:Fail(
-						What,
-						Expected,
-						`{Got}, although getscriptthread and getscriptfromthread show that the script has a thread that waits`
-					)
-				end
-
-				HasUnusualAnimate = true
-
-				if Fixture.Stopped then
-					Test:Skip(
-						"the Animate script of this game is not the default one, so its copy stopped with an error"
-					)
-				end
-
-				Test:Skip(
-					`the function did not find the copy of the Animate script (it gave {Got}), and nothing shows if the copy still runs. If this game has the default Animate script, the function is wrong`
-				)
-			end
-
-			local function NeedEnvironment(Test, Script)
-				local GetEnvironment, Space = Test:Need("getsenv"), nil
-
-				Test:Until(function()
-					local Success, Result = pcall(GetEnvironment, Script)
-
-					Space = Success and type(Result) == "table" and rawget(Result, "script") == Script and Result or nil
-
-					return Space ~= nil
-				end, 3)
-
-				return Space
-					or Test:Skip(
-						"getsenv did not give the environment of the running script, see the result of getsenv"
-					)
-			end
-
-			function LiveScripts.WithScript(Test, Fixture, Script, Action)
-				local Space = NeedEnvironment(Test, Fixture.Script)
-
-				Space.script = Script
-
-				local Success, Result = pcall(Action)
-
-				Space.script = Fixture.Script
-
-				if not Success then
-					Test:Fail(
-						`{Test.TargetName} while the script global is changed`,
-						"no error",
-						`the error {tostring(Result)}`
-					)
-				end
-
-				return Result
-			end
-
-			function LiveScripts.NeedThread(Test, Script)
-				local GetThread, Found = Test:Need("getscriptthread"), nil
-
-				Test:Until(function()
-					local Success, Result = pcall(GetThread, Script)
-
-					Found = Success and type(Result) == "thread" and coroutine.status(Result) == "suspended" and Result
-						or nil
-
-					return Found ~= nil
-				end, 3)
-
-				if not Found or GetThread(Script) ~= Found then
-					return Test:Skip(
-						"getscriptthread did not give the thread of a running script, see the result of getscriptthread"
-					)
-				end
-
-				return Found
-			end
-
-			function LiveScripts.CallWithFalseScript(Test, Action)
-				local Results, Space =
-					nil, setmetatable({
-						script = Test:Make("LocalScript"),
-					}, {
-						__index = getfenv(),
-					})
-
-				local function Body()
-					setfenv(0, Space)
-					Results = table.pack(pcall(Action))
-				end
-
-				setfenv(Body, Space)
-				task.spawn(Body)
-				Test:Until(function()
-					return Results ~= nil
-				end, 3)
-
-				local Result =
-					Test:Type(Results, "table", "the results of the call in a thread with a false script global")
-
-				Test:True(Result[1], "the call in a thread with a false script global returned without an error")
-
-				return Result[2]
-			end
-
-			return LiveScripts
-		end
 		function __DARKLUA_BUNDLE_MODULES.bh()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.bh
 			if not v then
@@ -25700,7 +26002,7 @@ end
 	do -- src/Functions/Scripts/getcallingscript.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local LiveScripts = __DARKLUA_BUNDLE_MODULES.bh()
+			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
 			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Witness = __DARKLUA_BUNDLE_MODULES.p()
@@ -26205,7 +26507,7 @@ end
 	do -- src/Functions/Scripts/getrunningscripts.luau
 		local function __modImpl()
 			local GameModules = __DARKLUA_BUNDLE_MODULES.n()
-			local LiveScripts = __DARKLUA_BUNDLE_MODULES.bh()
+			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
 			local Memory = __DARKLUA_BUNDLE_MODULES.l()
 			local Proof = __DARKLUA_BUNDLE_MODULES.G()
@@ -26327,6 +26629,37 @@ end
 						end,
 					},
 					{
+						Name = "lists a running script without a parent",
+						Level = "Strict",
+						Expect = "a LocalScript that lost its parent while its thread waits is still in the list",
+						Fix = "Start from the threads and not from the descendants of game. A script keeps running after its parent becomes nil",
+						Run = function(Test)
+							LiveScripts.CheckHidden(Test, function(Script)
+								return table.find(Test:Runs("getrunningscripts", Test.Target), Script) ~= nil
+							end, "the script is in the list after it lost its parent")
+						end,
+					},
+					{
+						Name = "leaves out a script of an Actor",
+						Level = "Strict",
+						Expect = "in the finalUNC lobby, a LocalScript that runs in the Luau state of an Actor is not in the list",
+						Fix = "Walk only the threads of the Luau state that calls the function. An Actor has its own state, and getactorthreads is the way to its scripts",
+						Run = function(Test)
+							local Worker = Lobby.NeedFixture(
+								Test,
+								"Scripts",
+								"Actors.Parallel.Worker",
+								"a script that runs in an Actor"
+							)
+
+							Test:Lacks(
+								Test:Runs("getrunningscripts", Test.Target),
+								Worker,
+								"the list of running scripts"
+							)
+						end,
+					},
+					{
 						Name = "does not read the script global",
 						Level = "Strict",
 						Expect = "a running script stays in the list after it sets its script global to nil",
@@ -26390,7 +26723,7 @@ end
 	end
 	do -- src/Functions/Scripts/getscriptbytecode.luau
 		local function __modImpl()
-			local Compression = __DARKLUA_BUNDLE_MODULES.be()
+			local Compression = __DARKLUA_BUNDLE_MODULES.bf()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
 			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -26494,6 +26827,20 @@ end
 							)
 
 							Read(Test, Script, "a Script that runs on the client")
+						end,
+					},
+					{
+						Name = "is plain Luau bytecode",
+						Level = "Strict",
+						Expect = "the first byte is a version of Luau bytecode (3 to 31), and not the wrapped form that Roblox sends",
+						Fix = "Roblox compresses bytecode with Zstandard and mixes it with a hash (RSB1). Undo both steps before you return it, because each decompiler expects the plain form",
+						Run = function(Test)
+							local Version = string.byte(Read(Test, Scripts.Fresh(Test), "a module")) or 0
+
+							Test:True(
+								Version >= 3 and Version <= 31,
+								`the first byte {Version} is a version of Luau bytecode`
+							)
 						end,
 					},
 					{
@@ -26931,7 +27278,7 @@ end
 	end
 	do -- src/Functions/Scripts/getscriptfromthread.luau
 		local function __modImpl()
-			local LiveScripts = __DARKLUA_BUNDLE_MODULES.bh()
+			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
 			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Witness = __DARKLUA_BUNDLE_MODULES.p()
@@ -27395,6 +27742,26 @@ end
 						end,
 					},
 					{
+						Name = "lists a new script without code",
+						Level = "Strict",
+						Expect = "a new LocalScript and a new Script with the RunContext Client, both without a parent, are in the list",
+						Fix = "Decide by the class and the RunContext. Do not ask for bytecode or a thread, because this list has every script and not only the ones that run",
+						Run = function(Test)
+							local Client = Test:Make("Script", {
+								RunContext = Enum.RunContext.Client,
+							})
+							local Plain = Test:Make("LocalScript")
+							local List = Test:Type(Test:Runs("getscripts", Test.Target), "table", "the list of scripts")
+
+							Test:Contains(List, Plain, "the list of scripts, for a new LocalScript")
+							Test:Contains(
+								List,
+								Client,
+								"the list of scripts, for a new Script with the RunContext Client"
+							)
+						end,
+					},
+					{
 						Name = "leaves out CoreScripts",
 						Level = "Strict",
 						Expect = "no entry has the class CoreScript",
@@ -27489,7 +27856,7 @@ end
 	do -- src/Functions/Scripts/getscriptthread.luau
 		local function __modImpl()
 			local Judge = __DARKLUA_BUNDLE_MODULES.x()
-			local LiveScripts = __DARKLUA_BUNDLE_MODULES.bh()
+			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
 			local Proof = __DARKLUA_BUNDLE_MODULES.G()
 			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
@@ -28072,7 +28439,7 @@ end
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.c()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.o()
-			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bf()
+			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bg()
 			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -28611,7 +28978,7 @@ end
 	end
 	do -- src/Functions/Scripts/saveplace.luau
 		local function __modImpl()
-			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bf()
+			local ModelFiles = __DARKLUA_BUNDLE_MODULES.bg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local MostInstances = 20000
@@ -30636,6 +31003,41 @@ end
 							end)
 
 							CheckHigh(Test, Open, Closed, "at identity 8")
+						end,
+					},
+					{
+						Name = "identity 6 has fewer rights than identity 8",
+						Level = "Strict",
+						Expect = "Instance.new makes a Player at identity 8, and raises an error at identity 6",
+						Fix = "Take the capability mask of each number from the table of the engine. If each number above 2 gets the mask of 8, a script cannot give up only a part of its rights",
+						Run = function(Test)
+							local function CanMake()
+								local Success, Player = pcall(Instance.new, "Player")
+
+								if Success and typeof(Player) == "Instance" then
+									(Player):Destroy()
+								end
+
+								return Success
+							end
+
+							local High, Low = Identity.Apart(Test, function()
+								Test:Runs("setthreadidentity(8)", Test.Target, 8)
+
+								local AtEight = CanMake()
+
+								Test:Runs("setthreadidentity(6)", Test.Target, 6)
+
+								return AtEight, CanMake()
+							end)
+
+							if not High then
+								Test:Skip(
+									"this Roblox version makes no Player at identity 8 either, so the comparison proves nothing"
+								)
+							end
+
+							Test:False(Low, "whether Instance.new makes a Player at identity 6")
 						end,
 					},
 					{
@@ -40648,6 +41050,19 @@ end
 				Test:True(Judge.Seen(Test, "FireListener"), `the server saw that {What} ran {Count} times`)
 			end
 
+			function Signals.HasNoCaller(Test, What, Fire)
+				local Object, Seen = Test:Make("NumberValue"), nil
+
+				Object.Changed:Connect(function()
+					Seen = debug.info(2, "s") or "nobody"
+				end)
+				Fire(Object.Changed)
+				Test:Until(function()
+					return Seen ~= nil
+				end)
+				Test:Equal(Seen, "nobody", `the caller that a function sees when {What} runs it`)
+			end
+
 			local function NewCopy(Test, ClassName)
 				local Object = Instance.new(ClassName)
 				local Copy = Instances.Clone(Test, Object)
@@ -41230,6 +41645,7 @@ end
 	end
 	do -- src/Functions/Signals/firesignal.luau
 		local function __modImpl()
+			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Identity = __DARKLUA_BUNDLE_MODULES.m()
 			local Signals = __DARKLUA_BUNDLE_MODULES.cH()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -41469,6 +41885,17 @@ end
 						end,
 					},
 					{
+						Name = "the function cannot reach your script",
+						Level = "Strict",
+						Expect = "a connected function has no caller, as with a real event",
+						Fix = "Resume each function on its own thread, as the engine does. If you call it from the thread of your script, getfenv(3) gives a script of the game your global table with all executor functions",
+						Run = function(Test)
+							Signals.HasNoCaller(Test, "firesignal", function(Signal)
+								Test:Runs("firesignal", Test.Target, Signal)
+							end)
+						end,
+					},
+					{
 						Name = "changes nothing else",
 						Level = "Strict",
 						Expect = "the property keeps its value, and the same event of a second instance does not fire",
@@ -41488,6 +41915,33 @@ end
 							Test:Equal(Record.Count, 1, "the number of calls on the given instance")
 							Test:Equal(Other.Count, 0, "the number of calls on the second instance")
 							Test:Equal(First.Value, 0, "NumberValue.Value after firesignal")
+						end,
+					},
+					{
+						Name = "does not trust the type name of a value",
+						Level = "Strict",
+						OptIn = "Crash",
+						Expect = "an Instance that claims to be an RBXScriptSignal raises an error",
+						Fix = "Compare the userdata tag, or the pointer of the metatable. typeof reads the field __type, and a script can change it with setreadonly",
+						Run = function(Test)
+							local Folder, SetReadOnly = Test:Make("Folder"), Test:Need("setreadonly")
+							local Meta = Test:Need("getrawmetatable")(Folder)
+							local Before, WasLocked = rawget(Meta, "__type"), table.isfrozen(Meta)
+
+							local function PutBack()
+								SetReadOnly(Meta, false)
+								Meta.__type = Before
+								SetReadOnly(Meta, WasLocked)
+							end
+
+							Test:Defer(PutBack)
+							SetReadOnly(Meta, false)
+							Meta.__type = "RBXScriptSignal"
+
+							local Success = pcall(Test.Target, Folder, 1)
+
+							PutBack()
+							Test:False(Success, "firesignal accepts an Instance with a changed type name")
 						end,
 					},
 					{
@@ -41940,33 +42394,21 @@ end
 						end,
 					},
 					{
-						Name = "Thread is not the thread that asks",
+						Name = "Thread is the thread that made the connection",
 						Level = "Strict",
-						Expect = "a connection that another thread made does not have the thread that calls getconnections in its Thread field",
-						Fix = "sUNC and UNC define Thread as the thread that made the connection. Push the reference of the slot, and do not push the lua_State of the caller",
+						Expect = "for each connection, Thread is the coroutine that called Connect, and not the thread that calls getconnections",
+						Fix = "sUNC and UNC define Thread like this. Push the thread reference that the slot stores, and do not push the lua_State of the caller or the main thread",
 						Run = function(Test)
-							local Known = 0
-
 							for Owner, v in Signals.LinksFromThreads(Test) do
 								local Thread = Signals.Only(Test, Test.Target, v.Object.Changed).Thread
-
-								if type(Thread) ~= "thread" then
-									Test:Skip(
-										"Connection.Thread is not a thread here, and another check reports this problem"
-									)
-								end
 
 								Test:Differs(
 									Thread,
 									coroutine.running(),
-									"Connection.Thread, compared with the thread that calls getconnections"
+									"Connection.Thread, compared with the thread that asks"
 								)
-								Known += Thread == Owner and 1 or 0
+								Test:Equal(Thread, Owner, "Connection.Thread")
 							end
-
-							Test:Note(
-								`Connection.Thread is the thread that called Connect for {Known} of the connections`
-							)
 						end,
 					},
 					{
@@ -42313,6 +42755,85 @@ end
 
 							Test:Equal(Record.Count, 1, "the number of calls of the Once function")
 							Signals.List(Test, Test.Target, Object.Event, 0, "the number of entries after the event")
+						end,
+					},
+					{
+						Name = "the function cannot reach your script",
+						Level = "Strict",
+						Expect = "a function that Fire runs has no caller, as with a real event",
+						Fix = "Resume the function on its own thread, as the engine does. If Fire calls it from the thread of your script, getfenv(3) gives a script of the game your global table with all executor functions",
+						Run = function(Test)
+							Signals.HasNoCaller(Test, "Connection:Fire", function(Signal)
+								Signals.Only(Test, Test.Target, Signal):Fire()
+							end)
+						end,
+					},
+					{
+						Name = "a connection that is gone is not enabled",
+						Level = "Strict",
+						Expect = "Enabled is false after Disconnect, and after the event of a Once connection and of a waiting thread",
+						Fix = "Read the state of the slot each time a script asks for Enabled. If you copy the value into a table, it stays true",
+						Run = function(Test)
+							local Pair = Signals.Pair(Test, Test.Target)
+
+							Pair.Entry:Disconnect()
+							Test:Equal(Pair.Entry.Enabled, false, "Enabled after Disconnect")
+
+							for _, Method in { "Once", "Wait" } do
+								local Object = Test:Make("NumberValue")
+
+								task.spawn(function()
+									Object.Changed[Method](Object.Changed, function() end)
+								end)
+
+								local Entry = Signals.Only(Test, Test.Target, Object.Changed)
+
+								Object.Value = 1
+								Signals.Settle(Test)
+								Test:Equal(Entry.Enabled, false, `Enabled after the event of {Method}`)
+							end
+						end,
+					},
+					{
+						Name = "Disable and Enable work on a thread that waits",
+						Level = "Strict",
+						Expect = "a thread in Signal:Wait() sleeps through an event while its connection is off, and the next event after Enable wakes it up",
+						Fix = "Signal:Wait() uses its own slot type. Skip the slot while it is off, but keep its thread, because the slot is the only thing that can resume it",
+						Run = function(Test)
+							local Object, Got = Test:Make("NumberValue"), nil
+							local Waiter = task.spawn(function()
+								Got = Object.Changed:Wait()
+							end)
+							local Entry = Signals.Only(Test, Test.Target, Object.Changed)
+
+							Test:Equal(Entry.Thread, Waiter, "Connection.Thread of the waiting thread")
+							Entry:Disable()
+							Object.Value = 1
+							Signals.Settle(Test)
+							Test:Equal(Got, nil, "the value that Wait returned while the connection was off")
+							Entry:Enable()
+							Object.Value = 2
+							Signals.Settle(Test)
+							Test:Equal(Got, 2, "the value that Wait returned after Enable")
+						end,
+					},
+					{
+						Name = "an Instance has no connections",
+						Level = "Strict",
+						Expect = "getconnections with a Folder in place of a signal raises an error or gives an empty table",
+						Fix = "Check that argument 1 is an RBXScriptSignal by its userdata tag before you read its slots",
+						Run = function(Test)
+							local Success, List = pcall(Test.Target, Test:Make("Folder"))
+
+							Test:Equal(
+								Success and type(List) == "table" and next(List) or nil,
+								nil,
+								"the first key of the result"
+							)
+							Test:True(
+								not Success or List == nil or type(List) == "table",
+								"the call gives a table, nil or an error"
+							)
 						end,
 					},
 					{
@@ -44933,10 +45454,12 @@ end
 
 			local function CheckBlocked(Test, Tricks)
 				local Folder, Exists = Filesystem.Folder(Test), Test:Need("isfile")
-				local Made = {}
+				local Made, Silent = {}, {}
 
 				for _, v in Tricks do
-					pcall(Test.Target, Filesystem.Inside(Folder, v.Asked), "finalUNC")
+					if pcall(Test.Target, Filesystem.Inside(Folder, v.Asked), "finalUNC") then
+						table.insert(Silent, v.Label)
+					end
 
 					if Filesystem.Sees(Exists, Filesystem.Inside(Folder, v.Made)) then
 						table.insert(Made, v.Label)
@@ -44944,6 +45467,7 @@ end
 				end
 
 				Test:Equal(table.concat(Made, ", "), "", "the blocked names that still made a file")
+				Test:Equal(table.concat(Silent, ", "), "", "the blocked names that raised no error")
 			end
 
 			function Filesystem.BlockedExtensions(Test)
@@ -45317,7 +45841,7 @@ end
 					{
 						Name = "blocks dangerous extensions",
 						Level = "Strict",
-						Expect = "no file is made for any of the 31 extensions that sUNC blocks",
+						Expect = "the call raises an error and makes no file for each of the 31 extensions that sUNC blocks",
 						Fix = "Use the same filter as writefile, before the open. If only writefile has the filter, appendfile can still make an .exe file",
 						Run = Filesystem.BlockedExtensions,
 					},
@@ -48294,22 +48818,30 @@ end
 						end,
 					},
 					{
-						Name = "missing parent folder is made or raises an error",
+						Name = "makes a missing parent folder",
 						Level = "Strict",
-						Expect = "writefile to a folder that does not exist makes the folder and the file, or raises an error",
-						Fix = "Call std::filesystem::create_directories(Path.parent_path()) before the open, or check is_open() and raise an error. Without this check the data is lost and the script does not know it",
+						Expect = "writefile to a folder that does not exist makes the folder and the file",
+						Fix = "Call std::filesystem::create_directories(Path.parent_path()) before the open. Many scripts save their settings in a folder and never call makefolder",
 						Run = function(Test)
 							local Path = Filesystem.Inside(Filesystem.Inside(Filesystem.Folder(Test), "Sub"), "a.txt")
 
-							if pcall(Test.Target, Path, "content") then
-								Filesystem.Holds(Test, Path, "content", "the content after a call without an error")
-								return
-							end
+							Test:Runs("writefile to a folder that does not exist", Test.Target, Path, "content")
+							Filesystem.Holds(Test, Path, "content", "the content of the file in the new folder")
+						end,
+					},
+					{
+						Name = "resolves .. inside of the workspace",
+						Level = "Strict",
+						Expect = "a path through a folder that does not exist and back out of it writes the file, and isfile finds it under both names",
+						Fix = "Resolve the text of the path first (std::filesystem::path::lexically_normal), then check that it is in the workspace. Windows does the same, so the folder in the middle does not have to exist",
+						Run = function(Test)
+							local Folder, Exists = Filesystem.Folder(Test), Test:Need("isfile")
+							local Path = Filesystem.Inside(Folder, "a.txt")
+							local Detour = `{Folder}/{Values.RandomName()}/../{string.match(Path, "[^/]+$")}`
 
-							Test:False(
-								Filesystem.Sees(Test:Need("isfile"), Path),
-								"isfile after writefile raised an error"
-							)
+							Test:Runs("writefile with .. in the path", Test.Target, Detour, "content")
+							Test:True(Exists(Path), "isfile for the short path")
+							Test:True(Exists(Detour), "isfile for the path with ..")
 						end,
 					},
 					{
@@ -48337,7 +48869,7 @@ end
 					{
 						Name = "blocks dangerous extensions",
 						Level = "Strict",
-						Expect = "no file is made for any of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip",
+						Expect = "the call raises an error and makes no file for each of the 31 extensions that sUNC blocks, such as .exe, .bat, .lnk and .zip",
 						Fix = "Compare the extension with the full sUNC list before you open the file, and raise an error. A script must not be able to put a program on the disk of the user",
 						Run = Filesystem.BlockedExtensions,
 					},
@@ -54705,11 +55237,12 @@ end
 					{
 						Name = "a failed connection raises an error",
 						Level = "Strict",
-						Expect = "a missing URL, a server that does not exist and a page that answers 200 instead of 101 raise an error",
+						Expect = "a missing URL, a URL without a server, a server that does not exist and a page that answers 200 instead of 101 raise an error",
 						Fix = "Check the argument with luaL_checkstring. Wait until the handshake ends, and raise an error with the reason if it fails. If you return nil, the script stops later at Socket.OnMessage, and nobody sees the reason",
 						Run = function(Test)
 							WebSockets.Live(Test)
 							Network.MustRaise(Test, "WebSocket.connect(nil)", nil)
+							Network.MustRaise(Test, "a URL without a server", "wss://")
 							Network.MustRaise(
 								Test,
 								"connect to a server that does not exist",
@@ -60502,13 +61035,16 @@ end
 					{
 						Name = "an unknown type raises an error",
 						Level = "Strict",
-						Expect = "Drawing.new raises an error for a name that is not a type and for no name",
+						Expect = "Drawing.new raises an error for a name that is not a type, for a userdata and for no name",
 						Fix = "Read the name with luaL_checkstring, compare it with your class names, and call luaL_argerror when none matches. Do not return nil or a default shape",
 						Run = function(Test)
 							local Create = Test.Target
 
 							Test:Rejects("Drawing.new with an unknown name", function()
 								Drawing.Keep(Test, Create(Values.RandomName()))
+							end)
+							Test:Rejects("Drawing.new with a userdata", function()
+								Drawing.Keep(Test, Create(newproxy(true)))
 							end)
 							Test:Rejects("Drawing.new without a name", function()
 								Drawing.Keep(Test, Create())
@@ -69135,25 +69671,25 @@ end
 				return __DARKLUA_BUNDLE_MODULES.a7()
 			end)
 			Add("Functions/Environment/getsenv", function()
-				return __DARKLUA_BUNDLE_MODULES.a8()
-			end)
-			Add("Functions/Environment/gettenv", function()
 				return __DARKLUA_BUNDLE_MODULES.a9()
 			end)
-			Add("Functions/Scripts/decompile", function()
+			Add("Functions/Environment/gettenv", function()
 				return __DARKLUA_BUNDLE_MODULES.ba()
 			end)
-			Add("Functions/Scripts/DecompilerFormatter.new", function()
+			Add("Functions/Scripts/decompile", function()
 				return __DARKLUA_BUNDLE_MODULES.bb()
 			end)
-			Add("Functions/Scripts/DecompilerOptions.new", function()
+			Add("Functions/Scripts/DecompilerFormatter.new", function()
 				return __DARKLUA_BUNDLE_MODULES.bc()
 			end)
-			Add("Functions/Scripts/disassemble", function()
+			Add("Functions/Scripts/DecompilerOptions.new", function()
 				return __DARKLUA_BUNDLE_MODULES.bd()
 			end)
+			Add("Functions/Scripts/disassemble", function()
+				return __DARKLUA_BUNDLE_MODULES.be()
+			end)
 			Add("Functions/Scripts/game.GetObjects", function()
-				return __DARKLUA_BUNDLE_MODULES.bg()
+				return __DARKLUA_BUNDLE_MODULES.bh()
 			end)
 			Add("Functions/Scripts/getcallingscript", function()
 				return __DARKLUA_BUNDLE_MODULES.bi()
