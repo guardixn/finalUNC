@@ -9,7 +9,7 @@ The final UNC test for Roblox script executors. It calls every function that you
 
 **320 functions and protections, 2421 checks**, open source and readable.
 
-[Guide](Documentation/Guide.md) | [All functions](Documentation/README.md) | [Settings](Documentation/Settings.md) | [Contribute](CONTRIBUTING.md) | [Discord](https://discord.gg/nvvkcE4dfQ)
+**[Play the test lobby](https://www.roblox.com/games/91616850510630)** | [Guide](Documentation/Guide.md) | [All functions](Documentation/README.md) | [Settings](Documentation/Settings.md) | [Contribute](CONTRIBUTING.md) | [Discord](https://discord.gg/nvvkcE4dfQ)
 
 ![The finalUNC window with a failed check of base64encode](assets/window.png)
 
@@ -19,7 +19,9 @@ The final UNC test for Roblox script executors. It calls every function that you
 loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()
 ```
 
-It works in every game. No web access? Put [`finalUNC.luau`](finalUNC.luau) in the workspace folder and run `loadstring(readfile("finalUNC.luau"))()`.
+It works in every game. For the most exact result, run it in the [finalUNC lobby on Roblox](https://www.roblox.com/games/91616850510630).
+
+No web access? Put [`finalUNC.luau`](finalUNC.luau) in the workspace folder and run `loadstring(readfile("finalUNC.luau"))()`.
 
 ## Find and fix what fails
 
@@ -59,7 +61,9 @@ Yes. It writes only in the workspace folder, deletes only its own test files, an
 
 ## The lobby
 
-![The finalUNC lobby](assets/lobby.png)
+[![The finalUNC lobby](assets/lobby.png)](https://www.roblox.com/games/91616850510630)
+
+**[Join the lobby on Roblox](https://www.roblox.com/games/91616850510630)** (the game is called "snow cold simulator")
 
 A cabin in a snowy forest, with a known script, Actor, signal and remote for each check. This gives the most exact result, because nothing is skipped for a missing object. The source is in [`place`](place/README.md).
 

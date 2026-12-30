@@ -31,7 +31,7 @@ It works in every game and usually takes less than a minute. The window shows ea
 Click a function to see its checks. The arrows at the top jump from one failure to the next. The full report is saved in `workspace/finalUNC/`.
 
 > [!TIP]
-> The [finalUNC lobby](../place/README.md) gives the most exact result. It has a known script, Actor, signal and remote for each check. In other games, some checks have to be skipped because the game has nothing like that.
+> The [finalUNC lobby](https://www.roblox.com/games/91616850510630) gives the most exact result. It has a known script, Actor, signal and remote for each check. In other games, some checks have to be skipped because the game has nothing like that.
 
 ## Fix a failed function
 
@@ -79,7 +79,7 @@ With `All`, no setting skips a check. A few can still be skipped, and each one t
 
 - The check needs a second function that your executor doesn't have.
 - The executor has two names for one function. It is tested one time.
-- The game has no object of that kind. Use the lobby, it has all of them.
+- The game has no object of that kind. Use the [lobby](https://www.roblox.com/games/91616850510630), it has all of them.
 - You didn't answer the question.
 
 ## When the game crashes or freezes

@@ -1,5 +1,7 @@
 # The finalUNC lobby
 
+**[Join it on Roblox](https://www.roblox.com/games/91616850510630)**
+
 `finalUNC.rbxl` is the Roblox place where people run the test. Players stand in a warm wooden cabin in a snowy forest at dusk, with a fire, a Christmas tree, a television with silly news, a radio, a cocoa bar and a loft. They cannot go outside. It is made for up to 20 players; the limit itself is a setting of the place (12 now).
 
 Every 4 to 7 minutes something happens outside of the window or in the cabin, and the television reports it live.
