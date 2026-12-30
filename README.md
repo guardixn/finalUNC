@@ -74,7 +74,10 @@ A cabin in a snowy forest, with a known script, Actor, signal and remote for eac
 | --- | --- |
 | [`src/Functions`](src/Functions) | One file for each function, sorted by category |
 | [`src/Support`](src/Support) | Helpers that several checks share |
-| [`src/Core`](src/Core) | The runner, the `Test` object, the report and the window |
+| [`src/Runner`](src/Runner) | Runs the checks and gives each function its result |
+| [`src/Test`](src/Test) | The `Test` object that each check gets |
+| [`src/Report`](src/Report) | The score, the text report, the AI prompt and the result link |
+| [`src/Window`](src/Window) | The window |
 | [`Documentation`](Documentation/README.md) | One page for each function, and the guides |
 | [`place`](place/README.md) | The lobby |
 | [`site`](site) | The page that shows a shared result |

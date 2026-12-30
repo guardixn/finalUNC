@@ -33,7 +33,7 @@ STORES = (Path.home() / ".rokit/tool-storage", Path.home() / ".aftman/tool-stora
 PINS = {tool: (owner, name, version) for tool, owner, name, version in
         re.findall(r'^([\w-]+) = "([^/]+)/([^@]+)@([^"]+)"', (ROOT / "rokit.toml").read_text(encoding="utf-8"), re.M)}
 GROUPS = [(name, re.findall(r'"([^"]+)"', categories)) for name, categories in
-          re.findall(r'Name = "([^"]+)",\s+Categories = \{([^}]+)\}', (SRC / "Core/Categories.luau").read_text(encoding="utf-8"))]
+          re.findall(r'Name = "([^"]+)",\s+Categories = \{([^}]+)\}', (SRC / "Shared/Categories.luau").read_text(encoding="utf-8"))]
 CATEGORIES = [category for _, categories in GROUPS for category in categories]
 
 TIERS = ("Standard", "Extended", "Optional", "Security")
@@ -452,7 +452,7 @@ def write_counts(metas):
 # The page for result links
 
 def number_of(metas):
-    """The same number as NumberOf in src/Core/ShareLink.luau. A link has it, so the page finds the names for its bits."""
+    """The same number as NumberOf in src/Report/ShareLink.luau. A link has it, so the page finds the names for its bits."""
     number = 0
     for text in [text for meta in metas for text in (meta["Name"], *(case["Name"] for case in meta["Cases"]))]:
         for byte in [*text.encode(), 10]:

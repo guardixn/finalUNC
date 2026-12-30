@@ -1,6 +1,6 @@
 "use strict";
 
-// The format is written by src/Core/ShareLink.luau.
+// The format is written by src/Report/ShareLink.luau.
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const STATES = ["NotRun", "Passed", "Failed", "Skipped"];
 const STATUSES = ["Working", "Partial", "Broken", "Missing", "Skipped"];
@@ -74,7 +74,7 @@ function readFunctions(bits, names) {
   return found;
 }
 
-// The same rules as Report.Summarize in src/Core/Report.luau.
+// The same rules as Report.Summarize in src/Report.luau.
 function creditOf(f) {
   const coreRan = f.cases.some((c) => c.core && (c.state === "Passed" || c.state === "Failed"));
   return f.status === "Broken" || !coreRan ? 0 : f.passed / (f.passed + f.failed);

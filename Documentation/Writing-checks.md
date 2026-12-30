@@ -50,7 +50,7 @@ return Definition
 | Field | Meaning |
 | --- | --- |
 | `Name` | The global path, such as `debug.getinfo`. The runner finds it and gives it to each check as `Test.Target`. |
-| `Category` | The folder of the file. A new category also needs a place in `src/Core/Categories.luau` and in `src/Types.luau`. |
+| `Category` | The folder of the file. A new category also needs a place in `src/Shared/Categories.luau` and in `src/Types.luau`. |
 | `Tier` | `Standard`: sUNC or UNC documents it. `Extended`: no standard describes it, but at least half of the executors that we compared have it. `Optional`: fewer executors have it, so it never changes the score. A function that is new or that few scripts use starts here. `Security`: a protection, with its own score. |
 | `Purpose` | One sentence that says what the function does. The user sees it when the function is missing. |
 | `Signature` | The call with its types. |
@@ -149,7 +149,7 @@ The rule: **a Core check must fail for a wrapper in plain Luau.** So do not ask 
 3. The engine, for example a file that loads or a size on the screen.
 4. A server.
 
-`require("@finalUNC/Support/Witness")` has the tools for this. Each one proves first that its answer is real.
+`require("@finalUNC/Support/Proof/Witness")` has the tools for this. Each one proves first that its answer is real.
 
 | Function | Use |
 | --- | --- |
@@ -161,7 +161,7 @@ The rule: **a Core check must fail for a wrapper in plain Luau.** So do not ask 
 | `Witness.Index(Test, Object, Key)` | A game script reads a member. Only the lobby has it. |
 | `Witness.Listen(Test)` | Returns `Mark` and `WasHeard`. Call `Mark()` in a hook. `WasHeard(Seconds?)` is true if the hook ran for a game script. Use it where the lobby is missing. |
 
-`require("@finalUNC/Support/Judge")` asks the server of the lobby. It knows secrets that the game hides where only a real function can find them, and it sees the effect of a change.
+`require("@finalUNC/Support/Proof/Judge")` asks the server of the lobby. It knows secrets that the game hides where only a real function can find them, and it sees the effect of a change.
 
 | Function | Use |
 | --- | --- |
@@ -178,7 +178,7 @@ The judge also asks the server about a wrong value and about a change that nobod
 
 ### One proof for many checks
 
-Some proofs are the same for each check of a function. For example, a file is real only if Roblox can load it. Write the proof one time and put it around the cases with `require("@finalUNC/Support/Proof")`:
+Some proofs are the same for each check of a function. For example, a file is real only if Roblox can load it. Write the proof one time and put it around the cases with `require("@finalUNC/Support/Proof/Proof")`:
 
 ```lua
 Cases = Proof.AfterEach(Assets.NeedDisk, {
@@ -198,7 +198,7 @@ Cases = Proof.AfterEach(Assets.NeedDisk, {
 
 These proofs exist: `Actors.NeedActor` (the code runs in a real Actor), `Assets.NeedDisk` (the files are on the disk), `Network.NewWebProof()` (a picture came from the web), `FastFlags.NeedEngine` (Roblox shows the value of a flag), `RakNet.NeedPackets` (a packet had the data of a remote), `Hooks.Prove` (hookfunction changes a function for the VM), `Threads.ProveOthHook`, `Protos.Prove`, `DrawnShapes.NeedProof`, `Console.NeedText` and `Console.NeedWindow`.
 
-If no script can see the effect, only the user can. Then a check with `OptIn = "Prompt"` asks a question with `require("@finalUNC/Support/Question")` and saves the answer with `Question.Remember(Test.Target, true)`. The other checks use `Proof.AfterEach(Question.NeedUser(Reason), Cases)`: they always run, a failure counts, and a pass counts only after the user answered. If the user saw another function than `Test.Target`, call `Question.NeedAnswer(Test, Function, Reason)` in your own proof. The report counts these functions in one line.
+If no script can see the effect, only the user can. Then a check with `OptIn = "Prompt"` asks a question with `require("@finalUNC/Support/Proof/Question")` and saves the answer with `Question.Remember(Test.Target, true)`. The other checks use `Proof.AfterEach(Question.NeedUser(Reason), Cases)`: they always run, a failure counts, and a pass counts only after the user answered. If the user saw another function than `Test.Target`, call `Question.NeedAnswer(Test, Function, Reason)` in your own proof. The report counts these functions in one line.
 
 A bad check. The executor made both functions, so a Luau table between them is enough to pass:
 
@@ -227,80 +227,80 @@ end
 
 Two more habits stop a script that knows this test:
 
-- Take names, numbers and orders from `require("@finalUNC/Core/Values")`: `Values.RandomName(Length?)`, `Values.RandomNumber(First?, Last?)` and `Values.Shuffle(List)`. Do not use a fixed text such as `finalUNC` as a value, because a fixed value is easy to recognize. Paths from `Test:Path` keep their prefix, because the cleanup deletes only names with that prefix.
+- Take names, numbers and orders from `require("@finalUNC/Shared/Values")`: `Values.RandomName(Length?)`, `Values.RandomNumber(First?, Last?)` and `Values.Shuffle(List)`. Do not use a fixed text such as `finalUNC` as a value, because a fixed value is easy to recognize. Paths from `Test:Path` keep their prefix, because the cleanup deletes only names with that prefix.
 - Never give `Test` to a global function, such as `pcall(Action, Test)`. Write `pcall(function() Action(Test) end)`.
 
 The end of this road: the executor compiles the test, so it can always change it, and it can change the text that `print` shows. A result that matters needs a second look from outside.
 
 ## Find a helper
 
-A helper that more than one function needs is in `src/Support`. The files of one category have its name or the name of a part of it. Do not write a helper before you looked here.
+A helper that more than one function needs is in `src/Support`, in a folder for its topic: `require("@finalUNC/Support/Closures/Hooks")`. Do not write a helper before you looked here.
 
 **For all categories**
 
 | File | What it does |
 | --- | --- |
-| `Witness` | Asks a game script: its globals, its stack, a call from the game |
-| `Judge` | Asks the server of the lobby, and gives the game functions with known content |
-| `Lobby` | Finds the objects of the lobby. `Lobby.Need` and `Lobby.NeedFixture` skip the check in other games |
-| `Proof` | Puts a proof around many checks, and shares a slow try between them |
-| `Question` | Asks the user, and remembers what the user saw |
-| `Hooks` | A `hookfunction` that is proven to work, for checks that need a hook |
-| `Compile` | Makes a function from source text with `loadstring` |
-| `GameModules` | Loads and finds the ModuleScripts and scripts of the game |
-| `Identity` | Reads and changes the identity of a thread, and tells which rights it has |
-| `Memory` | Waits until the garbage collector ran |
-| `Bytes` | Hex, Base64, random bytes, and a comparison that names the first wrong byte |
-| `Compression` | Unpacks LZ4 and Zstandard data without the functions of the executor |
-| `Assets` | Proves with images and sounds that Roblox can load a file. `Assets.NeedDisk` is the proof for all files |
+| `Proof/Witness` | Asks a game script: its globals, its stack, a call from the game |
+| `Proof/Judge` | Asks the server of the lobby, and gives the game functions with known content |
+| `Proof/Lobby` | Finds the objects of the lobby. `Lobby.Need` and `Lobby.NeedFixture` skip the check in other games |
+| `Proof/Proof` | Puts a proof around many checks, and shares a slow try between them |
+| `Proof/Question` | Asks the user, and remembers what the user saw |
+| `Closures/Hooks` | A `hookfunction` that is proven to work, for checks that need a hook |
+| `Closures/Compile` | Makes a function from source text with `loadstring` |
+| `Scripts/GameModules` | Loads and finds the ModuleScripts and scripts of the game |
+| `Instances/Identity` | Reads and changes the identity of a thread, and tells which rights it has |
+| `Closures/Memory` | Waits until the garbage collector ran |
+| `Files/Bytes` | Hex, Base64, random bytes, and a comparison that names the first wrong byte |
+| `Scripts/Compression` | Unpacks LZ4 and Zstandard data without the functions of the executor |
+| `Files/Assets` | Proves with images and sounds that Roblox can load a file. `Assets.NeedDisk` is the proof for all files |
 
 **For one category**
 
 | Category | File | What it does |
 | --- | --- | --- |
-| Actors | `Actors` | Runs code in an Actor and reads its report |
-| | `ActorStates` | Checks the lists of states and threads, and the events for new Actors |
-| | `CommChannels` | Opens a channel and collects its messages |
-| Closures | `Closures` | Sample functions of each kind (Luau, C, newcclosure) and the checks that several functions share |
-| | `Filters` | Makes filters and sends calls through them |
-| | `Metamethods` | Hooks a metamethod of `game` safely, for hookmetamethod |
-| | `Protos` | Nested functions: `debug.getproto`, `hookproto` and the ones of the game |
-| Compatibility | `Compatibility` | Compares two names of one function, and runs a library as a hub does |
-| Console | `Console` | Opens, closes and reads the console window |
-| Crypt | `Crypt` | The published test vectors of AES and the cipher calls |
-| Debug | `Debug` | Makes functions with random constants, upvalues and nested functions |
-| Drawing | `Drawing` | Makes drawing objects and checks their properties |
-| | `DrawnShapes` | Asks the user which number the shapes form |
-| Environment | `Environment` | Finds the environments of scripts, and the search checks of getgc and filtergc |
-| Filesystem | `Filesystem` | Paths, safe deletes, and the checks that load, move and write functions share |
-| | `FileDialogs` | The windows that choose a file |
-| | `FileWatcher` | Counts the events of a DirectoryWatcher |
-| Input | `Input` | Runs a check while the mouse and the keyboard are quiet. `Input.Shared` lets many checks read one try |
-| | `InputSession` | The state of this try: the events, the cursor, the focus |
-| | `InputCases` | The cases of all click, press and release functions |
-| Instances, Cache | `Instances` | Test objects, a second reference to an Instance, and event logs |
-| Metatable | `Metatable` | The metatable of `game`, and objects with `__namecall` |
-| Miscellaneous | `Clipboard` | Reads, writes and restores the clipboard, and pastes into a TextBox |
-| | `FastFlags` | Finds a fast flag and reads it from the engine |
-| | `FrameRate` | Measures the frame rate and restores the cap |
-| | `Teleport` | Saves the teleport queue, and rejoins the game for the checks after a teleport |
-| Network | `EchoServers` | Sends a request to a public server, and finds out who is guilty if it fails |
-| | `Network` | The checks that all HTTP functions share |
-| | `WebSockets` | Opens a socket to an echo server and waits for messages |
-| RakNet | `PacketRecorder` | Adds a packet callback and saves what it gets |
-| | `RakNet` | Watches the traffic one time, and proves that a packet is real |
-| | `PacketChecks` | The checks that all packet functions share |
-| Reflection | `Reflection` | Hides and shows properties, and picks random members |
-| Regex | `Regex` | Reads the match objects of different executors |
-| Scripts | `Scripts` | Copies modules of the game and checks lists of scripts |
-| | `LiveScripts` | A game script that runs and waits |
-| | `ModelFiles` | Reads and writes Roblox model files, for saveinstance |
-| Security | `Security` | Calls a protected method without its arguments, so nothing can happen, and sees who refused it |
-| | `Vulnerabilities` | Tries paths and addresses that must stay closed |
-| Signals | `Signals` | Makes connections, and proves that getconnections and hooksignal work |
-| Threads | `Threads` | Hooks of `oth`, threads for runonthread, and the end of a thread |
+| Actors | `Actors/Actors` | Runs code in an Actor and reads its report |
+| | `Actors/ActorStates` | Checks the lists of states and threads, and the events for new Actors |
+| | `Actors/CommChannels` | Opens a channel and collects its messages |
+| Closures | `Closures/Closures` | Sample functions of each kind (Luau, C, newcclosure) and the checks that several functions share |
+| | `Closures/Filters` | Makes filters and sends calls through them |
+| | `Closures/Metamethods` | Hooks a metamethod of `game` safely, for hookmetamethod |
+| | `Closures/Protos` | Nested functions: `debug.getproto`, `hookproto` and the ones of the game |
+| Compatibility | `Client/Compatibility` | Compares two names of one function, and runs a library as a hub does |
+| Console | `Screen/Console` | Opens, closes and reads the console window |
+| Crypt | `Files/Crypt` | The published test vectors of AES and the cipher calls |
+| Debug | `Closures/Debug` | Makes functions with random constants, upvalues and nested functions |
+| Drawing | `Screen/Drawing` | Makes drawing objects and checks their properties |
+| | `Screen/DrawnShapes` | Asks the user which number the shapes form |
+| Environment | `Scripts/Environment` | Finds the environments of scripts, and the search checks of getgc and filtergc |
+| Filesystem | `Files/Filesystem` | Paths, safe deletes, and the checks that load, move and write functions share |
+| | `Files/FileDialogs` | The windows that choose a file |
+| | `Files/FileWatcher` | Counts the events of a DirectoryWatcher |
+| Input | `Input/Input` | Runs a check while the mouse and the keyboard are quiet. `Input.Shared` lets many checks read one try |
+| | `Input/InputSession` | The state of this try: the events, the cursor, the focus |
+| | `Input/InputCases` | The cases of all click, press and release functions |
+| Instances, Cache | `Instances/Instances` | Test objects, a second reference to an Instance, and event logs |
+| Metatable | `Closures/Metatable` | The metatable of `game`, and objects with `__namecall` |
+| Miscellaneous | `Input/Clipboard` | Reads, writes and restores the clipboard, and pastes into a TextBox |
+| | `Client/FastFlags` | Finds a fast flag and reads it from the engine |
+| | `Client/FrameRate` | Measures the frame rate and restores the cap |
+| | `Client/Teleport` | Saves the teleport queue, and rejoins the game for the checks after a teleport |
+| Network | `Network/EchoServers` | Sends a request to a public server, and finds out who is guilty if it fails |
+| | `Network/Network` | The checks that all HTTP functions share |
+| | `Network/WebSockets` | Opens a socket to an echo server and waits for messages |
+| RakNet | `Network/PacketRecorder` | Adds a packet callback and saves what it gets |
+| | `Network/RakNet` | Watches the traffic one time, and proves that a packet is real |
+| | `Network/PacketChecks` | The checks that all packet functions share |
+| Reflection | `Instances/Reflection` | Hides and shows properties, and picks random members |
+| Regex | `Files/Regex` | Reads the match objects of different executors |
+| Scripts | `Scripts/Scripts` | Copies modules of the game and checks lists of scripts |
+| | `Scripts/LiveScripts` | A game script that runs and waits |
+| | `Scripts/ModelFiles` | Reads and writes Roblox model files, for saveinstance |
+| Security | `Security/Security` | Calls a protected method without its arguments, so nothing can happen, and sees who refused it |
+| | `Security/Vulnerabilities` | Tries paths and addresses that must stay closed |
+| Signals | `Instances/Signals` | Makes connections, and proves that getconnections and hooksignal work |
+| Threads | `Closures/Threads` | Hooks of `oth`, threads for runonthread, and the end of a thread |
 
-`require("@finalUNC/Core/Values")` compares values and makes random ones. `require("@finalUNC/Core/Env")` finds executor functions: `Env.Find(Name)` knows all aliases, `Env.Read(Object, Key)` gives nil if the read raises an error.
+`require("@finalUNC/Shared/Values")` compares values and makes random ones. `require("@finalUNC/Shared/Env")` finds executor functions: `Env.Find(Name)` knows all aliases, `Env.Read(Object, Key)` gives nil if the read raises an error.
 
 ## Types
 
@@ -310,7 +310,7 @@ All files are in strict mode, see [`src/.luaurc`](../src/.luaurc). `python tools
 | --- | --- |
 | `src/Types.luau` | `Definition`, `Case`, `Test`, `Record` and the others that all files share |
 | `src/ExecutorTypes.luau` | The type of each executor function and of the objects that they return |
-| `src/Core/Window/Types.luau` | The parts of the window |
+| `src/Window/Types.luau` | The parts of the window |
 
 1. No `any` where a type is known. A type that the checker finds alone needs no annotation: write `local Part = Test:Make("Part")`, not `local Part: any = Test:Make("Part")`.
 2. Never hide an error with `any` or with a `::` cast. An error often shows a real mistake, such as a value that can be nil.

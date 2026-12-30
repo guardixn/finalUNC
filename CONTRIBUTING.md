@@ -93,26 +93,65 @@ An editor with luau-lsp shows the same type errors while you write. It reads `sr
 
 ## How the code works
 
-`src/init.luau` calls `Main.Start()` in `src/Main.luau`, and this starts the run. `src/Definitions.luau` is the list of all definitions, and the build writes it. The other files are in `src/Core`:
+`src/init.luau` starts `src/Main.luau`. `Main` reads the settings, picks the functions and starts a session. Each folder has one job, and a folder with an `init.luau` is loaded by its own name: `require("@finalUNC/Runner")`.
+
+```
+src/
+  Main.luau         starts a run
+  Definitions.luau  the list of all functions, written by the build
+  Types.luau        the types that all files share
+  Settings/         reads shared.finalUNC and picks the functions
+  Session/          one run: connects the runner, the window and the saved files
+  Runner/           runs the checks and grades the functions
+  Test/             the Test object that each check gets
+  Report/           the score, the texts, the AI prompt and the result link
+  Window/           the window
+  Shared/           small tools for all of them
+  Functions/        the checks, one file for each function
+  Support/          helpers for the checks, sorted by topic
+```
+
+A run goes through these files, in this order:
 
 | File | What it does |
 | --- | --- |
-| `Settings.luau` | Reads `shared.finalUNC` and picks the functions to test |
-| `Session.luau` | One run: it connects the runner, the window and the saved report |
-| `Runner.luau` | Runs the checks, stops the ones that hang, and gives each function its status |
-| `SelfTest.luau` | Runs before the first check. It gives the runner checks that must pass, fail and skip, and two real definitions with a function that does nothing. If one result is wrong, there is no score. |
-| `Check.luau` | The `Test` object |
-| `Values.luau` | Compares values and turns them into text |
-| `Env.luau` | Finds executor functions, and calls them so that a bad one cannot stop the run |
-| `TestFiles.luau` | Names and deletes the files that the checks make |
-| `Flight.luau` | The flight recorder. It writes down which function runs, so the next run can name the one that crashed the game |
-| `Report.luau` | The score, the text of the report, and the text of one check |
-| `FixPrompt.luau` | The prompt for an AI |
-| `ShareLink.luau` | Packs a result into a link. [`site/app.js`](site/app.js) unpacks it |
-| `Categories.luau` | The categories and their groups, for the window and the documentation |
-| `Window/` | The window. `Window.luau` holds its state, and the other files draw its parts |
+| `Settings/init.luau` | Reads the settings and says what is wrong with them |
+| `Settings/Selection.luau` | Turns the definitions into the jobs of this run |
+| `Runner/SelfTest.luau` | Gives the runner checks that must pass, fail and skip, and two real definitions with a function that does nothing. If one result is wrong, there is no score |
+| `Runner/Schedule.luau` | Puts the jobs in lanes and runs the lanes at the same time |
+| `Runner/Functions.luau` | Tests one function: finds it, runs its checks, asks for its grade |
+| `Runner/Checks.luau` | Runs the checks of one function in the right order |
+| `Runner/Trial.luau` | Runs one check in its own thread, stops it when it hangs, and says how it ended |
+| `Runner/Grading.luau` | Makes a status and a score from the results of the checks |
+| `Report/Scores.luau` | Counts everything for the summary |
+| `Session/Ending.luau` | Saves and prints the report |
 
-`Runner`, `Check`, `Env`, `Session` and `Settings` never give a definition, a job, a result or a `Test` object to a global function, because an executor can replace each of them. They use syntax (`List[#List + 1] = Value`, not `table.insert`), and `pcall` and `xpcall` only get a function without arguments. A check counts only when its code ran to the end, whatever `xpcall` says.
+Where to look for the rest:
+
+| You want to change | File |
+| --- | --- |
+| What `Test:Equal` and the others do | `Test/Compare.luau`, `Test/Calls.luau` |
+| `Test:Make`, `Test:Defer`, `Test:Path` | `Test/Lifetime.luau` |
+| How a bad function is called without stopping the run | `Shared/Safe.luau` |
+| How an executor function and its other names are found | `Shared/Env.luau` |
+| Which test files get deleted | `Test/TestFiles.luau` |
+| Which function crashed the last run | `Session/Flight.luau` |
+| The text of the report | `Report/init.luau`, `Report/Wording.luau` |
+| The prompt for an AI | `Report/FixPrompt.luau` |
+| The result link | `Report/ShareLink.luau` packs it, [`site/app.js`](site/app.js) unpacks it |
+| The categories and their groups | `Shared/Categories.luau` |
+
+The window works in the same way: `Window/init.luau` holds its state, and each part has a folder with `Build` (makes it), `Arrange` (gives it its place) and `Paint` (fills it).
+
+| Folder | Part |
+| --- | --- |
+| `Window/Frame` | The title bar, moving, resizing and messages |
+| `Window/Header` | The score, the buttons and the progress bar |
+| `Window/List` | The list on the left with its search and tabs |
+| `Window/Panel` | The overview, the details of a function and the guide |
+| `Window/Widgets` | Buttons, text, icons and bars that all parts use |
+
+`Runner`, `Test`, `Shared`, `Session` and `Settings` never give a definition, a job, a result or a `Test` object to a global function, because an executor can replace each of them. They use syntax (`List[#List + 1] = Value`, not `table.insert`), and `pcall` and `xpcall` only get a function without arguments. A check counts only when its code ran to the end, whatever `xpcall` says.
 
 ## Rules
 
@@ -122,7 +161,7 @@ What a check may say:
 2. A correct executor must pass every check. A stub must fail at least one Core check. A stub returns nothing, returns its first argument, returns a constant, or always raises an error. A wrapper in plain Luau must fail a Core check too, see [Proof from the game side](Documentation/Writing-checks.md#proof-from-the-game-side).
 3. One case checks one idea. Do not put unrelated asserts in one case.
 4. Do not check the exact text of an error. Check that there is an error.
-5. Do not depend on a specific game. The finalUNC lobby has exact fixtures for scripts, modules, actors, signals and remotes (see [`place/TESTBED.md`](place/TESTBED.md)). Try a fixture first with `require("@finalUNC/Support/Lobby")`, then search in the current game, and skip only when both fail.
+5. Do not depend on a specific game. The finalUNC lobby has exact fixtures for scripts, modules, actors, signals and remotes (see [`place/TESTBED.md`](place/TESTBED.md)). Try a fixture first with `require("@finalUNC/Support/Proof/Lobby")`, then search in the current game, and skip only when both fail.
 
 What a check may do:
 
@@ -146,13 +185,14 @@ StyLua makes the layout: four spaces, double quotes, 120 columns, and the `requi
 
 - PascalCase names. Backtick strings to join text.
 - A file is a table with functions, and `return` gives this table. A function that only this file needs is a `local function`.
-- Load a file with its full name: `local Env = require("@finalUNC/Core/Env")`. All `require` lines are at the top. Only a file that touches Roblox when it loads, such as `Core/Window/Theme`, is loaded inside a function.
+- Load a file with its full name: `local Env = require("@finalUNC/Shared/Env")`. All `require` lines are at the top. Only a file that touches Roblox when it loads, such as `Window/Theme`, is loaded inside a function.
 - Guard clauses before nested blocks.
 - No comments. Use a name that says it. Only the type files have some, where a name is not enough.
 - No `if ... then ... else` expressions.
 - The build must compile with Luau 0.610, because older executors use it. darklua removes the types and turns `const` into `local`. Do not use other new syntax.
 - Only characters that are on a US keyboard, in code and in pages.
-- A helper that more than one function needs goes in the file of `src/Support` that has this job, see [Find a helper](Documentation/Writing-checks.md#find-a-helper). Load it with `require("@finalUNC/Support/<File>")`, and give the variable the name of the file. A file in `Support` never loads a definition, and two files never load each other. darklua stops at such a circle.
+- One file has one job. If a file has more than about 300 lines, look for a part that can be its own file.
+- A helper that more than one function needs goes in the file of `src/Support` that has this job, see [Find a helper](Documentation/Writing-checks.md#find-a-helper). Load it with `require("@finalUNC/Support/<Folder>/<File>")`, and give the variable the name of the file. A file in `Support` never loads a definition, and two files never load each other. darklua stops at such a circle.
 
 ## The documentation page
 
