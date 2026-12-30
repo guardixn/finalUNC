@@ -2,7 +2,7 @@
 
 Makes an options object for `saveinstance` and `saveplace`. Executors with this object usually refuse a plain table.
 
-**Optional** | Scripts
+**Optional** | [Scripts](../README.md#scripts)
 
 ## Syntax
 
@@ -10,9 +10,16 @@ Makes an options object for `saveinstance` and `saveplace`. Executors with this 
 SaveInstanceOptions.new(): SaveInstanceOptions
 ```
 
-## Parameters
+## Example
 
-This function has no parameters.
+```luau
+local Options = SaveInstanceOptions.new()
+
+print(Options.DecompileScripts) -- true
+Options.FilePath = "part.rbxm"
+Options.IgnoreList = {workspace.CurrentCamera}
+print(#Options.IgnoreList) -- 1
+```
 
 ## Returns
 
@@ -45,18 +52,7 @@ This function has no parameters.
 | --- | --- |
 | A script changes the table that `IgnoreList` returned | An error, because the table is read-only |
 
-## Example
-
-```luau
-local Options = SaveInstanceOptions.new()
-
-print(Options.DecompileScripts) -- true
-Options.FilePath = "part.rbxm"
-Options.IgnoreList = {workspace.CurrentCamera}
-print(#Options.IgnoreList) -- 1
-```
-
-## Notes for executor developers
+## How to build it
 
 Allocate a new object in each call and set each default. A script that changes one field depends on the defaults of all others.
 
@@ -68,13 +64,57 @@ Hold a reference to each instance in the list, so it stays valid until the save 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| has the documented defaults | Core | FilePath is an empty string, DecompileScripts is true and SaveNilInstances is false | Set every field when you make the object. A caller that changes one field depends on the defaults of the others |
-| keeps the values that you set | Core | FilePath and DisableCompression give the values that were written to them | Store each written field in the object. saveinstance reads the same storage later |
-| makes separate objects | Strict | a change to one object does not change another object | Allocate new storage in each call. Do not return one shared object |
-| takes a complete IgnoreList | Strict | after you assign a table with a Folder, IgnoreList contains the Folder | Copy the instances from the assigned table, and build a table from them when the field is read |
-| IgnoreList is a read-only copy | Strict | table.insert on the table that you read raises an error, because it cannot change the options | Freeze the copy that the read returns. Without this, a change to the copy is lost and nobody sees why |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"SaveInstanceOptions.new"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>has the documented defaults</summary>
+
+**Expected:** FilePath is an empty string, DecompileScripts is true and SaveNilInstances is false
+
+**How to fix:** Set every field when you make the object. A caller that changes one field depends on the defaults of the others
+
+</details>
+<details>
+<summary>keeps the values that you set</summary>
+
+**Expected:** FilePath and DisableCompression give the values that were written to them
+
+**How to fix:** Store each written field in the object. saveinstance reads the same storage later
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>makes separate objects</summary>
+
+**Expected:** a change to one object does not change another object
+
+**How to fix:** Allocate new storage in each call. Do not return one shared object
+
+</details>
+<details>
+<summary>takes a complete IgnoreList</summary>
+
+**Expected:** after you assign a table with a Folder, IgnoreList contains the Folder
+
+**How to fix:** Copy the instances from the assigned table, and build a table from them when the field is read
+
+</details>
+<details>
+<summary>IgnoreList is a read-only copy</summary>
+
+**Expected:** table.insert on the table that you read raises an error, because it cannot change the options
+
+**How to fix:** Freeze the copy that the read returns. Without this, a change to the copy is lost and nobody sees why
+
+</details>
 <!-- checks:end -->
 
 ## See also

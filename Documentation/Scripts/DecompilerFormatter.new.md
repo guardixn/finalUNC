@@ -2,7 +2,7 @@
 
 Makes an object with format settings for the text of `decompile`. Use it to share one format between several `DecompilerOptions` objects.
 
-**Optional** | Scripts
+**Optional** | [Scripts](../README.md#scripts)
 
 ## Syntax
 
@@ -10,9 +10,17 @@ Makes an object with format settings for the text of `decompile`. Use it to shar
 DecompilerFormatter.new(): DecompilerFormatter
 ```
 
-## Parameters
+## Example
 
-This function has no parameters.
+```luau
+local Options = DecompilerOptions.new()
+local Formatter = DecompilerFormatter.new()
+
+Formatter.IndentWidth = 2
+Options.Formatter = Formatter
+
+print(Options.Formatter.IndentWidth) -- 2
+```
 
 ## Returns
 
@@ -33,23 +41,7 @@ This function has no parameters.
 - Each call gives a separate object.
 - Assign the object to the field `Formatter` of a `DecompilerOptions` object to use it.
 
-## Errors
-
-No source defines the errors.
-
-## Example
-
-```luau
-local Options = DecompilerOptions.new()
-local Formatter = DecompilerFormatter.new()
-
-Formatter.IndentWidth = 2
-Options.Formatter = Formatter
-
-print(Options.Formatter.IndentWidth) -- 2
-```
-
-## Notes for executor developers
+## How to build it
 
 Copy the format settings of the user into a new object for each call. Keep the types: a number from a settings file must be a number here, not a string.
 
@@ -59,12 +51,49 @@ Copy the format settings of the user into a new object for each call. Keep the t
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| has the documented fields | Core | IndentWidth and ColumnLimit are numbers, AppendSemicolons and EmitParameterTypes are booleans | Copy every format setting into the new object with its type. Numbers must not arrive as strings |
-| keeps the values that you set | Core | IndentWidth and AppendSemicolons give the values that were written to them | Store each written field in the object. decompile reads the same storage later |
-| makes separate objects | Strict | a change to one object changes neither another object nor the settings for the next object | Copy the settings in each call. Do not give a reference to the settings of the user |
-| works as the Formatter of the options | Strict | a DecompilerOptions object takes the formatter and gives its values back | Accept a DecompilerFormatter in the field Formatter and copy its values, or keep a reference to it |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"DecompilerFormatter.new"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>has the documented fields</summary>
+
+**Expected:** IndentWidth and ColumnLimit are numbers, AppendSemicolons and EmitParameterTypes are booleans
+
+**How to fix:** Copy every format setting into the new object with its type. Numbers must not arrive as strings
+
+</details>
+<details>
+<summary>keeps the values that you set</summary>
+
+**Expected:** IndentWidth and AppendSemicolons give the values that were written to them
+
+**How to fix:** Store each written field in the object. decompile reads the same storage later
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>makes separate objects</summary>
+
+**Expected:** a change to one object changes neither another object nor the settings for the next object
+
+**How to fix:** Copy the settings in each call. Do not give a reference to the settings of the user
+
+</details>
+<details>
+<summary>works as the Formatter of the options</summary>
+
+**Expected:** a DecompilerOptions object takes the formatter and gives its values back
+
+**How to fix:** Accept a DecompilerFormatter in the field Formatter and copy its values, or keep a reference to it
+
+</details>
 <!-- checks:end -->
 
 ## See also

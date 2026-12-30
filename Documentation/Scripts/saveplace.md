@@ -2,12 +2,31 @@
 
 Writes the complete place to a Roblox place file in the workspace folder. It is the same as `saveinstance(game, Options)`.
 
-**Optional** | Scripts
+**Optional** | [Scripts](../README.md#scripts)
 
 ## Syntax
 
 ```luau
 saveplace(Options: any?): ()
+```
+
+## Example
+
+```luau
+if SaveInstanceOptions then
+    local Options = SaveInstanceOptions.new()
+
+    Options.FilePath = "saved-place"
+    Options.DecompileScripts = false
+    saveplace(Options)
+else
+    saveplace({
+        FileName = "saved-place",
+        Decompile = false
+    })
+end
+
+print("done") -- done
 ```
 
 ## Parameters
@@ -33,26 +52,7 @@ Nothing. Look for the file with `isfile` or `listfiles`.
 | --- | --- |
 | The options have the wrong type | An error in executors that accept only `SaveInstanceOptions` |
 
-## Example
-
-```luau
-if SaveInstanceOptions then
-    local Options = SaveInstanceOptions.new()
-
-    Options.FilePath = "saved-place"
-    Options.DecompileScripts = false
-    saveplace(Options)
-else
-    saveplace({
-        FileName = "saved-place",
-        Decompile = false
-    })
-end
-
-print("done") -- done
-```
-
-## Notes for executor developers
+## How to build it
 
 Call the code of `saveinstance` with the children of the `DataModel` as the roots. The file format has no entry for the `DataModel` itself.
 
@@ -68,12 +68,49 @@ Call the code of `saveinstance` with the children of the `DataModel` as the root
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| writes a Roblox file | Core | after the call there is a new file that starts with the header of a Roblox place | Do the same as saveinstance with game as the root, and write the file under the name from FilePath or FileName |
-| saves the services | Core | the file contains Workspace, Lighting, ReplicatedStorage, StarterGui and StarterPlayer | Write each service of the DataModel as a root of the file. Do not write the DataModel itself, and do not save only Workspace |
-| saves the live place | Strict | a Folder that a script made in ReplicatedStorage is in the file | Read the tree of the running game at the time of the call. Do not download the place, because objects of the client are not in that file |
-| uses the name from the options | Strict | the name of the new file starts with the name from FilePath or FileName | Read the options from argument 1, because saveplace has no root argument. You can add .rbxl or .rbxlx, but do not replace the name |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"saveplace"}}
+```
+
+**Core checks (2)**
+
+<details>
+<summary>writes a Roblox file</summary>
+
+**Expected:** after the call there is a new file that starts with the header of a Roblox place
+
+**How to fix:** Do the same as saveinstance with game as the root, and write the file under the name from FilePath or FileName
+
+</details>
+<details>
+<summary>saves the services</summary>
+
+**Expected:** the file contains Workspace, Lighting, ReplicatedStorage, StarterGui and StarterPlayer
+
+**How to fix:** Write each service of the DataModel as a root of the file. Do not write the DataModel itself, and do not save only Workspace
+
+</details>
+
+**Edge cases (2)**
+
+<details>
+<summary>saves the live place</summary>
+
+**Expected:** a Folder that a script made in ReplicatedStorage is in the file
+
+**How to fix:** Read the tree of the running game at the time of the call. Do not download the place, because objects of the client are not in that file
+
+</details>
+<details>
+<summary>uses the name from the options</summary>
+
+**Expected:** the name of the new file starts with the name from FilePath or FileName
+
+**How to fix:** Read the options from argument 1, because saveplace has no root argument. You can add .rbxl or .rbxlx, but do not replace the name
+
+</details>
 <!-- checks:end -->
 
 ## See also

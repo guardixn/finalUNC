@@ -2,12 +2,23 @@
 
 Makes a new Luau function from the bytecode of a script. Tools use it to read the constants and inner functions of a script without a decompiler.
 
-**Standard** | Scripts | Alias: `getscriptfunction`
+**Standard** | [Scripts](../README.md#scripts) | Also named `getscriptfunction`
 
 ## Syntax
 
 ```luau
 getscriptclosure(Script: BaseScript | ModuleScript): ((...any) -> ...any)?
+```
+
+## Example
+
+```luau
+local Animate = game:GetService("Players").LocalPlayer.Character.Animate
+local Main = getscriptclosure(Animate)
+
+print(debug.info(Main, "s") ~= "[C]") -- true
+print(Main == getscriptclosure(Animate)) -- false
+print(getfenv(Main).script == Animate) -- true
 ```
 
 ## Parameters
@@ -38,18 +49,7 @@ getscriptclosure(Script: BaseScript | ModuleScript): ((...any) -> ...any)?
 | The argument is an instance that is not a script | `nil` or an error |
 | The argument is not an instance | An error |
 
-## Example
-
-```luau
-local Animate = game:GetService("Players").LocalPlayer.Character.Animate
-local Main = getscriptclosure(Animate)
-
-print(debug.info(Main, "s") ~= "[C]") -- true
-print(Main == getscriptclosure(Animate)) -- false
-print(getfenv(Main).script == Animate) -- true
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Take the plain bytecode of the script.
 2. Make a new table for the environment. Set `script` in it, and give it a metatable whose `__index` is the global table of the game.
@@ -70,21 +70,121 @@ In the finalUNC lobby, ten modules differ only in one word of an inner function,
 Another check needs no second function. It gives the closure a new environment with `setfenv` and calls it. The functions that the code makes must then have this environment.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| returns a Luau function | Core | a module gives a function that is a Luau closure, not a C closure | Give the bytecode of the engine to luau_load and return the closure that it pushes. Do not wrap it in newcclosure |
-| the function returns what the module returns | Core | a call of the function gives a table with the same content as require gives | Load the bytecode with the opcode encoding and the version of the client VM, and set an environment that reaches the game globals |
-| the function does not use require | Core | a call of the function runs the code again, so its table is not the table that require gives | Do not return a function that calls require. Load the bytecode of the script into a new closure |
-| the function has the constants of the script | Core | for copies of the default LocalScripts, all without a parent and with random names, debug.getconstants shows the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows | Return the main closure of the bytecode, not a wrapper around it. Tools read the constants of scripts through this function |
-| the code runs in the environment of the function | Core | after setfenv with a new table, a call of the function makes all functions of the module in this table. In the finalUNC lobby the code also writes its global into it | Return the main closure itself. A Luau function around it, or around require, runs the code in another environment |
-| accepts a LocalScript | Core | a LocalScript with code gives a function | The bytecode field has another offset in LocalScript than in ModuleScript. Select the offset by the class of the script |
-| makes a new function for each call | Strict | two calls on one script give two different functions | Call luau_load each time. Do not cache the closure, and do not search the live closure in the garbage collector |
-| sets the script global | Strict | in the environment of the function, script is the script from argument 1 | Make a new environment table for the closure and set its script field. A module that uses script.Parent fails without it |
-| gives each function its own globals | Strict | a global that one function sets is not visible in the function of another script | Do not use the global table of the executor or of the game as the environment. Make a new table whose __index is the global table of the game |
-| leaves the globals of the running script alone | Strict | the environment of the function is not the environment of the module that the game loaded | Do not reuse the environment that getsenv gives for the script. The new function runs the code again, and each global that it sets would change the running script |
-| does not run the script | Strict | a module is not loaded after the call | Load the bytecode, but do not call the closure and do not call require |
-| a script without code gives no function | Strict | a new LocalScript and a new ModuleScript give nil. An error is also accepted | If the script has no bytecode, return nil. Do not return an empty function, because the caller thinks that it is the script |
-| rejects values that are not scripts | Strict | nil raises an error, and a Folder gives an error or nil | Check that argument 1 is an Instance of a script class before you read its bytecode field |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"getscriptclosure"}}
+```
+
+**Core checks (6)**
+
+<details>
+<summary>returns a Luau function</summary>
+
+**Expected:** a module gives a function that is a Luau closure, not a C closure
+
+**How to fix:** Give the bytecode of the engine to luau\_load and return the closure that it pushes. Do not wrap it in newcclosure
+
+</details>
+<details>
+<summary>the function returns what the module returns</summary>
+
+**Expected:** a call of the function gives a table with the same content as require gives
+
+**How to fix:** Load the bytecode with the opcode encoding and the version of the client VM, and set an environment that reaches the game globals
+
+</details>
+<details>
+<summary>the function does not use require</summary>
+
+**Expected:** a call of the function runs the code again, so its table is not the table that require gives
+
+**How to fix:** Do not return a function that calls require. Load the bytecode of the script into a new closure
+
+</details>
+<details>
+<summary>the function has the constants of the script</summary>
+
+**Expected:** for copies of the default LocalScripts, all without a parent and with random names, debug.getconstants shows the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows
+
+**How to fix:** Return the main closure of the bytecode, not a wrapper around it. Tools read the constants of scripts through this function
+
+</details>
+<details>
+<summary>the code runs in the environment of the function</summary>
+
+**Expected:** after setfenv with a new table, a call of the function makes all functions of the module in this table. In the finalUNC lobby the code also writes its global into it
+
+**How to fix:** Return the main closure itself. A Luau function around it, or around require, runs the code in another environment
+
+</details>
+<details>
+<summary>accepts a LocalScript</summary>
+
+**Expected:** a LocalScript with code gives a function
+
+**How to fix:** The bytecode field has another offset in LocalScript than in ModuleScript. Select the offset by the class of the script
+
+</details>
+
+**Edge cases (7)**
+
+<details>
+<summary>makes a new function for each call</summary>
+
+**Expected:** two calls on one script give two different functions
+
+**How to fix:** Call luau\_load each time. Do not cache the closure, and do not search the live closure in the garbage collector
+
+</details>
+<details>
+<summary>sets the script global</summary>
+
+**Expected:** in the environment of the function, script is the script from argument 1
+
+**How to fix:** Make a new environment table for the closure and set its script field. A module that uses script.Parent fails without it
+
+</details>
+<details>
+<summary>gives each function its own globals</summary>
+
+**Expected:** a global that one function sets is not visible in the function of another script
+
+**How to fix:** Do not use the global table of the executor or of the game as the environment. Make a new table whose \_\_index is the global table of the game
+
+</details>
+<details>
+<summary>leaves the globals of the running script alone</summary>
+
+**Expected:** the environment of the function is not the environment of the module that the game loaded
+
+**How to fix:** Do not reuse the environment that getsenv gives for the script. The new function runs the code again, and each global that it sets would change the running script
+
+</details>
+<details>
+<summary>does not run the script</summary>
+
+**Expected:** a module is not loaded after the call
+
+**How to fix:** Load the bytecode, but do not call the closure and do not call require
+
+</details>
+<details>
+<summary>a script without code gives no function</summary>
+
+**Expected:** a new LocalScript and a new ModuleScript give nil. An error is also accepted
+
+**How to fix:** If the script has no bytecode, return nil. Do not return an empty function, because the caller thinks that it is the script
+
+</details>
+<details>
+<summary>rejects values that are not scripts</summary>
+
+**Expected:** nil raises an error, and a Folder gives an error or nil
+
+**How to fix:** Check that argument 1 is an Instance of a script class before you read its bytecode field
+
+</details>
 <!-- checks:end -->
 
 ## See also

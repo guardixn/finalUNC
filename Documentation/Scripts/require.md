@@ -2,12 +2,20 @@
 
 Runs a `ModuleScript` once and returns its value. Roblox has this global too, but in an executor it must also accept the modules of the game.
 
-**Extended** | Scripts
+**Extended** | [Scripts](../README.md#scripts)
 
 ## Syntax
 
 ```luau
 require(Module: ModuleScript): any
+```
+
+## Example
+
+```luau
+local Module = game:GetService("ReplicatedStorage"):FindFirstChildWhichIsA("ModuleScript", true)
+
+print(require(Module) == require(Module)) -- true
 ```
 
 ## Parameters
@@ -38,15 +46,7 @@ require(Module: ModuleScript): any
 | The argument is not a `ModuleScript` | An error |
 | The code of the module raises an error | An error |
 
-## Example
-
-```luau
-local Module = game:GetService("ReplicatedStorage"):FindFirstChildWhichIsA("ModuleScript", true)
-
-print(require(Module) == require(Module)) -- true
-```
-
-## Notes for executor developers
+## How to build it
 
 1. Save the identity of the thread and set it to 2.
 2. Call the `require` of the engine. It has the cache that the game uses.
@@ -65,16 +65,81 @@ If you add a cache of your own, use the instance as the key. Two modules can hav
 One check loads a module and then lets a game script require it too. Both must get the same table.
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| loads a game module | Core | a ModuleScript of the game runs on the executor thread and gives its table | The engine refuses game modules on a thread with the identity of a RobloxScript. Set the identity to 2 for the call, then restore it |
-| gives the value of the module | Core | a module that is a plain table gives this table with each number, text and boolean | Return the value that the engine keeps for the module. If fields are missing, the module ran with a wrong environment or its error was hidden |
-| gives the same value again | Core | a second call gives the same table, because the module runs only once | Call the require of the engine, which has a cache. Do not run the bytecode again for each call |
-| keeps two copies apart | Core | two copies of one module give two tables with the same fields | Use the ModuleScript instance as the key of the cache, not its name, its path or its bytecode |
-| shares the value between threads | Strict | a new thread gets the same table as the first thread | Keep one cache for the Luau state. Do not keep a cache for each thread or each environment |
-| shares the value with the game | Strict | the executor and a game script get the same table for one module, so each sees the changes of the other | Use the module cache of the game state. A copy that only the executor sees makes every change to a game module useless |
-| keeps the identity of the caller | Strict | the thread identity is the same before and after the call, also when the call raises an error | Restore the identity on each exit: after the result, after an error and after a yield |
-| rejects values that are not modules | Strict | a Folder, a LocalScript and nil raise an error | Accept only a ModuleScript. Give all other values to the require of the engine, which raises the error |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"require"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>loads a game module</summary>
+
+**Expected:** a ModuleScript of the game runs on the executor thread and gives its table
+
+**How to fix:** The engine refuses game modules on a thread with the identity of a RobloxScript. Set the identity to 2 for the call, then restore it
+
+</details>
+<details>
+<summary>gives the value of the module</summary>
+
+**Expected:** a module that is a plain table gives this table with each number, text and boolean
+
+**How to fix:** Return the value that the engine keeps for the module. If fields are missing, the module ran with a wrong environment or its error was hidden
+
+</details>
+<details>
+<summary>gives the same value again</summary>
+
+**Expected:** a second call gives the same table, because the module runs only once
+
+**How to fix:** Call the require of the engine, which has a cache. Do not run the bytecode again for each call
+
+</details>
+<details>
+<summary>keeps two copies apart</summary>
+
+**Expected:** two copies of one module give two tables with the same fields
+
+**How to fix:** Use the ModuleScript instance as the key of the cache, not its name, its path or its bytecode
+
+</details>
+
+**Edge cases (4)**
+
+<details>
+<summary>shares the value between threads</summary>
+
+**Expected:** a new thread gets the same table as the first thread
+
+**How to fix:** Keep one cache for the Luau state. Do not keep a cache for each thread or each environment
+
+</details>
+<details>
+<summary>shares the value with the game</summary>
+
+**Expected:** the executor and a game script get the same table for one module, so each sees the changes of the other
+
+**How to fix:** Use the module cache of the game state. A copy that only the executor sees makes every change to a game module useless
+
+</details>
+<details>
+<summary>keeps the identity of the caller</summary>
+
+**Expected:** the thread identity is the same before and after the call, also when the call raises an error
+
+**How to fix:** Restore the identity on each exit: after the result, after an error and after a yield
+
+</details>
+<details>
+<summary>rejects values that are not modules</summary>
+
+**Expected:** a Folder, a LocalScript and nil raise an error
+
+**How to fix:** Accept only a ModuleScript. Give all other values to the require of the engine, which raises the error
+
+</details>
 <!-- checks:end -->
 
 ## See also
