@@ -118,7 +118,7 @@ function Report.RecordLines(Record: Types.Record): { string }
     end
 
     for _, v: Types.CaseResult in Record.Cases do
-        for _, Line: string in Report.CaseLines(v) do
+        for _, Line: string in v.IsLeftOut and {} or Report.CaseLines(v) do
             table.insert(Lines, `  {Line}`)
         end
     end

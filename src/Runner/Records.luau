@@ -9,6 +9,7 @@ export type Details = {
     read Reason: string?,
     read NeedsLobby: boolean?,
     read NeedsUser: boolean?,
+    read IsLeftOut: boolean?,
 }
 
 local Records = {}
@@ -67,6 +68,7 @@ function Records.Settle(Result: Types.CaseResult, State: Types.State, Details: D
     Result.Error, Result.Stack = Details.Error, Details.Stack
     Result.Reason = Details.Reason
     Result.NeedsLobby, Result.NeedsUser = Details.NeedsLobby, Details.NeedsUser
+    Result.IsLeftOut = Details.IsLeftOut
 end
 
 function Records.SettleAll(
@@ -90,8 +92,8 @@ end
 function Records.SettleMissing(Record: Types.Record, IsShown: boolean): ()
     local Status: Types.Status, Reason: string = "Missing", "this executor does not have this function"
 
-    if Record.Tier == "Optional" then
-        Reason = "this function is optional and this executor does not have it. That does not change the score"
+    if Record.Tier == "Extra" then
+        Reason = "this function is an extra and this executor does not have it. That does not change the score"
 
         if not IsShown then
             Status = "Skipped"

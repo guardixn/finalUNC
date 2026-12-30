@@ -139,7 +139,9 @@ local function FillCheck(Check: Check, Case: Types.CaseResult, State: Types.Stat
 end
 
 function CheckList.OpensByItself(Record: Types.Record, Case: Types.CaseResult, State: Types.State): boolean
-    return State == "Failed" or State == "NotRun" or State == "Skipped" and Case.Reason ~= Record.Reason
+    return State == "Failed"
+        or State == "NotRun"
+        or State == "Skipped" and not Case.IsLeftOut and Case.Reason ~= Record.Reason
 end
 
 function CheckList.Paint(

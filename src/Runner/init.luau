@@ -50,6 +50,7 @@ local Silent: RunnerTypes.Listener = {
 }
 
 local NoSwitches: RunnerTypes.Switches = {
+    Lenient = false,
     All = false,
     Debug = false,
     Crash = false,

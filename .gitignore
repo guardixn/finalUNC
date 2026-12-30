@@ -2,6 +2,8 @@
 /tools/host/
 /tools/check.py
 /tools/oracle.py
+/tools/parity.py
+/tools/holes.py
 
 # Window preview for development
 /tools/preview/

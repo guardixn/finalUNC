@@ -3,7 +3,16 @@ local WindowTypes = require("@finalUNC/Window/Types")
 
 local Fields = {}
 
+local Nowhere: WindowTypes.Spot = {
+    X = 0,
+    Y = 0,
+    Width = 0,
+    Height = 0,
+}
+
 function Fields.New(Settings: WindowTypes.Settings, Gui: ScreenGui, Root: Frame, Halo: Frame): WindowTypes.ViewFields
+    local Spot: WindowTypes.Spot = Settings.Spot or Nowhere
+
     return {
         Settings = Settings,
         Catalog = Catalog.New(Settings.Records),
@@ -31,10 +40,10 @@ function Fields.New(Settings: WindowTypes.Settings, Gui: ScreenGui, Root: Frame,
         Started = os.clock(),
         Ticked = 0,
         Finished = 0,
-        X = 0,
-        Y = 0,
-        Width = 0,
-        Height = 0,
+        X = Spot.X,
+        Y = Spot.Y,
+        Width = Spot.Width,
+        Height = Spot.Height,
         Top = 0,
         Side = 0,
         RowHeight = 32,
@@ -44,13 +53,14 @@ function Fields.New(Settings: WindowTypes.Settings, Gui: ScreenGui, Root: Frame,
         PanelHeight = 0,
         TotalWidth = 0,
         TotalHeight = 0,
+        IsLenient = Settings.IsLenient,
         IsRunning = true,
         IsMinimized = false,
         IsDead = false,
         IsStill = false,
         IsTouch = false,
         IsHovered = false,
-        IsPlaced = false,
+        IsPlaced = Settings.Spot ~= nil,
         IsCompact = false,
         IsNarrow = false,
         IsLayoutStale = false,

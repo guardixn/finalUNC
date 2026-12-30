@@ -16,9 +16,9 @@ local ScoreBoard = {}
 
 local Colors = Theme.Colors
 local Small: number, Body: number = Theme.Small, Theme.Body
-local FactCount: number = 6
+local FactCount: number = 5
 local CountSeconds: number = 0.7
-local FactRoom: { number } = { 0, 0, 0, 1130, 0, 950 }
+local FactRoom: { number } = { 0, 0, 0, 0, 950 }
 
 function ScoreBoard.Build(View: View, Parent: Frame): ()
     local Object: Frame = Objects.Box(Parent, {
@@ -37,7 +37,7 @@ function ScoreBoard.Build(View: View, Parent: Frame): ()
             TextColor3 = Colors.Muted,
             TextYAlignment = Enum.TextYAlignment.Bottom,
             LayoutOrder = 1,
-            Size = UDim2.fromOffset(52, 34),
+            Size = UDim2.fromOffset(58, 34),
         }),
         Facts = {},
     }
@@ -80,7 +80,7 @@ function ScoreBoard.Arrange(View: View): ()
 
     for Order: number, v in Score.Facts do
         v.Caption.Visible = View.Width >= FactRoom[Order]
-        v.Caption.Size = UDim2.fromOffset((IsWide and 78 or 62) + (Order == 5 and 18 or 0), 40)
+        v.Caption.Size = UDim2.fromOffset((IsWide and 78 or 62) + (Order == 4 and 18 or 0), 40)
     end
 end
 
@@ -102,10 +102,9 @@ local function ReadFacts(View: View): { Fact }
     end
 
     return {
-        NewFact("Standard", Summary.HasStandard and `{Summary.StandardScore}%` or "-"),
-        NewFact("Extended", Summary.HasExtended and `{Summary.ExtendedScore}%` or "-"),
+        NewFact("Lenient", Summary.HasScore and `{Summary.LenientScore}%` or "-"),
         NewFact("Security", Summary.HasSecurity and `{Summary.SecurityScore}%` or "-"),
-        NewFact("Optional", Summary.OptionalFound > 0 and `{Summary.OptionalWorking}/{Summary.OptionalFound}` or "-"),
+        NewFact("Extras", Summary.ExtrasFound > 0 and `{Summary.ExtrasWorking}/{Summary.ExtrasFound}` or "-"),
         NewFact("Checks", `{Summary.ChecksPassed}/{Summary.ChecksRun}`),
         NewFact("Time", string.format("%.1f s", Summary.Seconds)),
     }
@@ -158,7 +157,7 @@ function ScoreBoard.Paint(View: View): ()
     end
 
     Parts.Score.Value.Text = Text
-    Parts.Score.Note.Text = IsReady and "score" or "tested"
+    Parts.Score.Note.Text = not IsReady and "tested" or View.Settings.IsLenient and "lenient" or "strict"
 
     for Order: number, v in Parts.Score.Facts do
         local Fact: Fact = Facts[Order] or NewFact("", "")

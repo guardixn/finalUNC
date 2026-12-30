@@ -25,11 +25,15 @@ local function NewExtra(Name: string, Run: unknown): Types.Definition
                 Expect = "your function finishes without an error",
                 Fix = "Read the error and correct the function that your check calls",
                 Run = function(Test: Types.Test)
-                    Test:Type(Run, "function", "the value in Extra")(Test)
+                    Test:Type(Run, "function", "the value in Custom")(Test)
                 end,
             },
         },
     }
+end
+
+local function IsWanted(Definition: Types.Definition, Options: Types.Options): boolean
+    return not Options.Standard or Definition.Tier == "Standard" or Definition.Tier == "Security"
 end
 
 local function IsListed(Definition: Types.Definition, List: { string }): boolean
@@ -42,7 +46,9 @@ function Selection.Pick(Options: Types.Options, Definitions: { Types.Definition 
     for _, v: Types.Definition in Definitions do
         Known[v.Name], Known[v.Category] = true, true
 
-        if (next(Options.Only) == nil or IsListed(v, Options.Only)) and not IsListed(v, Options.Skip) then
+        local IsChosen: boolean = next(Options.Only) == nil or IsListed(v, Options.Only)
+
+        if IsChosen and IsWanted(v, Options) and not IsListed(v, Options.Skip) then
             Jobs[#Jobs + 1] = NewJob(v)
         end
     end
@@ -55,14 +61,14 @@ function Selection.Pick(Options: Types.Options, Definitions: { Types.Definition 
         end
     end
 
-    for Key: unknown, Run: unknown in next, Options.Extra do
+    for Key: unknown, Run: unknown in next, Options.Custom do
         local Name: string = type(Key) == "string" and Key or `check {Values.Describe(Key)}`
 
         Jobs[#Jobs + 1] = NewJob(NewExtra(Known[Name] and `{Name} (your check)` or Name, Run))
     end
 
     if #Jobs == 0 then
-        table.insert(Problems, "the settings Only and Skip leave no function to test")
+        table.insert(Problems, "the settings Standard, Only and Skip leave no function to test")
     end
 
     return Jobs

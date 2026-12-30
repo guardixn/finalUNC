@@ -8,6 +8,7 @@ export type Listener = {
 }
 
 export type Switches = {
+    Lenient: boolean,
     All: boolean,
     Debug: boolean,
     Crash: boolean,

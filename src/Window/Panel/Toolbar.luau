@@ -82,7 +82,7 @@ function Toolbar.Build(View: View, Parent: Frame): ()
         end),
         RunOne = Buttons.Action(View, Right, 2, "Run again", false, function(): ()
             if View.Selected then
-                View:Rerun({ View.Selected }, "Same")
+                View:Rerun({ View.Selected })
             end
         end),
         ToFailure = Buttons.Action(View, Right, 3, "Go to first failure", true, function(): ()

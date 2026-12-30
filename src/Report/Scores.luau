@@ -10,15 +10,16 @@ local function Percent(Earned: number, Possible: number): number
     return math.floor(Earned / Possible * 1000 + 1e-6) / 10
 end
 
-local function FindNeeds(Record: Types.Record): (boolean, boolean)
-    local NeedsLobby: boolean, NeedsUser: boolean = false, false
+local function Look(Record: Types.Record): (boolean, boolean, boolean)
+    local NeedsLobby: boolean, NeedsUser: boolean, IsLenient: boolean = false, false, false
 
     for _, v: Types.CaseResult in Record.Cases do
         NeedsLobby = NeedsLobby or v.NeedsLobby == true
         NeedsUser = NeedsUser or v.NeedsUser == true
+        IsLenient = IsLenient or v.IsLeftOut == true
     end
 
-    return NeedsLobby, NeedsUser
+    return NeedsLobby, NeedsUser, IsLenient
 end
 
 local function IsCounted(Record: Types.Record): boolean
@@ -36,15 +37,17 @@ function Scores.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
     }
 
     local ChecksPassed: number, ChecksRun: number = 0, 0
-    local OptionalWorking: number = 0
+    local StandardWorks: number, ExtrasFound: number, ExtrasWorking: number = 0, 0, 0
     local Protections: number, Unproven: number, Unanswered: number = 0, 0, 0
+    local IsLenient: boolean = false
 
     for _, v: Types.Record in Records do
-        local NeedsLobby: boolean, NeedsUser: boolean = FindNeeds(v)
+        local NeedsLobby: boolean, NeedsUser: boolean, HasLeftOut: boolean = Look(v)
 
         Protections += v.Tier == "Security" and 1 or 0
         Unproven += NeedsLobby and 1 or 0
         Unanswered += NeedsUser and 1 or 0
+        IsLenient = IsLenient or HasLeftOut
 
         if Counts[v.Status] then
             Counts[v.Status] += 1
@@ -56,26 +59,26 @@ function Scores.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
         if IsCounted(v) then
             Earned[v.Tier] = (Earned[v.Tier] or 0) + v.Credit
             Possible[v.Tier] = (Possible[v.Tier] or 0) + 1
-            OptionalWorking += v.Tier == "Optional" and v.Status == "Working" and 1 or 0
+            StandardWorks += v.Tier == "Standard" and v.Credit > 0 and 1 or 0
+
+            if v.Tier == "Extra" and v.Status ~= "Missing" then
+                ExtrasFound += 1
+                ExtrasWorking += v.Status == "Working" and 1 or 0
+            end
         end
     end
 
-    local Total: number = (Earned.Standard or 0) + (Earned.Extended or 0)
-    local TotalPossible: number = (Possible.Standard or 0) + (Possible.Extended or 0)
-
     return {
-        Score = Percent(Total, TotalPossible),
-        StandardScore = Percent(Earned.Standard or 0, Possible.Standard or 0),
-        ExtendedScore = Percent(Earned.Extended or 0, Possible.Extended or 0),
+        Score = Percent(Earned.Standard or 0, Possible.Standard or 0),
+        LenientScore = Percent(StandardWorks, Possible.Standard or 0),
         SecurityScore = Percent(Earned.Security or 0, Possible.Security or 0),
-        HasScore = not Problem and TotalPossible > 0,
-        HasStandard = (Possible.Standard or 0) > 0,
-        HasExtended = (Possible.Extended or 0) > 0,
+        IsLenient = IsLenient,
+        HasScore = not Problem and (Possible.Standard or 0) > 0,
         HasSecurity = (Possible.Security or 0) > 0,
         Protections = Protections,
         ProtectionsTested = Possible.Security or 0,
-        OptionalFound = Possible.Optional or 0,
-        OptionalWorking = OptionalWorking,
+        ExtrasFound = ExtrasFound,
+        ExtrasWorking = ExtrasWorking,
         Unproven = Unproven,
         Unanswered = Unanswered,
         Problem = Problem,

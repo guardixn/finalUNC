@@ -1,9 +1,11 @@
 local Types = require("@finalUNC/Types")
 local WindowTypes = require("@finalUNC/Window/Types")
 
+-- Starts a new run with other options. The new window opens at the same place.
+export type Restart = (Choice: Types.Choice, IsLenient: boolean, Spot: WindowTypes.Spot?) -> boolean
+
 export type Session = {
     Options: Types.Options,
-    Usual: Types.Options,
     Definitions: { Types.Definition },
     JobOf: { [Types.Record]: Types.Job },
     Records: { Types.Record },
@@ -14,7 +16,7 @@ export type Session = {
     Summary: Types.Summary?,
     Problem: string?,
 
-    read OpenWindow: (self: Session) -> (),
+    read OpenWindow: (self: Session, Restart: Restart, Spot: WindowTypes.Spot?) -> (),
     read Show: (self: Session, Name: string, Action: (WindowTypes.View) -> ()) -> (),
     read Notice: (self: Session, Text: string) -> (),
     read Started: (self: Session, Record: Types.Record) -> (),
@@ -29,7 +31,7 @@ export type Session = {
     read SaveFixPrompt: (self: Session) -> string?,
     read Conclude: (self: Session, Seconds: number) -> (),
     read Run: (self: Session, Jobs: { Types.Job }) -> (),
-    read Rerun: (self: Session, Records: { Types.Record }, Choice: Types.Choice) -> boolean,
+    read Rerun: (self: Session, Records: { Types.Record }) -> boolean,
     read Teleport: (self: Session) -> (),
 }
 

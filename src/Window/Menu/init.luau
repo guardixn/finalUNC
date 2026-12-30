@@ -1,16 +1,12 @@
 local Buttons = require("@finalUNC/Window/Widgets/Buttons")
+local Entries = require("@finalUNC/Window/Menu/Entries")
 local Layout = require("@finalUNC/Window/Widgets/Layout")
+local Modes = require("@finalUNC/Window/Menu/Modes")
 local Objects = require("@finalUNC/Window/Widgets/Objects")
 local Theme = require("@finalUNC/Window/Theme")
 local WindowTypes = require("@finalUNC/Window/Types")
 
 type View = WindowTypes.View
-
-type Entry = {
-    Title: string,
-    Text: string,
-    Action: (View) -> (),
-}
 
 local Menu = {}
 
@@ -18,48 +14,7 @@ local Colors = Theme.Colors
 local Width: number, Edge: number = 372, 6
 local ShortHeight: number, TallHeight: number = 54, 90
 
-local Run: { Entry } = {
-    {
-        Title = "Failed functions",
-        Text = "",
-        Action = function(View: View): ()
-            View:RunFailures()
-        end,
-    },
-    {
-        Title = "All functions",
-        Text = "The same settings as your first run.",
-        Action = function(View: View): ()
-            View:Rerun(View.Settings.Records, "Usual")
-        end,
-    },
-    {
-        Title = "Every single test",
-        Text = "No setting skips a check. A weak executor can crash, some checks ask you a question, and the last ones rejoin the game.",
-        Action = function(View: View): ()
-            View:Rerun(View.Settings.Records, "Everything")
-        end,
-    },
-}
-
-local Share: { Entry } = {
-    {
-        Title = "Result link",
-        Text = "A web page with your result. Post it anywhere.",
-        Action = function(View: View): ()
-            View:CopyLink()
-        end,
-    },
-    {
-        Title = "Full report",
-        Text = "Every check as text, with the reasons and the fixes.",
-        Action = function(View: View): ()
-            View:Copy(View.Settings.FullText, "the full report")
-        end,
-    },
-}
-
-local function HeightOf(Entry: Entry): number
+local function HeightOf(Entry: Entries.Entry): number
     return #Entry.Text > 60 and TallHeight or ShortHeight
 end
 
@@ -71,18 +26,18 @@ function Menu.Close(View: View): ()
     end
 end
 
-local function NewMenu(View: View, Entries: { Entry }): WindowTypes.Menu
+local function NewMenu(View: View, List: { Entries.Entry }, First: number): WindowTypes.Menu
     local Object: Frame = Objects.Box(View.Root, {
         BackgroundColor3 = Colors.Raise,
         ZIndex = 8,
         Visible = false,
     })
-    local Texts: { TextLabel }, Top: number = {}, Edge
+    local Texts: { TextLabel }, Top: number = {}, First
 
     Layout.Round(Object, 8)
     Layout.Outline(Object, Colors.Scroll, 1)
 
-    for Order: number, v: Entry in Entries do
+    for Order: number, v: Entries.Entry in List do
         local Item: TextButton = Buttons.New(View, Object, {
             Name = v.Title,
             BackgroundColor3 = Colors.Raise,
@@ -119,6 +74,8 @@ local function NewMenu(View: View, Entries: { Entry }): WindowTypes.Menu
 end
 
 function Menu.Build(View: View): ()
+    local Run: WindowTypes.Menu = NewMenu(View, Entries.Run, Modes.Height)
+
     View.Parts.Menus = {
         Cover = Buttons.New(View, View.Root, {
             Name = "Menu cover",
@@ -129,8 +86,9 @@ function Menu.Build(View: View): ()
         }, function(): ()
             Menu.Close(View)
         end),
-        Run = NewMenu(View, Run),
-        Share = NewMenu(View, Share),
+        Run = Run,
+        Share = NewMenu(View, Entries.Share, Edge),
+        Modes = Modes.New(View, Run.Object, Edge),
     }
 end
 
@@ -154,9 +112,11 @@ function Menu.Toggle(View: View, Name: "Run" | "Share"): ()
     local Count: number = #View.Catalog:Failures()
     local Wide: number = math.min(Width, View.Width - 16)
     local Left: number = math.max(Place.X.Offset + Size.X.Offset - Wide, 8)
-    local Top: number = Place.Y.Offset + Size.Y.Offset + 6
+    local Below: number = Place.Y.Offset + Size.Y.Offset + 6
+    local Top: number = math.max(math.min(Below, View.Height - Current.Height - 8), 8)
 
-    Menus.Run.Texts[1].Text = Count == 0 and "No function failed." or `Only the {Count} that failed or are missing.`
+    Menus.Run.Texts[1].Text = Count == 0 and "No function failed."
+        or `Only the {Count} that failed or are missing, as before.`
     Menus.Cover.Visible, Current.Object.Visible = true, true
     Layout.Place(Current.Object, Left, Top - 8, Wide, Current.Height)
     View:Animate(Current.Object, 0.14, {

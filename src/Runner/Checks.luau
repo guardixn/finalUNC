@@ -93,6 +93,14 @@ function Checks.Run(
     for _, Position: number in OrderOf(Definition) do
         local Case: Types.Case, Result: Types.CaseResult = Definition.Cases[Position], Record.Cases[Position]
 
+        if Options.Lenient and Result.Level == "Strict" then
+            Records.Settle(Result, "Skipped", {
+                Reason = "an edge case, and a lenient run has only the core checks",
+                IsLeftOut = true,
+            })
+            continue
+        end
+
         if Timeouts >= MostTimeouts and not Options.All then
             Record.NeverReturns = true
             Records.Settle(Result, "Skipped", {

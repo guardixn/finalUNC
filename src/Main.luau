@@ -10,6 +10,7 @@ local Settings = require("@finalUNC/Settings")
 local TestFiles = require("@finalUNC/Test/TestFiles")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
+local WindowTypes = require("@finalUNC/Window/Types")
 
 local Main = {
     Definitions = Definitions,
@@ -25,10 +26,12 @@ local function DescribeCrash(Names: { string }): string
     return `the last run stopped while these functions ran: {table.concat(Names, ", ")}. One of them can crash Roblox, unless you closed the game yourself. Set Debug = true to run them one at a time`
 end
 
-local function Run(): ()
-    Env.Learn(Definitions)
-
-    local Options: Types.Options, Problems: { string } = Settings.Read()
+local function Run(
+    Options: Types.Options,
+    Problems: { string },
+    Restart: SessionTypes.Restart,
+    Spot: WindowTypes.Spot?
+): ()
     local Jobs: { Types.Job } = Selection.Pick(Options, Definitions, Problems)
 
     if Options.Seed == 0 then
@@ -40,7 +43,7 @@ local function Run(): ()
     local Current: SessionTypes.Session = Session.New(Options, Jobs, Definitions)
 
     if Options.Window then
-        Current:OpenWindow()
+        Current:OpenWindow(Restart, Spot)
     end
 
     local Crashed: { string } = Flight.Start()
@@ -62,15 +65,22 @@ local function Run(): ()
     end
 end
 
-function Main.Start(): ()
-    if Progress.IsRunning() then
-        Warn("finalUNC is already running. Wait until it finishes.")
-        return
+local function Launch(Given: Types.Options, Problems: { string }, Spot: WindowTypes.Spot?): ()
+    Progress.KeepRunning()
+
+    local function Restart(Choice: Types.Choice, IsLenient: boolean, Place: WindowTypes.Spot?): boolean
+        if Progress.IsRunning() then
+            return false
+        end
+
+        task.spawn(Launch, Settings.For(Choice, IsLenient, Given), {}, Place)
+
+        return true
     end
 
-    shared.finalUNCRunning = os.clock()
-
-    local Success: boolean, Problem: unknown, Stack: string = Safe.Try(Run)
+    local Success: boolean, Problem: unknown, Stack: string = Safe.Try(function(): ()
+        Run(Settings.Copy(Given), Problems, Restart, Spot)
+    end)
 
     shared.finalUNCRunning = nil
 
@@ -81,6 +91,16 @@ function Main.Start(): ()
             )}\n{Stack}`
         )
     end
+end
+
+function Main.Start(): ()
+    if Progress.IsRunning() then
+        Warn("finalUNC is already running. Wait until it finishes.")
+        return
+    end
+
+    Env.Learn(Definitions)
+    Launch(Settings.Read())
 end
 
 return Main

@@ -36,7 +36,7 @@ GROUPS = [(name, re.findall(r'"([^"]+)"', categories)) for name, categories in
           re.findall(r'Name = "([^"]+)",\s+Categories = \{([^}]+)\}', (SRC / "Shared/Categories.luau").read_text(encoding="utf-8"))]
 CATEGORIES = [category for _, categories in GROUPS for category in categories]
 
-TIERS = ("Standard", "Extended", "Optional", "Security")
+TIERS = ("Standard", "Extra", "Security")
 LEVELS = ("Core", "Strict")
 SWITCHES = (None, "Crash", "Teleport", "Prompt")
 FIELDS = {"Name", "Category", "Tier", "Purpose", "Signature", "Aliases", "Lane", "Timeout", "OptIn", "Virtual",
@@ -238,7 +238,7 @@ def check_definition(meta, path):
     if path.stem != page_of(meta).stem:
         yield f"the file must be named {page_of(meta).stem}.luau"
     if meta.get("Tier") not in TIERS:
-        yield "Tier must be Standard, Extended, Optional or Security"
+        yield "Tier must be Standard, Extra or Security"
     if meta.get("OptIn") not in SWITCHES:
         yield "OptIn must be Crash, Teleport or Prompt"
     if set(meta) - FIELDS:
@@ -412,9 +412,8 @@ Every function that finalUNC tests has its own page: how to call it, an example 
 
 | Tier | Meaning |
 | --- | --- |
-| Standard | sUNC or UNC documents it |
-| Extended | No standard describes it, but at least half of the executors that we compared have it |
-| Optional | Fewer executors have it. finalUNC tests it when it is there, and it never changes the score |
+| Standard | sUNC, UNC, ThoroughTest or Myriad tests it, or nearly every executor has it. These functions are the score |
+| Extra | Fewer executors have it. finalUNC tests it when it is there, and it never changes the score |
 | Security | A protection of the user, with its own score |
 """
 

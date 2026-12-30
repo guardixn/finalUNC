@@ -19,6 +19,8 @@ A name or a type that is wrong gives you a message and never stops the run.
 
 | I want to | Setting |
 | --- | --- |
+| Test only the standard | `{Standard = true}` |
+| See only if functions work at all | `{Lenient = true}` |
 | Run every single test | `{All = true}` |
 | Test one function | `{Only = {"hookfunction"}}` |
 | Test a category | `{Only = {"Filesystem", "Crypt"}}` |
@@ -31,13 +33,15 @@ A name or a type that is wrong gives you a message and never stops the run.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `All` | `false` | Turns on `Crash`, `Prompt` and `Teleport`, waits for checks that hang, and lists each optional function that is missing |
+| `Standard` | `false` | Runs only the functions that every executor should have, and the security checks. The extras are left out. The score stays the same, because extras never count |
+| `Lenient` | `false` | Runs only the core checks and leaves out the edge cases. A function works or it doesn't |
+| `All` | `false` | Turns on `Crash`, `Prompt` and `Teleport`, waits for checks that hang, and lists each extra that is missing |
 | `Only` | `{}` | Runs only these functions or categories |
 | `Skip` | `{}` | Leaves out these functions or categories |
 | `Crash` | `false` | Also runs checks that can crash a weak executor |
 | `Prompt` | `false` | Also asks you what you see, or opens a window and waits for your click. Drawings, dialogs, message boxes and the text of the console get a full result only with it |
 | `Teleport` | `false` | Also tests the teleport queue. The game rejoins after the run. Run finalUNC again to see the result |
-| `Extra` | `{}` | Adds your own checks, see below |
+| `Custom` | `{}` | Adds your own checks, see below |
 
 > [!WARNING]
 > `Teleport` can clear code that other scripts put in the teleport queue. The check of `cleardrawcache` removes all drawings on the screen, also those of other scripts.
@@ -55,7 +59,7 @@ A name or a type that is wrong gives you a message and never stops the run.
 
 ```lua
 shared.finalUNC = {
-    Extra = {
+    Custom = {
         ["my function"] = function(Test)
             Test:Equal(myfunction(2), 4, "the result of myfunction")
         end

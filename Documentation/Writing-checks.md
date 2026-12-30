@@ -51,7 +51,7 @@ return Definition
 | --- | --- |
 | `Name` | The global path, such as `debug.getinfo`. The runner finds it and gives it to each check as `Test.Target`. |
 | `Category` | The folder of the file. A new category also needs a place in `src/Shared/Categories.luau` and in `src/Types.luau`. |
-| `Tier` | `Standard`: sUNC or UNC documents it. `Extended`: no standard describes it, but at least half of the executors that we compared have it. `Optional`: fewer executors have it, so it never changes the score. A function that is new or that few scripts use starts here. `Security`: a protection, with its own score. |
+| `Tier` | `Standard`: sUNC, UNC, ThoroughTest or Myriad tests it, or at least 9 of the 12 executors that we compared have it. `Extra`: fewer executors have it, so it never changes the score. A function that is new or that few scripts use starts here. `Security`: a protection, with its own score. |
 | `Purpose` | One sentence that says what the function does. The user sees it when the function is missing. |
 | `Signature` | The call with its types. |
 | `Cases` | The checks, the most important one first. The report keeps this order. The run does not: first the questions for the user (`OptIn = "Prompt"`), then the Core cases in a random order, then the Strict cases. |

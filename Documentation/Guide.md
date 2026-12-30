@@ -6,9 +6,11 @@
 - [Fix a failed function](#fix-a-failed-function)
 - [Let an AI fix it](#let-an-ai-fix-it)
 - [Share a result](#share-a-result)
+- [Standard or all, strict or lenient](#standard-or-all-strict-or-lenient)
 - [Run every single test](#run-every-single-test)
 - [When the game crashes or freezes](#when-the-game-crashes-or-freezes)
 - [How the score works](#how-the-score-works)
+- [What a full score means for other tests](#what-a-full-score-means-for-other-tests)
 - [Use the results in a script](#use-the-results-in-a-script)
 - [Where to start with a new executor](#where-to-start-with-a-new-executor)
 - [What it does on your PC](#what-it-does-on-your-pc)
@@ -27,7 +29,7 @@ It works in every game and usually takes less than a minute. The window shows ea
 | **Partial** | The function works, but an edge case fails. Some scripts will hit it. |
 | **Broken** | A core check failed. Scripts can't rely on this function. |
 | **Missing** | The executor doesn't have this function. |
-| **Skipped** | There was nothing to test: the function is optional and not there, this game lacks something, or a setting is off. The reason is next to it. |
+| **Skipped** | There was nothing to test: the function is an extra and not there, this game lacks something, or a setting is off. The reason is next to it. |
 
 Click a function to see its checks. The arrows at the top jump from one failure to the next. The full report is saved in `workspace/finalUNC/`.
 
@@ -75,6 +77,22 @@ The link holds the result itself: the name and the version of the executor, the 
 > [!NOTE]
 > Anyone can write a link like this by hand, so it is not a proof. If a score matters, ask for the full report, or run the test yourself.
 
+## Standard or all, strict or lenient
+
+Press **Run tests** to choose, or set it before you start:
+
+| Setting | What runs |
+| --- | --- |
+| nothing | All functions, with every edge case |
+| `Standard = true` | Only the functions that every executor should have, and the security checks |
+| `Lenient = true` | Only the core checks: does the function work in a normal script? |
+
+```lua
+shared.finalUNC = {Standard = true, Lenient = true}
+```
+
+Use lenient for a quick look, and to find what is really broken. Use strict to find the rare bugs that users report later. A strict run also shows the lenient score, so you don't need both.
+
 ## Run every single test
 
 Some checks are off by default, because they can crash a weak executor, ask you a question, or rejoin the game. To turn all of them on, press **Run tests** and pick **Every single test**, or set it before you start:
@@ -110,7 +128,7 @@ shared.finalUNC = {Skip = {"debug.setstack"}}
 
 ## How the score works
 
-The score is the average of all Standard and Extended functions.
+The score is the average of all Standard functions.
 
 | Result | Points |
 | --- | --- |
@@ -119,11 +137,12 @@ The score is the average of all Standard and Extended functions.
 | Broken or Missing | 0 |
 | Skipped | Not counted |
 
-Each function is in one of four groups:
+In a lenient run, Partial does not exist: a function works, or it doesn't.
 
-- **Standard**: sUNC or UNC documents it.
-- **Extended**: no standard describes it, but at least half of the executors that we compared have it.
-- **Optional**: fewer executors have it. It is tested when it is there, and the report says how many work. It never changes the score, so a new idea of one executor costs nobody a point.
+Each function is in one of three groups:
+
+- **Standard**: sUNC, UNC, ThoroughTest or Myriad tests it, or at least 9 of the 12 executors that we compared have it.
+- **Extra**: fewer executors have it. It is tested when it is there, and the report says how many work. It never changes the score, so a new idea of one executor costs nobody a point.
 - **Security**: protections of the user, with their own score. A protection counts only when there is something to protect. An executor that can't spend Robux needs no block for it.
 
 A few lines in the report need an explanation:
@@ -133,6 +152,21 @@ A few lines in the report need an explanation:
 **"28 functions need your help for the full proof."** Nobody told finalUNC if the drawing or the window was really there. Set `Prompt = true` and answer the questions.
 
 **"Score: none, because the runner failed its own test."** finalUNC tests itself first. Something changed how `pcall`, `task.spawn` or another basic function works, so no result would be right. Join again and run only finalUNC.
+
+## What a full score means for other tests
+
+The Standard has every function that sUNC, UNC, ThoroughTest and Myriad test. We compared our checks with theirs, and where one of them is stricter, finalUNC is as strict. So an executor with 100% in a strict run, and with 100% for Security, should also pass the others. Set `Crash` and `Prompt` for this comparison, because a check that did not run proves nothing.
+
+These are the exceptions:
+
+| Where | Why |
+| --- | --- |
+| `firetouchinterest(A, B, true)` | It starts a touch in the sUNC docs, and Myriad wants it to end one. finalUNC accepts both |
+| `debug.getconstant` after the last constant | It gives nil in the sUNC docs, and Myriad wants an error. finalUNC accepts both |
+| How well a hook hides from the scripts of a game | ThoroughTest, sUNC and Myriad have a few checks for it. finalUNC tests if functions work, not if a game can notice them |
+| Speed | ThoroughTest has a few time limits. A time depends on the PC, so finalUNC has none |
+
+Did you find another one? [Tell us](https://github.com/sevenv1/finalUNC/issues), and it gets fixed or listed here.
 
 ## Use the results in a script
 
@@ -144,7 +178,7 @@ loadstring(readfile("finalUNC.luau"))()
 
 local Results = shared.finalUNCResults
 
-print(Results.Executor, Results.Summary.Score, Results.Link)
+print(Results.Executor, Results.Summary.Score, Results.Summary.LenientScore, Results.Link)
 
 for Name, Function in Results.Functions do
     for _, Check in Function.Cases do
@@ -158,7 +192,7 @@ end
 | Field of a function | Value |
 | --- | --- |
 | `Status` | `"Working"`, `"Partial"`, `"Broken"`, `"Missing"` or `"Skipped"` |
-| `Tier`, `Category` | The group for the score, and the category |
+| `Tier`, `Category` | `"Standard"`, `"Extra"`, `"Security"` or `"Custom"`, and the category |
 | `Passed`, `Failed`, `Skipped` | The number of checks |
 | `FoundAs` | The name that finalUNC found, for example `syn.request` |
 | `Cases` | The checks |
@@ -170,6 +204,7 @@ end
 | `What`, `Expected`, `Got`, `Error`, `Stack` | Why it failed |
 | `Fix` | How to fix it |
 | `Reason` | Why it was skipped |
+| `IsLeftOut` | True for an edge case in a lenient run |
 
 ## Where to start with a new executor
 

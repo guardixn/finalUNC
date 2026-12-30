@@ -9,7 +9,7 @@ local LongestText: number = 120000
 local MostNames: number = 40
 
 local Statuses: { Types.Status } = { "Broken", "Partial", "Missing" }
-local Tiers: { Types.Tier } = { "Standard", "Extended", "Security", "Custom", "Optional" }
+local Tiers: { Types.Tier } = { "Standard", "Security", "Custom", "Extra" }
 
 local Steps: { string } = {
     "Find the function in the source and read how it works now. Then change it.",
@@ -33,7 +33,7 @@ function FixPrompt.Failures(Records: { Types.Record }): { Types.Record }
 
     for _, Status: Types.Status in Statuses do
         for _, Tier: Types.Tier in Tiers do
-            if Status == "Missing" and Tier == "Optional" then
+            if Status == "Missing" and Tier == "Extra" then
                 continue
             end
 
@@ -61,6 +61,12 @@ local function DescribeRun(Failures: { Types.Record }, Options: Types.Options): 
 
     if #Names > 0 and #Names <= MostNames then
         table.insert(Lines, `    Only = \{{table.concat(Names, ", ")}},`)
+    elseif Options.Standard then
+        table.insert(Lines, "    Standard = true,")
+    end
+
+    if Options.Lenient then
+        table.insert(Lines, "    Lenient = true,")
     end
 
     if Options.Crash then

@@ -16,7 +16,7 @@ local function CopyText(Text: string): boolean
     return type(Copy) == "function" and (Safe.Call(Copy, Text))
 end
 
-function Display.OpenWindow(self: SessionTypes.Session): ()
+function Display.OpenWindow(self: SessionTypes.Session, Restart: SessionTypes.Restart, Spot: WindowTypes.Spot?): ()
     local Success: boolean, Problem: unknown = Safe.Try(function(): ()
         self.View = Window.New({
             Info = self.Info,
@@ -37,9 +37,12 @@ function Display.OpenWindow(self: SessionTypes.Session): ()
             Link = function(): string?
                 return self:Link()
             end,
-            Rerun = function(Records: { Types.Record }, Choice: Types.Choice): boolean
-                return self:Rerun(Records, Choice)
+            Rerun = function(Records: { Types.Record }): boolean
+                return self:Rerun(Records)
             end,
+            Restart = Restart,
+            IsLenient = self.Options.Lenient,
+            Spot = Spot,
         })
     end)
 

@@ -15,8 +15,11 @@ local function DescribeScore(Summary: Types.Summary): string
         return `Score: none, because the runner failed its own test: {Summary.Problem}`
     end
 
-    return Summary.HasScore and `Score: {Summary.Score}%`
-        or "Score: none, because no Standard or Extended function was tested"
+    if not Summary.HasScore then
+        return "Score: none, because no Standard function was tested"
+    end
+
+    return `Score: {Summary.Score}% ({Summary.IsLenient and "lenient, without the edge cases" or "strict"})`
 end
 
 local function CountNeeds(Count: number): string
@@ -53,16 +56,8 @@ function Wording.SummaryLines(Summary: Types.Summary, Info: Types.Info): { strin
         DescribeScore(Summary),
     }
 
-    if Summary.HasStandard then
-        table.insert(Lines, `  Standard: {Summary.StandardScore}%`)
-    end
-
-    if Summary.HasExtended then
-        table.insert(Lines, `  Extended: {Summary.ExtendedScore}%`)
-    end
-
-    if Summary.OptionalFound > 0 then
-        table.insert(Lines, `  Optional: {Summary.OptionalWorking} of {Summary.OptionalFound} work (not in the score)`)
+    if Summary.HasScore and not Summary.IsLenient then
+        table.insert(Lines, `  Lenient: {Summary.LenientScore}% (without the edge cases)`)
     end
 
     if Summary.Protections > 0 then
@@ -72,6 +67,10 @@ function Wording.SummaryLines(Summary: Types.Summary, Info: Types.Info): { strin
             Lines,
             `  Security: {Score} ({Summary.ProtectionsTested} of {Summary.Protections} protections tested)`
         )
+    end
+
+    if Summary.ExtrasFound > 0 then
+        table.insert(Lines, `  Extras: {Summary.ExtrasWorking} of {Summary.ExtrasFound} work (not in the score)`)
     end
 
     table.insert(Lines, `Checks: {Summary.ChecksPassed} of {Summary.ChecksRun} passed`)

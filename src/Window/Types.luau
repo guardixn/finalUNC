@@ -34,6 +34,19 @@ export type Menu = {
     Height: number,
 }
 
+export type Modes = {
+    Strict: TextButton,
+    Lenient: TextButton,
+    Text: TextLabel,
+}
+
+export type Spot = {
+    X: number,
+    Y: number,
+    Width: number,
+    Height: number,
+}
+
 export type Notice = {
     Text: string,
     Button: string?,
@@ -187,6 +200,7 @@ export type Parts = {
         Cover: TextButton,
         Run: Menu,
         Share: Menu,
+        Modes: Modes,
     }?,
     Progress: {
         Total: Bar,
@@ -272,7 +286,10 @@ export type Settings = {
     CaseText: (Record: Types.Record, Case: Types.CaseResult) -> string,
     FixText: () -> string?,
     Link: () -> string?,
-    Rerun: (Records: { Types.Record }, Choice: Types.Choice) -> boolean,
+    Rerun: (Records: { Types.Record }) -> boolean,
+    Restart: (Choice: Types.Choice, IsLenient: boolean, Spot: Spot?) -> boolean,
+    IsLenient: boolean,
+    Spot: Spot?,
 }
 
 export type ViewFields = {
@@ -325,6 +342,7 @@ export type ViewFields = {
     TotalWidth: number,
     TotalHeight: number,
 
+    IsLenient: boolean,
     IsRunning: boolean,
     IsMinimized: boolean,
     IsDead: boolean,
@@ -376,7 +394,8 @@ export type View = ViewFields & {
     read CopyCase: (self: View, Case: Types.CaseResult) -> (),
     read CopyFix: (self: View) -> (),
     read CopyLink: (self: View) -> (),
-    read Rerun: (self: View, Records: { Types.Record }, Choice: Types.Choice) -> (),
+    read Rerun: (self: View, Records: { Types.Record }) -> (),
+    read Restart: (self: View, Choice: Types.Choice) -> (),
     read RunFailures: (self: View) -> (),
     read Update: (self: View, Record: Types.Record) -> (),
     read Testing: (self: View, Record: Types.Record, Case: Types.CaseResult) -> (),

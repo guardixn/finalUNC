@@ -33,7 +33,7 @@ local Tips: { { Name: string, Text: string } } = {
     },
     {
         Name = "Run tests",
-        Text = "Runs the failed functions, all functions, or every single test with nothing turned off.",
+        Text = "Runs only the failed functions, the standard, all functions, or every single test. Strict or lenient.",
     },
     {
         Name = "Up and Down",
@@ -121,7 +121,8 @@ end
 function Guide.Paint(View: View): ()
     local Parts = View.Parts.Guide
     local Lines: { string } = {
-        "The score covers the Standard and Extended functions. Optional functions never change it. Security has its own score",
+        "The score covers the Standard functions. Extras never change it, and Security has its own score",
+        "Strict counts every edge case. Lenient only asks if a function works",
     }
 
     for _, v: string in View.Summary and Wording.ProofLines(View.Summary) or {} do

@@ -9,7 +9,6 @@ local Safe = require("@finalUNC/Shared/Safe")
 local Scores = require("@finalUNC/Report/Scores")
 local SelfTest = require("@finalUNC/Runner/SelfTest")
 local SessionTypes = require("@finalUNC/Session/Types")
-local Settings = require("@finalUNC/Settings")
 local Teleport = require("@finalUNC/Support/Client/Teleport")
 local Types = require("@finalUNC/Types")
 local Version = require("@finalUNC/Version")
@@ -79,18 +78,12 @@ function Session.Teleport(self: SessionTypes.Session): ()
     end)
 end
 
-function Session.Rerun(self: SessionTypes.Session, Chosen: { Types.Record }, Choice: Types.Choice): boolean
+function Session.Rerun(self: SessionTypes.Session, Chosen: { Types.Record }): boolean
     if Progress.IsRunning() or #Chosen == 0 then
         return false
     end
 
     local Jobs: { Types.Job } = {}
-
-    if Choice == "Usual" then
-        self.Options = self.Usual
-    elseif Choice == "Everything" then
-        self.Options = Settings.WithEverything(self.Usual)
-    end
 
     Progress.KeepRunning()
 
@@ -101,10 +94,6 @@ function Session.Rerun(self: SessionTypes.Session, Chosen: { Types.Record }, Cho
 
     task.spawn(function(): ()
         self:Run(Jobs)
-
-        if Choice == "Everything" then
-            self:Teleport()
-        end
     end)
 
     return true
@@ -125,7 +114,6 @@ function Session.New(
 
     return {
         Options = Options,
-        Usual = Options,
         Definitions = Definitions,
         JobOf = JobOf,
         Records = List,

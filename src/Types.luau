@@ -1,7 +1,7 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 
 export type Level = "Core" | "Strict"
-export type Tier = "Standard" | "Extended" | "Optional" | "Security" | "Custom"
+export type Tier = "Standard" | "Extra" | "Security" | "Custom"
 export type Switch = "Crash" | "Teleport" | "Prompt"
 
 export type Category =
@@ -245,6 +245,7 @@ export type CaseResult = {
     Reason: string?,
     NeedsLobby: boolean?,
     NeedsUser: boolean?,
+    IsLeftOut: boolean?,
     Uses: { [string]: boolean }?,
 }
 
@@ -273,13 +274,16 @@ export type Job = {
     Record: Record,
 }
 
-export type Choice = "Same" | "Usual" | "Everything"
+-- What a new run from the menu of the window tests.
+export type Choice = "Standard" | "All" | "Everything"
 
 export type Options = {
+    Standard: boolean,
+    Lenient: boolean,
     All: boolean,
     Only: { string },
     Skip: { string },
-    Extra: { [unknown]: unknown },
+    Custom: { [unknown]: unknown },
     Debug: boolean,
     Crash: boolean,
     Prompt: boolean,
@@ -300,17 +304,15 @@ export type Info = {
 
 export type Summary = {
     Score: number,
-    StandardScore: number,
-    ExtendedScore: number,
+    LenientScore: number,
     SecurityScore: number,
+    IsLenient: boolean,
     HasScore: boolean,
-    HasStandard: boolean,
-    HasExtended: boolean,
     HasSecurity: boolean,
     Protections: number,
     ProtectionsTested: number,
-    OptionalFound: number,
-    OptionalWorking: number,
+    ExtrasFound: number,
+    ExtrasWorking: number,
     Unproven: number,
     Unanswered: number,
     Problem: string?,

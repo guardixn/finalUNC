@@ -78,17 +78,36 @@ function Commands.CopyLink(self: View): ()
     end, "the link to your result")
 end
 
-function Commands.Rerun(self: View, Records: { Types.Record }, Choice: Types.Choice): ()
-    local Success: boolean, Started: unknown = not self.IsRunning, false
-
-    if Success then
-        Success, Started = pcall(self.Settings.Rerun, Records, Choice)
-    end
-
-    if not Success and Started then
+local function Report(self: View, Success: boolean, Started: unknown): ()
+    if not Success then
         self:Say(`Could not start: {tostring(Started)}`)
     elseif not Started then
         self:Say("Wait until the current run ends")
+    end
+end
+
+function Commands.Rerun(self: View, Records: { Types.Record }): ()
+    if self.IsRunning then
+        Report(self, true, false)
+    else
+        Report(self, pcall(self.Settings.Rerun, Records))
+    end
+end
+
+function Commands.Restart(self: View, Choice: Types.Choice): ()
+    local Spot: WindowTypes.Spot? = self.IsPlaced
+            and {
+                X = self.X,
+                Y = self.Y,
+                Width = self.Width,
+                Height = self.Height,
+            }
+        or nil
+
+    if self.IsRunning then
+        Report(self, true, false)
+    else
+        Report(self, pcall(self.Settings.Restart, Choice, self.IsLenient, Spot))
     end
 end
 
@@ -100,7 +119,7 @@ function Commands.RunFailures(self: View): ()
         return
     end
 
-    self:Rerun(Failed, "Same")
+    self:Rerun(Failed)
 end
 
 return Commands

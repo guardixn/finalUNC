@@ -163,6 +163,7 @@ function ShareLink.Write(
         Shorten(Info.Roblox),
         Shorten(Info.Date),
         string.format("%.1f", Summary.Seconds),
+        Summary.IsLenient and "lenient" or "strict",
     }, "\n")
 
     return `{ShareLink.Site}#{Format}.{NumberOf(Definitions)}.{Encode(Facts)}.{Finish(Writer)}`
