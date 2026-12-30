@@ -1,5 +1,6 @@
-local Env = require("@finalUNC/Core/Env")
-local Values = require("@finalUNC/Core/Values")
+local Env = require("@finalUNC/Shared/Env")
+local Safe = require("@finalUNC/Shared/Safe")
+local Values = require("@finalUNC/Shared/Values")
 
 local TestFiles = {}
 
@@ -49,7 +50,7 @@ local function Ask(Name: string, Path: string): boolean
         return false
     end
 
-    local Success: boolean, Found: unknown = Env.Call(Action, Path)
+    local Success: boolean, Found: unknown = Safe.Call(Action, Path)
 
     return Success and Found == true
 end
@@ -59,7 +60,7 @@ local function Exists(Path: string): boolean
 end
 
 local function Remove(Name: string, Path: string): ()
-    Env.Call((Env.Find(Name)), Path)
+    Safe.Call((Env.Find(Name)), Path)
 end
 
 local function KeepIfPresent(Path: string): ()
@@ -73,14 +74,14 @@ local function RemovesOnlyItsPath(Name: string, Folder: string): boolean
     local Targets: { string }, Neighbor: string =
         { `{Folder}/{Folder}.txt`, `{Folder}/{Folder}` }, `{Folder}/{Folder}-keep.txt`
 
-    Env.Call(Env.Resolve("makefolder"), Folder)
-    Env.Call(Env.Resolve("writefile"), Neighbor, "finalUNC")
+    Safe.Call(Env.Resolve("makefolder"), Folder)
+    Safe.Call(Env.Resolve("writefile"), Neighbor, "finalUNC")
 
     for _, v: string in Targets do
         if IsForFiles then
-            Env.Call(Env.Resolve("writefile"), v, "finalUNC")
+            Safe.Call(Env.Resolve("writefile"), v, "finalUNC")
         else
-            Env.Call(Env.Resolve("makefolder"), v)
+            Safe.Call(Env.Resolve("makefolder"), v)
         end
     end
 
@@ -129,7 +130,7 @@ function TestFiles.CanRemove(Name: string): boolean
     end
 
     while IsExact[Name] == nil do
-        Env.Rest()
+        Safe.Rest()
     end
 
     return IsExact[Name]
@@ -153,7 +154,7 @@ end
 
 local function ListTemporary(): { string }
     local Names: { string } = {}
-    local Success: boolean, Paths: any = Env.Call(Env.Resolve("listfiles"), "")
+    local Success: boolean, Paths: any = Safe.Call(Env.Resolve("listfiles"), "")
 
     if not Success or type(Paths) ~= "table" then
         return Names
@@ -172,7 +173,7 @@ end
 
 function TestFiles.ClearAll(): { string }
     for _, v: string in ListTemporary() do
-        Env.Call(TestFiles.Clear, v)
+        Safe.Call(TestFiles.Clear, v)
     end
 
     local Left: { string } = ListTemporary()

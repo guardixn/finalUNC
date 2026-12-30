@@ -1,11 +1,15 @@
 local Definitions = require("@finalUNC/Definitions")
-local Env = require("@finalUNC/Core/Env")
-local Flight = require("@finalUNC/Core/Flight")
-local Session = require("@finalUNC/Core/Session")
-local Settings = require("@finalUNC/Core/Settings")
-local TestFiles = require("@finalUNC/Core/TestFiles")
+local Env = require("@finalUNC/Shared/Env")
+local Flight = require("@finalUNC/Session/Flight")
+local Progress = require("@finalUNC/Session/Progress")
+local Safe = require("@finalUNC/Shared/Safe")
+local Selection = require("@finalUNC/Settings/Selection")
+local Session = require("@finalUNC/Session")
+local SessionTypes = require("@finalUNC/Session/Types")
+local Settings = require("@finalUNC/Settings")
+local TestFiles = require("@finalUNC/Test/TestFiles")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 local Main = {
     Definitions = Definitions,
@@ -25,7 +29,7 @@ local function Run(): ()
     Env.Learn(Definitions)
 
     local Options: Types.Options, Problems: { string } = Settings.Read()
-    local Jobs: { Types.Job } = Settings.Select(Options, Definitions, Problems)
+    local Jobs: { Types.Job } = Selection.Pick(Options, Definitions, Problems)
 
     if Options.Seed == 0 then
         Options.Seed = Values.RandomNumber(1, 999999)
@@ -33,7 +37,7 @@ local function Run(): ()
 
     Values.Reseed(Options.Seed)
 
-    local Current: Session.Session = Session.New(Options, Jobs, Definitions)
+    local Current: SessionTypes.Session = Session.New(Options, Jobs, Definitions)
 
     if Options.Window then
         Current:OpenWindow()
@@ -59,14 +63,14 @@ local function Run(): ()
 end
 
 function Main.Start(): ()
-    if Session.IsRunning() then
+    if Progress.IsRunning() then
         Warn("finalUNC is already running. Wait until it finishes.")
         return
     end
 
     shared.finalUNCRunning = os.clock()
 
-    local Success: boolean, Problem: unknown, Stack: string = Env.Try(Run)
+    local Success: boolean, Problem: unknown, Stack: string = Safe.Try(Run)
 
     shared.finalUNCRunning = nil
 

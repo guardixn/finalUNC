@@ -1,5 +1,6 @@
-local Env = require("@finalUNC/Core/Env")
-local Report = require("@finalUNC/Core/Report")
+local Causes = require("@finalUNC/Report/Causes")
+local Env = require("@finalUNC/Shared/Env")
+local Links = require("@finalUNC/Report/Links")
 local Types = require("@finalUNC/Types")
 
 local FixPrompt = {}
@@ -71,10 +72,10 @@ local function DescribeRun(Failures: { Types.Record }, Options: Types.Options): 
     end
 
     if #Lines == 0 then
-        return Report.LoadLine
+        return Links.LoadLine
     end
 
-    return `shared.finalUNC = \{\n{table.concat(Lines, "\n")}\n}\n\n{Report.LoadLine}`
+    return `shared.finalUNC = \{\n{table.concat(Lines, "\n")}\n}\n\n{Links.LoadLine}`
 end
 
 local function AddFailedCheck(Lines: { string }, Case: Types.CaseResult): ()
@@ -150,10 +151,10 @@ local function DescribeRecord(Record: Types.Record, Position: number): string
     end
 
     if Record.Causes then
-        table.insert(Lines, `- Fix first: {Report.DescribeCauses(Record)}`)
+        table.insert(Lines, `- Fix first: {Causes.Describe(Record)}`)
     end
 
-    for _, v: Report.Link in Report.LinksOf(Record) do
+    for _, v: Links.Link in Links.Of(Record) do
         table.insert(Lines, `- {v.Name}: {ToRaw(v.Address)}`)
     end
 

@@ -1,8 +1,9 @@
 local Definitions = require("@finalUNC/Definitions")
-local Env = require("@finalUNC/Core/Env")
-local Runner = require("@finalUNC/Core/Runner")
+local Env = require("@finalUNC/Shared/Env")
+local Runner = require("@finalUNC/Runner")
+local Safe = require("@finalUNC/Shared/Safe")
 local Types = require("@finalUNC/Types")
-local Values = require("@finalUNC/Core/Values")
+local Values = require("@finalUNC/Shared/Values")
 
 type Sample = {
     Want: Types.State,
@@ -125,7 +126,7 @@ end
 
 function SelfTest.FindProblem(): string?
     local Problem: string? = nil
-    local HasEnded: boolean, Reason: unknown = Env.Try(function(): ()
+    local HasEnded: boolean, Reason: unknown = Safe.Try(function(): ()
         Problem = FindWrongSample() or FindFalseGlobal() or FindLivingTarget()
     end)
 

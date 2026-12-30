@@ -1,4 +1,5 @@
-local Env = require("@finalUNC/Core/Env")
+local Env = require("@finalUNC/Shared/Env")
+local Safe = require("@finalUNC/Shared/Safe")
 
 type Entry = {
     Case: string,
@@ -32,14 +33,14 @@ local function Save(): ()
         Lines[Index] = `{Name}\t{Active[Name].Case}`
     end
 
-    if not Env.Call(Write, Path, table.concat(Lines, "\n")) then
+    if not Safe.Call(Write, Path, table.concat(Lines, "\n")) then
         Write = nil
     end
 end
 
 local function ReadNames(): { string }
     local Names: { string } = {}
-    local Success: boolean, Text: unknown = Env.Call(Read, Path)
+    local Success: boolean, Text: unknown = Safe.Call(Read, Path)
 
     if not Success or type(Text) ~= "string" then
         return Names
@@ -59,9 +60,9 @@ local function ReadNames(): { string }
 end
 
 function Flight.PrepareFolder(): boolean
-    local Success: boolean, Found: unknown = Env.Call(Env.Resolve("isfolder"), Folder)
+    local Success: boolean, Found: unknown = Safe.Call(Env.Resolve("isfolder"), Folder)
 
-    return Success and Found == true or (Env.Call(Env.Resolve("makefolder"), Folder))
+    return Success and Found == true or (Safe.Call(Env.Resolve("makefolder"), Folder))
 end
 
 function Flight.Start(): { string }
@@ -71,7 +72,7 @@ function Flight.Start(): { string }
         Write = nil
     end
 
-    local Success: boolean, Found: unknown = Env.Call(Env.Resolve("isfile"), Path)
+    local Success: boolean, Found: unknown = Safe.Call(Env.Resolve("isfile"), Path)
     local Names: { string } = Success and Found == true and ReadNames() or {}
 
     Save()
@@ -103,7 +104,7 @@ function Flight.Stop(): ()
     Save()
 
     if Write and #ReadNames() > 0 then
-        Env.Call(Write, Path, "\n")
+        Safe.Call(Write, Path, "\n")
     end
 end
 
