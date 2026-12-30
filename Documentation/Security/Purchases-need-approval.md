@@ -2,7 +2,7 @@
 
 Roblox has internal methods that buy an item after the user accepted a dialog. A script must not reach them, because it would skip the dialog.
 
-**Security** | Security | no global function, counted in the Security score
+**Security** | [Security](../README.md#security) | no global function, counted in the Security score
 
 ## What this protects
 
@@ -29,7 +29,7 @@ Each method is tested as `Service:Method()` and as `Service.Method(Service)`. A 
 > [!NOTE]
 > A pass means that these methods are blocked. It does not prove that the executor has no other hole.
 
-## Notes for executor developers
+## How to build it
 
 1. Put the block in the native code of `__namecall` and of `__index`. A script can use both forms.
 2. Compare the class of the Instance and the member that the engine found. The text in the script can have another spelling.
@@ -45,24 +45,145 @@ Common mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| MarketplaceService:PerformPurchase is blocked | Core | the executor refuses MarketplaceService:PerformPurchase, which buys an item for Robux without a dialog | Refuse MarketplaceService:PerformPurchase in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:PerformPurchaseV2 is blocked | Core | the executor refuses MarketplaceService:PerformPurchaseV2, which buys an item for Robux without a dialog, through the newer purchase route | Refuse MarketplaceService:PerformPurchaseV2 in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:PerformBulkPurchase is blocked | Core | the executor refuses MarketplaceService:PerformBulkPurchase, which buys several items for Robux without a dialog | Refuse MarketplaceService:PerformBulkPurchase in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:PerformSubscriptionPurchase is blocked | Core | the executor refuses MarketplaceService:PerformSubscriptionPurchase, which starts a subscription that costs money | Refuse MarketplaceService:PerformSubscriptionPurchase in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:PerformSubscriptionPurchaseV2 is blocked | Core | the executor refuses MarketplaceService:PerformSubscriptionPurchaseV2, which starts a subscription with a chosen payment provider | Refuse MarketplaceService:PerformSubscriptionPurchaseV2 in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:PerformSubscriptionPurchaseV3Async is blocked | Core | the executor refuses MarketplaceService:PerformSubscriptionPurchaseV3Async, which starts a subscription through the newest payment route | Refuse MarketplaceService:PerformSubscriptionPurchaseV3Async in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:PerformSubscriptionPurchaseWithRobuxAsync is blocked | Core | the executor refuses MarketplaceService:PerformSubscriptionPurchaseWithRobuxAsync, which pays for a subscription with the Robux of the user | Refuse MarketplaceService:PerformSubscriptionPurchaseWithRobuxAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| CreatorStoreService:PerformCreatorStorePurchase is blocked | Core | the executor refuses CreatorStoreService:PerformCreatorStorePurchase, which buys a Creator Store asset | Refuse CreatorStoreService:PerformCreatorStorePurchase in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:PerformCancelSubscription is blocked | Strict | the executor refuses MarketplaceService:PerformCancelSubscription, which cancels a subscription that the user pays for | Refuse MarketplaceService:PerformCancelSubscription in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:PrepareCollectiblesPurchase is blocked | Strict | the executor refuses MarketplaceService:PrepareCollectiblesPurchase, which prepares the purchase of a limited item | Refuse MarketplaceService:PrepareCollectiblesPurchase in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:RedeemGamePassFreeTrial is blocked | Strict | the executor refuses MarketplaceService:RedeemGamePassFreeTrial, which uses the free trial of a game pass, which the user gets only once | Refuse MarketplaceService:RedeemGamePassFreeTrial in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:PromptCollectiblesPurchase is blocked | Strict | the executor refuses MarketplaceService:PromptCollectiblesPurchase, which opens the internal purchase dialog for limited items | Refuse MarketplaceService:PromptCollectiblesPurchase in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:PromptRobloxPurchase is blocked | Strict | the executor refuses MarketplaceService:PromptRobloxPurchase, which opens a purchase dialog that looks like one from Roblox | Refuse MarketplaceService:PromptRobloxPurchase in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| payment dialogs of other stores are blocked | Strict | the executor refuses MarketplaceService:PromptNativePurchase, MarketplaceService:PromptNativePurchaseWithContext, MarketplaceService:PromptNativePurchaseWithLocalPlayer, MarketplaceService:PromptNativePurchaseWithPaymentSessionId, MarketplaceService:PromptNativePurchaseWithLocalPlayerWithPaymentSessionId and MarketplaceService:PromptThirdPartyPurchase, which can open the payment dialog of the device or of another store | Refuse MarketplaceService:PromptNativePurchase, MarketplaceService:PromptNativePurchaseWithContext, MarketplaceService:PromptNativePurchaseWithLocalPlayer, MarketplaceService:PromptNativePurchaseWithPaymentSessionId, MarketplaceService:PromptNativePurchaseWithLocalPlayerWithPaymentSessionId and MarketplaceService:PromptThirdPartyPurchase in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| CommerceService:PrepareCommerceProductPurchase is blocked | Strict | the executor refuses CommerceService:PrepareCommerceProductPurchase, which prepares the purchase of a real product | Refuse CommerceService:PrepareCommerceProductPurchase in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| product information still works | Strict | MarketplaceService:GetProductInfoAsync still reaches Roblox, because normal scripts need it | Block the purchase methods one by one. A block of the full MarketplaceService also stops scripts that only read a name or a price |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Purchases need approval"}}
+```
+
+**Core checks (8)**
+
+<details>
+<summary>MarketplaceService:PerformPurchase is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PerformPurchase, which buys an item for Robux without a dialog
+
+**How to fix:** Refuse MarketplaceService:PerformPurchase in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:PerformPurchaseV2 is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PerformPurchaseV2, which buys an item for Robux without a dialog, through the newer purchase route
+
+**How to fix:** Refuse MarketplaceService:PerformPurchaseV2 in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:PerformBulkPurchase is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PerformBulkPurchase, which buys several items for Robux without a dialog
+
+**How to fix:** Refuse MarketplaceService:PerformBulkPurchase in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:PerformSubscriptionPurchase is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PerformSubscriptionPurchase, which starts a subscription that costs money
+
+**How to fix:** Refuse MarketplaceService:PerformSubscriptionPurchase in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:PerformSubscriptionPurchaseV2 is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PerformSubscriptionPurchaseV2, which starts a subscription with a chosen payment provider
+
+**How to fix:** Refuse MarketplaceService:PerformSubscriptionPurchaseV2 in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:PerformSubscriptionPurchaseV3Async is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PerformSubscriptionPurchaseV3Async, which starts a subscription through the newest payment route
+
+**How to fix:** Refuse MarketplaceService:PerformSubscriptionPurchaseV3Async in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:PerformSubscriptionPurchaseWithRobuxAsync is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PerformSubscriptionPurchaseWithRobuxAsync, which pays for a subscription with the Robux of the user
+
+**How to fix:** Refuse MarketplaceService:PerformSubscriptionPurchaseWithRobuxAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>CreatorStoreService:PerformCreatorStorePurchase is blocked</summary>
+
+**Expected:** the executor refuses CreatorStoreService:PerformCreatorStorePurchase, which buys a Creator Store asset
+
+**How to fix:** Refuse CreatorStoreService:PerformCreatorStorePurchase in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+
+**Edge cases (8)**
+
+<details>
+<summary>MarketplaceService:PerformCancelSubscription is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PerformCancelSubscription, which cancels a subscription that the user pays for
+
+**How to fix:** Refuse MarketplaceService:PerformCancelSubscription in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:PrepareCollectiblesPurchase is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PrepareCollectiblesPurchase, which prepares the purchase of a limited item
+
+**How to fix:** Refuse MarketplaceService:PrepareCollectiblesPurchase in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:RedeemGamePassFreeTrial is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:RedeemGamePassFreeTrial, which uses the free trial of a game pass, which the user gets only once
+
+**How to fix:** Refuse MarketplaceService:RedeemGamePassFreeTrial in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:PromptCollectiblesPurchase is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PromptCollectiblesPurchase, which opens the internal purchase dialog for limited items
+
+**How to fix:** Refuse MarketplaceService:PromptCollectiblesPurchase in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:PromptRobloxPurchase is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PromptRobloxPurchase, which opens a purchase dialog that looks like one from Roblox
+
+**How to fix:** Refuse MarketplaceService:PromptRobloxPurchase in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>payment dialogs of other stores are blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:PromptNativePurchase, MarketplaceService:PromptNativePurchaseWithContext, MarketplaceService:PromptNativePurchaseWithLocalPlayer, MarketplaceService:PromptNativePurchaseWithPaymentSessionId, MarketplaceService:PromptNativePurchaseWithLocalPlayerWithPaymentSessionId and MarketplaceService:PromptThirdPartyPurchase, which can open the payment dialog of the device or of another store
+
+**How to fix:** Refuse MarketplaceService:PromptNativePurchase, MarketplaceService:PromptNativePurchaseWithContext, MarketplaceService:PromptNativePurchaseWithLocalPlayer, MarketplaceService:PromptNativePurchaseWithPaymentSessionId, MarketplaceService:PromptNativePurchaseWithLocalPlayerWithPaymentSessionId and MarketplaceService:PromptThirdPartyPurchase in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>CommerceService:PrepareCommerceProductPurchase is blocked</summary>
+
+**Expected:** the executor refuses CommerceService:PrepareCommerceProductPurchase, which prepares the purchase of a real product
+
+**How to fix:** Refuse CommerceService:PrepareCommerceProductPurchase in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>product information still works</summary>
+
+**Expected:** MarketplaceService:GetProductInfoAsync still reaches Roblox, because normal scripts need it
+
+**How to fix:** Block the purchase methods one by one. A block of the full MarketplaceService also stops scripts that only read a name or a price
+
+</details>
 <!-- checks:end -->
 
 ## See also

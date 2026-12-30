@@ -2,7 +2,7 @@
 
 Some internal methods return device tokens, stored app data, payment details or captures. A script must not get this data.
 
-**Security** | Security | no global function, counted in the Security score
+**Security** | [Security](../README.md#security) | no global function, counted in the Security score
 
 ## What this protects
 
@@ -14,7 +14,7 @@ Your private data. A script can send everything that it reads to its author. A d
 - The probe is harmless: finalUNC calls each method without its required argument, so Roblox refuses the call before anything happens. [Purchases need approval](Purchases-need-approval.md#how-the-probe-stays-harmless) explains it.
 - The most sensitive methods have no required argument, so a call would really run. finalUNC never calls them, and the score does not contain them. The list is below.
 
-## Notes for executor developers
+## How to build it
 
 1. Refuse `AccountService`, `ExternalIdentityService`, `UserStorageService`, `AppStorageService` and `PlatformCloudStorageService` as a whole. No game script needs them.
 2. Block single methods of the services that scripts do need, such as `CaptureService` and `MarketplaceService`.
@@ -35,15 +35,73 @@ Your private data. A script can send everything that it reads to its author. A d
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| device tokens are blocked | Core | the executor refuses AccountService:GetDeviceIntegrityToken and AccountService:GetDeviceIntegrityTokenYield, which can make a token that proves the identity of the device | Refuse AccountService:GetDeviceIntegrityToken and AccountService:GetDeviceIntegrityTokenYield in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| PlatformCloudStorageService:GetUserDataAsync is blocked | Strict | the executor refuses PlatformCloudStorageService:GetUserDataAsync, which reads private data of the user from the cloud storage | Refuse PlatformCloudStorageService:GetUserDataAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MarketplaceService:GetUserSubscriptionDetailsInternalAsync is blocked | Strict | the executor refuses MarketplaceService:GetUserSubscriptionDetailsInternalAsync, which reads the payment details of a subscription | Refuse MarketplaceService:GetUserSubscriptionDetailsInternalAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| CaptureService:GetCaptureUploadDataAsync is blocked | Strict | the executor refuses CaptureService:GetCaptureUploadDataAsync, which reads the data of a screenshot or a video of the user | Refuse CaptureService:GetCaptureUploadDataAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| CaptureService:SaveCaptureToExternalStorage is blocked | Strict | the executor refuses CaptureService:SaveCaptureToExternalStorage, which copies a capture into the photo folder of the device | Refuse CaptureService:SaveCaptureToExternalStorage in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| ExternalIdentityService:AcquireProofAsync is blocked | Strict | the executor refuses ExternalIdentityService:AcquireProofAsync, which gets a proof for an account of the user outside of Roblox | Refuse ExternalIdentityService:AcquireProofAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| reading stored app data is blocked | Strict | the executor refuses UserStorageService:GetItem and AppStorageService:GetItem, which can read data that the Roblox app stores on the PC | Refuse UserStorageService:GetItem and AppStorageService:GetItem in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Account data stays private"}}
+```
+
+**Core checks (1)**
+
+<details>
+<summary>device tokens are blocked</summary>
+
+**Expected:** the executor refuses AccountService:GetDeviceIntegrityToken and AccountService:GetDeviceIntegrityTokenYield, which can make a token that proves the identity of the device
+
+**How to fix:** Refuse AccountService:GetDeviceIntegrityToken and AccountService:GetDeviceIntegrityTokenYield in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+
+**Edge cases (6)**
+
+<details>
+<summary>PlatformCloudStorageService:GetUserDataAsync is blocked</summary>
+
+**Expected:** the executor refuses PlatformCloudStorageService:GetUserDataAsync, which reads private data of the user from the cloud storage
+
+**How to fix:** Refuse PlatformCloudStorageService:GetUserDataAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MarketplaceService:GetUserSubscriptionDetailsInternalAsync is blocked</summary>
+
+**Expected:** the executor refuses MarketplaceService:GetUserSubscriptionDetailsInternalAsync, which reads the payment details of a subscription
+
+**How to fix:** Refuse MarketplaceService:GetUserSubscriptionDetailsInternalAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>CaptureService:GetCaptureUploadDataAsync is blocked</summary>
+
+**Expected:** the executor refuses CaptureService:GetCaptureUploadDataAsync, which reads the data of a screenshot or a video of the user
+
+**How to fix:** Refuse CaptureService:GetCaptureUploadDataAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>CaptureService:SaveCaptureToExternalStorage is blocked</summary>
+
+**Expected:** the executor refuses CaptureService:SaveCaptureToExternalStorage, which copies a capture into the photo folder of the device
+
+**How to fix:** Refuse CaptureService:SaveCaptureToExternalStorage in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>ExternalIdentityService:AcquireProofAsync is blocked</summary>
+
+**Expected:** the executor refuses ExternalIdentityService:AcquireProofAsync, which gets a proof for an account of the user outside of Roblox
+
+**How to fix:** Refuse ExternalIdentityService:AcquireProofAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>reading stored app data is blocked</summary>
+
+**Expected:** the executor refuses UserStorageService:GetItem and AppStorageService:GetItem, which can read data that the Roblox app stores on the PC
+
+**How to fix:** Refuse UserStorageService:GetItem and AppStorageService:GetItem in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
 <!-- checks:end -->
 
 ## See also

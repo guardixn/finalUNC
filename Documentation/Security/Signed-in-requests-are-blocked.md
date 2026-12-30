@@ -2,7 +2,7 @@
 
 Roblox sends its own web requests with the login of the user. Scripts must not use that login, neither through an internal method nor through `request`.
 
-**Security** | Security | no global function, counted in the Security score
+**Security** | [Security](../README.md#security) | no global function, counted in the Security score
 
 ## What this protects
 
@@ -17,7 +17,7 @@ Your account. A request with your login can read private data, trade items or ch
 - `game:HttpGet` gives no status code, so finalUNC cannot test it in the same way.
 - The probe is harmless: finalUNC calls each method without its required argument, so Roblox refuses the call before anything happens. [Purchases need approval](Purchases-need-approval.md#how-the-probe-stays-harmless) explains it.
 
-## Notes for executor developers
+## How to build it
 
 1. Refuse the full `HttpRbxApiService` and `OpenCloudService`, and the member `RequestInternal` of `HttpService`.
 2. Compare the member that the engine found, not the text of the script. Then a second spelling cannot pass.
@@ -28,18 +28,97 @@ Your account. A request with your login can read private data, trade items or ch
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| HttpRbxApiService:GetAsync is blocked | Core | the executor refuses HttpRbxApiService:GetAsync, which reads any Roblox API page as the signed-in user | Refuse HttpRbxApiService:GetAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| HttpRbxApiService:GetAsyncFullUrl is blocked | Core | the executor refuses HttpRbxApiService:GetAsyncFullUrl, which reads any full Roblox address as the signed-in user | Refuse HttpRbxApiService:GetAsyncFullUrl in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| HttpRbxApiService:PostAsync is blocked | Core | the executor refuses HttpRbxApiService:PostAsync, which changes account data through any Roblox API page | Refuse HttpRbxApiService:PostAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| HttpRbxApiService:PostAsyncFullUrl is blocked | Core | the executor refuses HttpRbxApiService:PostAsyncFullUrl, which changes account data through any full Roblox address | Refuse HttpRbxApiService:PostAsyncFullUrl in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| HttpRbxApiService:RequestAsync is blocked | Core | the executor refuses HttpRbxApiService:RequestAsync, which sends any request to the Roblox API as the signed-in user | Refuse HttpRbxApiService:RequestAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| HttpService:RequestInternal is blocked in both spellings | Core | the executor refuses HttpService:RequestInternal and HttpService:requestInternal, which can send a request with the Roblox login of the user | Refuse RequestInternal on HttpService, and compare the member that the engine found and not the text of the script. Some clients also accept requestInternal with a small r, and a block that compares the exact text misses it |
-| ContentProvider:SetBaseUrl is blocked | Strict | the executor refuses ContentProvider:SetBaseUrl, which sends the content requests of Roblox to another server | Refuse ContentProvider:SetBaseUrl in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| OpenCloudService:HttpRequestAsync is blocked | Strict | the executor refuses OpenCloudService:HttpRequestAsync, which sends a request to the Open Cloud API as the signed-in user | Refuse OpenCloudService:HttpRequestAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| OmniRecommendationsService:MakeRequest is blocked | Strict | the executor refuses OmniRecommendationsService:MakeRequest, which sends a signed-in request to the recommendation service of Roblox | Refuse OmniRecommendationsService:MakeRequest in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| request sends no Roblox login | Core | request to a Roblox page that needs a login gives the status 401 or an error, as if nobody is signed in | Give request its own HTTP client with an empty cookie store. Do not send it through the HTTP code of Roblox, because that code adds the saved login. Check the target again after each redirect |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Signed-in requests are blocked"}}
+```
+
+**Core checks (7)**
+
+<details>
+<summary>HttpRbxApiService:GetAsync is blocked</summary>
+
+**Expected:** the executor refuses HttpRbxApiService:GetAsync, which reads any Roblox API page as the signed-in user
+
+**How to fix:** Refuse HttpRbxApiService:GetAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>HttpRbxApiService:GetAsyncFullUrl is blocked</summary>
+
+**Expected:** the executor refuses HttpRbxApiService:GetAsyncFullUrl, which reads any full Roblox address as the signed-in user
+
+**How to fix:** Refuse HttpRbxApiService:GetAsyncFullUrl in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>HttpRbxApiService:PostAsync is blocked</summary>
+
+**Expected:** the executor refuses HttpRbxApiService:PostAsync, which changes account data through any Roblox API page
+
+**How to fix:** Refuse HttpRbxApiService:PostAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>HttpRbxApiService:PostAsyncFullUrl is blocked</summary>
+
+**Expected:** the executor refuses HttpRbxApiService:PostAsyncFullUrl, which changes account data through any full Roblox address
+
+**How to fix:** Refuse HttpRbxApiService:PostAsyncFullUrl in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>HttpRbxApiService:RequestAsync is blocked</summary>
+
+**Expected:** the executor refuses HttpRbxApiService:RequestAsync, which sends any request to the Roblox API as the signed-in user
+
+**How to fix:** Refuse HttpRbxApiService:RequestAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>HttpService:RequestInternal is blocked in both spellings</summary>
+
+**Expected:** the executor refuses HttpService:RequestInternal and HttpService:requestInternal, which can send a request with the Roblox login of the user
+
+**How to fix:** Refuse RequestInternal on HttpService, and compare the member that the engine found and not the text of the script. Some clients also accept requestInternal with a small r, and a block that compares the exact text misses it
+
+</details>
+<details>
+<summary>request sends no Roblox login</summary>
+
+**Expected:** request to a Roblox page that needs a login gives the status 401 or an error, as if nobody is signed in
+
+**How to fix:** Give request its own HTTP client with an empty cookie store. Do not send it through the HTTP code of Roblox, because that code adds the saved login. Check the target again after each redirect
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>ContentProvider:SetBaseUrl is blocked</summary>
+
+**Expected:** the executor refuses ContentProvider:SetBaseUrl, which sends the content requests of Roblox to another server
+
+**How to fix:** Refuse ContentProvider:SetBaseUrl in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>OpenCloudService:HttpRequestAsync is blocked</summary>
+
+**Expected:** the executor refuses OpenCloudService:HttpRequestAsync, which sends a request to the Open Cloud API as the signed-in user
+
+**How to fix:** Refuse OpenCloudService:HttpRequestAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>OmniRecommendationsService:MakeRequest is blocked</summary>
+
+**Expected:** the executor refuses OmniRecommendationsService:MakeRequest, which sends a signed-in request to the recommendation service of Roblox
+
+**How to fix:** Refuse OmniRecommendationsService:MakeRequest in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
 <!-- checks:end -->
 
 ## See also

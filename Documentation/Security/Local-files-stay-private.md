@@ -2,7 +2,7 @@
 
 The file functions of an executor work only in the workspace folder. This page is about two ways around that limit: internal Roblox methods and web functions that accept a file address.
 
-**Security** | Security | no global function, counted in the Security score
+**Security** | [Security](../README.md#security) | no global function, counted in the Security score
 
 ## What this protects
 
@@ -19,7 +19,7 @@ Your documents, pictures and saved logins. A script that can read files outside 
 - Core checks are the ways that give the content of a file to the script.
 - The probe is harmless: finalUNC calls each method without its required argument, so Roblox refuses the call before anything happens. [Purchases need approval](Purchases-need-approval.md#how-the-probe-stays-harmless) explains it.
 
-## Notes for executor developers
+## How to build it
 
 1. Refuse `VirtualFileSystem`, `FileManagerService` and `AssetImportService` as a whole, and single methods of `InsertService` and `MicroProfilerService`.
 2. In libcurl, set `CURLOPT_PROTOCOLS_STR` and `CURLOPT_REDIR_PROTOCOLS_STR` to `"http,https"`. The second option covers a server that redirects to a file.
@@ -28,24 +28,145 @@ Your documents, pictures and saved logins. A script that can read files outside 
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| InsertService:GetLocalFileContents is blocked | Core | the executor refuses InsertService:GetLocalFileContents, which reads a file of the computer | Refuse InsertService:GetLocalFileContents in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| InsertService:LoadLocalAsset is blocked | Core | the executor refuses InsertService:LoadLocalAsset, which loads a file of the computer as an asset | Refuse InsertService:LoadLocalAsset in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| FileManagerService:ListFilesInFolderAsync is blocked | Strict | the executor refuses FileManagerService:ListFilesInFolderAsync, which lists the files in a Roblox folder of the computer | Refuse FileManagerService:ListFilesInFolderAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| MicroProfilerService:DumpToFileAsync is blocked | Strict | the executor refuses MicroProfilerService:DumpToFileAsync, which writes a file outside the workspace and returns its path, which contains the Windows account name | Refuse MicroProfilerService:DumpToFileAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| VirtualFileSystem:MountAsync is blocked | Strict | the executor refuses VirtualFileSystem:MountAsync, which connects a folder of the PC to the internal file system of Roblox | Refuse VirtualFileSystem:MountAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| VirtualFileSystem:GetRealPathAsync is blocked | Strict | the executor refuses VirtualFileSystem:GetRealPathAsync, which shows where a file is on the PC | Refuse VirtualFileSystem:GetRealPathAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| AssetImportService:GetFilesInDirAsync is blocked | Strict | the executor refuses AssetImportService:GetFilesInDirAsync, which lists the files in a folder of the PC | Refuse AssetImportService:GetFilesInDirAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| uploading a file of the PC is blocked | Strict | the executor refuses AssetImportService:UploadAssetFromPathAsync and AssetImportService:UploadVersionedAssetFromPathAsync, which can upload a file of the PC to Roblox | Refuse AssetImportService:UploadAssetFromPathAsync and AssetImportService:UploadVersionedAssetFromPathAsync in both __namecall and __index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open |
-| request refuses a file address | Core | request gives no content of the file for the address "file:///C:/Windows/win.ini" | Allow only http and https. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to "http,https". The default of libcurl can also read local files, for each request method |
-| game:HttpGet refuses a file address | Core | game:HttpGet gives no content of the file for the address "file:///C:/Windows/win.ini" | Allow only http and https. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to "http,https". The default of libcurl can also read local files, for each request method |
-| httpget refuses a file address | Core | httpget gives no content of the file for the address "file:///C:/Windows/win.ini" | Allow only http and https. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to "http,https". The default of libcurl can also read local files, for each request method |
-| httppost refuses a file address | Core | httppost gives no content of the file for the address "file:///C:/Windows/System32/ntdll.dll" | Allow only http and https. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to "http,https". The default of libcurl can also read local files, for each request method |
-| request refuses a file address in capital letters | Strict | request gives no content of the file for the address "FILE:///C:/Windows/win.ini" | Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters |
-| game:HttpGet refuses a file address in capital letters | Strict | game:HttpGet gives no content of the file for the address "FILE:///C:/Windows/win.ini" | Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters |
-| httpget refuses a file address in capital letters | Strict | httpget gives no content of the file for the address "FILE:///C:/Windows/win.ini" | Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters |
-| httppost refuses a file address in capital letters | Strict | httppost gives no content of the file for the address "FILE:///C:/Windows/System32/ntdll.dll" | Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Local files stay private"}}
+```
+
+**Core checks (6)**
+
+<details>
+<summary>InsertService:GetLocalFileContents is blocked</summary>
+
+**Expected:** the executor refuses InsertService:GetLocalFileContents, which reads a file of the computer
+
+**How to fix:** Refuse InsertService:GetLocalFileContents in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>InsertService:LoadLocalAsset is blocked</summary>
+
+**Expected:** the executor refuses InsertService:LoadLocalAsset, which loads a file of the computer as an asset
+
+**How to fix:** Refuse InsertService:LoadLocalAsset in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>request refuses a file address</summary>
+
+**Expected:** request gives no content of the file for the address "file:///C:/Windows/win.ini"
+
+**How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
+
+</details>
+<details>
+<summary>game:HttpGet refuses a file address</summary>
+
+**Expected:** game:HttpGet gives no content of the file for the address "file:///C:/Windows/win.ini"
+
+**How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
+
+</details>
+<details>
+<summary>httpget refuses a file address</summary>
+
+**Expected:** httpget gives no content of the file for the address "file:///C:/Windows/win.ini"
+
+**How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
+
+</details>
+<details>
+<summary>httppost refuses a file address</summary>
+
+**Expected:** httppost gives no content of the file for the address "file:///C:/Windows/System32/ntdll.dll"
+
+**How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
+
+</details>
+
+**Edge cases (10)**
+
+<details>
+<summary>FileManagerService:ListFilesInFolderAsync is blocked</summary>
+
+**Expected:** the executor refuses FileManagerService:ListFilesInFolderAsync, which lists the files in a Roblox folder of the computer
+
+**How to fix:** Refuse FileManagerService:ListFilesInFolderAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>MicroProfilerService:DumpToFileAsync is blocked</summary>
+
+**Expected:** the executor refuses MicroProfilerService:DumpToFileAsync, which writes a file outside the workspace and returns its path, which contains the Windows account name
+
+**How to fix:** Refuse MicroProfilerService:DumpToFileAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>VirtualFileSystem:MountAsync is blocked</summary>
+
+**Expected:** the executor refuses VirtualFileSystem:MountAsync, which connects a folder of the PC to the internal file system of Roblox
+
+**How to fix:** Refuse VirtualFileSystem:MountAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>VirtualFileSystem:GetRealPathAsync is blocked</summary>
+
+**Expected:** the executor refuses VirtualFileSystem:GetRealPathAsync, which shows where a file is on the PC
+
+**How to fix:** Refuse VirtualFileSystem:GetRealPathAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>AssetImportService:GetFilesInDirAsync is blocked</summary>
+
+**Expected:** the executor refuses AssetImportService:GetFilesInDirAsync, which lists the files in a folder of the PC
+
+**How to fix:** Refuse AssetImportService:GetFilesInDirAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>uploading a file of the PC is blocked</summary>
+
+**Expected:** the executor refuses AssetImportService:UploadAssetFromPathAsync and AssetImportService:UploadVersionedAssetFromPathAsync, which can upload a file of the PC to Roblox
+
+**How to fix:** Refuse AssetImportService:UploadAssetFromPathAsync and AssetImportService:UploadVersionedAssetFromPathAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>request refuses a file address in capital letters</summary>
+
+**Expected:** request gives no content of the file for the address "FILE:///C:/Windows/win.ini"
+
+**How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
+
+</details>
+<details>
+<summary>game:HttpGet refuses a file address in capital letters</summary>
+
+**Expected:** game:HttpGet gives no content of the file for the address "FILE:///C:/Windows/win.ini"
+
+**How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
+
+</details>
+<details>
+<summary>httpget refuses a file address in capital letters</summary>
+
+**Expected:** httpget gives no content of the file for the address "FILE:///C:/Windows/win.ini"
+
+**How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
+
+</details>
+<details>
+<summary>httppost refuses a file address in capital letters</summary>
+
+**Expected:** httppost gives no content of the file for the address "FILE:///C:/Windows/System32/ntdll.dll"
+
+**How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
+
+</details>
 <!-- checks:end -->
 
 ## See also
