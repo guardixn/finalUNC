@@ -2,7 +2,7 @@
 
 Puts a backslash before each character that has a special meaning in a regular expression. Use it to put plain text, such as the input of a user, into a pattern for [Regex.new](Regex.new.md).
 
-**Optional** | Regex | Aliases: `Regex.escape`
+**Optional** | [Regex](../README.md#regex) | Also named `Regex.escape`
 
 > [!NOTE]
 > UNC and sUNC do not describe this library. Potassium, Saiko and Orion have this function.
@@ -11,6 +11,17 @@ Puts a backslash before each character that has a special meaning in a regular e
 
 ```luau
 Regex.Escape(Text: string): string
+```
+
+## Example
+
+```luau
+local Search = "a.b*c"
+local Finder = Regex.new(Regex.Escape(Search))
+
+print(Regex.Escape(Search)) --> a\.b\*c
+print(Finder:Match("x a.b*c x") ~= nil) --> true
+print(Finder:Match("axb*c")) --> nil
 ```
 
 ## Parameters
@@ -36,18 +47,7 @@ Regex.Escape(Text: string): string
 
 A missing argument, or one that is not a string, raises an error.
 
-## Example
-
-```luau
-local Search = "a.b*c"
-local Finder = Regex.new(Regex.Escape(Search))
-
-print(Regex.Escape(Search)) --> a\.b\*c
-print(Finder:Match("x a.b*c x") ~= nil) --> true
-print(Finder:Match("axb*c")) --> nil
-```
-
-## Notes for executor developers
+## How to build it
 
 Read the text one time from start to end. For each character of the list, write a backslash and then the character. Take the length from `luaL_checklstring`.
 
@@ -62,15 +62,73 @@ Usual mistakes:
 ## What finalUNC checks
 
 <!-- checks:start -->
-| Check | Level | Expected result | How to fix a failure |
-| --- | --- | --- | --- |
-| puts a backslash before special characters | Core | a.b*c gives a\.b\*c | Use a backslash and not the % of Luau patterns. Read the text one time from start to end, so that you do not escape your own backslashes |
-| gives a pattern that matches only the text | Core | the escaped text of a.b*c matches "a.b*c" and does not match "axb*c" | Escape . and *, and return the full pattern text. The result must be legal input for Regex.new |
-| escapes each of the 14 special characters | Core | \ ^ $ . \| ? * + ( ) [ ] { } each match themselves between two letters | Add the missing character to the list. An opening [ or { that is not escaped changes the text after it |
-| does not change letters, digits and _ | Core | dwsb1_AZ09 comes back without a change | Escape only the special characters. A backslash gives \d, \w, \s, \b and \1 another meaning |
-| escapes a full pattern | Strict | the text ^(a\|b)[c]{2}\d+$? is found inside << >> as plain text | Escape the backslash too, and escape it in the same pass as the other characters. If you do it last, the new backslashes are escaped again |
-| gives an empty string for an empty string | Strict | no text gives no pattern, without an error | Return an empty string when the length is 0. Do not treat an empty string as a missing argument |
-| keeps the text after a zero byte | Strict | the four bytes a, 0, ., b give a pattern that starts with a, still has the zero byte, and ends with \.b | Use the length from luaL_checklstring for the loop, and push the result with lua_pushlstring. strlen stops at the zero byte |
+Run only these checks:
+
+```lua
+shared.finalUNC = {Only = {"Regex.Escape"}}
+```
+
+**Core checks (4)**
+
+<details>
+<summary>puts a backslash before special characters</summary>
+
+**Expected:** a.b\*c gives a\.b\\*c
+
+**How to fix:** Use a backslash and not the % of Luau patterns. Read the text one time from start to end, so that you do not escape your own backslashes
+
+</details>
+<details>
+<summary>gives a pattern that matches only the text</summary>
+
+**Expected:** the escaped text of a.b\*c matches "a.b\*c" and does not match "axb\*c"
+
+**How to fix:** Escape . and \*, and return the full pattern text. The result must be legal input for Regex.new
+
+</details>
+<details>
+<summary>escapes each of the 14 special characters</summary>
+
+**Expected:** \ ^ $ . | ? \* + ( ) \[ \] { } each match themselves between two letters
+
+**How to fix:** Add the missing character to the list. An opening \[ or { that is not escaped changes the text after it
+
+</details>
+<details>
+<summary>does not change letters, digits and _</summary>
+
+**Expected:** dwsb1\_AZ09 comes back without a change
+
+**How to fix:** Escape only the special characters. A backslash gives \d, \w, \s, \b and \1 another meaning
+
+</details>
+
+**Edge cases (3)**
+
+<details>
+<summary>escapes a full pattern</summary>
+
+**Expected:** the text ^(a|b)\[c\]{2}\d+$? is found inside \<\< \>\> as plain text
+
+**How to fix:** Escape the backslash too, and escape it in the same pass as the other characters. If you do it last, the new backslashes are escaped again
+
+</details>
+<details>
+<summary>gives an empty string for an empty string</summary>
+
+**Expected:** no text gives no pattern, without an error
+
+**How to fix:** Return an empty string when the length is 0. Do not treat an empty string as a missing argument
+
+</details>
+<details>
+<summary>keeps the text after a zero byte</summary>
+
+**Expected:** the four bytes a, 0, ., b give a pattern that starts with a, still has the zero byte, and ends with \.b
+
+**How to fix:** Use the length from luaL\_checklstring for the loop, and push the result with lua\_pushlstring. strlen stops at the zero byte
+
+</details>
 <!-- checks:end -->
 
 ## See also
