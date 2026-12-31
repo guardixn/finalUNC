@@ -98,6 +98,13 @@ Sealed.Call = Seal(function(Function: () -> ()): number
     return #Secret
 end)
 
+local Twins: {(any) -> string?} = {function(Given: any): string? return Given == Key and "TestbedTwinOne" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinOne" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinTwo" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinTwo" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinThree" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinThree" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinFour" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinFour" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinFive" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinFive" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinSix" or nil end, function(Given: any): string? return Given == Key and "TestbedTwinSix" or nil end}
+
+Sealed.Twins = {}
+for Number: string in string.gmatch(Values.Order or "", "%d+") do
+    table.insert(Sealed.Twins, Seal(Twins[tonumber(Number) :: number]))
+end
+
 local Counts: {[string]: number} = {
     Listener = 0,
     First = 0,
