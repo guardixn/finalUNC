@@ -237,11 +237,6 @@ function copies(button, read) {
   });
 }
 
-$("paste").addEventListener("input", (event) => {
-  const text = event.target.value.trim(), at = text.indexOf("#");
-  if (at >= 0) location.hash = text.slice(at);
-  else if (/^https:\/\/finalunc\.cloud\/\w{7}$/.test(text)) location.href = text;
-});
 copies($("copy-run"), () => $("run").textContent);
 copies($("copy-link"), () => location.href);
 addEventListener("hashchange", open);

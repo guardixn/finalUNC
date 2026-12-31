@@ -66,8 +66,6 @@ h1 { font-size: 36px; line-height: 1.15; font-weight: 800; letter-spacing: -.01e
 .intro > .code { margin-top: 20px; }
 .code { padding: 14px 16px; background: var(--panel); border-radius: 8px; }
 .code code { display: block; font: 14px/1.6 var(--code); overflow-wrap: anywhere; }
-label { display: block; padding-top: 18px; font-weight: 600; }
-.intro label + input { margin-top: 8px; }
 #problem:not(:empty) { color: var(--broken); }
 .card { display: block; padding: 18px 20px 20px; background: var(--panel); border-radius: 12px; color: var(--text); }
 .cards { display: grid; gap: 12px; }
