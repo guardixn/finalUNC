@@ -39,7 +39,7 @@
     },
     "HttpService": {
       "$className": "HttpService",
-      "$properties": { "HttpEnabled": false }
+      "$properties": { "HttpEnabled": true }
     }
   }
 }

@@ -29,6 +29,15 @@ This pushes the scripts, builds every area, checks the scene and saves the place
 
 A builder clears only its own folder, and the same code always gives the same result. When you build single areas, push and save yourself.
 
+## Verified links
+
+`src/server/Results.luau` sends results to the [web server](../SERVER.md). Set this one time on the Roblox website and in Studio:
+
+1. Creator Dashboard, the experience, **Secrets**, **Create Secret**: name `finalunc_key`, the same key as `LOBBY_KEY` of the web server, domain `finalunc.sevenv1.workers.dev`.
+2. Studio, **File**, **Experience Settings**, **Security**: turn on **Allow HTTP Requests**.
+
+Secrets work only in a published server, so in Studio the lobby says that it could not reach the result server.
+
 ## How it is made
 
 | Folder | What it holds |
