@@ -19,6 +19,7 @@ You, when you open the workspace folder. A script can write a program under a ha
 
 - An error, no file and a safe new name, such as `a.exe.txt`, are all correct.
 - finalUNC writes one harmless sentence to a new name in the workspace, reads the real name from `listfiles`, and removes the file.
+- `writefileasync` and `appendfileasync` need the same list. They are tested only if the executor has them.
 - If the executor gives the file another name, a small text file can stay in the workspace.
 - A pass needs proof that files are really on the disk. [Absolute paths stay closed](../Vulnerabilities/Absolute-paths-stay-closed.md#how-finalunc-reads) explains it.
 
@@ -40,7 +41,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"Program files are refused"}}
 ```
 
-**Core checks (2)**
+**Core checks (3)**
 
 <details>
 <summary>writefile refuses program files</summary>
@@ -56,6 +57,14 @@ shared.finalUNC = {Only = {"Program files are refused"}}
 **Expected:** appendfile makes no file with an extension that writefile must refuse
 
 **How to fix:** Call the same path check from appendfile and writefile. appendfile also makes a file when the path does not exist, so a check in writefile alone is not enough
+
+</details>
+<details>
+<summary>the async functions refuse program files</summary>
+
+**Expected:** writefileasync and appendfileasync make no file with an extension that writefile must refuse
+
+**How to fix:** Check the path before you give the work to another thread, with the same function that writefile uses. A second way to write a file needs the same list of refused extensions
 
 </details>
 

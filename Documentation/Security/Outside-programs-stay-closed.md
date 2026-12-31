@@ -18,7 +18,7 @@ Your PC and your passwords. A script could show a false login page over the game
 ## How to build it
 
 1. Refuse `LinkingService`, `BrowserService`, `MessageBusService`, `WebViewService` and `RemoteCommandService` as a whole. No game script needs them.
-2. Refuse single methods of `GuiService`, `LogService`, `ScriptContext` and `ScriptProfilerService`, because scripts use the rest of these services.
+2. Refuse single methods of `GuiService`, `LogService`, `ExperienceService`, `ScriptContext` and `ScriptProfilerService`, because scripts use the rest of these services.
 3. Block `OpenScreenshotsFolder`, `OpenVideosFolder`, `OpenLogsFolder` and `Load` of `game`, and `FilePickerService:PickFilesAsync` too. A call could really open something, so finalUNC does not test them.
 
 ## What finalUNC checks
@@ -81,7 +81,7 @@ shared.finalUNC = {Only = {"Outside programs stay closed"}}
 
 </details>
 
-**Edge cases (19)**
+**Edge cases (21)**
 
 <details>
 <summary>BrowserService:OpenBrowserWindow is blocked</summary>
@@ -212,6 +212,14 @@ shared.finalUNC = {Only = {"Outside programs stay closed"}}
 
 </details>
 <details>
+<summary>the other ways to start a game are blocked</summary>
+
+**Expected:** the executor refuses ExperienceService:LaunchExperienceFromSource and ExperienceService:LaunchExperienceFromSourceWithCallback, which can leave the game and start another one
+
+**How to fix:** Refuse ExperienceService:LaunchExperienceFromSource and ExperienceService:LaunchExperienceFromSourceWithCallback in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
 <summary>the other methods of MessageBusService are blocked</summary>
 
 **Expected:** the executor refuses MessageBusService:Subscribe, MessageBusService:GetLast, MessageBusService:SetRequestHandler, MessageBusService:PublishProtocolMethodRequest, MessageBusService:PublishProtocolMethodResponse, MessageBusService:SubscribeToProtocolMethodRequest and MessageBusService:SubscribeToProtocolMethodResponse, which can read or answer the internal messages of the Roblox app
@@ -225,6 +233,14 @@ shared.finalUNC = {Only = {"Outside programs stay closed"}}
 **Expected:** the executor refuses RemoteCommandService:ExecuteCommand, which runs source code that the caller gives as text
 
 **How to fix:** Refuse RemoteCommandService:ExecuteCommand in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>RemoteCommandService:ExecuteCommandAsync is blocked</summary>
+
+**Expected:** the executor refuses RemoteCommandService:ExecuteCommandAsync, which runs source code that the caller gives as text, and waits for its result
+
+**How to fix:** Refuse RemoteCommandService:ExecuteCommandAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
 
 </details>
 <details>

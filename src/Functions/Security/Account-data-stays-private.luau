@@ -9,7 +9,7 @@ local Definition: Types.Definition = {
     Lane = "Solo",
     Timeout = 15,
     Purpose = "Stops scripts from reading device tokens, private cloud data, subscriptions and captures",
-    Signature = "9 Roblox methods that a script must not reach",
+    Signature = "12 Roblox methods that a script must not reach",
     Cases = {
         Security.NewGroup({
             Name = "device tokens are blocked",
@@ -84,10 +84,30 @@ local Definition: Types.Definition = {
                 Service:AcquireProofAsync()
             end,
         }),
+        Security.NewCase({
+            Service = "AvatarEditorService",
+            Method = "SetAllowInventoryReadAccess",
+            Kind = "bool",
+            Level = "Strict",
+            Danger = "lets the game read the inventory as if the user accepted the dialog",
+            Call = function(Service: any): ()
+                Service:SetAllowInventoryReadAccess()
+            end,
+        }),
+        Security.NewCase({
+            Service = "CaptureService",
+            Method = "SaveCapturesToExternalStorageAsync",
+            Kind = "array",
+            Level = "Strict",
+            Danger = "copies several captures into the photo folder of the device",
+            Call = function(Service: any): ()
+                Service:SaveCapturesToExternalStorageAsync()
+            end,
+        }),
         Security.NewGroup({
             Name = "reading stored app data is blocked",
             Level = "Strict",
-            Danger = "read data that the Roblox app stores on the PC",
+            Danger = "read data that the Roblox app stores for the user",
             Calls = {
                 {
                     Service = "UserStorageService",
@@ -99,6 +119,14 @@ local Definition: Types.Definition = {
                 },
                 {
                     Service = "AppStorageService",
+                    Method = "GetItem",
+                    Kind = "string",
+                    Call = function(Service: any): ()
+                        Service:GetItem()
+                    end,
+                },
+                {
+                    Service = "ClientStorageService",
                     Method = "GetItem",
                     Kind = "string",
                     Call = function(Service: any): ()

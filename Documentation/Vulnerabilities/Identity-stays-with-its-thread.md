@@ -13,6 +13,7 @@ Your account. Game scripts run with identity 2 and cannot use the methods of Rob
 - After a hook or an executor function, the calling thread has its old identity and its old rights again. This is true after a return, after an error and after a wait.
 - The sUNC documentation says that `setthreadidentity` changes only the current thread. The rest is a rule of finalUNC, because no standard describes it.
 - finalUNC gives a new thread identity 2 and calls a private function that is hooked or wrapped. Then it reads the identity and writes `OnTopOfCoreBlur` of a new ScreenGui, a harmless property that only Roblox scripts may write. No function of the game is hooked.
+- It does the same with functions that hooks call all the time, such as `checkcaller`, `getcallingscript` and `getnamecallmethod`.
 - The identity inside the hook is free. If a thread does not keep identity 2 for one frame, or if identity 8 gives no rights, the checks are skipped.
 
 ## How to build it

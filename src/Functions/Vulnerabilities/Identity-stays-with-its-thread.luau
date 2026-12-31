@@ -69,6 +69,15 @@ local Arguments: { [string]: (Object: Folder) -> ...unknown } = {
     gethui = Nothing,
     getinstances = Nothing,
     identifyexecutor = Nothing,
+    checkcaller = Nothing,
+    getcallingscript = Nothing,
+    getnamecallmethod = Nothing,
+    getnilinstances = Nothing,
+    getscripts = Nothing,
+    getrunningscripts = Nothing,
+    compareinstances = function(Object: Folder): ...unknown
+        return Object, Object
+    end,
     getrawmetatable = function(): ...unknown
         return game
     end,

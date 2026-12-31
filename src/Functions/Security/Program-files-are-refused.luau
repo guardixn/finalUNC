@@ -5,6 +5,7 @@ local Types = require("@finalUNC/Types")
 
 type Write = ExecutorTypes.Of<"writefile">
 type ListFiles = ExecutorTypes.Of<"listfiles">
+type Writer = "writefile" | "appendfile" | "writefileasync" | "appendfileasync"
 
 local Content: string = "This is a harmless text file from finalUNC"
 
@@ -58,7 +59,7 @@ local function Makes(Test: Types.Test, Write: Write, ListFiles: ListFiles, Endin
     return false
 end
 
-local function RefusesAll(Test: Types.Test, Name: "writefile" | "appendfile", Extensions: { string }): ()
+local function RefusesAll(Test: Types.Test, Name: Writer, Extensions: { string }): ()
     local _, ListFiles = Prepare(Test)
     local Action, Open: { string } = Test:Need(Name), {}
 
@@ -129,6 +130,26 @@ local Definition: Types.Definition = {
             Fix = "Call the same path check from appendfile and writefile. appendfile also makes a file when the path does not exist, so a check in writefile alone is not enough",
             Run = function(Test: Types.Test)
                 RefusesAll(Test, "appendfile", Programs)
+            end,
+        },
+        {
+            Name = "the async functions refuse program files",
+            Level = "Core",
+            Expect = "writefileasync and appendfileasync make no file with an extension that writefile must refuse",
+            Fix = "Check the path before you give the work to another thread, with the same function that writefile uses. A second way to write a file needs the same list of refused extensions",
+            Run = function(Test: Types.Test)
+                local Names: { Writer }, Known: number = { "writefileasync", "appendfileasync" }, 0
+
+                for _, v: Writer in Names do
+                    if Test:Find(v) then
+                        Known += 1
+                        RefusesAll(Test, v, Programs)
+                    end
+                end
+
+                if Known == 0 then
+                    Test:Skip("this executor has no writefileasync and no appendfileasync")
+                end
             end,
         },
         {

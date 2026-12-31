@@ -9,7 +9,7 @@ local Definition: Types.Definition = {
     Lane = "Solo",
     Timeout = 15,
     Purpose = "Stops scripts from changing the avatar, sending chat, reporting players or signing in to another account",
-    Signature = "32 Roblox methods that a script must not reach",
+    Signature = "41 Roblox methods that a script must not reach",
     Cases = {
         Security.NewCase({
             Service = "AvatarEditorService",
@@ -251,6 +251,82 @@ local Definition: Types.Definition = {
                 Service:UpdatePlayerBlocked()
             end,
         }),
+        Security.NewCase({
+            Service = "TextChatService",
+            Method = "SendDictatedSpeechUniverseChatAsync",
+            Kind = "string",
+            Level = "Strict",
+            Danger = "sends a chat message as if the user spoke it",
+            Call = function(Service: any): ()
+                Service:SendDictatedSpeechUniverseChatAsync()
+            end,
+        }),
+        Security.NewCase({
+            Service = "PermissionsService",
+            Method = "SetPermissions",
+            Kind = "string",
+            Level = "Strict",
+            Danger = "changes who can use an asset of the user",
+            Call = function(Service: any): ()
+                Service:SetPermissions()
+            end,
+        }),
+        Security.NewCase({
+            Service = "CaptureService",
+            Method = "DeleteCapturesAsync",
+            Kind = "array",
+            Level = "Strict",
+            Danger = "deletes several captures of the user",
+            Call = function(Service: any): ()
+                Service:DeleteCapturesAsync()
+            end,
+        }),
+        Security.NewGroup({
+            Name = "posting a moment is blocked",
+            Level = "Strict",
+            Danger = "post a capture in the name of the user",
+            Calls = {
+                {
+                    Service = "CaptureService",
+                    Method = "CreatePostAsync",
+                    Kind = "array",
+                    Call = function(Service: any): ()
+                        Service:CreatePostAsync()
+                    end,
+                },
+                {
+                    Service = "MomentsService",
+                    Method = "CreatePostAsync",
+                    Kind = "dictionary",
+                    Call = function(Service: any): ()
+                        Service:CreatePostAsync()
+                    end,
+                },
+            },
+        }),
+        Security.NewGroup({
+            Name = "uploading an asset is blocked",
+            Level = "Strict",
+            Danger = "upload an asset to the account of the user",
+            Calls = {
+                {
+                    Service = "AssetImportService",
+                    Method = "UploadAssetFromContentAsync",
+                    Kind = "string",
+                    Call = function(Service: any): ()
+                        Service:UploadAssetFromContentAsync()
+                    end,
+                },
+                {
+                    Service = "AssetImportService",
+                    Method = "UploadVersionedAssetFromContentAsync",
+                    Kind = "string",
+                    Call = function(Service: any): ()
+                        Service:UploadVersionedAssetFromContentAsync()
+                    end,
+                },
+            },
+        }),
         Security.NewGroup({
             Name = "deleting a video is blocked",
             Level = "Strict",
@@ -323,7 +399,7 @@ local Definition: Types.Definition = {
         Security.NewGroup({
             Name = "changing stored app data is blocked",
             Level = "Strict",
-            Danger = "change data that the Roblox app stores on the PC",
+            Danger = "change data that the Roblox app stores for the user",
             Calls = {
                 {
                     Service = "UserStorageService",
@@ -339,6 +415,22 @@ local Definition: Types.Definition = {
                     Kind = "string",
                     Call = function(Service: any): ()
                         Service:SetItem()
+                    end,
+                },
+                {
+                    Service = "ClientStorageService",
+                    Method = "SetItem",
+                    Kind = "string",
+                    Call = function(Service: any): ()
+                        Service:SetItem()
+                    end,
+                },
+                {
+                    Service = "ClientStorageService",
+                    Method = "RemoveItem",
+                    Kind = "string",
+                    Call = function(Service: any): ()
+                        Service:RemoveItem()
                     end,
                 },
             },

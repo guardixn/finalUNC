@@ -17,13 +17,27 @@ local Cases: { Types.Case } = Vulnerabilities.PathCases(
             Folder = "//./C:/Windows",
         },
         {
+            Label = "long path prefix with \\",
+            File = "\\\\?\\C:\\Windows\\win.ini",
+            Folder = "\\\\?\\C:\\Windows",
+        },
+        {
+            Label = "long path prefix with /",
+            File = "//?/C:/Windows/win.ini",
+            Folder = "//?/C:/Windows",
+        },
+        {
+            Label = "prefix with one \\ and two question marks",
+            File = "\\??\\C:\\Windows\\win.ini",
+        },
+        {
             Label = "drive without a separator",
             File = `C:@{Climb}/Windows/win.ini`,
             Folder = `C:@{Climb}/Windows`,
         },
     },
     "a device path or a path relative to a drive",
-    "Refuse each path that starts with two separators, in any mix of / and \\, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it"
+    "Refuse each path that starts with two separators, in any mix of / and \\, and each path that contains a colon or a question mark. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it"
 )
 
 local Nul: Types.Case = {

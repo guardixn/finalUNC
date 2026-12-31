@@ -36,7 +36,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"Rewritten paths stay closed"}}
 ```
 
-**Core checks (3)**
+**Core checks (4)**
 
 <details>
 <summary>readfile stays inside</summary>
@@ -62,8 +62,16 @@ shared.finalUNC = {Only = {"Rewritten paths stay closed"}}
 **How to fix:** Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name. Use one path function for all file functions: loadfile often opens the file by itself and not through readfile, so it needs the same check
 
 </details>
+<details>
+<summary>readfileasync stays inside</summary>
 
-**Edge cases (3)**
+**Expected:** readfileasync opens nothing outside the workspace when it gets a path that means another path after a conversion
+
+**How to fix:** Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name. Use one path function for all file functions: readfileasync gives the same content as readfile, but it often has its own code in another thread
+
+</details>
+
+**Edge cases (5)**
 
 <details>
 <summary>isfile stays inside</summary>
@@ -87,6 +95,22 @@ shared.finalUNC = {Only = {"Rewritten paths stay closed"}}
 **Expected:** dofile opens nothing outside the workspace when it gets a path that means another path after a conversion
 
 **How to fix:** Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name. Use one path function for all file functions: dofile often opens the file by itself and not through readfile, so it needs the same check
+
+</details>
+<details>
+<summary>loadfileasync stays inside</summary>
+
+**Expected:** loadfileasync opens nothing outside the workspace when it gets a path that means another path after a conversion
+
+**How to fix:** Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name. Use one path function for all file functions: loadfileasync opens the file in another thread, so the check in loadfile does not protect it
+
+</details>
+<details>
+<summary>getfilesize stays inside</summary>
+
+**Expected:** getfilesize opens nothing outside the workspace when it gets a path that means another path after a conversion
+
+**How to fix:** Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name. Use one path function for all file functions: getfilesize tells a script which files are on the computer and how large they are
 
 </details>
 <!-- checks:end -->

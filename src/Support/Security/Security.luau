@@ -6,14 +6,16 @@ local Values = require("@finalUNC/Shared/Values")
 local Witness = require("@finalUNC/Support/Proof/Witness")
 
 export type Verdict = "blocked" | "reached" | "unknown"
-export type Kind = "string" | "class" | "int64" | "enum" | "int" | "dictionary" | "array"
+export type Kind = "string" | "class" | "int64" | "enum" | "int" | "dictionary" | "array" | "bool"
 export type Call = (Service: any) -> ()
+export type Find = (Root: DataModel, Name: string) -> Instance?
 
 export type Method = {
     Service: string,
     Method: string,
     Kind: Kind,
     read Call: Call?,
+    read Find: Find?,
 }
 
 export type MethodRow = {
@@ -21,6 +23,7 @@ export type MethodRow = {
     Method: string,
     Kind: Kind,
     Call: Call,
+    read Find: Find?,
     Level: Types.Level,
     Danger: string,
 }
@@ -97,6 +100,14 @@ local Controls: { [Kind]: Method } = {
             Service:GetUserInfosByUserIdsAsync()
         end,
     },
+    bool = {
+        Service = "HumanoidDescription",
+        Method = "GetAccessories",
+        Kind = "bool",
+        Call = function(Service: any): ()
+            Service:GetAccessories()
+        end,
+    },
 }
 
 local NoRights: string =
@@ -153,6 +164,10 @@ local function GetObject(Root: DataModel, Name: string): Instance?
 
     if Name == "Player" then
         return Root:GetService("Players").LocalPlayer
+    end
+
+    if Name == "HumanoidDescription" then
+        return Instance.new("HumanoidDescription")
     end
 
     return Root:GetService(Name)
@@ -214,11 +229,11 @@ local function AcceptsNothing(Root: DataModel, Target: Method): boolean
     return false
 end
 
-local function FindService(Root: DataModel, Name: string): (Instance?, string?)
-    local Found: boolean, Service: Instance? = pcall(GetObject, Root, Name)
+local function FindService(Root: DataModel, Name: string, Find: Find): (Instance?, string?)
+    local Found: boolean, Service: Instance? = pcall(Find, Root, Name)
     local Missing: string = Values.RandomName(20)
 
-    if not Found and Normalize(Service, Name) == ErrorOf(Missing, GetObject, Root, Missing) then
+    if not Found and Normalize(Service, Name) == ErrorOf(Missing, Find, Root, Missing) then
         return nil, `this client does not have {Name}`
     elseif Found and not Service then
         return nil, `finalUNC cannot find {Name}`
@@ -253,7 +268,7 @@ local function TryCall(Root: DataModel, Target: Method, Answer: Answer): ()
         return
     end
 
-    local Service: Instance?, Problem: string? = FindService(Root, Target.Service)
+    local Service: Instance?, Problem: string? = FindService(Root, Target.Service, Target.Find or GetObject)
 
     if Problem then
         Answer.Reason = Problem

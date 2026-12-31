@@ -74,6 +74,29 @@ local Cases: { Types.Case } = {
         end,
     }),
     Security.NewGroup({
+        Name = "importing a file of the PC is blocked",
+        Level = "Strict",
+        Danger = "load a file of the PC into the game",
+        Calls = {
+            {
+                Service = "AssetImportService",
+                Method = "StartSessionWithPath",
+                Kind = "string",
+                Call = function(Service: any): ()
+                    Service:StartSessionWithPath()
+                end,
+            },
+            {
+                Service = "AssetImportService",
+                Method = "StartSessionWithPathAsync",
+                Kind = "string",
+                Call = function(Service: any): ()
+                    Service:StartSessionWithPathAsync()
+                end,
+            },
+        },
+    }),
+    Security.NewGroup({
         Name = "uploading a file of the PC is blocked",
         Level = "Strict",
         Danger = "upload a file of the PC to Roblox",
@@ -125,7 +148,7 @@ local Definition: Types.Definition = {
     Lane = "Solo",
     Timeout = 40,
     Purpose = "Stops scripts from reading files of the computer through Roblox methods or web functions",
-    Signature = "9 Roblox methods that a script must not reach, and file addresses in web functions",
+    Signature = "11 Roblox methods that a script must not reach, and file addresses in web functions",
     Cases = Cases,
 }
 

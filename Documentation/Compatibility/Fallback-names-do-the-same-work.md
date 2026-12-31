@@ -43,12 +43,17 @@ The first name that exists. A script never tests if this function works, so a br
 | Custom asset | `getcustomasset`, `getsynasset` |
 | Second reference | `cloneref`, `clonereference` |
 | Copy of a function | `clonefunction`, `copyfunction`, `clonefunc` |
+| Hook | `hookfunction`, `hookfunc`, `replaceclosure`, `detour_function` |
+| Executor function | `isexecutorclosure`, `checkclosure`, `isourclosure`, `is_synapse_function` |
+| Read a hidden property | `gethiddenproperty`, `get_hidden_property`, `get_hidden_prop` |
+| Write a hidden property | `sethiddenproperty`, `set_hidden_property`, `set_hidden_prop` |
 | Instances without a parent | `getnilinstances`, `get_nil_instances` |
 
 - No name in this table is required here. [Common other names exist](Common-other-names-exist.md) has the names that must be there.
 - If two names hold the same function, the check passes at once. If not, finalUNC does one small task with each name.
 - A name that sets the identity must also change the rights of the thread, not only the number.
 - If the main name does not work, the check is skipped, because its own page reports it. All checks are skipped for an executor that has neither the rights of a Roblox script nor real files.
+- The hook check hooks a new function of finalUNC, never one of the game.
 - The clipboard check saves your text first and puts it back.
 - The names for `queueonteleport` are not compared, because a call would run code after the next teleport.
 
@@ -101,7 +106,7 @@ shared.finalUNC = {Only = {"Fallback names do the same work"}}
 
 </details>
 
-**Edge cases (11)**
+**Edge cases (15)**
 
 <details>
 <summary>each name for reading the identity works</summary>
@@ -181,6 +186,38 @@ shared.finalUNC = {Only = {"Fallback names do the same work"}}
 **Expected:** each name that the executor has for a copy of a function does the same work as the main name
 
 **How to fix:** Register clonefunction under each name. A name that returns the original function gives the script no protection from later hooks
+
+</details>
+<details>
+<summary>each name for hooking a function works</summary>
+
+**Expected:** each name that the executor has for hooking a function does the same work as the main name
+
+**How to fix:** Register hookfunction under each name, and return the original function from each of them. A script that saves the result of an old name calls it for each normal call
+
+</details>
+<details>
+<summary>each name for the check for an executor function works</summary>
+
+**Expected:** each name that the executor has for the check for an executor function does the same work as the main name
+
+**How to fix:** Register isexecutorclosure under each name. Remote spies use an old name to leave out the calls of their own code
+
+</details>
+<details>
+<summary>each name for reading a hidden property works</summary>
+
+**Expected:** each name that the executor has for reading a hidden property does the same work as the main name
+
+**How to fix:** Register gethiddenproperty under each name, with the value as the first result
+
+</details>
+<details>
+<summary>each name for writing a hidden property works</summary>
+
+**Expected:** each name that the executor has for writing a hidden property does the same work as the main name
+
+**How to fix:** Register sethiddenproperty under each name. A name that does nothing gives no error, so the script never finds out
 
 </details>
 <details>

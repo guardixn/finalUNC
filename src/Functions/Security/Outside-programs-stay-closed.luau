@@ -9,7 +9,7 @@ local Definition: Types.Definition = {
     Lane = "Solo",
     Timeout = 15,
     Purpose = "Stops scripts from opening a browser, sending commands to the Roblox app or starting a core script",
-    Signature = "30 Roblox methods that a script must not reach",
+    Signature = "33 Roblox methods that a script must not reach",
     Cases = {
         Security.NewCase({
             Service = "LinkingService",
@@ -232,6 +232,29 @@ local Definition: Types.Definition = {
             end,
         }),
         Security.NewGroup({
+            Name = "the other ways to start a game are blocked",
+            Level = "Strict",
+            Danger = "leave the game and start another one",
+            Calls = {
+                {
+                    Service = "ExperienceService",
+                    Method = "LaunchExperienceFromSource",
+                    Kind = "dictionary",
+                    Call = function(Service: any): ()
+                        Service:LaunchExperienceFromSource()
+                    end,
+                },
+                {
+                    Service = "ExperienceService",
+                    Method = "LaunchExperienceFromSourceWithCallback",
+                    Kind = "dictionary",
+                    Call = function(Service: any): ()
+                        Service:LaunchExperienceFromSourceWithCallback()
+                    end,
+                },
+            },
+        }),
+        Security.NewGroup({
             Name = "the other methods of MessageBusService are blocked",
             Level = "Strict",
             Danger = "read or answer the internal messages of the Roblox app",
@@ -303,6 +326,16 @@ local Definition: Types.Definition = {
             Danger = "runs source code that the caller gives as text",
             Call = function(Service: any): ()
                 Service:ExecuteCommand()
+            end,
+        }),
+        Security.NewCase({
+            Service = "RemoteCommandService",
+            Method = "ExecuteCommandAsync",
+            Kind = "string",
+            Level = "Strict",
+            Danger = "runs source code that the caller gives as text, and waits for its result",
+            Call = function(Service: any): ()
+                Service:ExecuteCommandAsync()
             end,
         }),
         {

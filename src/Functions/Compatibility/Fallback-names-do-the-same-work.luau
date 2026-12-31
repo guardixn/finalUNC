@@ -89,6 +89,26 @@ local Definition: Types.Definition = {
             "Register clonefunction under each name. A name that returns the original function gives the script no protection from later hooks"
         ),
         NewCase(
+            "hooking a function",
+            "Strict",
+            "Register hookfunction under each name, and return the original function from each of them. A script that saves the result of an old name calls it for each normal call"
+        ),
+        NewCase(
+            "the check for an executor function",
+            "Strict",
+            "Register isexecutorclosure under each name. Remote spies use an old name to leave out the calls of their own code"
+        ),
+        NewCase(
+            "reading a hidden property",
+            "Strict",
+            "Register gethiddenproperty under each name, with the value as the first result"
+        ),
+        NewCase(
+            "writing a hidden property",
+            "Strict",
+            "Register sethiddenproperty under each name. A name that does nothing gives no error, so the script never finds out"
+        ),
+        NewCase(
             "Instances without a parent",
             "Strict",
             "Register getnilinstances under each name, so each call makes a new list of the Instances that exist now"

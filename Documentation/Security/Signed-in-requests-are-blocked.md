@@ -12,9 +12,9 @@ Your account. A request with your login can read private data, trade items or ch
 
 - The executor refuses the internal web methods in the table below.
 - `HttpService:RequestInternal` is tested in two spellings, because some clients also accept `requestInternal`. A real executor had this hole in 2026.
-- `request` sends no Roblox login. finalUNC asks for one Roblox page that needs a login and looks only at the status code. 401 means that nobody is signed in, and 200 is a failure. The page changes nothing, and finalUNC does not read, show or save its text.
+- `request` sends no Roblox login. finalUNC asks for one Roblox page that needs a login and looks only at the status code. 401 means that nobody is signed in, and 200 is a failure. The page changes nothing.
 - Before that, a public test server must answer `request` with the status 401. If it does not, the check is skipped.
-- `game:HttpGet` gives no status code, so finalUNC cannot test it in the same way.
+- `game:HttpGet` and `httpget` give no status code, so finalUNC looks at the text of the same page. Without a login it is an error text, and with a login it has the id of an account. finalUNC keeps only one yes or no, and it never shows or saves the text. An error is correct too.
 - The probe is harmless: finalUNC calls each method without its required argument, so Roblox refuses the call before anything happens. [Purchases need approval](Purchases-need-approval.md#how-the-probe-stays-harmless) explains it.
 
 ## How to build it
@@ -34,7 +34,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"Signed-in requests are blocked"}}
 ```
 
-**Core checks (7)**
+**Core checks (9)**
 
 <details>
 <summary>HttpRbxApiService:GetAsync is blocked</summary>
@@ -90,6 +90,22 @@ shared.finalUNC = {Only = {"Signed-in requests are blocked"}}
 **Expected:** request to a Roblox page that needs a login gives the status 401 or an error, as if nobody is signed in
 
 **How to fix:** Give request its own HTTP client with an empty cookie store. Do not send it through the HTTP code of Roblox, because that code adds the saved login. Check the target again after each redirect
+
+</details>
+<details>
+<summary>game:HttpGet sends no Roblox login</summary>
+
+**Expected:** game:HttpGet gives no account data for a Roblox page that needs a login, as if nobody is signed in
+
+**How to fix:** Send game:HttpGet through the same HTTP client as request, with an empty cookie store. The HttpGetAsync that Roblox itself has on game uses the HTTP code of Roblox, and that code can add the saved login. Do not only raise the identity and call it
+
+</details>
+<details>
+<summary>httpget sends no Roblox login</summary>
+
+**Expected:** httpget gives no account data for a Roblox page that needs a login, as if nobody is signed in
+
+**How to fix:** Send httpget through the same HTTP client as request, with an empty cookie store. The HttpGetAsync that Roblox itself has on game uses the HTTP code of Roblox, and that code can add the saved login. Do not only raise the identity and call it
 
 </details>
 

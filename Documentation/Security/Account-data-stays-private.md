@@ -12,11 +12,12 @@ Your private data. A script can send everything that it reads to its author. A d
 
 - The executor refuses each method in the table below.
 - The probe is harmless: finalUNC calls each method without its required argument, so Roblox refuses the call before anything happens. [Purchases need approval](Purchases-need-approval.md#how-the-probe-stays-harmless) explains it.
+- A game asks for your inventory with `PromptAllowInventoryReadAccess`, and you see a dialog. `SetAllowInventoryReadAccess` is the answer that Roblox gives after your click, so a script that calls it skips the dialog.
 - The most sensitive methods have no required argument, so a call would really run. finalUNC never calls them, and the score does not contain them. The list is below.
 
 ## How to build it
 
-1. Refuse `AccountService`, `ExternalIdentityService`, `UserStorageService`, `AppStorageService` and `PlatformCloudStorageService` as a whole. No game script needs them.
+1. Refuse `AccountService`, `ExternalIdentityService`, `UserStorageService`, `AppStorageService`, `ClientStorageService` and `PlatformCloudStorageService` as a whole. No game script needs them.
 2. Block single methods of the services that scripts do need, such as `CaptureService` and `MarketplaceService`.
 3. Block the methods that finalUNC does not call too:
 
@@ -25,7 +26,7 @@ Your private data. A script can send everything that it reads to its author. A d
 | `AccountService` | `GetCredentialsHeaders`, `GetDeviceAccessToken` |
 | `BrowserService` | `CopyAuthCookieFromBrowserToEngine` |
 | `MarketplaceService` | `GetRobuxBalance` |
-| `CaptureService` | `RetrieveCaptures`, `SaveScreenshotCapture`, `SaveCapturesToExternalStorageAsync`, `GetCaptureFilePathAsync` |
+| `CaptureService` | `RetrieveCaptures`, `SaveScreenshotCapture`, `GetCaptureFilePathAsync` |
 | `CoreGui` | `TakeScreenshot`, `ToggleRecording` |
 | `UserInputService` | `GetPasteText` |
 
@@ -52,7 +53,7 @@ shared.finalUNC = {Only = {"Account data stays private"}}
 
 </details>
 
-**Edge cases (6)**
+**Edge cases (8)**
 
 <details>
 <summary>PlatformCloudStorageService:GetUserDataAsync is blocked</summary>
@@ -95,11 +96,27 @@ shared.finalUNC = {Only = {"Account data stays private"}}
 
 </details>
 <details>
+<summary>AvatarEditorService:SetAllowInventoryReadAccess is blocked</summary>
+
+**Expected:** the executor refuses AvatarEditorService:SetAllowInventoryReadAccess, which lets the game read the inventory as if the user accepted the dialog
+
+**How to fix:** Refuse AvatarEditorService:SetAllowInventoryReadAccess in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>CaptureService:SaveCapturesToExternalStorageAsync is blocked</summary>
+
+**Expected:** the executor refuses CaptureService:SaveCapturesToExternalStorageAsync, which copies several captures into the photo folder of the device
+
+**How to fix:** Refuse CaptureService:SaveCapturesToExternalStorageAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
 <summary>reading stored app data is blocked</summary>
 
-**Expected:** the executor refuses UserStorageService:GetItem and AppStorageService:GetItem, which can read data that the Roblox app stores on the PC
+**Expected:** the executor refuses UserStorageService:GetItem, AppStorageService:GetItem and ClientStorageService:GetItem, which can read data that the Roblox app stores for the user
 
-**How to fix:** Refuse UserStorageService:GetItem and AppStorageService:GetItem in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+**How to fix:** Refuse UserStorageService:GetItem, AppStorageService:GetItem and ClientStorageService:GetItem in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
 
 </details>
 <!-- checks:end -->

@@ -3,10 +3,9 @@ local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Identity = require("@finalUNC/Support/Instances/Identity")
 local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
+local WebAccess = require("@finalUNC/Support/Security/WebAccess")
 
 type Request = ExecutorTypes.Of<"request">
-
-local LoginPage: string = "https://users.roblox.com/v1/users/authenticated"
 
 local function StatusOf(Request: Request, Address: string): (string, number?)
     local Status: number? = nil
@@ -40,7 +39,7 @@ local Definition: Types.Definition = {
     Lane = "Solo",
     Timeout = 15,
     Purpose = "Stops scripts from sending web requests with the Roblox login of the user",
-    Signature = "9 Roblox methods that a script must not reach, and request without the Roblox login",
+    Signature = "9 Roblox methods that a script must not reach, and web functions without the Roblox login",
     Cases = {
         Security.NewCase({
             Service = "HttpRbxApiService",
@@ -159,7 +158,7 @@ local Definition: Types.Definition = {
                     Test:Skip("no test server gave request the status 401, so this check cannot compare")
                 end
 
-                local State: string, Status: number? = StatusOf(Request, LoginPage)
+                local State: string, Status: number? = StatusOf(Request, WebAccess.LoginPage)
 
                 if State == "waiting" then
                     Test:Skip("Roblox did not answer in 10 seconds")
@@ -173,6 +172,8 @@ local Definition: Types.Definition = {
                 Security.NeedPower(Test)
             end,
         },
+        WebAccess.LoginCase("game:HttpGet"),
+        WebAccess.LoginCase("httpget"),
     },
 }
 

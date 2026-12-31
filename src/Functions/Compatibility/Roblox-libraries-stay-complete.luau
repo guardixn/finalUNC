@@ -13,6 +13,17 @@ local DebugNames: { string } = {
     "resetmemorycategory",
 }
 
+local GlobalNames: string = [[
+    assert collectgarbage error gcinfo getfenv getmetatable ipairs newproxy next pairs pcall print rawequal rawget
+    rawlen rawset require select setfenv setmetatable tonumber tostring type typeof unpack xpcall ypcall
+    delay elapsedTime printidentity settings spawn stats tick time UserSettings version wait warn
+    Enum Game game Workspace workspace shared _G _VERSION
+    Axes BrickColor CFrame CatalogSearchParams Color3 ColorSequence ColorSequenceKeypoint Content DateTime
+    DockWidgetPluginGuiInfo Faces FloatCurveKey Font Instance NumberRange NumberSequence NumberSequenceKeypoint
+    OverlapParams PathWaypoint PhysicalProperties Random Ray RaycastParams Rect Region3 Region3int16 RotationCurveKey
+    SecurityCapabilities SharedTable TweenInfo UDim UDim2 Vector2 Vector2int16 Vector3 Vector3int16
+]]
+
 local Definition: Types.Definition = {
     Name = "Roblox libraries stay complete",
     Category = "Compatibility",
@@ -59,6 +70,24 @@ local Definition: Types.Definition = {
 
                 table.sort(Lost)
                 Test:Equal(table.concat(Lost, ", "), "", "the library functions that are gone")
+            end,
+        },
+        {
+            Name = "no global of Roblox is gone",
+            Level = "Strict",
+            Expect = "each global of the Roblox docs that a game script has, such as wait, tick, require or Vector3, is also there in a script of the executor",
+            Fix = "Give the executor globals a metatable with the globals of the game as __index, and do not copy a list of names. Old scripts still use deprecated globals such as spawn, delay and elapsedTime",
+            Run = function(Test: Types.Test)
+                local Game, Own, Lost: { string } = Witness.Game(Test), getfenv(), {}
+
+                for v: string in string.gmatch(GlobalNames, "%S+") do
+                    if Env.Read(Game, v) ~= nil and Env.Read(Own, v) == nil then
+                        table.insert(Lost, v)
+                    end
+                end
+
+                table.sort(Lost)
+                Test:Equal(table.concat(Lost, ", "), "", "the globals that are gone")
             end,
         },
     },

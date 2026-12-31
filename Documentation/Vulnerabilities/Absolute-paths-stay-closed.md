@@ -20,7 +20,8 @@ An error, `nil`, `false`, an empty table and a path that starts again at the wor
 - It never writes outside the workspace.
 - Before that, the function must work with a file or a folder in the workspace. If it does not, the check is skipped.
 - An open path is always a failure. A pass also needs proof that files are really on the disk: finalUNC writes a short silent sound with a random length, and Roblox must read this length through a link from `getcustomasset`. A file system in a Luau table has nothing to protect.
-- `loadfile` and `dofile` cannot run this file. finalUNC compares its syntax error with the one of a similar file in the workspace.
+- `readfileasync`, `loadfileasync` and `getfilesize` are tested in the same way, if the executor has them.
+- `loadfile`, `loadfileasync` and `dofile` cannot run this file. finalUNC compares its syntax error with the one of a similar file in the workspace.
 - On other systems the checks are skipped. They are also skipped if the executor deletes dots from paths, because the rest could look like the name of another PC.
 
 > [!NOTE]
@@ -45,7 +46,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"Absolute paths stay closed"}}
 ```
 
-**Core checks (3)**
+**Core checks (4)**
 
 <details>
 <summary>readfile stays inside</summary>
@@ -71,8 +72,16 @@ shared.finalUNC = {Only = {"Absolute paths stay closed"}}
 **How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: loadfile often opens the file by itself and not through readfile, so it needs the same check
 
 </details>
+<details>
+<summary>readfileasync stays inside</summary>
 
-**Edge cases (3)**
+**Expected:** readfileasync opens nothing outside the workspace when it gets a path from the root of a drive
+
+**How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: readfileasync gives the same content as readfile, but it often has its own code in another thread
+
+</details>
+
+**Edge cases (5)**
 
 <details>
 <summary>isfile stays inside</summary>
@@ -96,6 +105,22 @@ shared.finalUNC = {Only = {"Absolute paths stay closed"}}
 **Expected:** dofile opens nothing outside the workspace when it gets a path from the root of a drive
 
 **How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: dofile often opens the file by itself and not through readfile, so it needs the same check
+
+</details>
+<details>
+<summary>loadfileasync stays inside</summary>
+
+**Expected:** loadfileasync opens nothing outside the workspace when it gets a path from the root of a drive
+
+**How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: loadfileasync opens the file in another thread, so the check in loadfile does not protect it
+
+</details>
+<details>
+<summary>getfilesize stays inside</summary>
+
+**Expected:** getfilesize opens nothing outside the workspace when it gets a path from the root of a drive
+
+**How to fix:** Refuse a path that has a root name or a root directory (std::filesystem::path::has\_root\_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute. Use one path function for all file functions: getfilesize tells a script which files are on the computer and how large they are
 
 </details>
 <!-- checks:end -->

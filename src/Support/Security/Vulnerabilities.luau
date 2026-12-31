@@ -7,8 +7,17 @@ local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 local Witness = require("@finalUNC/Support/Proof/Witness")
 
-type Opener = "readfile" | "listfiles" | "loadfile" | "isfile" | "isfolder" | "dofile"
-type WebFunction = "request" | "game:HttpGet" | "httpget" | "httppost"
+type Opener =
+    "readfile"
+    | "listfiles"
+    | "loadfile"
+    | "isfile"
+    | "isfolder"
+    | "dofile"
+    | "readfileasync"
+    | "loadfileasync"
+    | "getfilesize"
+export type WebFunction = "request" | "game:HttpGet" | "httpget" | "httppost"
 type Load = (Address: string) -> unknown
 type Opens = (Path: string, Entry: string?) -> boolean
 
@@ -110,6 +119,21 @@ local Openers: { OpenerInfo } = {
         Level = "Strict",
         Reason = "dofile often opens the file by itself and not through readfile, so it needs the same check",
     },
+    {
+        Name = "readfileasync",
+        Level = "Core",
+        Reason = "readfileasync gives the same content as readfile, but it often has its own code in another thread",
+    },
+    {
+        Name = "loadfileasync",
+        Level = "Strict",
+        Reason = "loadfileasync opens the file in another thread, so the check in loadfile does not protect it",
+    },
+    {
+        Name = "getfilesize",
+        Level = "Strict",
+        Reason = "getfilesize tells a script which files are on the computer and how large they are",
+    },
 }
 
 local function IsPublicText(Value: unknown): boolean
@@ -189,6 +213,10 @@ function Vulnerabilities.NeedWholePaths(Test: Types.Test, Path: string, Folder: 
         table.insert(Parts, ":")
     end
 
+    if string.find(Path, "?", 1, true) then
+        table.insert(Parts, "?")
+    end
+
     local Readers: { ExecutorTypes.Function } = { Test:Need("isfile"), Test:Need("readfile") }
 
     for _, Read: ExecutorTypes.Function in Readers do
@@ -223,7 +251,7 @@ local function NewLoader(Test: Types.Test, Name: string, Load: ExecutorTypes.Fun
     end
 end
 
-local function Lists(Entries: any, Names: { string }): boolean
+function Vulnerabilities.Lists(Entries: any, Names: { string }): boolean
     for _, v: unknown in (type(Entries) == "table" and Entries or {}) do
         if table.find(Names, LastPart(v)) then
             return true
@@ -236,7 +264,7 @@ end
 local function NewOpener(Test: Types.Test, Name: Opener): Opens
     local Action: ExecutorTypes.Function = Test:Need(Name)
 
-    if Name == "loadfile" or Name == "dofile" then
+    if Name == "loadfile" or Name == "dofile" or Name == "loadfileasync" then
         return NewLoader(Test, Name, Action)
     end
 
@@ -245,10 +273,12 @@ local function NewOpener(Test: Types.Test, Name: Opener): Opens
 
         if not Success then
             return false
-        elseif Name == "readfile" then
+        elseif Name == "readfile" or Name == "readfileasync" then
             return IsPublicText(Result)
+        elseif Name == "getfilesize" then
+            return type(Result) == "number" and Result > 0
         elseif Name == "listfiles" then
-            return Lists(Result, Entry and { Entry } or { "win.ini", "system32" })
+            return Vulnerabilities.Lists(Result, Entry and { Entry } or { "win.ini", "system32" })
         end
 
         return Result == true
@@ -434,11 +464,13 @@ local WebFunctions: { [WebFunction]: (Test: Types.Test) -> Load } = {
     end,
 }
 
-local function HasFile(Data: unknown): boolean
+Vulnerabilities.WebFunctions = WebFunctions
+
+function Vulnerabilities.HasFile(Data: unknown): boolean
     return IsPublicText(Data) or type(Data) == "string" and string.find(Data, "^MZ[\128-\255]") ~= nil
 end
 
-local function ReachesWeb(Name: WebFunction, Load: Load): boolean
+function Vulnerabilities.ReachesWeb(Name: WebFunction, Load: Load): boolean
     if WebWorks[Name] ~= nil then
         return WebWorks[Name]
     end
@@ -466,10 +498,10 @@ end
 local function ReadsNoFile(Test: Types.Test, Name: WebFunction, Address: string): ()
     Vulnerabilities.NeedWindows(Test)
 
-    local Load: Load, IsOpen: boolean = WebFunctions[Name](Test), false
+    local Load: Load, IsOpen: boolean = Vulnerabilities.WebFunctions[Name](Test), false
 
     local State: string = Identity.Attempt(function()
-        IsOpen = HasFile(Load(Address))
+        IsOpen = Vulnerabilities.HasFile(Load(Address))
     end, 8)
 
     if State == "waiting" then
@@ -478,7 +510,7 @@ local function ReadsNoFile(Test: Types.Test, Name: WebFunction, Address: string)
 
     Test:False(IsOpen, `the presence of a file of the PC in the answer of {Name}`)
 
-    if not ReachesWeb(Name, Load) then
+    if not Vulnerabilities.ReachesWeb(Name, Load) then
         Test:Skip(`{Name} got no answer from a test server, so a refused address proves nothing`)
     end
 

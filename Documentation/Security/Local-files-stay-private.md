@@ -22,7 +22,7 @@ Your documents, pictures and saved logins. A script that can read files outside 
 ## How to build it
 
 1. Refuse `VirtualFileSystem`, `FileManagerService` and `AssetImportService` as a whole, and single methods of `InsertService` and `MicroProfilerService`.
-2. In libcurl, set `CURLOPT_PROTOCOLS_STR` and `CURLOPT_REDIR_PROTOCOLS_STR` to `"http,https"`. The second option covers a server that redirects to a file.
+2. In libcurl, set `CURLOPT_PROTOCOLS_STR` and `CURLOPT_REDIR_PROTOCOLS_STR` to `"http,https"`. The second option covers a server that redirects to a file, see [Web requests stay on the web](../Vulnerabilities/Web-requests-stay-on-the-web.md).
 3. Parse the address first and compare the scheme in lowercase. A text search misses other spellings.
 
 ## What finalUNC checks
@@ -85,7 +85,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 
 </details>
 
-**Edge cases (10)**
+**Edge cases (11)**
 
 <details>
 <summary>FileManagerService:ListFilesInFolderAsync is blocked</summary>
@@ -125,6 +125,14 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 **Expected:** the executor refuses AssetImportService:GetFilesInDirAsync, which lists the files in a folder of the PC
 
 **How to fix:** Refuse AssetImportService:GetFilesInDirAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>importing a file of the PC is blocked</summary>
+
+**Expected:** the executor refuses AssetImportService:StartSessionWithPath and AssetImportService:StartSessionWithPathAsync, which can load a file of the PC into the game
+
+**How to fix:** Refuse AssetImportService:StartSessionWithPath and AssetImportService:StartSessionWithPathAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
 
 </details>
 <details>

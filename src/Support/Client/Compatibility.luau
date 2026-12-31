@@ -179,6 +179,49 @@ local Features: { [string]: Feature } = {
             return Copy ~= Sample and Copy() == "a sample text"
         end,
     },
+    ["hooking a function"] = {
+        Names = { "hookfunction", "hookfunc", "replaceclosure", "detour_function" },
+        Works = function(Test: Types.Test, Action: ExecutorTypes.Function): boolean
+            local First: string, Second: string = Test:Random(), Test:Random()
+            local Functions: { [string]: () -> string } = {
+                Target = function(): string
+                    return First
+                end,
+            }
+
+            local Original = Action(Functions.Target, function(): string
+                return Second
+            end)
+
+            return Functions.Target() == Second and Original() == First
+        end,
+    },
+    ["the check for an executor function"] = {
+        Names = { "isexecutorclosure", "checkclosure", "isourclosure", "is_synapse_function" },
+        Works = function(_: Types.Test, Action: ExecutorTypes.Function): boolean
+            return Action(Sample) == true and Action(game.GetService) == false
+        end,
+    },
+    ["reading a hidden property"] = {
+        Names = { "gethiddenproperty", "get_hidden_property", "get_hidden_prop" },
+        Works = function(Test: Types.Test, Action: ExecutorTypes.Function): boolean
+            local Fire = Test:Make("Fire", {
+                Size = Values.RandomNumber(6, 20),
+            })
+
+            return (Action(Fire, "size_xml")) == Fire.Size
+        end,
+    },
+    ["writing a hidden property"] = {
+        Names = { "sethiddenproperty", "set_hidden_property", "set_hidden_prop" },
+        Works = function(Test: Types.Test, Action: ExecutorTypes.Function): boolean
+            local Fire, Size: number = Test:Make("Fire"), Values.RandomNumber(6, 20)
+
+            Action(Fire, "size_xml", Size)
+
+            return Fire.Size == Size
+        end,
+    },
     ["Instances without a parent"] = {
         Names = { "getnilinstances", "get_nil_instances" },
         Works = function(Test: Types.Test, Action: ExecutorTypes.Function): boolean

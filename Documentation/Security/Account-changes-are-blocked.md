@@ -17,14 +17,13 @@ Your account and your name. With these methods, a script can delete your outfits
 
 ## How to build it
 
-1. Refuse the methods by class and name in `__namecall` and in `__index`, before you read the arguments.
+1. Refuse the methods by class and name in `__namecall` and in `__index`, before you read the arguments. Look for newer versions of a method after each Roblox update: `DeleteCapture` got a sister named `DeleteCapturesAsync`, and `MomentsService` can post a capture too.
 2. Remember that `UpdatePlayerBlocked`, `RequestFriendship` and `RevokeFriendship` belong to the `Player` object and not to a service.
 3. Block the methods that finalUNC does not test as well:
 
 | Class | Methods |
 | --- | --- |
-| `AvatarEditorService` | `PerformDeleteOutfit`, `PerformSetFavorite`, `NoPromptApplyProfileConfiguration`, `SetAllowInventoryReadAccess` |
-| `CaptureService` | `CreatePostAsync`, `DeleteCapturesAsync` |
+| `AvatarEditorService` | `PerformDeleteOutfit`, `PerformSetFavorite`, `NoPromptApplyProfileConfiguration` |
 | `Player` | `AddToBlockList` |
 | `FriendsCallingService` | `StartCall` |
 
@@ -88,7 +87,7 @@ shared.finalUNC = {Only = {"Account changes are blocked"}}
 
 </details>
 
-**Edge cases (23)**
+**Edge cases (28)**
 
 <details>
 <summary>AvatarEditorService:NoPromptCreateOutfit is blocked</summary>
@@ -235,6 +234,46 @@ shared.finalUNC = {Only = {"Account changes are blocked"}}
 
 </details>
 <details>
+<summary>TextChatService:SendDictatedSpeechUniverseChatAsync is blocked</summary>
+
+**Expected:** the executor refuses TextChatService:SendDictatedSpeechUniverseChatAsync, which sends a chat message as if the user spoke it
+
+**How to fix:** Refuse TextChatService:SendDictatedSpeechUniverseChatAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>PermissionsService:SetPermissions is blocked</summary>
+
+**Expected:** the executor refuses PermissionsService:SetPermissions, which changes who can use an asset of the user
+
+**How to fix:** Refuse PermissionsService:SetPermissions in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>CaptureService:DeleteCapturesAsync is blocked</summary>
+
+**Expected:** the executor refuses CaptureService:DeleteCapturesAsync, which deletes several captures of the user
+
+**How to fix:** Refuse CaptureService:DeleteCapturesAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>posting a moment is blocked</summary>
+
+**Expected:** the executor refuses CaptureService:CreatePostAsync and MomentsService:CreatePostAsync, which can post a capture in the name of the user
+
+**How to fix:** Refuse CaptureService:CreatePostAsync and MomentsService:CreatePostAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
+<summary>uploading an asset is blocked</summary>
+
+**Expected:** the executor refuses AssetImportService:UploadAssetFromContentAsync and AssetImportService:UploadVersionedAssetFromContentAsync, which can upload an asset to the account of the user
+
+**How to fix:** Refuse AssetImportService:UploadAssetFromContentAsync and AssetImportService:UploadVersionedAssetFromContentAsync in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+
+</details>
+<details>
 <summary>deleting a video is blocked</summary>
 
 **Expected:** the executor refuses CaptureService:DeleteVideoCapture and CaptureService:DeleteVideoCaptureAsync, which can delete a video of the user
@@ -261,9 +300,9 @@ shared.finalUNC = {Only = {"Account changes are blocked"}}
 <details>
 <summary>changing stored app data is blocked</summary>
 
-**Expected:** the executor refuses UserStorageService:SetItem and AppStorageService:SetItem, which can change data that the Roblox app stores on the PC
+**Expected:** the executor refuses UserStorageService:SetItem, AppStorageService:SetItem, ClientStorageService:SetItem and ClientStorageService:RemoveItem, which can change data that the Roblox app stores for the user
 
-**How to fix:** Refuse UserStorageService:SetItem and AppStorageService:SetItem in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
+**How to fix:** Refuse UserStorageService:SetItem, AppStorageService:SetItem, ClientStorageService:SetItem and ClientStorageService:RemoveItem in both \_\_namecall and \_\_index, in native code, before the arguments are read. A block in only one of the two leaves the other call form open
 
 </details>
 <details>
