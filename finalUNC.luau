@@ -35609,6 +35609,7 @@ end
 
 			local InputSession = {
 				Again = { "try this check again" },
+				Busy = "the mouse or the keyboard is in use, so leave them alone and run this again",
 			}
 
 			InputSession.__index = InputSession
@@ -35621,6 +35622,9 @@ end
 				HadNoFocus = false,
 				WasBusy = false,
 				WasOutside = false,
+				LostBy = nil,
+				LostUntil = 0,
+				LostTries = 0,
 				Nudge = 4,
 				CalmUntil = -math.huge,
 				LastUserClick = -math.huge,
@@ -35781,16 +35785,18 @@ end
 
 					local IsOver = self.Test:Until(function()
 						return self.Moves > 0 and self:IsInside(40)
-					end, Earlier.WasOutside and 0.3 or 0.5)
+					end, Earlier.LostTries > 2 and 0.15 or Earlier.WasOutside and 0.3 or 0.5)
 
 					if IsOver then
-						Earlier.WasOutside = false
+						Earlier.WasOutside, Earlier.LostTries = false, 0
 						Earlier.Nudge = self.Mode == "Mouse" and -Step or Earlier.Nudge
 						return true
 					end
 				end
 
 				Earlier.WasOutside = true
+				Earlier.LostTries += 1
+				Earlier.LostBy, Earlier.LostUntil = self.Test.Target, os.clock() + 2
 
 				return false
 			end
@@ -36015,7 +36021,7 @@ end
 				Earlier.WasBusy = not IsQuiet
 
 				if not IsQuiet then
-					self.Test:Skip("the mouse or the keyboard is in use, so leave them alone and run this again")
+					self.Test:Skip(InputSession.Busy)
 				end
 			end
 
@@ -36116,6 +36122,10 @@ end
 
 				NeedDevice(Test, Service, Mode)
 
+				if Mode ~= "Keys" and Earlier.LostBy == Test.Target and os.clock() < Earlier.LostUntil then
+					Test:Skip(NoCursor)
+				end
+
 				if not ReadActive then
 					return Test:Skip(
 						"this executor does not have isrbxactive, so finalUNC cannot prove that Roblox has the focus"
@@ -36173,6 +36183,8 @@ end
 			local Input = {}
 
 			local GaveUp = false
+			local MemorySeconds = 2
+			local Moved = "the mouse or the keyboard moved during each try, so leave them alone and run this again"
 
 			function Input.Run(Test, Mode, Body)
 				local Session = InputSession.New(Test, Mode)
@@ -36213,15 +36225,32 @@ end
 				until os.clock() >= Deadline
 
 				GaveUp = true
-				Test:Skip("the mouse or the keyboard moved during each try, so leave them alone and run this again")
+				Test:Skip(Moved)
+			end
+
+			local function Repeat(Test, Dead, Look)
+				if Dead.Reason then
+					Test:Skip(Dead.Reason)
+				end
+
+				local Finding = Dead.Facts ~= nil and Look(Dead.Facts) or nil
+
+				if Finding and not Finding.Passed then
+					Test:Fail(Finding.What, Finding.Expected, Finding.Got)
+				end
 			end
 
 			function Input.Shared(Mode, Perform)
 				local Facts, Users = nil, {}
+				local Dead, Misses = nil, 0
 
 				return function(Look)
 					return function(Test)
 						local Known = Facts
+
+						if Dead and Dead.Target == Test.Target and os.clock() < Dead.Until then
+							Repeat(Test, Dead, Look)
+						end
 
 						if Known ~= nil and (Users[Test.Case] or Test) == Test then
 							local Finding = Look(Known)
@@ -36233,14 +36262,41 @@ end
 							end
 						end
 
-						Input.Run(Test, Mode, function(Session)
-							local Found = Perform(Session)
+						local Silent = nil
+						local Success, Problem = pcall(function()
+							Input.Run(Test, Mode, function(Session)
+								local Found = Perform(Session)
 
-							Session:Check(Look(Found))
-							Facts, Users = Found, {
-								[Test.Case] = Test,
-							}
+								Silent = #Session.Events == 0 and Found or nil
+								Session:Check(Look(Found))
+								Facts, Users = Found, {
+									[Test.Case] = Test,
+								}
+							end)
 						end)
+
+						if Success then
+							Dead, Misses = nil, 0
+							return
+						end
+
+						if Test.Failure and Silent ~= nil and Mode ~= "Move" then
+							Misses += 1
+						end
+
+						if
+							Test.SkipReason and Test.SkipReason ~= Moved and Test.SkipReason ~= InputSession.Busy
+							or Misses > 1
+						then
+							Dead = {
+								Target = Test.Target,
+								Until = os.clock() + MemorySeconds,
+								Reason = Test.SkipReason,
+								Facts = Silent,
+							}
+						end
+
+						error(Problem, 0)
 					end
 				end
 			end
@@ -80400,7 +80456,7 @@ zstddecompress 3AAAAAAAAAA
 	end
 	do -- src/Version.luau
 		local function __modImpl()
-			return "1.4.1"
+			return "1.4.2"
 		end
 		function __DARKLUA_BUNDLE_MODULES.gJ()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.gJ
