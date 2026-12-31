@@ -76,7 +76,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"gettenv"}}
 ```
 
-**Core checks (4)**
+**Core checks (5)**
 
 <details>
 <summary>gives the globals of the current thread</summary>
@@ -108,6 +108,14 @@ shared.finalUNC = {Only = {"gettenv"}}
 **Expected:** a new coroutine has the globals of the thread that made it
 
 **How to fix:** Do not read the environment from the call stack, because a new thread has no call frame yet. lua\_newthread already sets gt
+
+</details>
+<details>
+<summary>has a secret global of a game script</summary>
+
+**Expected:** in the finalUNC lobby, the globals of the waiting thread of a game script have a random text that only this script and the server know
+
+**How to fix:** Read gt from the thread in argument 1. For a thread of the game this is the global table of its script, and not the table of the executor
 
 </details>
 

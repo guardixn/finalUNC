@@ -1,12 +1,8 @@
 # Documentation
 
-Every function that finalUNC tests has its own page: how to call it, an example that runs, how to build it, and each check with its fix. That is 322 pages and 2456 checks.
+How should `hookfunction` really behave? What does a script expect from `getgc`? Each of the 322 functions that finalUNC tests has a page here, with an example that runs, how to build it, and all of its checks (2466 in total) with the fix for each.
 
-| Start here | |
-| --- | --- |
-| [Guide](Guide.md) | Run the test, read a result, fix a failure, use the AI prompt |
-| [Settings](Settings.md) | Every option, and a snippet for each common case |
-| [Writing checks](Writing-checks.md) | The format of a check, the `Test` object and the helpers |
+New here? The [guide](Guide.md) shows how to run the test, read the result and fix what fails. All options are in the [settings](Settings.md). To add your own checks, read [writing checks](Writing-checks.md).
 
 ## I want to...
 

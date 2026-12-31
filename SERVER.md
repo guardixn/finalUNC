@@ -1,25 +1,25 @@
 # What the server saves
 
-finalUNC sends nothing while it runs. The normal result link sends nothing either, because the whole result is in the link.
+A normal result link saves nothing, because the whole result is in the link.
 
-Only a **verified link** needs a server. When you press **Share** > **Verified link** in the lobby, this gets saved:
+A **verified link** does need a server. When you press **Share** > **Verified link** in the lobby, it saves this:
 
-| Saved | Example |
-| --- | --- |
-| Your result | The name and version of the executor, the Roblox version, the date, how long the run took, and the state of each check |
-| The functions that the lobby saw working | `getgc`, `hookfunction` |
-| When it was saved | December 30, 2026, 20:41 |
+- Your result: the name and version of the executor, the Roblox version, the date, how long the run took, and which checks passed.
+- Which functions the lobby saw working, for example `getgc` and `hookfunction`.
+- When it was saved.
 
-It stays there so the link keeps working. Everybody who has the link can open it, and there is no list of links.
+It stays there so your link keeps working. Everybody who has the link can open it, but there is no list of links anywhere.
 
-One more thing stays for a day: a scrambled number that is made from your account, with the time of each save. It is only for the limits (1 save in a minute, 6 in an hour, 20 in a day). It can't be turned back into your account without the key of the server, and it is not connected to a result.
+There are limits against spam: 1 save in a minute, 6 in an hour and 20 in a day. To count them, the server turns your user id into a scrambled number and keeps it for one day. That number is not stored with your result, and nobody can turn it back into your account without the key of the server.
 
-## Not saved
+## What it doesn't save
 
-- Your username, your user id or anything else about your account
-- Your IP address. Cloudflare hosts the server and sees it like every website does, and it is used to stop spam. It never goes into the database
-- Your hardware id, your files, your clipboard, or which games you play
+- Your username, your user id or anything else about your account.
+- Your IP address. Cloudflare hosts the server and sees it like on every website, and it is used to stop spam, but it never goes into the database.
+- Your hardware id, files, clipboard or the games you play.
+
+In the lobby, the web checks also call `finalunc.cloud` to see if functions like `request` really reach the internet. They send a random code and get it back signed. The server saves nothing from those calls.
 
 ## Delete a result
 
-Send the link in the [Discord](https://discord.gg/nvvkcE4dfQ), and it gets removed.
+Send the link in the [Discord](https://discord.gg/nvvkcE4dfQ) and it gets removed.

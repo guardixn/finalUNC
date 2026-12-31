@@ -104,7 +104,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"WebSocket.connect"}}
 ```
 
-**Core checks (3)**
+**Core checks (4)**
 
 <details>
 <summary>sends and receives a text message</summary>
@@ -128,6 +128,14 @@ shared.finalUNC = {Only = {"WebSocket.connect"}}
 **Expected:** connect to a page without WebSocket support raises an error. A socket is only accepted here if it sends nothing back
 
 **How to fix:** Open a real connection, and check the reply of the server. The status must be 101, and Sec-WebSocket-Accept must fit the key that you sent
+
+</details>
+<details>
+<summary>the finalUNC server gets the call</summary>
+
+**Expected:** in the finalUNC lobby, the web server of finalUNC gets a random code from this function and signs it
+
+**How to fix:** Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. A cache or a reply that you make up has no signature
 
 </details>
 

@@ -70,7 +70,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"game.HttpPost"}}
 ```
 
-**Core checks (3)**
+**Core checks (4)**
 
 <details>
 <summary>sends the data and returns the reply</summary>
@@ -94,6 +94,14 @@ shared.finalUNC = {Only = {"game.HttpPost"}}
 **Expected:** the game runs more frames while the server waits for half a second
 
 **How to fix:** Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete
+
+</details>
+<details>
+<summary>the finalUNC server gets the call</summary>
+
+**Expected:** in the finalUNC lobby, the web server of finalUNC gets a random code from this function and signs it
+
+**How to fix:** Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. A cache or a reply that you make up has no signature
 
 </details>
 

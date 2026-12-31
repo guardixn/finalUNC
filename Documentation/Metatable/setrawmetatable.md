@@ -91,7 +91,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"setrawmetatable"}}
 ```
 
-**Core checks (4)**
+**Core checks (5)**
 
 <details>
 <summary>replaces a locked metatable of a table</summary>
@@ -123,6 +123,14 @@ shared.finalUNC = {Only = {"setrawmetatable"}}
 **Expected:** a change to the metatable after the call changes how the object behaves
 
 **How to fix:** Store the pointer of the given table. Do not clone it, and do not merge its fields into the old metatable
+
+</details>
+<details>
+<summary>the game reads a value from the new metatable</summary>
+
+**Expected:** in the finalUNC lobby, a table of a game script with a locked metatable gets a new one with a random text, and the game script reads this text
+
+**How to fix:** Write the metatable pointer of the object in argument 1 with lua\_setmetatable. Do not look at \_\_metatable, which only setmetatable respects
 
 </details>
 

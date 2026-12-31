@@ -1,8 +1,6 @@
 # Settings
 
-[Documentation](README.md) | [Guide](Guide.md) | [Writing checks](Writing-checks.md)
-
-Put a table in `shared.finalUNC` before you run the script. You can leave out every field.
+Put a table in `shared.finalUNC` before you run the script. Leave out what you don't need.
 
 ```lua
 shared.finalUNC = {
@@ -13,9 +11,9 @@ shared.finalUNC = {
 loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()
 ```
 
-A name or a type that is wrong gives you a message and never stops the run.
+If you mistype a name, you get a message and the run goes on.
 
-## Snippets
+## Common ones
 
 | I want to | Setting |
 | --- | --- |
@@ -33,14 +31,14 @@ A name or a type that is wrong gives you a message and never stops the run.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `Standard` | `false` | Runs only the functions that every executor should have, and the security checks. The extras are left out. The score stays the same, because extras never count |
-| `Lenient` | `false` | Runs only the core checks and leaves out the edge cases. A function works or it doesn't |
+| `Standard` | `false` | Runs only the functions that every executor should have, and the security checks. The score stays the same, because the extras never count |
+| `Lenient` | `false` | Leaves out the edge cases. A function works or it doesn't |
 | `All` | `false` | Turns on `Crash`, `Prompt` and `Teleport`, waits for checks that hang, and lists each extra that is missing |
 | `Only` | `{}` | Runs only these functions or categories |
 | `Skip` | `{}` | Leaves out these functions or categories |
 | `Crash` | `false` | Also runs checks that can crash a weak executor |
-| `Prompt` | `false` | Also asks you what you see, or opens a window and waits for your click. Drawings, dialogs, message boxes and the text of the console get a full result only with it |
-| `Teleport` | `false` | Also tests the teleport queue. The game rejoins after the run. Run finalUNC again to see the result |
+| `Prompt` | `false` | Also asks you what you see, or opens a window and waits for your click. Drawings, dialogs, message boxes and the text of the console need this for a full result |
+| `Teleport` | `false` | Also tests the teleport queue. The game rejoins after the run, and you run finalUNC again to see the result |
 | `Custom` | `{}` | Adds your own checks, see below |
 
 > [!WARNING]

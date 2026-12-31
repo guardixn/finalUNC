@@ -91,7 +91,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"getrawmetatable"}}
 ```
 
-**Core checks (7)**
+**Core checks (8)**
 
 <details>
 <summary>returns the locked metatable of a table</summary>
@@ -147,6 +147,14 @@ shared.finalUNC = {Only = {"getrawmetatable"}}
 **Expected:** a direct call of \_\_index reads a property and gives a method, and a direct call of \_\_newindex writes a property
 
 **How to fix:** Return the functions of the engine as they are. Aim and ESP scripts save \_\_index and \_\_newindex once and use them for each read and write, so a wrapper must accept each Instance and each key
+
+</details>
+<details>
+<summary>the game reads a value from the changed metatable</summary>
+
+**Expected:** in the finalUNC lobby, a new \_\_index in the locked metatable of a game table gives a random text, and the game script reads this text
+
+**How to fix:** Return the metatable of the object itself. A change of a copy, or of a table that you made, never reaches the script of the game
 
 </details>
 

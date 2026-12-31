@@ -83,7 +83,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"setreadonly"}}
 ```
 
-**Core checks (5)**
+**Core checks (6)**
 
 <details>
 <summary>true locks the table</summary>
@@ -123,6 +123,14 @@ shared.finalUNC = {Only = {"setreadonly"}}
 **Expected:** the metatable of game is not frozen after false and is frozen after true
 
 **How to fix:** Use lua\_setreadonly for each table. The metatable of game has a metamethod cache (bit value 2 in the readonly byte), so readonly &= ~1 leaves it locked
+
+</details>
+<details>
+<summary>the game reads a value that was written after the unlock</summary>
+
+**Expected:** in the finalUNC lobby, a table that a game script froze before the executor started gets a random text, and the game script reads this text
+
+**How to fix:** Clear the read-only state of the LuaTable with lua\_setreadonly. A clone, or a list of the tables that your own table.freeze got, leaves the table of the game locked
 
 </details>
 

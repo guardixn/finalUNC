@@ -68,7 +68,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"httppost"}}
 ```
 
-**Core checks (1)**
+**Core checks (2)**
 
 <details>
 <summary>sends the data and returns the reply</summary>
@@ -76,6 +76,14 @@ shared.finalUNC = {Only = {"httppost"}}
 **Expected:** httppost(Url, Data, Type), or httppost(game, Url, Data, Type) as in Wave, sends the data and gives the body of the reply as a string
 
 **How to fix:** Register the C function of game:HttpPost also as a global. When argument 1 is not a string, skip it and read the URL and the data after it
+
+</details>
+<details>
+<summary>the finalUNC server gets the call</summary>
+
+**Expected:** in the finalUNC lobby, the web server of finalUNC gets a random code from this function and signs it
+
+**How to fix:** Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. A cache or a reply that you make up has no signature
 
 </details>
 

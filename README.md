@@ -5,11 +5,9 @@
   </picture>
 </h1>
 
-The final UNC test for Roblox script executors. It calls every function that your executor adds, compares the result with the correct one, and tells you what is wrong and how to fix it.
+A test for Roblox script executors. It calls every function your executor adds, checks what comes back, and tells you what is wrong and how to fix it. **322 functions and protections, 2466 checks**, and you can read all of the code.
 
-**322 functions and protections, 2456 checks**, open source and readable.
-
-**[Play the test lobby](https://www.roblox.com/games/91616850510630)** | [Guide](Documentation/Guide.md) | [All functions](Documentation/README.md) | [Settings](Documentation/Settings.md) | [Contribute](CONTRIBUTING.md) | [Discord](https://discord.gg/nvvkcE4dfQ)
+[Website](https://finalunc.cloud) | [Docs](https://docs.finalunc.cloud) | [Play the lobby](https://www.roblox.com/games/91616850510630) | [Discord](https://discord.gg/nvvkcE4dfQ)
 
 ![The finalUNC window with a failed check of base64encode](assets/window.png)
 
@@ -19,81 +17,54 @@ The final UNC test for Roblox script executors. It calls every function that you
 loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()
 ```
 
-It works in every game. For the most exact result, run it in the [finalUNC lobby on Roblox](https://www.roblox.com/games/91616850510630).
+It works in every game and usually takes less than a minute. If you want the most exact result, run it in the [lobby](https://www.roblox.com/games/91616850510630), because other games don't have everything that the checks need.
 
-No web access? Put [`finalUNC.luau`](finalUNC.luau) in the workspace folder and run `loadstring(readfile("finalUNC.luau"))()`.
+If your executor can't load scripts from the web yet, put [`finalUNC.luau`](finalUNC.luau) in its workspace folder and run `loadstring(readfile("finalUNC.luau"))()`.
 
-## Find and fix what fails
+## When something fails
 
-- **Copy** on a failed check gives you the problem, the expected and the real value, the stack, the fix, and a link to the code of the check.
-- **Copy for AI** puts all failures in one prompt. Paste it into the AI that has your source code and let it fix them.
-- **Share** gives you a link to a web page with your result. The whole result is in the link, so nothing is uploaded. In the lobby you can also get a **verified link**: the lobby server checks the result and saves it, so it is hard to fake.
-- **Run tests** runs only the failed functions, the standard, all functions, or every single test. You choose strict or lenient there too.
+Click the function. You see what the check expected, what your executor did, and how to fix it. Press **Copy** to take all of that with you, or **Copy for AI** to get every failure as one prompt for the AI that has your source code.
 
-Test one function while you work on it:
+While you work on one function, you can run only that one. Put this above the `loadstring` line:
 
 ```lua
 shared.finalUNC = {Only = {"hookfunction"}}
 ```
 
-Test only what every executor should have, and only if it works at all:
+A few more that are good to know:
 
 ```lua
-shared.finalUNC = {Standard = true, Lenient = true}
+shared.finalUNC = {Standard = true} -- only what every executor should have
+shared.finalUNC = {Lenient = true}  -- does it work at all? No edge cases
+shared.finalUNC = {All = true}      -- everything, even checks that can crash a weak executor
 ```
 
-Run every single test, also the ones that can crash a weak executor or need your eyes:
+The rest is in the [settings](https://docs.finalunc.cloud/settings).
 
-```lua
-shared.finalUNC = {All = true}
-```
+## The score
 
-Set these before the `loadstring` line. There are [more settings](Documentation/Settings.md), and the [guide](Documentation/Guide.md) shows how to read a result, find a crash and use the results in a script.
+Only the standard functions count: the ones that sUNC, UNC, ThoroughTest and Myriad test, plus what nearly every executor has. Rare functions are tested too when your executor has them, but nobody loses points without them. Security has its own score. [More about the score](https://docs.finalunc.cloud/guide#how-the-score-works)
 
-## Read the result
+## Share your result
 
-| State | Meaning |
-| --- | --- |
-| **Working** | Every check that ran passed. |
-| **Partial** | An edge case failed, and no core check did. |
-| **Broken** | A core check failed. Scripts can't rely on this function. |
-| **Missing** | The executor doesn't have this function. |
-| **Skipped** | Nothing to test. The reason is next to it, and it doesn't change the score. |
+**Share** > **Result link** gives you a link to a page with your whole result. Nothing gets uploaded for that, the result is packed into the link.
 
-**Standard** functions are the score: everything that sUNC, UNC, ThoroughTest and Myriad test, and what nearly every executor has. The rest are **extras**. They are tested when they are there, and no executor loses a point without them. Security has its own score.
+In the lobby you can also get a **verified link**, like `finalunc.cloud/7f3kQ2a`. There the game server watches 59 of the functions work, then checks and saves your result, so it is a lot harder to fake. [Here is what it saves](SERVER.md).
 
-**Strict** counts every edge case. **Lenient** only asks if a function works. A strict run shows you both numbers. [How the score works](Documentation/Guide.md#how-the-score-works)
+## Is it safe?
 
-## Is it safe to run?
-
-Yes. It writes only in the workspace folder, deletes only its own test files, and puts back every hook and setting that it changes. The report never has your hardware id, clipboard, cookies, tokens or IP address. [Everything it does on your PC](Documentation/Guide.md#what-it-does-on-your-pc)
+Yes. It only writes in the workspace folder, only deletes its own test files, and puts back everything it changes. Your hardware id, clipboard, cookies, tokens and IP address are never in a report. [The full list](https://docs.finalunc.cloud/guide#what-it-does-on-your-pc)
 
 ## The lobby
 
 [![The finalUNC lobby](assets/lobby.png)](https://www.roblox.com/games/91616850510630)
 
-**[Join the lobby on Roblox](https://www.roblox.com/games/91616850510630)** (the game is called "snow cold simulator")
+A warm cabin in the snow, with a TV, a radio and way too much cocoa. It also has a known script, signal and remote for each check, so nothing gets skipped. On Roblox it is called "snow cold simulator", and its source is in [`place`](place/README.md).
 
-A cabin in a snowy forest, with a known script, Actor, signal and remote for each check. This gives the most exact result, because nothing is skipped for a missing object. The source is in [`place`](place/README.md).
+## Help out
 
-## The code
+Got a wrong result? Press **Copy** on the check and [open an issue](https://github.com/sevenv1/finalUNC/issues), or tell us on [Discord](https://discord.gg/nvvkcE4dfQ).
 
-| Folder | Content |
-| --- | --- |
-| [`src/Functions`](src/Functions) | One file for each function, sorted by category |
-| [`src/Support`](src/Support) | Helpers that several checks share |
-| [`src/Runner`](src/Runner) | Runs the checks and gives each function its result |
-| [`src/Test`](src/Test) | The `Test` object that each check gets |
-| [`src/Report`](src/Report) | The score, the text report, the AI prompt and the result link |
-| [`src/Window`](src/Window) | The window |
-| [`Documentation`](Documentation/README.md) | One page for each function, and the guides |
-| [`place`](place/README.md) | The lobby |
-| [`site`](site) | The page that shows a shared result |
+Want to add a check? Each function is one file in [`src/Functions`](src/Functions) and one page in [`Documentation`](Documentation/README.md). `rokit install` gets the tools and `python tools/build.py` builds it. [CONTRIBUTING.md](CONTRIBUTING.md) walks you through your first one.
 
-Build it with `rokit install` and `python tools/build.py`. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to add your first check in about five minutes.
-
-Did finalUNC give a wrong result? Press **Copy** on the check and [open an issue](https://github.com/sevenv1/finalUNC/issues), or tell us on [Discord](https://discord.gg/nvvkcE4dfQ).
-
-## Credits
-
-Thank you to all the people in [credits.md](credits.md).
+Thank you to everybody in [credits.md](credits.md).

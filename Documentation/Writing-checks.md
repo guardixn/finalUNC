@@ -1,14 +1,6 @@
 # Writing checks
 
-[Documentation](README.md) | [Guide](Guide.md) | [Settings](Settings.md) | [How to contribute](../CONTRIBUTING.md)
-
-This is the reference for people who add or change a check. For your first one, start with [CONTRIBUTING.md](../CONTRIBUTING.md#your-first-check).
-
-- [The definition](#the-definition): the fields of a function and of a check, and [lanes](#lanes)
-- [The Test object](#the-test-object): compare, find, make and clean
-- [Proof from the game side](#proof-from-the-game-side): checks that a fake can't pass
-- [Find a helper](#find-a-helper): what `src/Support` already has
-- [Types](#types): how to write them, and what the common errors mean
+Everything about the format of a check. If you write your first one, start with [CONTRIBUTING.md](../CONTRIBUTING.md#your-first-check), it takes about five minutes.
 
 ## The definition
 

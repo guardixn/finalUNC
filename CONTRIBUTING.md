@@ -1,10 +1,8 @@
 # Contributing
 
-You found a wrong result, or you want to add a check? Both help a lot.
+Got a wrong result? Press **Copy** on the check and put the text in an [issue](https://github.com/sevenv1/finalUNC/issues). Tell us why your executor is right, with a link to the docs if you have one.
 
-- **Wrong result:** press **Copy** on the check and put the text in an [issue](https://github.com/sevenv1/finalUNC/issues). Tell us why your executor is right, with a link to the docs if you have one.
-- **New check or function:** read on. The first one takes about five minutes.
-- **Question:** ask on [Discord](https://discord.gg/nvvkcE4dfQ).
+Want to add a check or a function? Read on, the first one takes about five minutes. If you get stuck, ask on [Discord](https://discord.gg/nvvkcE4dfQ).
 
 ## Set up
 
@@ -86,7 +84,8 @@ For a new function, copy the two files of a similar one. The build tells you wha
 | `python tools/build.py` | Checks the definitions, the pages and the format, and builds |
 | `python tools/build.py check` | Checks the same and all types. It doesn't write `finalUNC.luau` |
 | `python tools/build.py check Closures` | Shows only the problems of this category |
-| `python tools/build.py site` | Writes the page for result links. Publish it together with a new `finalUNC.luau`, or the page can't read the links of the new version. The command shows how. |
+| `python tools/build.py site` | Writes the page for result links to `tools/.build/page` |
+| `python tools/docs.py serve` | Shows the docs website on your PC. It needs `pip install markdown-it-py pygments` |
 | `python tools/build.py line 1234` | Shows which source file has line 1234 of `finalUNC.luau`, for an error from an executor |
 
 An editor with luau-lsp shows the same type errors while you write. It reads `src/.luaurc`.
@@ -140,6 +139,8 @@ Where to look for the rest:
 | The prompt for an AI | `Report/FixPrompt.luau` |
 | The result link | `Report/ShareLink.luau` and `Report/Packer.luau` pack it, [`site/unpack.js`](site/unpack.js) unpacks it. Both must do the same steps |
 | The verified link | `Report/VerifiedLink.luau` asks the lobby, and [`place/src/server/Results.luau`](place/src/server/Results.luau) sends the result to the [server](SERVER.md) |
+| The proof that a web call left the game | `Support/Network/WebProof.luau` |
+| The docs website | [`tools/docs.py`](tools/docs.py) makes it from the pages in `Documentation`, with the files in [`site/docs`](site/docs) |
 | The web page for a result | [`site/app.js`](site/app.js), [`site/style.css`](site/style.css), and [`site/score.js`](site/score.js) for the scores |
 | The categories and their groups | `Shared/Categories.luau` |
 
