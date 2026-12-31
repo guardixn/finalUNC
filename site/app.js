@@ -135,7 +135,7 @@ function showVerified({ saved }) {
   const day = new Date(saved * 1000).toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" });
   $("verified").hidden = false;
   $("verified").replaceChildren(icon("Working"), `Verified in the lobby on ${day}`);
-  $("note").textContent = "This one is verified: it was made in the finalUNC lobby, and the server checked and saved it. So it is a lot harder to fake than a normal link. Your account and your IP address are not saved.";
+  $("note").textContent = "This one is verified: it was made in the finalUNC lobby, and the server checked and saved it. So it is a lot harder to fake than a normal link.";
 }
 
 function show(names, result, isSaved) {
