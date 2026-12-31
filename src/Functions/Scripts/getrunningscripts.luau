@@ -1,10 +1,12 @@
 local GameModules = require("@finalUNC/Support/Scripts/GameModules")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local LiveScripts = require("@finalUNC/Support/Scripts/LiveScripts")
 local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Memory = require("@finalUNC/Support/Closures/Memory")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
+local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"getrunningscripts">
 
@@ -198,6 +200,21 @@ local Definition: Types.Definition = {
                 if Survey.Count == 0 then
                     Test:Skip("the list is empty, so a missing CoreScript proves nothing")
                 end
+            end,
+        },
+        {
+            Name = "knows which scripts of the game still run",
+            Level = "Core",
+            Expect = "of twelve scripts of the finalUNC lobby, the list has exactly those that still wait, and none that has finished",
+            Fix = "Look at the threads of the VM and collect their scripts. The property Enabled is true for all twelve",
+            Run = function(Test: Test)
+                local List, Running: { string } = Test:Type(Test.Target(), "table", "the return value"), {}
+
+                for Position: number, v: LocalScript in Judge.Twins(Test) do
+                    Running[Position] = Values.Has(List, v) and "1" or "0"
+                end
+
+                Judge.CheckAnswer(Test, "Running", table.concat(Running, " "), "which of the twelve scripts still run")
             end,
         },
     }),

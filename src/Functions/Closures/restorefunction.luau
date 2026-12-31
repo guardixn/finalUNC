@@ -1,6 +1,7 @@
 local Closures = require("@finalUNC/Support/Closures/Closures")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Hooks = require("@finalUNC/Support/Closures/Hooks")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
@@ -403,6 +404,20 @@ local Definition: Types.Definition = {
             Fix = "Check the argument with luaL_checktype(L, 1, LUA_TFUNCTION)",
             Run = function(Test: Test)
                 Closures.RejectsValues(Test, "restorefunction")
+            end,
+        },
+        {
+            Name = "a game script gets the old result back",
+            Level = "Core",
+            Expect = "a game script calls its own function and gets the text of the hook, and after restorefunction the old text",
+            Fix = "Undo the change in the Closure object itself. Then every script that holds the function runs the original again",
+            Run = function(Test: Test)
+                local Sealed, Text: string = Judge.Sealed(Test), Judge.Mark(Test, "HookFunction")
+
+                Hooks.Replace(Test, Sealed.Function, Closures.NewAnswer(Test, Text))
+                Test:True(Judge.Seen(Test, "HookFunction"), "whether the game script gets the text of the hook")
+                Test:Runs("restorefunction", Test.Target, Sealed.Function)
+                Test:False(Judge.Seen(Test, "HookFunction"), "whether the game script still gets the text of the hook")
             end,
         },
     }),

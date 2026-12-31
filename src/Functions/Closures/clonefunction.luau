@@ -314,6 +314,30 @@ local Definition: Types.Definition = {
                 Closures.RejectsValues(Test, "clonefunction")
             end,
         },
+        {
+            Name = "the copy passes 1000 values",
+            Level = "Strict",
+            Expect = "1000 arguments reach the copy of each kind of function, and all of them come back",
+            Fix = "Copy maxstacksize of the proto, or use the same proto. For a copy of a C function, call lua_checkstack before you push the arguments",
+            Run = function(Test: Test)
+                local Numbers: { number } = table.create(1000, 0)
+
+                for Index: number in Numbers do
+                    Numbers[Index] = Index
+                end
+
+                for _, v in Closures.Kinds(Test) do
+                    local Copy =
+                        Test:Runs(`clonefunction for {v.Name}`, Test.Target, v.Make(Test, Closures.Echo("first")))
+                    local Results = table.pack(
+                        Test:Runs(`a call of the copy of {v.Name} with 1000 arguments`, Copy, table.unpack(Numbers))
+                    )
+
+                    Test:Equal(Results.n, 1001, `the number of results of the copy of {v.Name}`)
+                    Test:Equal(Results[1001], 1000, `the last number from the copy of {v.Name}`)
+                end
+            end,
+        },
     },
 }
 

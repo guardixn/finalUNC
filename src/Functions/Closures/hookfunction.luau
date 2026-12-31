@@ -753,7 +753,7 @@ local Definition: Types.Definition = {
         {
             Name = "changes a function of the game",
             Level = "Core",
-            Expect = "a script of the lobby calls its own hooked function and tells the server which text it got: the text of the hook, and the old text after hookfunction with the original",
+            Expect = "a script of the lobby calls its own hooked function and gets the text of the hook, and the old text after hookfunction with the original",
             Fix = "A function of the game is not different from a function of your script. Look it up by its Closure pointer, and do not depend on code that you add when a script is compiled",
             Run = function(Test: Test)
                 local Sealed, Text: string = Judge.Sealed(Test), Judge.Mark(Test, "HookFunction")

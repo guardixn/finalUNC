@@ -445,6 +445,64 @@ local Definition: Types.Definition = {
                 Closures.RejectsValues(Test, "newcclosure")
             end,
         },
+        {
+            Name = "passes 1000 values",
+            Level = "Strict",
+            Expect = "1000 arguments reach the function, and all of them come back",
+            Fix = "Call lua_checkstack before you push the arguments and the results. A C function has only 20 free stack slots, and more values write past the end of the stack",
+            Run = function(Test: Test)
+                local Numbers: { number } = table.create(1000, 0)
+
+                for Index: number in Numbers do
+                    Numbers[Index] = Index
+                end
+
+                local Results = table.pack(
+                    Test:Runs("a call with 1000 arguments", Wrap(Test, Closures.Echo("first")), table.unpack(Numbers))
+                )
+
+                Test:Equal(Results.n, 1001, "the number of results")
+                Test:Equal(Results[2], 1, "the first number that came back")
+                Test:Equal(Results[1001], 1000, "the last number that came back")
+            end,
+        },
+        {
+            Name = "can be the main function of a coroutine",
+            Level = "Strict",
+            Expect = "coroutine.wrap and coroutine.create start the wrapper, a yield in it gives its values, and the next resume goes on after the yield",
+            Fix = "When the wrapper is the first function of a thread, there is no Luau caller below it. Read the arguments from L itself, and finish the call in the continuation",
+            Run = function(Test: Test)
+                local Wrapped = Wrap(Test, function(First: unknown): ...any
+                    local Second: unknown = coroutine.yield("waiting", First)
+
+                    return "done", Second
+                end)
+                local Resume = coroutine.wrap(Wrapped)
+                local Thread: thread = coroutine.create(Wrapped)
+
+                Test:Same(
+                    table.pack(Test:Runs("the first resume with coroutine.wrap", Resume, 1)),
+                    table.pack("waiting", 1),
+                    "the values of the yield"
+                )
+                Test:Same(
+                    table.pack(Test:Runs("the second resume with coroutine.wrap", Resume, 2)),
+                    table.pack("done", 2),
+                    "the results at the end"
+                )
+                Test:Same(
+                    table.pack(coroutine.resume(Thread, 3)),
+                    table.pack(true, "waiting", 3),
+                    "the values of the yield with coroutine.create"
+                )
+                Test:Same(
+                    table.pack(coroutine.resume(Thread, 4)),
+                    table.pack(true, "done", 4),
+                    "the results at the end with coroutine.create"
+                )
+                Test:Equal(coroutine.status(Thread), "dead", "the status of the finished thread")
+            end,
+        },
     },
 }
 

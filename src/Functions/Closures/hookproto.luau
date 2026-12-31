@@ -53,7 +53,7 @@ local Definition: Types.Definition = {
         {
             Name = "changes a function of the game",
             Level = "Core",
-            Expect = "a script of the lobby calls its own nested function and tells the server which text it got: the text of the hook, and the old text after restoreproto. In other games, a default function of Roblox gives the text of the hook",
+            Expect = "a script of the lobby calls its own nested function and gets the text of the hook, and the old text after restoreproto. In other games, a default function of Roblox gives the text of the hook",
             Fix = "Read and write the Proto object that all closures share. A copy of the proto, or code that you add when a script is compiled, does not reach the scripts of the game",
             Run = function(Test: Test)
                 local Sample, Restore: any = Protos.GameSample(Test), Env.Find("restoreproto")

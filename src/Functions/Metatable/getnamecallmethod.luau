@@ -1,3 +1,4 @@
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Metatable = require("@finalUNC/Support/Closures/Metatable")
 local Types = require("@finalUNC/Types")
 
@@ -7,6 +8,7 @@ local Definition: Types.Definition = {
     Name = "getnamecallmethod",
     Category = "Metatable",
     Tier = "Standard",
+    Lane = "Hooks",
     Aliases = { "get_namecall_method" },
     Purpose = "Returns the name of the method that called the __namecall metamethod",
     Signature = "getnamecallmethod(): string?",
@@ -139,6 +141,53 @@ local Definition: Types.Definition = {
                 local Call, Name: string = Metatable.NewCall()
 
                 Test:Equal(Call(Proxy), Name, "the return value inside a wrapped metamethod")
+            end,
+        },
+        {
+            Name = "names the method that a game script calls",
+            Level = "Core",
+            Expect = "in a __namecall hook, the name is GetAttribute while a game script calls this method, and the game script gets the text of the hook",
+            Fix = "Read the method name of the thread that runs the hook. In a call of the game, this is the thread of the game script",
+            Run = function(Test: Test)
+                local Text: string = Judge.Mark(Test, "HookNamecall")
+                local Hook, Original: any = Test:Need("hookmetamethod"), nil
+
+                Test:Defer(function(): ()
+                    if type(Original) == "function" then
+                        Hook(game, "__namecall", Original)
+                    end
+                end)
+                Original = Hook(game, "__namecall", function(Self: Instance, ...: any): ...any
+                    local Method: unknown = Test.Target()
+
+                    if (...) == "Secret" and Method == "GetAttribute" and Self.Name == "TestbedPrivate" then
+                        return Text
+                    end
+
+                    return Original(Self, ...)
+                end)
+
+                if type(Original) ~= "function" then
+                    Test:Skip(
+                        "this check needs hookmetamethod, which does not return the original here. See its own result"
+                    )
+                end
+
+                Test:True(Judge.Seen(Test, "HookNamecall"), "whether the game script got the text of the hook")
+            end,
+        },
+        {
+            Name = "keeps the casing of the script",
+            Level = "Strict",
+            Expect = "for findFirstChild and FindFirstChild, the result has exactly the letters that the script wrote",
+            Fix = "Push the text of L->namecall as it is. A lookup in the list of the real methods gives the official casing, and a hook that compares names then works in another way",
+            Run = function(Test: Test)
+                local Proxy: any = Metatable.NewProxy(function()
+                    return Test.Target()
+                end)
+
+                Test:Equal(Proxy:FindFirstChild("a"), "FindFirstChild", "the name for FindFirstChild")
+                Test:Equal(Proxy:findFirstChild("a"), "findFirstChild", "the name for findFirstChild")
             end,
         },
     },

@@ -2,6 +2,7 @@ local Closures = require("@finalUNC/Support/Closures/Closures")
 local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local GameModules = require("@finalUNC/Support/Scripts/GameModules")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -576,6 +577,20 @@ local Definition: Types.Definition = {
                         `whether loadstring makes a function from a value of type {type(Wrong[Position])}`
                     )
                 end
+            end,
+        },
+        {
+            Name = "new code gives the right number",
+            Level = "Core",
+            Expect = "a chunk with a loop, a function and random numbers returns the number that the same steps give anywhere else",
+            Fix = "Compile the text of this call and run it. A result that you keep from an earlier call is wrong for new numbers",
+            Run = function(Test: Test)
+                Judge.CheckPuzzle(Test, "loadstring", function(Source: string): unknown
+                    local Chunk =
+                        Test:Type(Test:Runs("loadstring", Test.Target, Source), "function", "the result of loadstring")
+
+                    return Chunk()
+                end)
             end,
         },
     },

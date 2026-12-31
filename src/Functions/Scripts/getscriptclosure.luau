@@ -90,7 +90,7 @@ local Definition: Types.Definition = {
         {
             Name = "the function has the constants of the script",
             Level = "Core",
-            Expect = "for copies of the default LocalScripts, all without a parent and with random names, debug.getconstants shows the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows",
+            Expect = "for copies of the default LocalScripts, all without a parent and with random names, debug.getconstants shows the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in a random order",
             Fix = "Return the main closure of the bytecode, not a wrapper around it. Tools read the constants of scripts through this function",
             Run = function(Test: Test)
                 Scripts.CheckCode(Test, function(Script: Scripts.CodeScript): string

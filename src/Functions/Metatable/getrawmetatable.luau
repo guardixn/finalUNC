@@ -220,6 +220,34 @@ local Definition: Types.Definition = {
                 end)
             end,
         },
+        {
+            Name = "opens the metatables of other Roblox types",
+            Level = "Strict",
+            Expect = "a signal and an Enum give a table with the field __index or __namecall, and all Instances share one metatable",
+            Fix = "Read the metatable pointer of each userdata. Do not check if the argument is an Instance",
+            Run = function(Test: Test)
+                local Values: { [string]: unknown } = {
+                    ["a signal"] = game.ChildAdded,
+                    ["Enum.Material"] = Enum.Material,
+                }
+
+                for Name: string, v: unknown in Values do
+                    local Meta: any =
+                        Test:Type(Test:Runs(`the call with {Name}`, Test.Target, v), "table", `the metatable of {Name}`)
+
+                    Test:True(
+                        rawget(Meta, "__index") ~= nil or rawget(Meta, "__namecall") ~= nil,
+                        `whether the metatable of {Name} has __index or __namecall`
+                    )
+                end
+
+                Test:Equal(
+                    Test.Target(Instance.new("Folder")),
+                    Test.Target(game),
+                    "the metatable of a new Folder, compared with the one of game"
+                )
+            end,
+        },
     },
 }
 

@@ -51,7 +51,7 @@ local Definition: Types.Definition = {
         {
             Name = "has the globals that the script made",
             Level = "Core",
-            Expect = "in the finalUNC lobby, the global TestbedSecret of the script Vault has the text that only this script and the server know",
+            Expect = "in the finalUNC lobby, the global TestbedSecret of the script Vault has a random text",
             Fix = "Return the table that the code of the script writes to. A new table with only a script field, or the game globals that it inherits from, does not have this global",
             Run = function(Test: Test)
                 local Script =

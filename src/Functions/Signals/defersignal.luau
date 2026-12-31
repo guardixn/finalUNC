@@ -24,7 +24,7 @@ local Definition: Types.Definition = {
         {
             Name = "runs the function of a game script",
             Level = "Core",
-            Expect = "in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls defersignal, and compares the count",
+            Expect = "in the lobby, a private function of the script Vault runs one time for each call. The check calls defersignal a random number of times",
             Fix = "Defer each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game",
             Run = function(Test: Test)
                 Signals.CheckListener(Test, Test.Target)

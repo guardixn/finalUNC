@@ -27,7 +27,7 @@ local Definition: Types.Definition = {
         {
             Name = "runs the function of a game script",
             Level = "Core",
-            Expect = "in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls firesignal, and compares the count",
+            Expect = "in the lobby, a private function of the script Vault runs one time for each call. The check calls firesignal a random number of times",
             Fix = "Call each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game",
             Run = function(Test: Test)
                 Signals.CheckListener(Test, Test.Target)
@@ -349,6 +349,28 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Test:Rejects("firesignal with a string", Test.Target, "text")
                 Test:Rejects("firesignal with an Instance", Test.Target, Test:Make("Folder"))
+            end,
+        },
+        {
+            Name = "runs 200 functions",
+            Level = "Strict",
+            Expect = "a signal with 200 connected functions runs each of them one time",
+            Fix = "Walk the whole list. An array with a fixed size, or a stack that you never clean up between the calls, stops or crashes after some functions",
+            Run = function(Test: Test)
+                local Signal, Count: number = Test:Make("Sound").DidLoop, 0
+
+                for _ = 1, 200 do
+                    Signal:Connect(function(): ()
+                        Count += 1
+                    end)
+                end
+
+                Test:Runs("firesignal for 200 functions", Test.Target, Signal, "", 1)
+                Test:Until(function(): boolean
+                    return Count >= 200
+                end)
+                Signals.Settle(Test)
+                Test:Equal(Count, 200, "the number of functions that ran")
             end,
         },
     },

@@ -1,4 +1,5 @@
 local Bytes = require("@finalUNC/Support/Files/Bytes")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"zstdcompress">
@@ -118,6 +119,17 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Test:Rejects("zstdcompress(nil)", Test.Target, nil)
                 Test:Rejects("zstdcompress of a table", Test.Target, {})
+            end,
+        },
+        {
+            Name = "gives the right result for new random data",
+            Level = "Core",
+            Expect = "Roblox can decompress the result, and gets data that nobody has seen before",
+            Fix = "Write a real Zstandard frame of the bytes of this call",
+            Run = function(Test: Test)
+                Judge.CheckPuzzle(Test, "zstdcompress", function(Input: string): unknown
+                    return Bytes.ToHex(Test:Type(Test.Target(Input), "string", "the result"))
+                end)
             end,
         },
     },

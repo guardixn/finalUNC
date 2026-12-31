@@ -39,7 +39,7 @@ local Definition: Types.Definition = {
         {
             Name = "values reach the server",
             Level = "Core",
-            Expect = "in the lobby, the server gets MouseWheelForward of its own Frame with the two numbers that it picked",
+            Expect = "in the lobby, MouseWheelForward of a Frame reaches the game server with two random numbers",
             Fix = "Send the event with the replicator of the client, as the engine does for real input. A local call of the event stays on the client",
             Run = function(Test: Test)
                 Lobby.NeedFixture(Test, "Gui", "Wheel", "a server that gets this event")

@@ -64,7 +64,7 @@ local Definition: Types.Definition = {
         {
             Name = "reaches the server",
             Level = "Core",
-            Expect = "in the lobby, the server counts a MouseClick of its own ClickDetector",
+            Expect = "in the lobby, the click reaches the game server",
             Fix = "Use the click function of the engine, which also sends MouseActionReplicated. firesignal and a loop over getconnections run only the functions of the client",
             Run = function(Test: Test)
                 local Detector =

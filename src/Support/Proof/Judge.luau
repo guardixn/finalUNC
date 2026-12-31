@@ -12,6 +12,7 @@ local Judge = {}
 
 local MostAnswers: number = 5
 local PageCount: number = 10
+local TwinCount: number, ThreadLevels: number = 12, 6
 
 local function NeedVault(Test: Types.TestBase): ()
     local Vault: LocalScript = Lobby.NeedFixture(Test, "Scripts", "Vault", "a script that hides values")
@@ -24,7 +25,7 @@ local function NeedVault(Test: Types.TestBase): ()
 end
 
 local function Ask(Test: Types.TestBase, ...: any): any
-    local Remote: RemoteFunction = Lobby.NeedFixture(Test, "Shared", "Remotes.Judge", "a server that can judge this")
+    local Remote: RemoteFunction = Lobby.NeedFixture(Test, "Shared", "Remotes.Judge", "what this check needs")
 
     NeedVault(Test)
 
@@ -69,7 +70,77 @@ function Judge.CheckReply(Test: Types.TestBase, Task: string, Fetch: (Code: stri
     local Code: string = Ask(Test, "Mark", Task)
     local Proof: string = Fetch(Code)
 
-    Test:True(Ask(Test, "Answer", Task, `{Code} {Proof}`), "the server of the lobby takes the reply")
+    Test:True(Ask(Test, "Answer", Task, `{Code} {Proof}`), "whether the reply is real")
+end
+
+function Judge.CheckPuzzle(Test: Types.TestBase, Name: string, Solve: (Input: string) -> unknown): ()
+    local Input: string = Ask(Test, "Puzzle", Name)
+
+    Test:True(Judge.Answer(Test, Name, Solve(Input)), "whether the result is right")
+end
+
+function Judge.Twins(Test: Types.TestBase): { LocalScript }
+    local Twins: { LocalScript } = {}
+
+    for Position: number = 1, TwinCount do
+        Twins[Position] =
+            Lobby.NeedFixture(Test, "Gui", `Twins.{Position}`, "scripts with the same code") :: LocalScript
+    end
+
+    return Twins
+end
+
+-- B A B C gives 1 2 1 3, so only the order of equal and different results counts
+function Judge.CheckGroups<T>(Test: Types.TestBase, Task: string, List: { T }, Read: (T) -> unknown): ()
+    local Known: { [any]: number }, Count: number, Groups: { number } = {}, 0, {}
+
+    for Position: number, v: T in List do
+        local Hash: string = Test:Type(Read(v), "string", "the hash")
+
+        if not Known[Hash] then
+            Count += 1
+            Known[Hash] = Count
+        end
+
+        Groups[Position] = Known[Hash]
+    end
+
+    Test:True(
+        Judge.Answer(Test, Task, table.concat(Groups, " ")),
+        `whether the {Count} different hashes belong to the right ones`
+    )
+end
+
+local function FindInThreads(List: ExecutorTypes.Table, Read: any, Name: string): string?
+    for _, v: unknown in next, List do
+        for Level: number = 1, type(v) == "thread" and coroutine.status(v) == "suspended" and ThreadLevels or 0 do
+            local Success: boolean, Stack: unknown = pcall(Read, v, Level)
+            local Secret: string? = Success and type(Stack) == "table" and Judge.Find(Stack :: any, Name) or nil
+
+            if Secret then
+                return Secret
+            end
+        end
+    end
+
+    return nil
+end
+
+function Judge.CheckThread(Test: Types.TestBase, GetList: () -> unknown): ()
+    local Read, Name: string, Secret: string? = Test:Need("debug.getstack"), "Thread", nil
+
+    Judge.NeedSession(Test)
+    Test:Until(function(): boolean
+        Secret = FindInThreads(Test:Type(GetList(), "table", "the return value"), Read, Name)
+
+        return Secret ~= nil
+    end, 3)
+
+    if not Secret then
+        Test:Unproven("debug.getstack does not read the threads of this list, so nothing shows whose threads they are")
+    end
+
+    Judge.CheckAnswer(Test, Name, Secret, "the text in the local variable of the thread")
 end
 
 function Judge.HasAnswer(Test: Types.TestBase, Task: string, Candidates: { any }): boolean
@@ -83,7 +154,7 @@ function Judge.HasAnswer(Test: Types.TestBase, Task: string, Candidates: { any }
 end
 
 function Judge.CheckAnswer(Test: Types.TestBase, Task: string, Value: unknown, What: string): ()
-    Test:True(Judge.Answer(Test, Task, Value), `the server of the lobby knows {What}`)
+    Test:True(Judge.Answer(Test, Task, Value), `{What} is right`)
 end
 
 function Judge.Find(List: ExecutorTypes.Table, Task: string): string?

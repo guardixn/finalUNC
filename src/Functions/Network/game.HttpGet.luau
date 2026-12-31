@@ -198,6 +198,27 @@ local Definition: Types.Definition = {
             end,
         },
         WebProof.Case("WebGet"),
+        {
+            Name = "leaves an encoded URL as it is",
+            Level = "Strict",
+            Expect = "a query with %2F, %20, %26 and %3D reaches the server with exactly these signs",
+            Fix = "Pass the URL to the HTTP library without a change. If you encode it again, %20 becomes %2520, and the server gets another value",
+            Run = function(Test: Test)
+                Network.Fetch(Test, "a URL with encoded signs", {
+                    Path = "/get?probe=a%2Fb%20c%26d%3De",
+                    Method = "GET",
+                    Json = true,
+                    Check = function(Reply): string?
+                        local Got: unknown = type(Reply.Json.args) == "table"
+                            and EchoServers.First(Reply.Json.args.probe)
+
+                        return Got ~= "a/b c&d=e" and `the query value {Test.Describe(Got)} instead of "a/b c&d=e"`
+                            or nil
+                    end,
+                })
+                Test:True(true, "whether the encoded signs arrive as they are")
+            end,
+        },
     }),
 }
 

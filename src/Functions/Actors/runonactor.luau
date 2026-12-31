@@ -88,7 +88,7 @@ local Definition: Types.Definition = {
         {
             Name = "reaches the scripts of the game",
             Level = "Core",
-            Expect = "in the finalUNC lobby, the source reads the value that a script of the same Actor put in shared, and the server confirms it",
+            Expect = "in the finalUNC lobby, the source reads the value that a script of the same Actor put in shared",
             Fix = "Run the source in the global_State where the scripts of this Actor run. A new state of your own has none of their values, so a script cannot hook or read anything there",
             Run = Actors.CheckSecret,
         },

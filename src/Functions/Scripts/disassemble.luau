@@ -57,7 +57,7 @@ local Definition: Types.Definition = {
         {
             Name = "shows the constants of the function",
             Level = "Core",
-            Expect = "of the functions of the default module BaseOcclusion, only GetOcclusionMode gives a text with its warning. In the finalUNC lobby these are ten functions, whose words are in an order that only the server knows",
+            Expect = "of the functions of the default module BaseOcclusion, only GetOcclusionMode gives a text with its warning. In the finalUNC lobby these are ten functions, whose words are in a random order",
             Fix = "Decode the constant table of the Proto and print the value next to each LOADK instruction. If the text is empty, the decoder stopped at an opcode that it does not know",
             Run = function(Test: Test)
                 if not Lobby.Exists() then

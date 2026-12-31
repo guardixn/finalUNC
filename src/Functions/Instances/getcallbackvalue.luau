@@ -101,7 +101,7 @@ local Definition: Types.Definition = {
         {
             Name = "reads the callback of a game script",
             Level = "Core",
-            Expect = "in the lobby, the function that the script Vault gave to OnInvoke. It writes a secret into a table, and the server knows the secret. nil for Unset",
+            Expect = "in the lobby, the function that the script Vault gave to OnInvoke. It writes a random text into a table. nil for Unset",
             Fix = "Read the function reference in the object, whoever assigned it. Do not hook __newindex to keep a list, because the game assigns callbacks before your executor starts",
             Run = function(Test: Test)
                 local Sealed =

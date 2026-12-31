@@ -1,4 +1,5 @@
 local Bytes = require("@finalUNC/Support/Files/Bytes")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"zstddecompress">
@@ -143,6 +144,17 @@ local Definition: Types.Definition = {
             Fix = "Check the result of ZSTD_decompress with ZSTD_isError. With ZSTD_decompressStream, a result that is not 0 at the end of the input means that data is missing",
             Run = function(Test: Test)
                 Test:GivesNone("zstddecompress of a cut frame", Test.Target, "\x28\xB5\x2F\xFD\x20\5\x29\0\0hell")
+            end,
+        },
+        {
+            Name = "gives the right result for new random data",
+            Level = "Core",
+            Expect = "a frame of data that nobody has seen before gives this data",
+            Fix = "Decompress the frame of this call with ZSTD_decompress",
+            Run = function(Test: Test)
+                Judge.CheckPuzzle(Test, "zstddecompress", function(Input: string): unknown
+                    return Test.Target(Bytes.FromHex(Input))
+                end)
             end,
         },
     },

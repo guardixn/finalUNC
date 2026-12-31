@@ -10,7 +10,7 @@ type Reply = EchoServers.Reply
 
 local WebProof = {}
 
-local Host: string, What: string = "https://finalunc.cloud/web", "the signature of the finalUNC server"
+local Host: string, What: string = "https://finalunc.cloud/web", "the reply from the web"
 local Pattern: string = `^{string.rep("%x", 32)}$`
 
 local function NewQuery(Task: Task, Code: string): Query
@@ -54,7 +54,7 @@ local function FetchProof(Test: Types.Test, Task: Task, Code: string): string
     Query.Check = function(Reply: Reply): string?
         Proof = FindProof(Task, Reply)
 
-        return not Proof and "a reply without the signature" or nil
+        return not Proof and "a reply that does not belong to this request" or nil
     end
     EchoServers.Fetch(Test, nil, What, { Query }, { Host })
 
@@ -79,21 +79,20 @@ local function HearProof(Test: Types.TestOf<"WebSocket.connect">, Code: string):
             return Proof ~= ""
         end, 8)
 
-        return Proof == "" and "no message with the signature" or nil
+        return Proof == "" and "no message that belongs to this text" or nil
     end)
 
     return Proof
 end
 
--- The lobby gives a random code, and only the web server can sign it. So the call really left the game
 function WebProof.Case(Task: Task): Types.Case
     return {
-        Name = "the finalUNC server gets the call",
+        Name = "the call really leaves the game",
         Level = "Core",
-        Expect = "in the finalUNC lobby, the web server of finalUNC gets a random code from this function and signs it",
-        Fix = "Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. A cache or a reply that you make up has no signature",
+        Expect = "a request with a random text reaches the web, and the result is the real reply to this text",
+        Fix = "Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. Do not answer from a cache, and do not make up a reply",
         Run = function(Test: Types.Test): ()
-            Lobby.Need(Test, "a random code for the web server")
+            Lobby.Need(Test, "what this web check needs")
             Judge.CheckReply(Test, Task, function(Code: string): string
                 if Task == "WebSocket" then
                     return HearProof(Test :: any, Code)

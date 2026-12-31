@@ -1,5 +1,6 @@
 local Bytes = require("@finalUNC/Support/Files/Bytes")
 local Crypt = require("@finalUNC/Support/Files/Crypt")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"crypt.hash">
@@ -355,6 +356,17 @@ local Definition: Types.Definition = {
                     "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
                     "the sha256 digest of one million bytes"
                 )
+            end,
+        },
+        {
+            Name = "gives the right result for new random data",
+            Level = "Core",
+            Expect = "the sha256 digest of data that nobody has seen before is right",
+            Fix = "Hash the bytes of this call. A table of known digests does not have new data",
+            Run = function(Test: Test)
+                Judge.CheckPuzzle(Test, "crypt.hash", function(Input: string): unknown
+                    return Test.Target(Input, "sha256")
+                end)
             end,
         },
     },

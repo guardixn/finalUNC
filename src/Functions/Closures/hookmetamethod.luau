@@ -599,7 +599,7 @@ local Definition: Types.Definition = {
         {
             Name = "a game script runs the hook",
             Level = "Core",
-            Expect = "a property that a game script reads enters the hook. In the lobby, the script tells the server which value it got: the one of the hook, and the real one after the restore",
+            Expect = "a property that a game script reads enters the hook. In the lobby, a game script gets the value of the hook, and the real one after the restore",
             Fix = "Hook the closure in the metatable that the game uses. If your scripts have their own copy of the metatable, the game never runs the hook",
             Run = function(Test: Test)
                 if Lobby.Exists() then
@@ -612,7 +612,7 @@ local Definition: Types.Definition = {
         {
             Name = "a game script runs hooks for writes and methods",
             Level = "Strict",
-            Expect = "a script of the lobby writes a property and calls GetAttribute, and the server confirms that both went through the hook",
+            Expect = "a script of the lobby writes a property and calls GetAttribute, and both go through the hook",
             Fix = "Treat __newindex and __namecall like __index. All three are C closures in the one metatable of all Instances",
             Run = function(Test: Test)
                 local Written: string = Judge.Mark(Test, "HookNewIndex")

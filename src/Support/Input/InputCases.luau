@@ -464,7 +464,7 @@ local function OnGame(Button: Button, Path: string): Types.Case
     return {
         Name = `a game script gets the {Word}`,
         Level = "Core",
-        Expect = `the server of the lobby gives a random order of {Word}, and a game script gets exactly this order`,
+        Expect = `a script of the lobby gets a random order of {Word} exactly like it was sent`,
         Fix = "Send real input to the Roblox window with SendInput or with the input functions of the engine. If only the connections of the script are called, the game sees nothing",
         Run = function(Test: Types.Test): ()
             Lobby.Need(Test, `a script that counts the {Word}`)

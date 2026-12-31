@@ -111,7 +111,7 @@ local Definition: Types.Definition = {
             Name = "shows a text that only the code has",
             Level = "Core",
             Timeout = 120,
-            Expect = "copies of the default LocalScripts, all without a parent and with random names, give the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows",
+            Expect = "copies of the default LocalScripts, all without a parent and with random names, give the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in a random order",
             Fix = "Decode the constants of the main function and of each inner function. A text that you write from the result of require, or from the name of the script, has nothing from the code",
             Run = function(Test: Test)
                 Scripts.CheckCode(Test, function(Script: Scripts.CodeScript): string

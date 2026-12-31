@@ -47,7 +47,7 @@ local Definition: Types.Definition = {
         {
             Name = "reads the inner functions of the game",
             Level = "Core",
-            Expect = "in the finalUNC lobby, ten game functions give one proto each, and their names or their constants have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text",
+            Expect = "in the finalUNC lobby, ten game functions give one proto each, and their names or their constants have the ten words that are in them. In other games, the inner function of a default function of Roblox has its text",
             Fix = "Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let debug.info and getconstants accept the value that you return",
             Run = function(Test: Test)
                 Judge.CheckInnerText(Test, function(Page: ExecutorTypes.Function): unknown

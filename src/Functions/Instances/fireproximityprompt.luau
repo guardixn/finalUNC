@@ -100,7 +100,7 @@ local Definition: Types.Definition = {
         {
             Name = "reaches the server",
             Level = "Core",
-            Expect = "in the lobby, the server counts a trigger of its own prompt that needs no hold",
+            Expect = "in the lobby, the trigger of a prompt that needs no hold reaches the game server",
             Fix = "Use the trigger function of the engine, which also sends TriggeredActionReplicated. firesignal and a loop over getconnections run only the functions of the client",
             Run = function(Test: Test)
                 Test:True(
@@ -225,6 +225,27 @@ local Definition: Types.Definition = {
             Fix = 'Check IsA("ProximityPrompt") before you cast the pointer. The native function reads and calls members that a Part does not have, and that can crash the client',
             Run = function(Test: Test)
                 Test:Rejects("fireproximityprompt with a Part", Test.Target, Test:Make("Part"))
+            end,
+        },
+        {
+            Name = "fires ten prompts in one frame",
+            Level = "Strict",
+            Expect = "ten calls for ten prompts in a row give each prompt exactly one Triggered",
+            Fix = "Finish each call on its own. If you keep one current prompt until the next frame, only the last prompt fires",
+            Run = function(Test: Test)
+                local Logs: { Instances.Log }, Prompts: { ProximityPrompt } = {}, {}
+
+                for Position: number = 1, 10 do
+                    Prompts[Position], Logs[Position] = NewPrompt(Test, Instances.FarStage(Test))
+                end
+
+                for Position: number, v: ProximityPrompt in Prompts do
+                    Test:Runs(`fireproximityprompt for prompt {Position}`, Test.Target, v)
+                end
+
+                for Position: number, v: Instances.Log in Logs do
+                    Test:Equal(Instances.Settle(Test, v, 1), "Triggered", `the events of prompt {Position}`)
+                end
             end,
         },
     },

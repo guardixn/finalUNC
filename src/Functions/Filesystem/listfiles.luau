@@ -254,6 +254,22 @@ local Definition: Types.Definition = {
                 Test:Equal(Count, 300, "the number of different entries")
             end,
         },
+        {
+            Name = "accepts a separator at the end",
+            Level = "Strict",
+            Expect = "listfiles(Folder/) gives the same entries as listfiles(Folder), and each entry works in readfile",
+            Fix = "Remove separators at the end before you join the path and the name. Else each entry has two of them in a row",
+            Run = function(Test: Test)
+                local Folder: string = Filesystem.Folder(Test)
+
+                Filesystem.Call(Test, "writefile", Filesystem.Inside(Folder, "a.txt"), "content")
+
+                local List = Filesystem.List(Test, `{Folder}/`, 1)
+
+                Test:Equal(#List, 1, "the number of entries")
+                Test:Equal(Filesystem.Call(Test, "readfile", List[1]), "content", "the content through the entry")
+            end,
+        },
     }),
 }
 

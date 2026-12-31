@@ -39,7 +39,7 @@ local Definition: Types.Definition = {
         {
             Name = "finds what a game script hid",
             Level = "Core",
-            Expect = "in the lobby, the list has a Folder that only the script Vault holds and that never had a parent. The server knows its name",
+            Expect = "in the lobby, the list has a Folder that only the script Vault holds and that never had a parent.",
             Fix = "Read the instance cache of the Luau state that runs the game scripts. A list of the Instances that your own scripts made is not enough",
             Run = function(Test: Test)
                 Lobby.NeedFixture(Test, "Scripts", "Vault", "a game script that hides an Instance")

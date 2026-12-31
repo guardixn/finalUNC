@@ -59,7 +59,7 @@ local Definition: Types.Definition = {
         {
             Name = "reads the connections of a game script",
             Level = "Core",
-            Expect = "in the lobby, one entry whose Function belongs to the script Vault. It writes a secret into a table, and the server knows the secret. Three has 3 entries, Disconnected and None have none",
+            Expect = "in the lobby, one entry whose Function belongs to the script Vault. It writes a random text into a table. Three has 3 entries, Disconnected and None have none",
             Fix = "Push the function of each slot that belongs to the Luau state of the caller. Do not list only the connections that your own scripts made",
             Run = function(Test: Test)
                 local Entry, Box: { Secret: string? } =
@@ -79,7 +79,7 @@ local Definition: Types.Definition = {
         {
             Name = "stops one connection of a game script",
             Level = "Core",
-            Expect = "in the lobby, the signal Pair has two private functions of the script Vault. Disable on one entry stops only that function, and Enable starts it again. The server compares both counts",
+            Expect = "in the lobby, the signal Pair has two private functions of the script Vault. Disable on one entry stops only that function, and Enable starts it again.",
             Fix = "Change the slot itself, whoever made the connection. A flag in your own object does not stop the function of another script",
             Run = function(Test: Test)
                 local Pair = Lobby.NeedFixture(

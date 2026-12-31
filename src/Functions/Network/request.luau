@@ -462,6 +462,56 @@ local Definition: Types.Definition = {
             end,
         },
         WebProof.Case("WebRequest"),
+        {
+            Name = "finds a header with another casing",
+            Level = "Strict",
+            Expect = "with the header content-type in small letters, the server gets the type of the script one time, and no second type",
+            Fix = "Compare header names without the casing before you add your default headers. Else a script that writes content-type sends two of them, and many servers refuse that",
+            Run = function(Test: Test)
+                local Type: string = `text/{Test:Random()}`
+                local Reply = Network.Fetch(Test, "a POST request with a header in small letters", {
+                    Path = "/anything",
+                    Method = "POST",
+                    Headers = {
+                        ["content-type"] = Type,
+                    },
+                    Body = "text",
+                    Json = true,
+                })
+                local Found: { string } = {}
+
+                for Name: unknown, Value: unknown in next, Reply.Json.headers do
+                    if type(Name) == "string" and string.lower(Name) == "content-type" then
+                        for _, v: unknown in next, (type(Value) == "table" and Value or { Value }) do
+                            table.insert(Found, tostring(v))
+                        end
+                    end
+                end
+
+                Test:Equal(table.concat(Found, ", "), Type, "each Content-Type that the server received")
+            end,
+        },
+        {
+            Name = "leaves an encoded URL as it is",
+            Level = "Strict",
+            Expect = "a query with %2F, %20, %26 and %3D reaches the server with exactly these signs",
+            Fix = "Pass the URL to the HTTP library without a change. If you encode it again, %20 becomes %2520, and the server gets another value",
+            Run = function(Test: Test)
+                Network.Fetch(Test, "a URL with encoded signs", {
+                    Path = "/get?probe=a%2Fb%20c%26d%3De",
+                    Method = "GET",
+                    Json = true,
+                    Check = function(Reply): string?
+                        local Got: unknown = type(Reply.Json.args) == "table"
+                            and EchoServers.First(Reply.Json.args.probe)
+
+                        return Got ~= "a/b c&d=e" and `the query value {Test.Describe(Got)} instead of "a/b c&d=e"`
+                            or nil
+                    end,
+                })
+                Test:True(true, "whether the encoded signs arrive as they are")
+            end,
+        },
     }),
 }
 

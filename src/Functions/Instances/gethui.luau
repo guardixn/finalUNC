@@ -96,6 +96,25 @@ local Definition: Types.Definition = {
                 Test:True(Second:FindFirstChild(Name) == Gui, "FindFirstChild on the second result == the ScreenGui")
             end,
         },
+        {
+            Name = "holds more than a ScreenGui",
+            Level = "Strict",
+            Expect = "a Folder and a Highlight can live in the container, and they are still there in the next frame",
+            Fix = "Give back a container that only holds objects, such as a Folder in CoreGui. Do not remove children of another class",
+            Run = function(Test: Test)
+                local Container: Instance = Test.Target()
+
+                for _, v: string in { "Folder", "Highlight" } do
+                    local Object: Instance = Test:Make(v)
+
+                    Test:Runs(`a write of the container to {v}.Parent`, function(): ()
+                        Object.Parent = Container
+                    end)
+                    task.wait()
+                    Test:Equal(Object.Parent, Container, `the parent of the {v} one frame later`)
+                end
+            end,
+        },
     },
 }
 

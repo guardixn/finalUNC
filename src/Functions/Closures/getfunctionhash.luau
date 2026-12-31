@@ -265,6 +265,21 @@ local Definition: Types.Definition = {
                 Test:Equal(Test.Target(Closures.Copy(Test, Original)), Test.Target(Original), "the hash of the clone")
             end,
         },
+        {
+            Name = "finds the functions with the same code",
+            Level = "Core",
+            Expect = "for twelve functions of a game script, the hash is the same exactly when the code is the same",
+            Fix = "Hash the instructions and the constants of the Proto. The address of the closure and the line must not change the hash",
+            Run = function(Test: Test)
+                local Functions: any = Judge.Sealed(Test).Twins
+
+                if not Functions then
+                    Test:Unproven("this version of the finalUNC lobby does not have functions with the same code")
+                end
+
+                Judge.CheckGroups(Test, "FunctionTwins", Functions, Test.Target)
+            end,
+        },
     },
 }
 

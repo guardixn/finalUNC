@@ -118,7 +118,7 @@ local Definition: Types.Definition = {
         {
             Name = "reaches the server",
             Level = "Core",
-            Expect = "in the lobby, the server counts a touch of its own part by your character, and the character does not go there and does not grow",
+            Expect = "in the lobby, a touch of your character with a part reaches the game server, and the character does not go there and does not grow",
             Fix = "Report the touch to the physics world of the engine, which sends it to the server. firesignal and a loop over getconnections run only the functions of the client",
             Run = function(Test: Test)
                 local Pad = Lobby.NeedFixture(Test, "World", "Objects.TouchPad", "a server that counts touches")

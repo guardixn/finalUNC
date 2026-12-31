@@ -43,7 +43,7 @@ local Definition: Types.Definition = {
         {
             Name = "reads the text of a game function",
             Level = "Core",
-            Expect = "in the finalUNC lobby, the constants of ten game functions give the ten words that the server put there. In other games, a default function of Roblox gives its text",
+            Expect = "in the finalUNC lobby, the constants of ten game functions give the ten words that are in them. In other games, a default function of Roblox gives its text",
             Fix = "Decode the k array of a Proto that Roblox loaded. If your own scripts work and this check fails, the executor loads its scripts with another encoding or leaves lazy protos of the game unbuilt",
             Run = function(Test: Test)
                 Judge.CheckGameText(Test, Lister(Test))

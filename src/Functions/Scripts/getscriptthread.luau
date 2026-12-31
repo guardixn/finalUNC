@@ -74,7 +74,7 @@ local Definition: Types.Definition = {
         {
             Name = "the thread runs the code of the script",
             Level = "Core",
-            Expect = "a function on the stack of the thread has the script as its script global. In the finalUNC lobby it also has a global that only this script and the server know",
+            Expect = "a function on the stack of the thread has the script as its script global. In the finalUNC lobby it also has a global with a random text",
             Fix = "Push the lua_State that the engine made for the script. A new thread that you make has the right type and status, but it runs other code",
             Run = function(Test: Test)
                 local Vault = Lobby.Find("Scripts", "Vault")

@@ -1,4 +1,5 @@
 local GameModules = require("@finalUNC/Support/Scripts/GameModules")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
@@ -159,6 +160,15 @@ local Definition: Types.Definition = {
                 Test:Rejects("getscripthash(nil)", Test.Target, nil)
                 Test:Rejects("getscripthash(5)", Test.Target, 5)
                 Scripts.NeedModule(Test)
+            end,
+        },
+        {
+            Name = "finds the scripts with the same code",
+            Level = "Core",
+            Expect = "for twelve scripts of the finalUNC lobby, the hash is the same exactly when the code is the same",
+            Fix = "Hash the bytecode of the script. The name, the position and the Instance itself must not change the hash",
+            Run = function(Test: Test)
+                Judge.CheckGroups(Test, "Twins", Judge.Twins(Test), Test.Target)
             end,
         },
     },

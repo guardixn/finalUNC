@@ -1,4 +1,5 @@
 local Bytes = require("@finalUNC/Support/Files/Bytes")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"base64encode">
@@ -116,6 +117,17 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Test:Rejects("base64encode(nil)", Test.Target, nil)
                 Test:Rejects("base64encode of a table", Test.Target, {})
+            end,
+        },
+        {
+            Name = "gives the right result for new random data",
+            Level = "Core",
+            Expect = "the base64 text of data that nobody has seen before is right",
+            Fix = "Encode the bytes of this call. A table of known results does not have new data",
+            Run = function(Test: Test)
+                Judge.CheckPuzzle(Test, "base64encode", function(Input: string): unknown
+                    return Test.Target(Input)
+                end)
             end,
         },
     },

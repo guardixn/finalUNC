@@ -114,6 +114,28 @@ local Definition: Types.Definition = {
                 Test:False(Result, "the return value")
             end,
         },
+        {
+            Name = "accepts a separator at the end",
+            Level = "Strict",
+            Expect = "true for Folder/ if Folder exists",
+            Fix = "Remove separators at the end before you ask the system, because some functions of Windows refuse them. Many scripts build their folder names in this way",
+            Run = function(Test: Test)
+                local Folder: string = Filesystem.Folder(Test)
+
+                Test:True(
+                    Test:Runs("isfolder with a separator at the end", Test.Target, `{Folder}/`),
+                    "the return value for a folder that exists"
+                )
+                Test:False(
+                    Test:Runs(
+                        "isfolder with a separator at the end",
+                        Test.Target,
+                        `{Filesystem.Inside(Folder, "nothing")}/`
+                    ),
+                    "the return value for a folder that does not exist"
+                )
+            end,
+        },
     }),
 }
 

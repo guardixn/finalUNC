@@ -197,6 +197,24 @@ local Definition: Types.Definition = {
                 Test:Equal(GetIdentity(), Before, "the identity after checkcaller")
             end,
         },
+        {
+            Name = "true again after the game called your function",
+            Level = "Strict",
+            Expect = "false while a game script runs your function, and true in your own thread directly after that",
+            Fix = "Ask about the thread of each call. One flag for all threads keeps the answer of the last call, and then your own calls look like calls of the game",
+            Run = function(Test: Test)
+                for Turn: number = 1, 3 do
+                    local Inside: unknown = nil
+
+                    Witness.Run(Test, function(): ()
+                        Inside = Test.Target()
+                    end)
+
+                    Test:Equal(Inside, false, `the result inside call {Turn} of the game`)
+                    Test:Equal(Test.Target(), true, `the result in your own thread after call {Turn}`)
+                end
+            end,
+        },
     },
 }
 

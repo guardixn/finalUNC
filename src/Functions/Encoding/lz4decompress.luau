@@ -1,4 +1,5 @@
 local Bytes = require("@finalUNC/Support/Files/Bytes")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"lz4decompress">
@@ -241,6 +242,19 @@ local Definition: Types.Definition = {
                         Size = 64,
                     },
                 })
+            end,
+        },
+        {
+            Name = "gives the right result for new random data",
+            Level = "Core",
+            Expect = "a block of data that nobody has seen before, with a copy of 40 bytes in it, gives this data",
+            Fix = "Decompress the block of this call with LZ4_decompress_safe",
+            Run = function(Test: Test)
+                Judge.CheckPuzzle(Test, "lz4decompress", function(Input: string): unknown
+                    local Size: string?, Block: string? = string.match(Input, "^(%d+) (%x+)$")
+
+                    return Test.Target(Bytes.FromHex(Block or ""), tonumber(Size))
+                end)
             end,
         },
     },

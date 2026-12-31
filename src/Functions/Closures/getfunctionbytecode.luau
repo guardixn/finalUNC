@@ -77,7 +77,7 @@ local Definition: Types.Definition = {
         {
             Name = "reads functions of the game",
             Level = "Core",
-            Expect = "the bytecode of ten functions of the lobby has the ten words that the server put into them. In other games, the bytecode of a default function of Roblox has its text",
+            Expect = "the bytecode of ten functions of the lobby has the ten words that are in them. In other games, the bytecode of a default function of Roblox has its text",
             Fix = "Serialize the Proto of the function that you get. Saved source or saved bytecode of the scripts that you compiled has nothing about a function of the game",
             Run = function(Test: Test)
                 Judge.CheckGameText(Test, Test.Target)

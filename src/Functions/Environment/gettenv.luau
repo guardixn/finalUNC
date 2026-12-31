@@ -164,7 +164,7 @@ local Definition: Types.Definition = {
         {
             Name = "has a secret global of a game script",
             Level = "Core",
-            Expect = "in the finalUNC lobby, the globals of the waiting thread of a game script have a random text that only this script and the server know",
+            Expect = "in the finalUNC lobby, the globals of the waiting thread of a game script have a random text",
             Fix = "Read gt from the thread in argument 1. For a thread of the game this is the global table of its script, and not the table of the executor",
             Run = function(Test: Test)
                 local Vault = Lobby.NeedFixture(Test, "Scripts", "Vault", "a script with a secret global")

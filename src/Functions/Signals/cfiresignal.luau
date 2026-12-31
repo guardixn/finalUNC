@@ -24,7 +24,7 @@ local Definition: Types.Definition = {
         {
             Name = "runs the function of a game script",
             Level = "Core",
-            Expect = "in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls cfiresignal, and compares the count",
+            Expect = "in the lobby, a private function of the script Vault runs one time for each call. The check calls cfiresignal a random number of times",
             Fix = "Fire the event descriptor of the engine. It calls each slot of the signal, whoever connected it",
             Run = function(Test: Test)
                 Signals.CheckListener(Test, Test.Target)

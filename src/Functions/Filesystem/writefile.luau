@@ -182,6 +182,20 @@ local Definition: Types.Definition = {
             Fix = "Check all arguments with luaL_checklstring before you open the file. An open with truncation before the check empties the file",
             Run = Filesystem.KeepsOnBadData,
         },
+        {
+            Name = "keeps spaces, dots and brackets in a name",
+            Level = "Strict",
+            Expect = "a file with the name my config (1).v2 [test].json is there under exactly this name",
+            Fix = "Refuse only the signs that Windows does not allow in a name, and look only at the last extension. A filter for letters and digits changes the names of real settings files",
+            Run = function(Test: Test)
+                local Folder: string = Filesystem.Folder(Test)
+                local Path: string = Filesystem.Inside(Folder, "my config (1).v2 [test].json")
+
+                Test:Runs("writefile with spaces, dots and brackets in the name", Test.Target, Path, "content")
+                Filesystem.Holds(Test, Path, "content", "the content of the file with this name")
+                Test:True(Filesystem.Call(Test, "isfile", Path), "isfile for this name")
+            end,
+        },
     }),
 }
 

@@ -1,3 +1,4 @@
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Threads = require("@finalUNC/Support/Closures/Threads")
 local Types = require("@finalUNC/Types")
@@ -161,6 +162,15 @@ local Definition: Types.Definition = {
 
                 table.clear(First)
                 Test:Contains(Test.Target(), coroutine.running(), "the list from the second call")
+            end,
+        },
+        {
+            Name = "has the waiting thread of a game script",
+            Level = "Strict",
+            Expect = "one of the threads is the main thread of a script of the finalUNC lobby, with a random text in a local variable",
+            Fix = "Give back the threads of the whole VM. The threads of the game are in the same registry as yours",
+            Run = function(Test: Test)
+                Judge.CheckThread(Test, Test.Target)
             end,
         },
     },

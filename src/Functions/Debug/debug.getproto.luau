@@ -48,7 +48,7 @@ local Definition: Types.Definition = {
         {
             Name = "reads an inner function of the game",
             Level = "Core",
-            Expect = "in the finalUNC lobby, the names or the constants of proto 1 of ten game functions have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text",
+            Expect = "in the finalUNC lobby, the names or the constants of proto 1 of ten game functions have the ten words that are in them. In other games, the inner function of a default function of Roblox has its text",
             Fix = "Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let debug.info and getconstants accept the value that you return",
             Run = function(Test: Test)
                 Judge.CheckInnerText(Test, function(Page: ExecutorTypes.Function): unknown
@@ -59,7 +59,7 @@ local Definition: Types.Definition = {
         {
             Name = "active mode finds the closures of the game",
             Level = "Core",
-            Expect = "in the finalUNC lobby, ten game functions each give their word when they get their own inner function, and the server knows the ten words",
+            Expect = "in the finalUNC lobby, ten game functions each give their word when they get their own inner function",
             Fix = "Walk the whole heap, not only the closures of your scripts. Luau keeps the closure of an inner function that captures nothing in the constants of the outer Proto, and each call uses it again",
             Run = function(Test: Test)
                 Judge.CheckPages(Test, Judge.PageFunctions(Test), AskPage(Test))

@@ -1,4 +1,5 @@
 local Bytes = require("@finalUNC/Support/Files/Bytes")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"lz4compress">
@@ -229,6 +230,17 @@ local Definition: Types.Definition = {
             Run = function(Test: Test)
                 Test:Rejects("lz4compress(nil)", Test.Target, nil)
                 Test:Rejects("lz4compress of a table", Test.Target, {})
+            end,
+        },
+        {
+            Name = "gives the right result for new random data",
+            Level = "Core",
+            Expect = "another decoder gets data that nobody has seen before from the result",
+            Fix = "Write a raw LZ4 block of the bytes of this call, without a frame and without the size in front",
+            Run = function(Test: Test)
+                Judge.CheckPuzzle(Test, "lz4compress", function(Input: string): unknown
+                    return Bytes.ToHex(Test:Type(Test.Target(Input), "string", "the result"))
+                end)
             end,
         },
     },

@@ -1,4 +1,5 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Scripts = require("@finalUNC/Support/Scripts/Scripts")
 local Types = require("@finalUNC/Types")
@@ -133,6 +134,32 @@ local Definition: Types.Definition = {
                 Test:Rejects("require(LocalScript)", Test.Target, Test:Make("LocalScript"))
                 Test:Rejects("require(nil)", Test.Target, nil)
                 Scripts.NeedModule(Test)
+            end,
+        },
+        {
+            Name = "reads a module that only the game has",
+            Level = "Core",
+            Expect = "a module of the finalUNC lobby without a parent gives the same table that the game script filled",
+            Fix = "Take the cached result of the module when the game has already loaded it. A second run of the code gives an empty table",
+            Run = function(Test: Test)
+                local List = Test:Type(Test:Need("getloadedmodules")(), "table", "the result of getloadedmodules")
+
+                for _, v: ModuleScript in List do
+                    if v.Name == "TestbedCopy" and v.Parent == nil then
+                        local Result =
+                            Test:Type(Test:Runs("require of the module", Test.Target, v), "table", "the result")
+
+                        Judge.CheckAnswer(
+                            Test,
+                            "Module",
+                            rawget(Result, "Secret"),
+                            "the text in the table of the module"
+                        )
+                        return
+                    end
+                end
+
+                Test:Unproven("only the finalUNC lobby has a loaded module without a parent that this check knows")
             end,
         },
     },
