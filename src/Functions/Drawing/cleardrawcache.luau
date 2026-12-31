@@ -1,6 +1,5 @@
 local Drawing = require("@finalUNC/Support/Screen/Drawing")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"cleardrawcache">
@@ -38,7 +37,7 @@ local Definition: Types.Definition = {
     Purpose = "Destroys every object that Drawing.new made",
     Signature = "cleardrawcache(): ()",
     Lane = "Drawing",
-    Cases = Proof.AfterEach(Proof.Unseen("No script can see the screen, so nothing proves that Drawing.new draws"), {
+    Cases = {
         {
             Name = "destroys hidden and visible objects",
             Level = "Core",
@@ -123,7 +122,7 @@ local Definition: Types.Definition = {
                 Test:Equal(Test:Runs("the second call", Test.Target), nil, "the return value of the second call")
             end,
         },
-    }),
+    },
 }
 
 return Definition

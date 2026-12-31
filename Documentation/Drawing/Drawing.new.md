@@ -117,7 +117,7 @@ Common mistakes:
 - `TextBounds` is the number of letters times a fixed width, so `WWW` and `iii` have the same size.
 
 > [!NOTE]
-> No script can read the pixels of the overlay, and a table without a renderer can keep the same properties. So for the Drawing functions a failure counts, and a pass does not.
+> No script can read the pixels of the overlay, and a table without a renderer can keep the same properties. So the checks prove that the objects work, and not that you can see them.
 
 ## What finalUNC checks
 

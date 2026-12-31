@@ -101,7 +101,7 @@ A few checks can still be skipped, and each one tells you why:
 - The check needs a second function that your executor doesn't have.
 - The executor has two names for one function. It is tested one time.
 - The game has no object of that kind. Use the [lobby](https://www.roblox.com/games/91616850510630), it has all of them.
-- No script can see if it worked, for example text in the console window or a drawing on the screen.
+- No script can see if it worked, for example text in the console window.
 
 ## When the game crashes or freezes
 

@@ -1,7 +1,6 @@
 local Drawing = require("@finalUNC/Support/Screen/Drawing")
 local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -43,9 +42,9 @@ local Definition: Types.Definition = {
     Aliases = { "createrenderobj", "createrenderobject" },
     Purpose = "Creates a 2D shape, text or image that the executor draws over the game",
     Signature = "Drawing.new(Type: string): Drawing",
-    Blind = "A script cannot see the screen, so finalUNC cannot prove that this function works, and skips it",
+    Blind = "A script cannot see the screen, so the checks prove that the objects work and not that you can see them",
     Lane = "Drawing",
-    Cases = Proof.AfterEach(Proof.Unseen("No script can see the screen, so nothing proves that Drawing.new draws"), {
+    Cases = {
         {
             Name = "makes each of the seven types",
             Level = "Core",
@@ -720,7 +719,7 @@ local Definition: Types.Definition = {
                 end)
             end,
         },
-    }),
+    },
 }
 
 return Definition

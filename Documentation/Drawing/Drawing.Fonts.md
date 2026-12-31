@@ -64,7 +64,7 @@ Common mistakes:
 - One file is used for all four numbers, so a table in `Monospace` does not line up.
 
 > [!NOTE]
-> A script cannot see a drawing. So a failure counts, and a pass does not.
+> A script cannot see a drawing. The checks prove that the objects work, and not that you can see them.
 
 ## What finalUNC checks
 

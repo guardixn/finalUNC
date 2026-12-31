@@ -62,7 +62,7 @@ Common mistakes:
 - A result from a cache, which is old after the next write.
 
 > [!NOTE]
-> A script cannot see a drawing. So a failure counts, and a pass does not.
+> A script cannot see a drawing. The checks prove that the objects work, and not that you can see them.
 
 ## What finalUNC checks
 

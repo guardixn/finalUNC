@@ -53,7 +53,7 @@ Common mistakes:
 - A comparison with the text in `__type` accepts a fake, because each script can write that text.
 
 > [!NOTE]
-> A script cannot see a drawing. So a failure counts, and a pass does not.
+> A script cannot see a drawing. The checks prove that the objects work, and not that you can see them.
 
 ## What finalUNC checks
 

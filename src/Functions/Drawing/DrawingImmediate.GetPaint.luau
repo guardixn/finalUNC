@@ -1,6 +1,5 @@
 local Drawing = require("@finalUNC/Support/Screen/Drawing")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -135,17 +134,15 @@ local function TextCase(
     end)
 end
 
-local NeedUser = Proof.Unseen("No script can see a shape, so nothing proves that this function works")
-
 local Definition: Types.Definition = {
     Name = "DrawingImmediate.GetPaint",
     Category = "Drawing",
     Tier = "Extra",
     Purpose = "Gives a signal that fires in each drawn frame, where the DrawingImmediate functions can draw",
     Signature = "DrawingImmediate.GetPaint(ZIndex: number?): RBXScriptSignal",
-    Blind = "A script cannot see the screen, so finalUNC cannot prove that this function works, and skips it",
+    Blind = "A script cannot see the screen, so the checks prove that the objects work and not that you can see them",
     Lane = "Drawing",
-    Cases = Proof.AfterEach(NeedUser, {
+    Cases = {
         {
             Name = "runs the function in each frame",
             Level = "Core",
@@ -329,7 +326,7 @@ local Definition: Types.Definition = {
                 OutlinedText(Vector2.zero, Font, 16, White, 1, Color3.new(), 1, Values.RandomName(), false)
             end
         ),
-    }),
+    },
 }
 
 return Definition

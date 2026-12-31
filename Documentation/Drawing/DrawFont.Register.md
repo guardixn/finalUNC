@@ -71,7 +71,7 @@ Common mistakes:
 - The font is collected while a `Text` still uses it. Keep a reference.
 
 > [!NOTE]
-> The checks use a font of 628 bytes that is part of finalUNC, so no file is needed. A script cannot see the letters, so a failure counts, and a pass does not.
+> The checks use a font of 628 bytes that is part of finalUNC, so no file is needed. A script cannot see the letters, so the checks prove only that the font has the right size.
 
 ## What finalUNC checks
 

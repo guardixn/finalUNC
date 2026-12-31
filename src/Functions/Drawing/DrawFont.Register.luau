@@ -1,7 +1,6 @@
 local Drawing = require("@finalUNC/Support/Screen/Drawing")
 local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -19,17 +18,15 @@ local function Register(Test: Test, Glyphs: { { number } }?): ExecutorTypes.Draw
     return Font or Test:Skip("there is no font object")
 end
 
-local NeedUser = Proof.Unseen("No script can see the letters, so nothing proves that this function works")
-
 local Definition: Types.Definition = {
     Name = "DrawFont.Register",
     Category = "Drawing",
     Tier = "Extra",
     Purpose = "Loads a font from the bytes of a font file, for use in drawings",
     Signature = "DrawFont.Register(Data: string, Options: {PixelSize: number, Glyphs: {{number}}?}): DrawFont?",
-    Blind = "A script cannot see the letters, so finalUNC cannot prove that this function works, and skips it",
+    Blind = "A script cannot see the screen, so the checks prove that the objects work and not that you can see them",
     Lane = "Drawing",
-    Cases = Proof.AfterEach(NeedUser, {
+    Cases = {
         {
             Name = "makes a font from valid data",
             Level = "Core",
@@ -124,7 +121,7 @@ local Definition: Types.Definition = {
                 )
             end,
         },
-    }),
+    },
 }
 
 return Definition

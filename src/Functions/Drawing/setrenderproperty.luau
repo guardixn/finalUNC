@@ -1,6 +1,5 @@
 local Drawing = require("@finalUNC/Support/Screen/Drawing")
 local Env = require("@finalUNC/Shared/Env")
-local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"setrenderproperty">
@@ -19,7 +18,7 @@ local Definition: Types.Definition = {
     Purpose = "Writes a property of a drawing object by its name",
     Signature = "setrenderproperty(Object: Drawing, Property: string, Value: any): ()",
     Lane = "Drawing",
-    Cases = Proof.AfterEach(Proof.Unseen("No script can see the screen, so nothing proves that Drawing.new draws"), {
+    Cases = {
         {
             Name = "writes each property of a Line",
             Level = "Core",
@@ -160,7 +159,7 @@ local Definition: Types.Definition = {
                 Test:Equal(Test.Target(Drawing.New(Test, "Line"), "Thickness", 3), nil, "the return value")
             end,
         },
-    }),
+    },
 }
 
 return Definition

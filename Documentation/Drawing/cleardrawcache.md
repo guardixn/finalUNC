@@ -41,7 +41,7 @@ Common mistakes:
 - A texture is released a second time in the next call. Set the pointer to null after the release.
 
 > [!WARNING]
-> finalUNC calls this function, so the drawings of your other scripts disappear during the test. Run those scripts again to get them back. A script cannot see a drawing, so a failure counts, and a pass does not.
+> finalUNC calls this function, so the drawings of your other scripts disappear during the test. Run those scripts again to get them back. A script cannot see a drawing, so the checks look at the objects.
 
 ## What finalUNC checks
 
