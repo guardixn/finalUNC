@@ -13,8 +13,7 @@ local Judge = {}
 local MostAnswers: number = 5
 local PageCount: number = 10
 
-local function Ask(Test: Types.TestBase, ...: any): any
-    local Remote: RemoteFunction = Lobby.NeedFixture(Test, "Shared", "Remotes.Judge", "a server that can judge this")
+local function NeedVault(Test: Types.TestBase): ()
     local Vault: LocalScript = Lobby.NeedFixture(Test, "Scripts", "Vault", "a script that hides values")
 
     if not Test:Until(function(): unknown
@@ -22,6 +21,12 @@ local function Ask(Test: Types.TestBase, ...: any): any
     end, 5) then
         Test:Skip("the lobby has no session values. Join again, and start the executor after the game has loaded")
     end
+end
+
+local function Ask(Test: Types.TestBase, ...: any): any
+    local Remote: RemoteFunction = Lobby.NeedFixture(Test, "Shared", "Remotes.Judge", "a server that can judge this")
+
+    NeedVault(Test)
 
     local Verdict, Reason: string? = Remote:InvokeServer(...)
 
@@ -100,7 +105,7 @@ local function Look(Task: string): ()
 end
 
 function Judge.Mark(Test: Types.TestBase, Task: string): string
-    Judge.NeedSession(Test)
+    NeedVault(Test)
     Look(Task)
 
     local Mark: string = Ask(Test, "Mark", Task)

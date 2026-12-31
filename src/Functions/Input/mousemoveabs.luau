@@ -77,11 +77,14 @@ local Share = Input.Shared("Move", function(Session: Input.Session): Offsets
         ExplainLostCursor(Session, Start, Center)
     end
 
+    local Corner: Vector2 = Go(60, -40)
+    local Last: Vector2 = Go(60, 40)
+
     return {
-        Right = Go(0, -40) - First,
-        Both = Go(60, 40) - First,
+        Right = Corner - First,
+        Both = Last - First,
         Back = Go(-60, -40) - First,
-        Down = Go(-60, 20) - First,
+        Down = Last - Corner,
     }
 end)
 

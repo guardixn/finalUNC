@@ -4,23 +4,53 @@ local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"iskeydown">
 
+type Facts = {
+    WasDown: boolean,
+    Other: unknown,
+    First: unknown,
+    Second: unknown,
+    IsUp: boolean,
+}
+
 local Key: InputCases.Button = InputCases.Buttons.key
 local F13: number, F24: number = 0x7C, 0x87
 
-local function ExpectState(Session: Input.Session, IsDown: boolean, When: string): ()
-    Session:Check({
-        Passed = Session.Test:Until(function(): boolean
-            return Session.Test.Target(F13) == IsDown
-        end, 1),
+local function Becomes(Session: Input.Session, IsDown: boolean): boolean
+    return Session.Test:Until(function(): boolean
+        return Session.Test.Target(F13) == IsDown
+    end, 1)
+end
+
+local function ExpectState(Passed: boolean, IsDown: boolean, When: string): Input.Finding
+    return {
+        Passed = Passed,
         What = `iskeydown {When}`,
         Expected = tostring(IsDown),
         Got = "another result for 1 second",
-    })
+    }
 end
 
-local FollowKey = InputCases.OnButton(Key, function(Session: Input.Session): ()
+local Share = Input.Shared("Keys", function(Session: Input.Session): Facts
     InputCases.PressFirst(Session, Key)
-    ExpectState(Session, true, "while keypress holds the F13 key")
+
+    local WasDown: boolean, Other: unknown = Becomes(Session, true), Session.Test.Target(F24)
+
+    InputCases.Use(Session, "keyrelease", Key)
+    Session:GoesUp(Key.Name, 1)
+
+    local First: unknown, Second: unknown = Session.Test.Target(F13), Session.Test.Target(F13)
+
+    return {
+        WasDown = WasDown,
+        Other = Other,
+        First = First,
+        Second = Second,
+        IsUp = Becomes(Session, false),
+    }
+end)
+
+local FollowKey = Share(function(Facts: Facts): Input.Finding
+    return ExpectState(Facts.WasDown, true, "while keypress holds the F13 key")
 end)
 
 local Definition: Types.Definition = {
@@ -47,20 +77,17 @@ local Definition: Types.Definition = {
             Level = "Strict",
             Expect = "iskeydown(0x7C) gives false after keyrelease(0x7C), in the first call and in each later call",
             Fix = "Use only the high bit of GetAsyncKeyState. The low bit says that the key was pressed since the last call, so the first call after a release can still give a number that is not 0",
-            Run = InputCases.OnButton(Key, function(Session: Input.Session): ()
-                InputCases.PressFirst(Session, Key)
-                InputCases.Use(Session, "keyrelease", Key)
-                Session:GoesUp(Key.Name, 1)
+            Run = Share(function(Facts: Facts): Input.Finding
+                if Facts.First ~= Facts.Second then
+                    return {
+                        Passed = false,
+                        What = "two calls of iskeydown in a row after keyrelease",
+                        Expected = "the same result two times",
+                        Got = `{tostring(Facts.First)}, then {tostring(Facts.Second)}`,
+                    }
+                end
 
-                local First, Second = Session.Test.Target(F13), Session.Test.Target(F13)
-
-                Session:Check({
-                    Passed = First == Second,
-                    What = "two calls of iskeydown in a row after keyrelease",
-                    Expected = "the same result two times",
-                    Got = `{tostring(First)}, then {tostring(Second)}`,
-                })
-                ExpectState(Session, false, "after keyrelease")
+                return ExpectState(Facts.IsUp, false, "after keyrelease")
             end),
         },
         {
@@ -68,14 +95,13 @@ local Definition: Types.Definition = {
             Level = "Strict",
             Expect = "iskeydown(0x87) stays false while the F13 key is down",
             Fix = "Pass the argument on to GetAsyncKeyState. A flag that says that any key is down gives true for each code",
-            Run = InputCases.OnButton(Key, function(Session: Input.Session): ()
-                InputCases.PressFirst(Session, Key)
-                Session:Check({
-                    Passed = Session.Test.Target(F24) == false,
+            Run = Share(function(Facts: Facts): Input.Finding
+                return {
+                    Passed = Facts.Other == false,
                     What = "iskeydown for F24 while F13 is down",
                     Expected = "false",
                     Got = "another result",
-                })
+                }
             end),
         },
         {

@@ -13,7 +13,6 @@ type Turned = {
 type Turns = {
     Up: Turned,
     Down: Turned,
-    Far: Turned,
 }
 
 local Balance: number = 0
@@ -68,9 +67,8 @@ local Share = Input.Shared("Mouse", function(Session: Input.Session): Turns
     end
 
     return {
-        Up = Turn(Session, 120),
+        Up = Turn(Session, 240),
         Down = Turn(Session, -120),
-        Far = Turn(Session, 240),
     }
 end)
 
@@ -107,7 +105,7 @@ local Definition: Types.Definition = {
             Expect = "InputChanged fires for MouseWheel, and Position.Z is positive",
             Fix = "Send MOUSEEVENTF_WHEEL with SendInput and put the argument in mouseData. MOUSEEVENTF_HWHEEL is the horizontal wheel, which Roblox does not report here",
             Run = Share(function(Turns: Turns): Input.Finding
-                return ExpectDirection(Turns.Up, 120)
+                return ExpectDirection(Turns.Up, 240)
             end),
         },
         {
@@ -138,16 +136,16 @@ local Definition: Types.Definition = {
         {
             Name = "a larger number does not scroll less",
             Level = "Strict",
-            Expect = "mousescroll(240) turns the wheel at least as far as mousescroll(120)",
+            Expect = "mousescroll(240) turns the wheel at least as far as mousescroll(-120)",
             Fix = "Pass the full number on. 120 is one step of the wheel in Windows, so 240 is two steps",
             Run = Share(function(Turns: Turns): Input.Finding
-                local Small: number, Large: number = Turns.Up.Total, Turns.Far.Total
+                local Small: number, Large: number = -Turns.Down.Total, Turns.Up.Total
 
                 return {
                     Passed = Small > 0 and Large >= Small,
                     What = "the wheel movement for 240",
-                    Expected = "at least the movement for 120, and more than zero",
-                    Got = string.format("%.3g for 240 and %.3g for 120", Large, Small),
+                    Expected = "at least the movement for -120, and more than zero",
+                    Got = string.format("%.3g for 240 and %.3g for -120", Large, Small),
                 }
             end),
         },

@@ -89,7 +89,7 @@ shared.finalUNC = {Only = {"mousescroll"}}
 <details>
 <summary>a larger number does not scroll less</summary>
 
-**Expected:** mousescroll(240) turns the wheel at least as far as mousescroll(120)
+**Expected:** mousescroll(240) turns the wheel at least as far as mousescroll(-120)
 
 **How to fix:** Pass the full number on. 120 is one step of the wheel in Windows, so 240 is two steps
 

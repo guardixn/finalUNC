@@ -78,8 +78,16 @@ shared.finalUNC = {Only = {"mousemoverel"}}
 
 </details>
 
-**Edge cases (3)**
+**Edge cases (4)**
 
+<details>
+<summary>moves on both axes in one call</summary>
+
+**Expected:** an offset of -80, -60 moves the cursor left and up, in the same proportion
+
+**How to fix:** Put argument 1 in dx and argument 2 in dy of the same MOUSEINPUT. Do not send only one of the two axes
+
+</details>
 <details>
 <summary>a larger offset moves farther</summary>
 

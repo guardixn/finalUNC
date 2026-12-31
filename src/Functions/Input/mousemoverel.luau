@@ -6,8 +6,7 @@ type Test = Types.TestOf<"mousemoverel">
 type Offsets = {
     Right: Vector2,
     Down: Vector2,
-    Left: Vector2,
-    Up: Vector2,
+    Back: Vector2,
     RightAgain: Vector2,
     Short: Vector2,
     Zero: Vector2,
@@ -32,15 +31,11 @@ local Share = Input.Shared("Move", function(Session: Input.Session): Offsets
     end
 
     local Right: Vector2, Down: Vector2 = MoveBy(Session, 40, 0), MoveBy(Session, 0, 40)
-    local Left: Vector2, Up: Vector2 = MoveBy(Session, -40, 0), MoveBy(Session, 0, -40)
-
-    MoveBy(Session, -80, -60)
 
     return {
         Right = Right,
         Down = Down,
-        Left = Left,
-        Up = Up,
+        Back = MoveBy(Session, -80, -60),
         RightAgain = MoveBy(Session, 40, 0),
         Short = MoveBy(Session, 10, 0),
         Zero = MoveBy(Session, 0, 0),
@@ -70,11 +65,10 @@ local Definition: Types.Definition = {
             Expect = "a positive X moves the cursor to the right, and a negative X moves it to the left",
             Fix = "Put argument 1 in dx of MOUSEINPUT as a signed number and use only the MOUSEEVENTF_MOVE flag",
             Run = Share(function(Offsets: Offsets): Input.Finding
-                local Right: Vector2, Left: Vector2 = Offsets.Right, Offsets.Left
-                local IsStraight: boolean = math.abs(Right.Y) <= 3 and math.abs(Left.Y) <= 3
+                local Right: Vector2, Left: Vector2 = Offsets.Right, Offsets.Back
 
                 return {
-                    Passed = Right.X > 0 and Left.X < 0 and IsStraight,
+                    Passed = Right.X > 0 and Left.X < 0 and math.abs(Right.Y) <= 3,
                     What = "the two movements",
                     Expected = "first right, then left",
                     Got = DescribeBoth(Right, Left),
@@ -87,14 +81,29 @@ local Definition: Types.Definition = {
             Expect = "a positive Y moves the cursor down, and a negative Y moves it up",
             Fix = "Put argument 2 in dy of MOUSEINPUT as a signed number. Positive is down on Windows, so do not change the sign",
             Run = Share(function(Offsets: Offsets): Input.Finding
-                local Down: Vector2, Up: Vector2 = Offsets.Down, Offsets.Up
-                local IsStraight: boolean = math.abs(Down.X) <= 3 and math.abs(Up.X) <= 3
+                local Down: Vector2, Up: Vector2 = Offsets.Down, Offsets.Back
 
                 return {
-                    Passed = Down.Y > 0 and Up.Y < 0 and IsStraight,
+                    Passed = Down.Y > 0 and Up.Y < 0 and math.abs(Down.X) <= 3,
                     What = "the two movements",
                     Expected = "first down, then up",
                     Got = DescribeBoth(Down, Up),
+                }
+            end),
+        },
+        {
+            Name = "moves on both axes in one call",
+            Level = "Strict",
+            Expect = "an offset of -80, -60 moves the cursor left and up, in the same proportion",
+            Fix = "Put argument 1 in dx and argument 2 in dy of the same MOUSEINPUT. Do not send only one of the two axes",
+            Run = Share(function(Offsets: Offsets): Input.Finding
+                local Left: number, Up: number = Offsets.Back.X / -80, Offsets.Back.Y / -60
+
+                return {
+                    Passed = Left > 0 and Up > 0 and math.abs(Left - Up) <= math.max(Left, Up) * 0.2,
+                    What = "the movement for -80, -60",
+                    Expected = "left and up, with 4 pixels to the left for each 3 pixels up",
+                    Got = Describe(Offsets.Back),
                 }
             end),
         },

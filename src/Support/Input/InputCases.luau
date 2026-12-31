@@ -37,6 +37,7 @@ type Facts = {
     IsDown: boolean,
     WentUp: boolean,
     Moment: string,
+    Distance: number,
 }
 
 type Order = {
@@ -185,6 +186,18 @@ local function FirstEvent(Session: Session, Button: Button): string?
     return nil
 end
 
+local function FarthestEvent(Session: Session, Button: Button): number
+    local Distance: number = 0
+
+    for _, v: InputSession.Event in Session.Events do
+        if v.Name == Button.Name then
+            Distance = math.max(Distance, v.Distance)
+        end
+    end
+
+    return Distance
+end
+
 local function ReadFacts(Session: Session, Button: Button): Facts
     local Amounts: { [string]: number } = {}
 
@@ -205,6 +218,7 @@ local function ReadFacts(Session: Session, Button: Button): Facts
         IsDown = false,
         WentUp = false,
         Moment = "",
+        Distance = FarthestEvent(Session, Button),
     }
 end
 
@@ -360,13 +374,22 @@ local function OnlyOne(Button: Button, Path: string, Share: Share): Types.Case
     }
 end
 
+local function IsAtCursor(Facts: Facts): Input.Finding
+    return {
+        Passed = Facts.Distance <= 4,
+        What = "the position of the click",
+        Expected = "the position of the cursor",
+        Got = `a place {math.round(Facts.Distance)} pixels away`,
+    }
+end
+
 local function OnInterface(Button: Button, Path: string, Share: Share): Types.Case
     return {
         Name = "reaches the interface under the cursor",
         Level = "Strict",
         Expect = `a button of the interface under the cursor fires {Button.Name}Down`,
         Fix = "Send real mouse input to the Roblox window at the current cursor position. A direct call of the InputBegan connections does not reach buttons",
-        Run = Share(Sees("Interface", Button, Path, 1)),
+        Run = Share(SeesAll({ Sees("Interface", Button, Path, 1), IsAtCursor })),
     }
 end
 
@@ -380,9 +403,16 @@ local function Tap(Session: Session, Button: Button, IsClick: boolean): ()
         InputCases.Use(Session, Button.Release, Button)
     end
 
+    local Path: string = IsClick and Button.Click or Button.Release
+    local HasEnded: boolean = Arrives(Session, "Ended", Button, Ended + 1)
+
+    if not HasEnded and IsClick and Path ~= Session.Test.Definition.Name then
+        Session:SkipAfterRetry(`this check also needs {Path}, and that does not work`)
+    end
+
     Session:Check({
-        Passed = Arrives(Session, "Ended", Button, Ended + 1),
-        What = `UserInputService.InputEnded after {IsClick and Button.Click or Button.Release}`,
+        Passed = HasEnded,
+        What = `UserInputService.InputEnded after {Path}`,
         Expected = `an event for the {Button.Word}`,
         Got = Session:Seen(),
     })
@@ -391,6 +421,14 @@ end
 local function TapInOrder(Task: Task, IsClick: boolean): (Session: Session) -> Order
     return function(Session: Session): Order
         local Order: string = Judge.Mark(Session.Test, Task)
+
+        for _ = 1, 9 do
+            if Task == "PressKeys" or string.find(Order, Left.Name) and string.find(Order, Right.Name) then
+                break
+            end
+
+            Order = Judge.Mark(Session.Test, Task)
+        end
 
         for Name: string in string.gmatch(Order, "%S+") do
             Tap(Session, Targets[Name], IsClick)
@@ -410,7 +448,7 @@ local function OnGame(Button: Button, Path: string): Types.Case
         Task, Word = "PressKeys", "keys"
     end
 
-    local Key: string = `{Button.Name} {IsClick}`
+    local Key: string = `{Task} {IsClick}`
 
     GameTries[Key] = GameTries[Key] or Input.Shared(Button.Mode, TapInOrder(Task, IsClick))
 

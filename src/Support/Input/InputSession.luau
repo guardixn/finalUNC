@@ -16,6 +16,7 @@ export type Event = {
     Name: string,
     IsKey: boolean,
     Amount: number,
+    Distance: number,
 }
 
 export type Held = {
@@ -49,6 +50,7 @@ type Fields = {
     Own: { [string]: boolean },
     Used: { [string]: Held },
     Place: Vector2,
+    Pointer: Vector3?,
     Touches: number,
     Moves: number,
     Steps: number,
@@ -72,6 +74,7 @@ local Earlier = {
     HadNoFocus = false,
     WasBusy = false,
     WasOutside = false,
+    Nudge = 4,
     CalmUntil = -math.huge,
     LastUserClick = -math.huge,
 }
@@ -179,6 +182,10 @@ end
 function InputSession.RestoreCursor(self: Session, Start: Vector2): ()
     local Goal: Vector2 = Start
 
+    if self.Mode == "Mouse" and (Start - self:Location()).Magnitude <= 10 then
+        return
+    end
+
     if not self:WaitUntilStill(0.3) then
         return
     end
@@ -203,11 +210,12 @@ end
 function InputSession.ProveCursor(self: Session): boolean
     local Relative, Absolute = Env.Find("mousemoverel"), Env.Find("mousemoveabs")
     local Center: Vector2 = workspace.CurrentCamera.ViewportSize / 2
+    local Step: number = self.Mode == "Mouse" and Earlier.Nudge or 4
 
     local Tries: { Nudge } = {
-        { Action = Relative, X = 4, Y = 0 },
+        { Action = Relative, X = Step, Y = 0 },
         { Action = Absolute, X = math.round(Center.X), Y = math.round(Center.Y) },
-        { Action = Relative, X = -4, Y = 0 },
+        { Action = Relative, X = -Step, Y = 0 },
     }
 
     for _, v: Nudge in Tries do
@@ -224,6 +232,7 @@ function InputSession.ProveCursor(self: Session): boolean
 
         if IsOver then
             Earlier.WasOutside = false
+            Earlier.Nudge = self.Mode == "Mouse" and -Step or Earlier.Nudge
             return true
         end
     end
@@ -364,6 +373,8 @@ end
 
 function InputSession.Save(self: Session, State: "Began" | "Ended" | "Turned", Object: InputObject): ()
     local Name: string, IsKey: boolean = ReadInput(Object)
+    local Pointer: Vector3? = self.Pointer
+    local Offset: Vector3 = Pointer and not IsKey and Object.Position - Pointer or Vector3.zero
 
     self.LastInput = os.clock()
 
@@ -380,6 +391,7 @@ function InputSession.Save(self: Session, State: "Began" | "Ended" | "Turned", O
         Name = Name,
         IsKey = IsKey,
         Amount = State == "Turned" and Object.Position.Z or 0,
+        Distance = Vector2.new(Offset.X, Offset.Y).Magnitude,
     })
 end
 
@@ -418,6 +430,7 @@ function InputSession.Watch(self: Session): ()
             return
         elseif Object.UserInputType == Enum.UserInputType.MouseMovement then
             self.Moves += 1
+            self.Pointer = Object.Position
         elseif Object.UserInputType == Enum.UserInputType.MouseWheel then
             self:Save("Turned", Object)
         end
@@ -494,6 +507,7 @@ function InputSession.AddShield(self: Session): ()
             Name = Name,
             IsKey = false,
             Amount = 0,
+            Distance = 0,
         }
 
         table.insert(self.Events, Click)

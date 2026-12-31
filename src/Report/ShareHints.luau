@@ -228,7 +228,7 @@ mouse2click 0AALAAAA
 mouse2press 0AALAA
 mouse2release 0AALAA
 mousemoveabs 0AAAAA
-mousemoverel 0AAAAA
+mousemoverel 0AAAAAA
 mousescroll 0AAAA
 movefile 4AAAA
 NamecallFilter.new 3AAAAA
