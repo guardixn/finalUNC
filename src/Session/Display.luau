@@ -37,6 +37,9 @@ function Display.OpenWindow(self: SessionTypes.Session, Restart: SessionTypes.Re
             Link = function(): string?
                 return self:Link()
             end,
+            Verify = function(): (string?, string?)
+                return self:Verify()
+            end,
             Rerun = function(Records: { Types.Record }): boolean
                 return self:Rerun(Records)
             end,

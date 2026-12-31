@@ -7,6 +7,7 @@ local Scores = require("@finalUNC/Report/Scores")
 local SessionTypes = require("@finalUNC/Session/Types")
 local ShareLink = require("@finalUNC/Report/ShareLink")
 local Types = require("@finalUNC/Types")
+local VerifiedLink = require("@finalUNC/Report/VerifiedLink")
 
 local Output = {}
 
@@ -30,6 +31,16 @@ end
 
 function Output.Link(self: SessionTypes.Session): string?
     return self.Summary and ShareLink.Write(self.Definitions, self.Records, self.Info, self.Summary)
+end
+
+function Output.Verify(self: SessionTypes.Session): (string?, string?)
+    local Link: string? = self:Link()
+
+    if not Link then
+        return nil, "No check ran, so there is no result to save"
+    end
+
+    return VerifiedLink.Save(Link)
 end
 
 function Output.Publish(self: SessionTypes.Session): ()

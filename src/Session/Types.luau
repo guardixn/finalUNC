@@ -26,6 +26,7 @@ export type Session = {
     read FullText: (self: Session) -> string,
     read FixText: (self: Session) -> string?,
     read Link: (self: Session) -> string?,
+    read Verify: (self: Session) -> (string?, string?),
     read Publish: (self: Session) -> (),
     read Save: (self: Session) -> string?,
     read SaveFixPrompt: (self: Session) -> string?,

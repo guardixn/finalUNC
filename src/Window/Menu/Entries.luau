@@ -50,6 +50,13 @@ Entries.Share = {
         end,
     },
     {
+        Title = "Verified link",
+        Text = "Only in the lobby. Its server checks and saves the result.",
+        Action = function(View: View): ()
+            View:CopyVerifiedLink()
+        end,
+    },
+    {
         Title = "Full report",
         Text = "Every check as text, with the reasons and the fixes.",
         Action = function(View: View): ()

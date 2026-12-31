@@ -51,6 +51,7 @@ Window.CopySelected = Commands.CopySelected
 Window.CopyCase = Commands.CopyCase
 Window.CopyFix = Commands.CopyFix
 Window.CopyLink = Commands.CopyLink
+Window.CopyVerifiedLink = Commands.CopyVerifiedLink
 Window.Rerun = Commands.Rerun
 Window.Restart = Commands.Restart
 Window.RunFailures = Commands.RunFailures

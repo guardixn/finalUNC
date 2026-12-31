@@ -78,6 +78,31 @@ function Commands.CopyLink(self: View): ()
     end, "the link to your result")
 end
 
+function Commands.CopyVerifiedLink(self: View): ()
+    if not self:IsReady() then
+        self:Say("Wait until the current run ends")
+        return
+    end
+
+    self:Say("The lobby checks your result")
+    task.spawn(function(): ()
+        local Success: boolean, Link: string?, Reason: string? = pcall(self.Settings.Verify)
+
+        if self.IsDead then
+            return
+        end
+
+        if not Success or not Link then
+            self:Say(`No verified link: {Reason or Link}`)
+            return
+        end
+
+        self:Copy(function(): string
+            return Link
+        end, "your verified link")
+    end)
+end
+
 local function Report(self: View, Success: boolean, Started: unknown): ()
     if not Success then
         self:Say(`Could not start: {tostring(Started)}`)

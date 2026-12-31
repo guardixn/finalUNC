@@ -138,6 +138,7 @@ function Session.New(
         FullText = Output.FullText,
         FixText = Output.FixText,
         Link = Output.Link,
+        Verify = Output.Verify,
         Publish = Output.Publish,
         Save = Output.Save,
         SaveFixPrompt = Output.SaveFixPrompt,
