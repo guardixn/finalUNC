@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "finalunc-docs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "docs.finalunc.cloud", "custom_domain": true }],
+  // python tools/docs.py makes this folder
+  "assets": { "directory": "../../tools/.build/docs", "not_found_handling": "404-page" }
+}

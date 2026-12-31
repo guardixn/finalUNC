@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{ABOUT}}">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:description" content="{{ABOUT}}">
+<meta property="og:image" content="https://docs.finalunc.cloud/preview.png">
+<meta name="theme-color" content="#17181a">
+<link rel="canonical" href="{{ADDRESS}}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/docs.css">
+<script src="/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the text</a>
+<header>
+  <div>
+    <button id="menu-button" aria-expanded="false" aria-controls="menu">Menu</button>
+    <a class="logo" href="/"><img src="/logo.svg" alt="finalUNC docs" height="26"></a>
+    <div class="search">
+      <input id="search" type="search" placeholder="Search functions" aria-label="Search the docs" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="found">
+      <kbd>/</kbd>
+      <div id="found" role="listbox" hidden></div>
+    </div>
+    <nav>
+      <a href="https://finalunc.cloud">Results</a>
+      <a href="https://www.roblox.com/games/91616850510630">Lobby</a>
+      <a href="https://github.com/sevenv1/finalUNC">GitHub</a>
+      <a href="https://discord.gg/nvvkcE4dfQ">Discord</a>
+    </nav>
+  </div>
+</header>
+<div class="page">
+  <nav id="menu" aria-label="Pages">{{MENU}}</nav>
+  <main id="content">
+    <article>
+{{BODY}}
+    </article>
+    <footer>
+      <div class="steps">{{STEPS}}</div>
+      <a href="{{SOURCE}}">Edit this page on GitHub</a>
+    </footer>
+  </main>
+  <aside class="contents">{{CONTENTS}}</aside>
+</div>
+</body>
+</html>
