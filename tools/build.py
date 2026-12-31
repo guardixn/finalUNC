@@ -25,6 +25,7 @@ OUT = ROOT / "finalUNC.luau"
 WORK = ROOT / "tools/.build"
 LINES = WORK / "lines.txt"
 SITE = WORK / "site"
+PAGE = WORK / "page"
 # Builds that run at the same time write to different files. Windows gives only multiples of 4
 SLOT = os.getpid() // 4 % 16
 TYPES = WORK / "globalTypes.d.luau"
@@ -509,6 +510,7 @@ def site(metas):
         if made.returncode:
             sys.exit(made.stderr)
     write_site(SITE, metas)
+    shutil.copytree(SITE, PAGE, ignore=shutil.ignore_patterns(".git", ".nojekyll"), dirs_exist_ok=True)
     folder = SITE.relative_to(ROOT).as_posix()
     print(f"ok: {folder} has the page for {number_of(metas)}. Publish it when you push finalUNC.luau:\n"
           f"git -C {folder} add -A && git -C {folder} commit -m \"Update the page\" && git -C {folder} push origin gh-pages")

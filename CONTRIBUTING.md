@@ -86,7 +86,7 @@ For a new function, copy the two files of a similar one. The build tells you wha
 | `python tools/build.py` | Checks the definitions, the pages and the format, and builds |
 | `python tools/build.py check` | Checks the same and all types. It doesn't write `finalUNC.luau` |
 | `python tools/build.py check Closures` | Shows only the problems of this category |
-| `python tools/build.py site` | Writes the page for result links. Publish it together with a new `finalUNC.luau`, or the page can't read the links of the new version. The command shows how |
+| `python tools/build.py site` | Writes the page for result links. Publish it together with a new `finalUNC.luau`, or the page can't read the links of the new version. The command shows how. |
 | `python tools/build.py line 1234` | Shows which source file has line 1234 of `finalUNC.luau`, for an error from an executor |
 
 An editor with luau-lsp shows the same type errors while you write. It reads `src/.luaurc`.
@@ -139,7 +139,8 @@ Where to look for the rest:
 | The text of the report | `Report/init.luau`, `Report/Wording.luau` |
 | The prompt for an AI | `Report/FixPrompt.luau` |
 | The result link | `Report/ShareLink.luau` and `Report/Packer.luau` pack it, [`site/unpack.js`](site/unpack.js) unpacks it. Both must do the same steps |
-| The web page for a result | [`site/app.js`](site/app.js), [`site/style.css`](site/style.css) |
+| The verified link | `Report/VerifiedLink.luau` asks the lobby, and [`place/src/server/Results.luau`](place/src/server/Results.luau) sends the result to the [server](SERVER.md) |
+| The web page for a result | [`site/app.js`](site/app.js), [`site/style.css`](site/style.css), and [`site/score.js`](site/score.js) for the scores |
 | The categories and their groups | `Shared/Categories.luau` |
 
 The window works in the same way: `Window/init.luau` holds its state, and each part has a folder with `Build` (makes it), `Arrange` (gives it its place) and `Paint` (fills it).

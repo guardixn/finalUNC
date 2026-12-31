@@ -27,7 +27,7 @@ No web access? Put [`finalUNC.luau`](finalUNC.luau) in the workspace folder and 
 
 - **Copy** on a failed check gives you the problem, the expected and the real value, the stack, the fix, and a link to the code of the check.
 - **Copy for AI** puts all failures in one prompt. Paste it into the AI that has your source code and let it fix them.
-- **Share** gives you a link to a web page with your result. The whole result is in the link, so nothing is uploaded.
+- **Share** gives you a link to a web page with your result. The whole result is in the link, so nothing is uploaded. In the lobby you can also get a **verified link**: the lobby server checks the result and saves it, so it is hard to fake.
 - **Run tests** runs only the failed functions, the standard, all functions, or every single test. You choose strict or lenient there too.
 
 Test one function while you work on it:

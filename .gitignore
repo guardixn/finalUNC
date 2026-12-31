@@ -7,6 +7,7 @@
 /tools/hints.py
 /tools/links.js
 /tools/links.luau
+/tools/server.js
 
 # Window preview for development
 /tools/preview/
@@ -20,6 +21,11 @@ __pycache__/
 # Roblox Studio writes the name of the computer in its lock file
 *.rbxl.lock
 /place/play.lock.json
+
+# The server for verified links is not part of this repository, see SERVER.md
+/server/
+.wrangler/
+.dev.vars*
 
 # Local editor and system files
 .vscode/

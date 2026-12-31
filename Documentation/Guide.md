@@ -75,7 +75,23 @@ Press **Share**, then **Result link**. You get a link to a page with the score, 
 The link is short because it is packed, not because it is stored somewhere. It holds the result itself: the name and the version of the executor, the version of Roblox, the date, and the state of each check. Nothing is uploaded, and nothing about you or your game is in it.
 
 > [!NOTE]
-> Anyone can write a link like this by hand, so it is not a proof. If a score matters, ask for the full report, or run the test yourself.
+> Anyone can write a link like this by hand, so it is not a proof. If a score matters, ask for a verified link, or run the test yourself.
+
+### Verified links
+
+Run finalUNC in the [lobby](https://www.roblox.com/games/91616850510630), then press **Share** and **Verified link**. You get a short link such as `https://finalunc.sevenv1.workers.dev/7f3kQ2a`.
+
+The result goes to the server of the lobby. While finalUNC runs, that server hides random values and looks for effects that only a working function can find or make, so it knows for 47 functions if they really work. It sends the result together with what it saw to a small [web server](../SERVER.md), and that one refuses the result when the two do not fit.
+
+| On the page | What it means |
+| --- | --- |
+| Verified | The result was made in the lobby, fits to what the lobby saw, and was not changed after that |
+| Proven | The lobby server itself saw this function work |
+| No mark | The script reported it. The server cannot see functions such as `writefile` or `setclipboard` |
+
+This makes a fake a lot harder, but not impossible: someone can still change the script and lie about the functions without the mark, or about the name of the executor.
+
+What gets saved: the same facts as in a normal link, the names of the proven functions and the time. Your account is not saved with the result. The server only keeps a scrambled form of its number for one day, for the limits: 1 result in a minute, 6 in an hour and 20 in a day. The account must be 3 days old.
 
 ## Standard or all, strict or lenient
 
