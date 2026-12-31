@@ -77900,76 +77900,554 @@ end
 			return v.c
 		end
 	end
+	do -- src/Report/Packer.luau
+		local function __modImpl()
+			local Packer = {}
+
+			local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+			local Full, Top, Least = 2 ^ 32, 2 ^ 24, 2 ^ 24
+			local Step, Finest = 10, 32
+
+			function Packer.New()
+				return {
+					Bytes = {},
+					Low = 0,
+					Range = Full - 1,
+					Cache = 0,
+					Waiting = 0,
+					Sum = 0,
+					Counters = {},
+				}
+			end
+
+			local function Push(Self)
+				if Self.Low < Full - Top or Self.Low >= Full then
+					local Carry = Self.Low >= Full and 1 or 0
+
+					Self.Bytes[#Self.Bytes + 1] = (Self.Cache + Carry) % 256
+
+					for _ = 1, Self.Waiting do
+						Self.Bytes[#Self.Bytes + 1] = (255 + Carry) % 256
+					end
+
+					Self.Cache, Self.Waiting = math.floor(Self.Low / Top) % 256, 0
+				else
+					Self.Waiting += 1
+				end
+
+				Self.Low = Self.Low % Top * 256
+			end
+
+			local function Settle(Self)
+				while Self.Range < Least do
+					Self.Range *= 256
+					Push(Self)
+				end
+			end
+
+			function Packer.Number(Self, Value, Count)
+				Self.Range = math.floor(Self.Range / Count)
+				Self.Low += Value * Self.Range
+				Self.Sum = (Self.Sum * 31 + Value + 1) % 4093
+				Settle(Self)
+			end
+
+			function Packer.Bit(Self, Name, Value, Start)
+				local Counter = Self.Counters[Name] or { Start, Start }
+				local Share = math.floor(65536 * Counter[1] / (Counter[1] + Counter[2]))
+				local Bound = math.floor(Self.Range / 65536) * math.clamp(Share, Finest, 65536 - Finest)
+
+				Self.Counters[Name] = Counter
+
+				if Value then
+					Self.Low += Bound
+					Self.Range -= Bound
+					Counter[2] += Step
+				else
+					Self.Range = Bound
+					Counter[1] += Step
+				end
+
+				Self.Sum = (Self.Sum * 31 + (Value and 2 or 1)) % 4093
+				Settle(Self)
+			end
+
+			function Packer.Choice(Self, Name, Value, Order, Start)
+				for Position = 1, #Order - 1 do
+					Packer.Bit(Self, `{Name}{Position}`, Value == Order[Position], Start)
+
+					if Value == Order[Position] then
+						return
+					end
+				end
+			end
+
+			local Kinds = { "Lower", "Digit", "Dot", "End", "Upper", "Other" }
+
+			local function KindOf(Byte)
+				if Byte >= 97 and Byte <= 122 then
+					return "Lower", Byte - 97, 26
+				elseif Byte >= 48 and Byte <= 57 then
+					return "Digit", Byte - 48, 10
+				elseif Byte == 46 then
+					return "Dot", 0, 1
+				elseif Byte >= 65 and Byte <= 90 then
+					return "Upper", Byte - 65, 26
+				end
+
+				return "Other", Byte, 256
+			end
+
+			function Packer.Text(Self, Text)
+				local Last = "Start"
+
+				for Position = 1, #Text do
+					local Kind, Value, Count = KindOf(string.byte(Text, Position))
+
+					Packer.Choice(Self, `Text{Last}`, Kind, Kinds, 4)
+					Packer.Number(Self, Value, Count)
+					Last = Kind
+				end
+
+				Packer.Choice(Self, `Text{Last}`, "End", Kinds, 4)
+			end
+
+			local function Finish(Self)
+				local Last = Self.Low + Self.Range - 1
+
+				for Bits = 32, 0, -1 do
+					local Short = math.ceil(Self.Low / 2 ^ Bits) * 2 ^ Bits
+
+					if Short <= Last then
+						Self.Low = Short
+						break
+					end
+				end
+
+				for _ = 1, 5 do
+					Push(Self)
+				end
+			end
+
+			function Packer.Letters(Value, Length)
+				local Text = ""
+
+				for _ = 1, Length do
+					Text = `{string.sub(Alphabet, Value % 64 + 1, Value % 64 + 1)}{Text}`
+					Value = math.floor(Value / 64)
+				end
+
+				return Text
+			end
+
+			function Packer.Close(Self)
+				local Letters, Value, Bits = {}, 0, 0
+
+				Packer.Number(Self, Self.Sum, 4093)
+				Finish(Self)
+
+				for Position = 2, #Self.Bytes do
+					Value, Bits = Value * 256 + Self.Bytes[Position], Bits + 8
+
+					while Bits >= 6 do
+						Letters[#Letters + 1] = Packer.Letters(math.floor(Value / 2 ^ (Bits - 6)), 1)
+						Bits -= 6
+						Value %= 2 ^ Bits
+					end
+				end
+
+				if Bits > 0 then
+					Letters[#Letters + 1] = Packer.Letters(Value * 2 ^ (6 - Bits), 1)
+				end
+
+				return (string.gsub(table.concat(Letters), "A+$", ""))
+			end
+
+			return Packer
+		end
+		function __DARKLUA_BUNDLE_MODULES.gp()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gp
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gp = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Report/ShareHints.luau
+		local function __modImpl()
+			local ShareHints = {}
+
+			local Text = [[
+Absolute paths stay closed 0AAAAAS
+Account changes are blocked 0AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+Account data stays private 0AAAAAAA
+AllFilter.new 3AAAAA
+AnyFilter.new 3AAAA
+appendfile 0AAAAAAAA
+appendfileasync 3AAAA
+ArgCountFilter.new 3AAAAAA
+ArgumentFilter.new 3AAAAAAA
+base64decode 0AAAAAAAAA
+base64encode 0AAAAAAAAA
+bit 3ASSAAAAN
+Blocks work everywhere 0AAAAAASSS
+cache.invalidate 1AAAAAAN
+cache.iscached 1AAAAAA
+cache.replace 1AAAAAAN
+CallerFilter.new 3AAAA
+cansignalreplicate 1LLAAAA
+cfiresignal 3ALAAAN
+checkcaller 1AAAAAAAAAS
+cleardrawcache 1NNNNNN
+clearqueueonteleport 1NNNN
+clonefunction 1AAAAAAAAAAAAAAAAAA
+cloneref 1AAAAAAAAAAAAAN
+Common other names exist 0AAAAA
+comparefunctions 3AAAAAA
+compareinstances 1AAAAAAAN
+createcommchannel 1AAAAAAAAAAA
+crypt.decrypt 1AAAAASASSSSSSANAA
+crypt.encrypt 1AAASAASSSSSSSAAAA
+crypt.generatebytes 1AAAAA
+crypt.generatekey 1AAAA
+crypt.hash 1AAAAAAAAAASAAAA
+crypt.hmac 2AAAAAAAAAA
+crypt.random 1AAAAAA
+Custom assets stay in the workspace 0AAAA
+debug 0AAAAA
+debug.getcallstack 2AAAAASS
+debug.getconstant 0AAAAAAAAAAA
+debug.getconstants 0AAAAAAAAAAAAAA
+debug.getinfo 1AAAAAAAAAAAAAA
+debug.getproto 0AALAAAAAAAAAAAS
+debug.getprotos 0AAAAAAAAAA
+debug.getsafeenv 3AAAA
+debug.getstack 0ALAAAAAAAAAA
+debug.getupvalue 0AAAAAAAAAA
+debug.getupvalues 0AAAAAAAAAA
+debug.info 0AAAAAAAAAA
+debug.isvalidlevel 1AAAAA
+debug.setconstant 0ALAAAAAAAAAAANN
+debug.setinfo 3AAAAAAAAAAA
+debug.setname 3AAAAAAA
+debug.setproto 4AAAAA
+debug.setsafeenv 3AAAAAA
+debug.setstack 0ALAAAAAAAN
+debug.setupvalue 0AAAAAAAAAAANNN
+decompile 1AALAAALLA
+DecompilerFormatter.new 3AAAA
+DecompilerOptions.new 3AAAA
+defersignal 3ALAAA
+delfile 0AAAAA
+delfolder 0AAAAA
+Device paths stay closed 0AAAAASA
+DirectoryWatcher.new 3NNNNNNNNN
+disableconnection 3AA
+disassemble 3AAAA
+Disguised files are refused 0AAAAAAANN
+dofile 1ASSSSAAS
+DrawFont.Register 3NNNNNNNN
+Drawing.Fonts 2NNNNN
+Drawing.new 0NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN
+DrawingImmediate.GetPaint 3NNNNNNNNNNNNNNN
+enableconnection 3AAA
+Environments stay hidden 0AAAA
+Fallback names do the same work 0SSSSSSSSSSSSSS
+File loaders refuse bytecode 0AASS
+filtergc 1AAAAAAAAAAAAAAAAAAAAAA
+fireclickdetector 0AALAAAAAAAAAAAN
+fireproximityprompt 0AAAALAAAAAAN
+firesignal 0ALNAAAAAAAAAAAANA
+firetouchinterest 0AALAAAAAAN
+Game globals stay separate 0ASSAAA
+Game scripts stay limited 0AALALSS
+game.GetObjects 0AAAAAS
+game.HttpGet 0AAAAAAAAAAAAA
+game.HttpPost 0AAAAAAA
+get_process_identifier 3NA
+getactorfromthread 3AAAAAA
+getactors 1ALAAA
+getactorstates 2SSSSS
+getactorthreads 3AAA
+getallreplicatesignals 4LLA
+getallthreads 3AAAAALAA
+getbspval 3AAA
+getcallbackthread 4AALA
+getcallbackvalue 1AAAALAAASNAAA
+getcallingscript 0AAAAAA
+getclipboard 3AAAA
+getcommchannel 1AAAAA
+getconnection 3AAAA
+getconnectionfunction 3AAA
+getconnections 0AALLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+getconnectionthread 3ALA
+getcurrentactor 3AAA
+getcustomasset 0AAAAAAAAA
+getdeletedactors 3AA
+geteventmember 3AAAAA
+getfflag 1AAA
+getfflagtype 3AAA
+getfilesize 4AAAAA
+getfilter 3AAAAASA
+getfpscap 1AAA
+getfunctionbytecode 2AAAAAAAAAA
+getfunctionhash 1AAALAAAAAAAAAAA
+getfunctionreferences 4AAAAAA
+getgamestate 3ASSSS
+getgc 0AAAAAAAAAAAAAAA
+getgenv 0AAAAAAAAAA
+gethiddenproperties 3AAAASAS
+gethiddenproperty 0AAAAAAAAAAAAAAAAAANA
+gethui 1AAAA
+gethwid 1NAA
+getinstancecache 3AAAAA
+getinstances 0AALAA
+getloadedmodules 0AAAAAAALAA
+getluastate 3AASSSSSS
+getmenv 3AAAAA
+getmetafield 4AALAAAA
+getmodules 3AAAAAA
+getnamecallmethod 1AAAAAAA
+getnilinstances 0AALAAA
+getobjectreferences 3ALAAAA
+getoriginalenv 4AA
+getproperties 2AAAAAS
+getproximitypromptduration 3AAA
+getrawmetatable 0AAAAAAAAAA
+getreg 0AAAA
+getrenderproperty 1NNNNNNNNNNNNNN
+getrendersteppedlist 2AALAAA
+getrenv 0AAAAAAAA
+getrunningscripts 1LLLLLLLLLLL
+getscriptbytecode 1AALAAAAAALAALAAA
+getscriptclosure 0AAAAAALAAAAAAA
+getscriptfromthread 1SAAAAASSA
+getscriptglobals 4AAA
+getscripthash 0AAAAALALAAAA
+getscripts 0AAAAAAAAAAAA
+getscriptthread 2LLLLLLLL
+getsenv 0ALAAAAAAAAAA
+getsignalarguments 1SSSSSSS
+getsignalargumentsinfo 2AAAAAAAS
+getsignalwhitelist 2LLLS
+getsimulationradius 3AA
+getteleportqueue 4NA
+gettenv 1AAAAAAAS
+getthreadidentity 1AAAAA
+hasmetafield 4AALAAAA
+hasmetatable 4AAAA
+hookfunction 0AAAAAAAAAAAAAAAAAAAAAASALSAAAAAAAAAALNNN
+hookmetamethod 0AAAAAASAAAAAAASALSAALAA
+hookproto 3AAAAAAAAANN
+hooksignal 3AAAAAAAAAAAA
+httpget 2AAAA
+httppost 3AAAA
+Hub start code works 0AAAAAA
+identifyexecutor 1AAAS
+Identity stays with its thread 0SSSSSSSS
+InstanceTypeFilter.new 3AAAAAA
+iscclosure 1AAAAAAAA
+isconnectionenabled 3AA
+iscorescript 4AAAA
+isexecutorclosure 1AAAAAAAAA
+isexecutorthread 3AAAAASA
+isfile 0AAAAAAAA
+isfolder 0AAAAAAA
+isfunctionhooked 1AAAAAAAAA
+isgamescriptconnection 3AAA
+iskeydown 3AAAA
+iskeytoggled 3AA
+islclosure 0AAAAAAAA
+isluaconnection 3AAA
+ismoduleloaded 4AAAAAAA
+isnetworkowner 1AALAN
+isnewcclosure 1AAAAAAA
+isparallel 1AAAA
+isprotected 3AAAA
+isprotohooked 3AAAAAAA
+isrbxactive 0SNSS
+isreadonly 0AAAAAAAAA
+isrenderobj 1NNNNNNN
+isscriptable 1AAAAAAAAAAA
+issignalhooked 3AAAAAA
+isstackhidden 3AAAA
+isunhookable 4AAA
+iswaitingconnection 3ALAA
+iswritable 3AAAAAA
+json.decode 4AAAAAAAAN
+json.decodeSafe 4AAAA
+json.encode 4AAAAAAAN
+json.validate 4AAA
+keyclick 1AALAAA
+keypress 0AALA
+keyrelease 0AALA
+listfiles 0AAAAAAAAAAAA
+loadfile 0AAAAAAAAAA
+loadfileasync 3AAAAA
+loadstring 0AAAAAAAAAAAAAAAAAA
+Local files stay private 0AAAAAAAASASSSASS
+LuaStateProxy.new 3AAAAAA
+lz4compress 1AAAAAAAA
+lz4decompress 1AAAAAAAAAAAAANA
+makefolder 0AAAAAA
+makereadonly 1AAAAA
+makeunhookable 4AAA
+makewritable 1AALAAAA
+messagebox 0NNNNN
+MessageBox.new 4NNNNNNNA
+mouse1click 0AALAAAA
+mouse1press 0AALAA
+mouse1release 0AALAA
+mouse2click 0AALAAAA
+mouse2press 0AALAA
+mouse2release 0AALAA
+mousemoveabs 0AAAAA
+mousemoverel 0AAAAA
+mousescroll 0AAAA
+movefile 4AAAA
+NamecallFilter.new 3AAAAA
+newcclosure 0AAAAAAAAAAAAAAAAAAAAAA
+newlclosure 2AAAAAAAASA
+NotFilter.new 3AAAA
+on_actor_added 3AA
+on_actor_state_created 3AA
+openfiledialog 3NNN
+openfilesdialog 3NNN
+openfolderdialog 3NNN
+oth.get_original_thread 2AAAAAA
+oth.get_root_callback 2AASA
+oth.hook 2AAAAAAAAAS
+oth.is_hook_thread 2AAAAA
+oth.is_hooked 4AAAA
+oth.unhook 2AAAAAA
+Outside files stay unknown 0AA
+Outside programs stay closed 0AAAAAAAAAAAAAAAAAAAAAAAAA
+Parent paths stay closed 0AAAAAS
+printconsole 3NNN
+Private paths stay hidden 0AAAAAAAA
+Program files are refused 0AAAAAAA
+Purchases need approval 0AAAAAAAAAAAAAAAA
+queueonteleport 0NANNNN
+raknet.addreceivehook 3LLLLLLLL
+raknet.addsendhook 2LLLLLLSLLLLL
+raknet.is_enabled 3LL
+RakNet.OnPacketReceive 3SSSSNSS
+RakNet.OnPacketSend 2SSSSNSSNN
+raknet.receive 3LL
+raknet.removereceivehook 3LLLL
+raknet.removesendhook 2LLLL
+raknet.send 2LLN
+Raw bytecode is refused 0SSS
+rconsoleclear 1NNN
+rconsolecreate 1NAAAA
+rconsoledestroy 1NAAAA
+rconsoleerr 1NNNN
+rconsolehidden 3NAAA
+rconsolehide 2NAAAN
+rconsoleinfo 1NNNN
+rconsoleinput 1NNNN
+rconsoleprint 1NNNN
+rconsolesettitle 1NNN
+rconsoletoggle 3NAAA
+rconsoletop 3NNN
+rconsolewarn 1NNNN
+readfile 0AAAAAAAAAAAA
+readfileasync 3AAAA
+Regex.Escape 3AAAAAAA
+Regex.new 3AAAAAAAAAAAAAAA
+renamefile 4AAAA
+replicatesignal 1LLLLLAAN
+request 1AAAAAAAAAAAAAAAAAAAAAAAAA
+require 0ALAAAASA
+restorefunction 1AAAAAAAAAAAAAAAA
+restoreproto 3AAAAAA
+restoresignal 3AAAAA
+Rewritten paths stay closed 0AAAAAS
+Roblox libraries stay complete 0AA
+runonactor 1AAALSSAASSSASLAAAAN
+runonthread 3AAAAAA
+savefiledialog 4NN
+saveinstance 2SSSSSSSSSSSS
+SaveInstanceOptions.new 4AAAAA
+saveplace 3NNNN
+setclipboard 0ASSSA
+setconnectionenabled 3AAA
+setfflag 0SSSA
+setfpscap 1AAAA
+sethiddenproperty 0AAAAAAAAAAAAAAAAN
+setnamecallmethod 1AAAAAN
+setproximitypromptduration 3AAAAN
+setrawmetatable 0AAAAAAAA
+setrbxclipboard 2N
+setreadonly 0AAAAAAAAAANA
+setrenderproperty 1NNNNNNNNNNNNNNN
+setscriptable 1AAAAAAA
+setsimulationradius 2SS
+setstackhidden 1AAAAAAAAAAA
+setthreadidentity 1AAAAAAAAAAAAA
+Signal.new 2AAAAAAAAA
+Signed-in requests are blocked 0AAAAAAAAAS
+The syn table is complete 0SSSSNNNN
+Threads and signals keep their rights 0AAAAS
+trampoline_call 3AAAAAAAAAAAA
+TypeFilter.new 3AAAAAA
+UserdataTypeFilter.new 3AAAAA
+Web requests stay on the web 0SASSSASS
+WebSocket.connect 1AAAAAAAAAAAAAA
+wrapclosure 3AAAA
+writecustomasset 4AAAAAA
+writefile 0AAAAAAAAAAAAA
+writefileasync 3AAAA
+zstdcompress 3AAAAAAA
+zstddecompress 3AAAAAAAAAA
+]]
+
+			local Known = {}
+
+			for _, Line in string.split(Text, "\n") do
+				local Name, Popularity, Hints = string.match(Line, "^(.+) (%d)(%u*)$")
+
+				if Name and Popularity and Hints then
+					Known[Name] = { Popularity, Hints }
+				end
+			end
+
+			function ShareHints.Of(Name)
+				local Hint = Known[Name]
+
+				if not Hint then
+					return "2", ""
+				end
+
+				return Hint[1], Hint[2]
+			end
+
+			return ShareHints
+		end
+		function __DARKLUA_BUNDLE_MODULES.gq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gq
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gq = v
+			end
+			return v.c
+		end
+	end
 	do -- src/Report/ShareLink.luau
 		local function __modImpl()
+			local Packer = __DARKLUA_BUNDLE_MODULES.gp()
+			local ShareHints = __DARKLUA_BUNDLE_MODULES.gq()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local ShareLink = {
 				Site = "https://sevenv1.github.io/finalUNC/",
 			}
 
-			local Format = "1"
-			local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 			local HashLimit = 4294967291
 			local LongestText = 40
-
-			local States = {
-				NotRun = 0,
-				Passed = 1,
-				Failed = 2,
-				Skipped = 3,
-			}
-
-			local OneState = {
-				Passed = 1,
-				Skipped = 2,
-				NotRun = 3,
-			}
-
-			local ManyStates = {
-				Working = 4,
-				Partial = 5,
-				Broken = 6,
-				Skipped = 7,
-			}
-
-			local function Write(Writer, Value, Bits)
-				for Bit = Bits - 1, 0, -1 do
-					Writer.Value = Writer.Value * 2 + bit32.extract(Value, Bit)
-					Writer.Bits += 1
-
-					if Writer.Bits == 6 then
-						Writer.Letters[#Writer.Letters + 1] = string.sub(Alphabet, Writer.Value + 1, Writer.Value + 1)
-						Writer.Value, Writer.Bits = 0, 0
-					end
-				end
-			end
-
-			local function Finish(Writer)
-				while Writer.Bits > 0 do
-					Write(Writer, 0, 1)
-				end
-
-				return table.concat(Writer.Letters)
-			end
-
-			local function NewWriter()
-				return {
-					Letters = {},
-					Value = 0,
-					Bits = 0,
-				}
-			end
-
-			local function Encode(Text)
-				local Writer = NewWriter()
-
-				for Position = 1, #Text do
-					Write(Writer, string.byte(Text, Position), 8)
-				end
-
-				return Finish(Writer)
-			end
+			local FirstYear = 2026
+			local Order = { "Working", "Missing", "Skipped", "Absent", "Partial", "Broken" }
 
 			local function Shorten(Text)
 				local Clean = string.gsub(Text, "%c", " ")
@@ -77977,7 +78455,14 @@ end
 				return string.sub(Clean, 1, LongestText)
 			end
 
-			local function NumberOf(Definitions)
+			local function ClassOf(Definition, Case, Hints, Position)
+				local Switch = Case.OptIn or Definition.OptIn
+				local Hint = string.sub(Hints, Position, Position)
+
+				return Switch and string.sub(Switch, 1, 1) or Hint ~= "" and Hint or "S"
+			end
+
+			local function NumberOf(Version, Definitions)
 				local Number = 0
 
 				local function Add(Text)
@@ -77988,47 +78473,96 @@ end
 					Number = (Number * 31 + 10) % HashLimit
 				end
 
-				for _, v in Definitions do
-					Add(v.Name)
+				Add(Version)
 
-					for _, Case in v.Cases do
-						Add(Case.Name)
+				for _, v in Definitions do
+					local Popularity, Hints = ShareHints.Of(v.Name)
+
+					Add(`{v.Name} {v.Tier} {Popularity}`)
+
+					for Position, Case in v.Cases do
+						Add(`{Case.Name} {ClassOf(v, Case, Hints, Position)}{string.sub(Case.Level or "Core", 1, 1)}`)
 					end
 				end
 
-				return string.format("%08x", Number)
+				return Number % 2 ^ 18
 			end
 
-			local function CommonState(Record)
-				local First = Record.Cases[1]
+			local function AddFacts(Self, Info, Summary)
+				local Release = string.match(Info.Roblox, "^0%.(%d+)%.")
+				local Year, Month, Day = string.match(Info.Date, "^(%d+)%-(%d+)%-(%d+)")
+				local Age = (tonumber(Year) or 0) - FirstYear
+
+				Packer.Text(Self, Shorten(Info.Executor))
+				Packer.Text(Self, Shorten(Info.ExecutorVersion))
+				Packer.Number(Self, (tonumber(Release) or 0) % 4096, 4096)
+				Packer.Number(Self, math.clamp(Age, 0, 63), 64)
+				Packer.Number(Self, (tonumber(Month) or 1) - 1, 12)
+				Packer.Number(Self, (tonumber(Day) or 1) - 1, 31)
+				Packer.Number(Self, math.clamp(math.ceil(Summary.Seconds), 0, 1023), 1024)
+				Packer.Number(Self, Summary.IsLenient and 1 or 0, 2)
+			end
+
+			local function CodeOf(Record)
+				if not Record then
+					return "Absent"
+				end
 
 				for _, v in Record.Cases do
-					if not First or v.State ~= First.State then
-						return nil
+					if v.State ~= "NotRun" then
+						return table.find(Order, Record.Status) and Record.Status or "Broken"
 					end
 				end
 
-				return First and First.State
+				return Record.Status == "Broken" and "Broken" or "Missing"
 			end
 
-			local function AddRecord(Writer, Record)
-				if not Record then
-					Write(Writer, 0, 3)
-					return
+			local function AddChecks(Self, Definition, Record, Status, Hints, IsLenient)
+				local WasSkipped = false
+
+				for Position, v in Record.Cases do
+					if IsLenient and v.Level == "Strict" then
+						continue
+					end
+
+					local Class = ClassOf(Definition, Definition.Cases[Position], Hints, Position)
+					local Follows = Class == "A" or Class == "S"
+					local HasRun = v.State == "Passed" or v.State == "Failed"
+
+					Packer.Bit(
+						Self,
+						`Skip{Status == "Skipped" and 1 or 0}{Class}{Follows and WasSkipped and 1 or 0}`,
+						not HasRun,
+						2
+					)
+
+					if Follows then
+						WasSkipped = not HasRun
+					end
+
+					if HasRun and Status ~= "Working" then
+						Packer.Bit(Self, `Fail{Status}{v.Level}`, v.State == "Failed", 3)
+					elseif not HasRun and Status ~= "Working" and Status ~= "Partial" then
+						Packer.Bit(Self, "NotRun", v.State ~= "Skipped", 1)
+					end
 				end
+			end
 
-				local Common = Record.Status ~= "Broken" and CommonState(Record) or nil
-				local Short = Common and OneState[Common]
+			local function AddFunction(Self, Memory, Definition, Record, IsLenient)
+				local IsExtra, Code = Definition.Tier == "Extra", CodeOf(Record)
+				local Popularity, Hints = ShareHints.Of(Definition.Name)
 
-				if Short then
-					Write(Writer, Short, 3)
-					return
-				end
+				Packer.Choice(
+					Self,
+					`Status{Popularity}{IsExtra and 1 or 0}{Memory.WasAbsent[IsExtra] and 1 or 0}`,
+					Code,
+					Order,
+					4
+				)
+				Memory.WasAbsent[IsExtra] = Code == "Absent"
 
-				Write(Writer, ManyStates[Record.Status] or 0, 3)
-
-				for _, v in ManyStates[Record.Status] and Record.Cases or {} do
-					Write(Writer, States[v.State] or 0, 2)
+				if Record and Code ~= "Missing" then
+					AddChecks(Self, Definition, Record, Code, Hints, IsLenient)
 				end
 			end
 
@@ -78037,36 +78571,31 @@ end
 					return nil
 				end
 
-				local ByName, Writer = {}, NewWriter()
+				local ByName, Self = {}, Packer.New()
+				local Memory = {
+					WasAbsent = {},
+				}
 
 				for _, v in Records do
 					ByName[v.Name] = v.Category ~= "Custom" and v or nil
 				end
 
+				AddFacts(Self, Info, Summary)
+
 				for _, v in Definitions do
-					AddRecord(Writer, ByName[v.Name])
+					AddFunction(Self, Memory, v, ByName[v.Name], Summary.IsLenient)
 				end
 
-				local Facts = table.concat({
-					Shorten(Info.Executor),
-					Shorten(Info.ExecutorVersion),
-					Shorten(Info.Version),
-					Shorten(Info.Roblox),
-					Shorten(Info.Date),
-					string.format("%.1f", Summary.Seconds),
-					Summary.IsLenient and "lenient" or "strict",
-				}, "\n")
-
-				return `{ShareLink.Site}#{Format}.{NumberOf(Definitions)}.{Encode(Facts)}.{Finish(Writer)}`
+				return `{ShareLink.Site}#{Packer.Letters(NumberOf(Info.Version, Definitions), 3)}{Packer.Close(Self)}`
 			end
 
 			return ShareLink
 		end
-		function __DARKLUA_BUNDLE_MODULES.gp()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gp
+		function __DARKLUA_BUNDLE_MODULES.gr()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gr
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gp = v
+				__DARKLUA_BUNDLE_MODULES.cache.gr = v
 			end
 			return v.c
 		end
@@ -78080,7 +78609,7 @@ end
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Scores = __DARKLUA_BUNDLE_MODULES.gl()
 			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
-			local ShareLink = __DARKLUA_BUNDLE_MODULES.gp()
+			local ShareLink = __DARKLUA_BUNDLE_MODULES.gr()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Output = {}
@@ -78169,11 +78698,11 @@ end
 
 			return Output
 		end
-		function __DARKLUA_BUNDLE_MODULES.gq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gq
+		function __DARKLUA_BUNDLE_MODULES.gs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gs
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gq = v
+				__DARKLUA_BUNDLE_MODULES.cache.gs = v
 			end
 			return v.c
 		end
@@ -78224,11 +78753,11 @@ end
 
 			return Verdict
 		end
-		function __DARKLUA_BUNDLE_MODULES.gr()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gr
+		function __DARKLUA_BUNDLE_MODULES.gt()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gt
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gr = v
+				__DARKLUA_BUNDLE_MODULES.cache.gt = v
 			end
 			return v.c
 		end
@@ -78238,7 +78767,7 @@ end
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Verdict = __DARKLUA_BUNDLE_MODULES.gr()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gt()
 
 			local Describe = Values.Describe
 
@@ -78305,11 +78834,11 @@ end
 
 			return Calls
 		end
-		function __DARKLUA_BUNDLE_MODULES.gs()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gs
+		function __DARKLUA_BUNDLE_MODULES.gu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gu
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gs = v
+				__DARKLUA_BUNDLE_MODULES.cache.gu = v
 			end
 			return v.c
 		end
@@ -78423,11 +78952,11 @@ end
 
 			return Compare
 		end
-		function __DARKLUA_BUNDLE_MODULES.gt()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gt
+		function __DARKLUA_BUNDLE_MODULES.gv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gv
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gt = v
+				__DARKLUA_BUNDLE_MODULES.cache.gv = v
 			end
 			return v.c
 		end
@@ -78534,11 +79063,11 @@ end
 
 			return Lifetime
 		end
-		function __DARKLUA_BUNDLE_MODULES.gu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gu
+		function __DARKLUA_BUNDLE_MODULES.gw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gu = v
+				__DARKLUA_BUNDLE_MODULES.cache.gw = v
 			end
 			return v.c
 		end
@@ -78574,25 +79103,25 @@ end
 
 			return Lookup
 		end
-		function __DARKLUA_BUNDLE_MODULES.gv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gv
+		function __DARKLUA_BUNDLE_MODULES.gx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gx
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gv = v
+				__DARKLUA_BUNDLE_MODULES.cache.gx = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Test/Check.luau
 		local function __modImpl()
-			local Calls = __DARKLUA_BUNDLE_MODULES.gs()
-			local Compare = __DARKLUA_BUNDLE_MODULES.gt()
-			local Lifetime = __DARKLUA_BUNDLE_MODULES.gu()
-			local Lookup = __DARKLUA_BUNDLE_MODULES.gv()
+			local Calls = __DARKLUA_BUNDLE_MODULES.gu()
+			local Compare = __DARKLUA_BUNDLE_MODULES.gv()
+			local Lifetime = __DARKLUA_BUNDLE_MODULES.gw()
+			local Lookup = __DARKLUA_BUNDLE_MODULES.gx()
 			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Verdict = __DARKLUA_BUNDLE_MODULES.gr()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gt()
 
 			local Check = {}
 
@@ -78648,11 +79177,11 @@ end
 
 			return Check
 		end
-		function __DARKLUA_BUNDLE_MODULES.gw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gw
+		function __DARKLUA_BUNDLE_MODULES.gy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gy
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gw = v
+				__DARKLUA_BUNDLE_MODULES.cache.gy = v
 			end
 			return v.c
 		end
@@ -78681,11 +79210,11 @@ end
 
 			return Pace
 		end
-		function __DARKLUA_BUNDLE_MODULES.gx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gx
+		function __DARKLUA_BUNDLE_MODULES.gz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gz
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gx = v
+				__DARKLUA_BUNDLE_MODULES.cache.gz = v
 			end
 			return v.c
 		end
@@ -78808,22 +79337,22 @@ end
 
 			return Trial
 		end
-		function __DARKLUA_BUNDLE_MODULES.gy()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gy
+		function __DARKLUA_BUNDLE_MODULES.gA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gy = v
+				__DARKLUA_BUNDLE_MODULES.cache.gA = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Checks.luau
 		local function __modImpl()
-			local Check = __DARKLUA_BUNDLE_MODULES.gw()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gx()
+			local Check = __DARKLUA_BUNDLE_MODULES.gy()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gz()
 			local Records = __DARKLUA_BUNDLE_MODULES.fv()
 			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
-			local Trial = __DARKLUA_BUNDLE_MODULES.gy()
+			local Trial = __DARKLUA_BUNDLE_MODULES.gA()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -78947,11 +79476,11 @@ end
 
 			return Checks
 		end
-		function __DARKLUA_BUNDLE_MODULES.gz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gz
+		function __DARKLUA_BUNDLE_MODULES.gB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gz = v
+				__DARKLUA_BUNDLE_MODULES.cache.gB = v
 			end
 			return v.c
 		end
@@ -79023,20 +79552,20 @@ end
 
 			return Grading
 		end
-		function __DARKLUA_BUNDLE_MODULES.gA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gA
+		function __DARKLUA_BUNDLE_MODULES.gC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gA = v
+				__DARKLUA_BUNDLE_MODULES.cache.gC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Functions.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gz()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gB()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Grading = __DARKLUA_BUNDLE_MODULES.gA()
+			local Grading = __DARKLUA_BUNDLE_MODULES.gC()
 			local Records = __DARKLUA_BUNDLE_MODULES.fv()
 			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -79079,23 +79608,23 @@ end
 
 			return Functions
 		end
-		function __DARKLUA_BUNDLE_MODULES.gB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gB
+		function __DARKLUA_BUNDLE_MODULES.gD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gB = v
+				__DARKLUA_BUNDLE_MODULES.cache.gD = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Schedule.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gz()
-			local Functions = __DARKLUA_BUNDLE_MODULES.gB()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gx()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gB()
+			local Functions = __DARKLUA_BUNDLE_MODULES.gD()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gz()
 			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Trial = __DARKLUA_BUNDLE_MODULES.gy()
+			local Trial = __DARKLUA_BUNDLE_MODULES.gA()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Schedule = {}
@@ -79216,24 +79745,24 @@ end
 
 			return Schedule
 		end
-		function __DARKLUA_BUNDLE_MODULES.gC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gC
+		function __DARKLUA_BUNDLE_MODULES.gE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gC = v
+				__DARKLUA_BUNDLE_MODULES.cache.gE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/init.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gz()
-			local Grading = __DARKLUA_BUNDLE_MODULES.gA()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gx()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gB()
+			local Grading = __DARKLUA_BUNDLE_MODULES.gC()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gz()
 			local Records = __DARKLUA_BUNDLE_MODULES.fv()
 			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Schedule = __DARKLUA_BUNDLE_MODULES.gC()
+			local Schedule = __DARKLUA_BUNDLE_MODULES.gE()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Runner = {}
@@ -79300,11 +79829,11 @@ end
 
 			return Runner
 		end
-		function __DARKLUA_BUNDLE_MODULES.gD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gD
+		function __DARKLUA_BUNDLE_MODULES.gF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gD = v
+				__DARKLUA_BUNDLE_MODULES.cache.gF = v
 			end
 			return v.c
 		end
@@ -79313,7 +79842,7 @@ end
 		local function __modImpl()
 			local Definitions = __DARKLUA_BUNDLE_MODULES.fr()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Runner = __DARKLUA_BUNDLE_MODULES.gD()
+			local Runner = __DARKLUA_BUNDLE_MODULES.gF()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -79443,24 +79972,24 @@ end
 
 			return SelfTest
 		end
-		function __DARKLUA_BUNDLE_MODULES.gE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gE
+		function __DARKLUA_BUNDLE_MODULES.gG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gE = v
+				__DARKLUA_BUNDLE_MODULES.cache.gG = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Version.luau
 		local function __modImpl()
-			return "1.1.0"
+			return "1.2.0"
 		end
-		function __DARKLUA_BUNDLE_MODULES.gF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gF
+		function __DARKLUA_BUNDLE_MODULES.gH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gF = v
+				__DARKLUA_BUNDLE_MODULES.cache.gH = v
 			end
 			return v.c
 		end
@@ -79470,17 +79999,17 @@ end
 			local Display = __DARKLUA_BUNDLE_MODULES.gj()
 			local Ending = __DARKLUA_BUNDLE_MODULES.gn()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Output = __DARKLUA_BUNDLE_MODULES.gq()
+			local Output = __DARKLUA_BUNDLE_MODULES.gs()
 			local Progress = __DARKLUA_BUNDLE_MODULES.fu()
 			local Records = __DARKLUA_BUNDLE_MODULES.fv()
-			local Runner = __DARKLUA_BUNDLE_MODULES.gD()
+			local Runner = __DARKLUA_BUNDLE_MODULES.gF()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Scores = __DARKLUA_BUNDLE_MODULES.gl()
-			local SelfTest = __DARKLUA_BUNDLE_MODULES.gE()
+			local SelfTest = __DARKLUA_BUNDLE_MODULES.gG()
 			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
 			local Teleport = __DARKLUA_BUNDLE_MODULES.b1()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Version = __DARKLUA_BUNDLE_MODULES.gF()
+			local Version = __DARKLUA_BUNDLE_MODULES.gH()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 			local Wording = __DARKLUA_BUNDLE_MODULES.fz()
 
@@ -79615,11 +80144,11 @@ end
 
 			return Session
 		end
-		function __DARKLUA_BUNDLE_MODULES.gG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gG
+		function __DARKLUA_BUNDLE_MODULES.gI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gG = v
+				__DARKLUA_BUNDLE_MODULES.cache.gI = v
 			end
 			return v.c
 		end
@@ -79714,11 +80243,11 @@ end
 
 			return Settings
 		end
-		function __DARKLUA_BUNDLE_MODULES.gH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gH
+		function __DARKLUA_BUNDLE_MODULES.gJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gH = v
+				__DARKLUA_BUNDLE_MODULES.cache.gJ = v
 			end
 			return v.c
 		end
@@ -79731,9 +80260,9 @@ end
 			local Progress = __DARKLUA_BUNDLE_MODULES.fu()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Selection = __DARKLUA_BUNDLE_MODULES.fw()
-			local Session = __DARKLUA_BUNDLE_MODULES.gG()
+			local Session = __DARKLUA_BUNDLE_MODULES.gI()
 			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
-			local Settings = __DARKLUA_BUNDLE_MODULES.gH()
+			local Settings = __DARKLUA_BUNDLE_MODULES.gJ()
 			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -79827,16 +80356,16 @@ end
 
 			return Main
 		end
-		function __DARKLUA_BUNDLE_MODULES.gI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gI
+		function __DARKLUA_BUNDLE_MODULES.gK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gI = v
+				__DARKLUA_BUNDLE_MODULES.cache.gK = v
 			end
 			return v.c
 		end
 	end
 end
-local Main = __DARKLUA_BUNDLE_MODULES.gI()
+local Main = __DARKLUA_BUNDLE_MODULES.gK()
 
 Main.Start()
