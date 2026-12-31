@@ -5,6 +5,7 @@ local Values = require("@finalUNC/Shared/Values")
 
 local InputSession = {
     Again = { "try this check again" },
+    Busy = "the mouse or the keyboard is in use, so leave them alone and run this again",
 }
 
 InputSession.__index = InputSession
@@ -74,6 +75,9 @@ local Earlier = {
     HadNoFocus = false,
     WasBusy = false,
     WasOutside = false,
+    LostBy = nil :: unknown,
+    LostUntil = 0,
+    LostTries = 0,
     Nudge = 4,
     CalmUntil = -math.huge,
     LastUserClick = -math.huge,
@@ -228,16 +232,18 @@ function InputSession.ProveCursor(self: Session): boolean
 
         local IsOver: boolean = self.Test:Until(function(): boolean
             return self.Moves > 0 and self:IsInside(40)
-        end, Earlier.WasOutside and 0.3 or 0.5)
+        end, Earlier.LostTries > 2 and 0.15 or Earlier.WasOutside and 0.3 or 0.5)
 
         if IsOver then
-            Earlier.WasOutside = false
+            Earlier.WasOutside, Earlier.LostTries = false, 0
             Earlier.Nudge = self.Mode == "Mouse" and -Step or Earlier.Nudge
             return true
         end
     end
 
     Earlier.WasOutside = true
+    Earlier.LostTries += 1
+    Earlier.LostBy, Earlier.LostUntil = self.Test.Target, os.clock() + 2
 
     return false
 end
@@ -462,7 +468,7 @@ function InputSession.WaitForQuiet(self: Session): ()
     Earlier.WasBusy = not IsQuiet
 
     if not IsQuiet then
-        self.Test:Skip("the mouse or the keyboard is in use, so leave them alone and run this again")
+        self.Test:Skip(InputSession.Busy)
     end
 end
 
@@ -562,6 +568,10 @@ function InputSession.New(Test: Types.Test, Mode: Mode): Session
     local Service, ReadActive = game:GetService("UserInputService"), Test:Find("isrbxactive")
 
     NeedDevice(Test, Service, Mode)
+
+    if Mode ~= "Keys" and Earlier.LostBy == Test.Target and os.clock() < Earlier.LostUntil then
+        Test:Skip(NoCursor)
+    end
 
     if not ReadActive then
         return Test:Skip("this executor does not have isrbxactive, so finalUNC cannot prove that Roblox has the focus")

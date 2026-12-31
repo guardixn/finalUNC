@@ -7,9 +7,18 @@ export type Finding = InputSession.Finding
 
 type Run = (Test: Types.Test) -> ()
 
+type Dead<Facts> = {
+    Target: unknown,
+    Until: number,
+    Reason: string?,
+    Facts: Facts?,
+}
+
 local Input = {}
 
 local GaveUp: boolean = false
+local MemorySeconds: number = 2
+local Moved: string = "the mouse or the keyboard moved during each try, so leave them alone and run this again"
 
 function Input.Run(Test: Types.Test, Mode: Mode, Body: (Session: Session) -> ()): ()
     local Session: Session = InputSession.New(Test, Mode)
@@ -50,15 +59,33 @@ function Input.Run(Test: Types.Test, Mode: Mode, Body: (Session: Session) -> ())
     until os.clock() >= Deadline
 
     GaveUp = true
-    Test:Skip("the mouse or the keyboard moved during each try, so leave them alone and run this again")
+    Test:Skip(Moved)
+end
+
+-- All checks of a function use the same input. When nothing arrived, the next check would only wait for the same nothing
+local function Repeat<Facts>(Test: Types.Test, Dead: Dead<Facts>, Look: (Found: Facts) -> Finding): ()
+    if Dead.Reason then
+        Test:Skip(Dead.Reason)
+    end
+
+    local Finding: Finding? = Dead.Facts ~= nil and Look(Dead.Facts) or nil
+
+    if Finding and not Finding.Passed then
+        Test:Fail(Finding.What, Finding.Expected, Finding.Got)
+    end
 end
 
 function Input.Shared<Facts>(Mode: Mode, Perform: (Session: Session) -> Facts): (Look: (Found: Facts) -> Finding) -> Run
     local Facts: Facts?, Users: { [Types.Case]: Types.Test } = nil, {}
+    local Dead: Dead<Facts>?, Misses: number = nil, 0
 
     return function(Look: (Found: Facts) -> Finding): Run
         return function(Test: Types.Test): ()
             local Known: Facts? = Facts
+
+            if Dead and Dead.Target == Test.Target and os.clock() < Dead.Until then
+                Repeat(Test, Dead, Look)
+            end
 
             if Known ~= nil and (Users[Test.Case] or Test) == Test then
                 local Finding: Finding = Look(Known)
@@ -70,14 +97,38 @@ function Input.Shared<Facts>(Mode: Mode, Perform: (Session: Session) -> Facts): 
                 end
             end
 
-            Input.Run(Test, Mode, function(Session: Session): ()
-                local Found: Facts = Perform(Session)
+            local Silent: Facts? = nil
+            local Success: boolean, Problem: unknown = pcall(function(): ()
+                Input.Run(Test, Mode, function(Session: Session): ()
+                    local Found: Facts = Perform(Session)
 
-                Session:Check(Look(Found))
-                Facts, Users = Found, {
-                    [Test.Case] = Test,
-                }
+                    Silent = #Session.Events == 0 and Found or nil
+                    Session:Check(Look(Found))
+                    Facts, Users = Found, {
+                        [Test.Case] = Test,
+                    }
+                end)
             end)
+
+            if Success then
+                Dead, Misses = nil, 0
+                return
+            end
+
+            if Test.Failure and Silent ~= nil and Mode ~= "Move" then
+                Misses += 1
+            end
+
+            if Test.SkipReason and Test.SkipReason ~= Moved and Test.SkipReason ~= InputSession.Busy or Misses > 1 then
+                Dead = {
+                    Target = Test.Target,
+                    Until = os.clock() + MemorySeconds,
+                    Reason = Test.SkipReason,
+                    Facts = Silent,
+                }
+            end
+
+            error(Problem, 0)
         end
     end
 end
