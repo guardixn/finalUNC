@@ -3689,8 +3689,7 @@ do
 			local MostAnswers = 5
 			local PageCount = 10
 
-			local function Ask(Test, ...)
-				local Remote = Lobby.NeedFixture(Test, "Shared", "Remotes.Judge", "a server that can judge this")
+			local function NeedVault(Test)
 				local Vault = Lobby.NeedFixture(Test, "Scripts", "Vault", "a script that hides values")
 
 				if not Test:Until(function()
@@ -3700,6 +3699,12 @@ do
 						"the lobby has no session values. Join again, and start the executor after the game has loaded"
 					)
 				end
+			end
+
+			local function Ask(Test, ...)
+				local Remote = Lobby.NeedFixture(Test, "Shared", "Remotes.Judge", "a server that can judge this")
+
+				NeedVault(Test)
 
 				local Verdict, Reason = Remote:InvokeServer(...)
 
@@ -3778,7 +3783,7 @@ do
 			end
 
 			function Judge.Mark(Test, Task)
-				Judge.NeedSession(Test)
+				NeedVault(Test)
 				Look(Task)
 
 				local Mark = Ask(Test, "Mark", Task)
@@ -35616,6 +35621,7 @@ end
 				HadNoFocus = false,
 				WasBusy = false,
 				WasOutside = false,
+				Nudge = 4,
 				CalmUntil = -math.huge,
 				LastUserClick = -math.huge,
 			}
@@ -35729,6 +35735,10 @@ end
 			function InputSession.RestoreCursor(self, Start)
 				local Goal = Start
 
+				if self.Mode == "Mouse" and (Start - self:Location()).Magnitude <= 10 then
+					return
+				end
+
 				if not self:WaitUntilStill(0.3) then
 					return
 				end
@@ -35753,11 +35763,12 @@ end
 			function InputSession.ProveCursor(self)
 				local Relative, Absolute = Env.Find("mousemoverel"), Env.Find("mousemoveabs")
 				local Center = workspace.CurrentCamera.ViewportSize / 2
+				local Step = self.Mode == "Mouse" and Earlier.Nudge or 4
 
 				local Tries = {
-					{ Action = Relative, X = 4, Y = 0 },
+					{ Action = Relative, X = Step, Y = 0 },
 					{ Action = Absolute, X = math.round(Center.X), Y = math.round(Center.Y) },
-					{ Action = Relative, X = -4, Y = 0 },
+					{ Action = Relative, X = -Step, Y = 0 },
 				}
 
 				for _, v in Tries do
@@ -35774,6 +35785,7 @@ end
 
 					if IsOver then
 						Earlier.WasOutside = false
+						Earlier.Nudge = self.Mode == "Mouse" and -Step or Earlier.Nudge
 						return true
 					end
 				end
@@ -35912,6 +35924,8 @@ end
 
 			function InputSession.Save(self, State, Object)
 				local Name, IsKey = ReadInput(Object)
+				local Pointer = self.Pointer
+				local Offset = Pointer and not IsKey and Object.Position - Pointer or Vector3.zero
 
 				self.LastInput = os.clock()
 
@@ -35928,6 +35942,7 @@ end
 					Name = Name,
 					IsKey = IsKey,
 					Amount = State == "Turned" and Object.Position.Z or 0,
+					Distance = Vector2.new(Offset.X, Offset.Y).Magnitude,
 				})
 			end
 
@@ -35966,6 +35981,7 @@ end
 						return
 					elseif Object.UserInputType == Enum.UserInputType.MouseMovement then
 						self.Moves += 1
+						self.Pointer = Object.Position
 					elseif Object.UserInputType == Enum.UserInputType.MouseWheel then
 						self:Save("Turned", Object)
 					end
@@ -36044,6 +36060,7 @@ end
 						Name = Name,
 						IsKey = false,
 						Amount = 0,
+						Distance = 0,
 					}
 
 					table.insert(self.Events, Click)
@@ -36155,9 +36172,11 @@ end
 
 			local Input = {}
 
+			local GaveUp = false
+
 			function Input.Run(Test, Mode, Body)
 				local Session = InputSession.New(Test, Mode)
-				local Deadline, HasRetried = os.clock() + 10, false
+				local Deadline, HasRetried = os.clock() + (GaveUp and 2 or 10), false
 				local Start = Session:Location()
 				local HasStart = Mode ~= "Keys" and Session:IsInside(0)
 
@@ -36177,6 +36196,7 @@ end
 					local Success, Problem = pcall(Body, Session)
 
 					if Success then
+						GaveUp = false
 						Session.IsCalm = not HasRetried and Session:SawOnlyOwnInput()
 						return
 					end
@@ -36192,6 +36212,7 @@ end
 					end
 				until os.clock() >= Deadline
 
+				GaveUp = true
 				Test:Skip("the mouse or the keyboard moved during each try, so leave them alone and run this again")
 			end
 
@@ -58322,6 +58343,18 @@ end
 				return nil
 			end
 
+			local function FarthestEvent(Session, Button)
+				local Distance = 0
+
+				for _, v in Session.Events do
+					if v.Name == Button.Name then
+						Distance = math.max(Distance, v.Distance)
+					end
+				end
+
+				return Distance
+			end
+
 			local function ReadFacts(Session, Button)
 				local Amounts = {}
 
@@ -58342,6 +58375,7 @@ end
 					IsDown = false,
 					WentUp = false,
 					Moment = "",
+					Distance = FarthestEvent(Session, Button),
 				}
 			end
 
@@ -58500,13 +58534,22 @@ end
 				}
 			end
 
+			local function IsAtCursor(Facts)
+				return {
+					Passed = Facts.Distance <= 4,
+					What = "the position of the click",
+					Expected = "the position of the cursor",
+					Got = `a place {math.round(Facts.Distance)} pixels away`,
+				}
+			end
+
 			local function OnInterface(Button, Path, Share)
 				return {
 					Name = "reaches the interface under the cursor",
 					Level = "Strict",
 					Expect = `a button of the interface under the cursor fires {Button.Name}Down`,
 					Fix = "Send real mouse input to the Roblox window at the current cursor position. A direct call of the InputBegan connections does not reach buttons",
-					Run = Share(Sees("Interface", Button, Path, 1)),
+					Run = Share(SeesAll({ Sees("Interface", Button, Path, 1), IsAtCursor })),
 				}
 			end
 
@@ -58520,9 +58563,16 @@ end
 					InputCases.Use(Session, Button.Release, Button)
 				end
 
+				local Path = IsClick and Button.Click or Button.Release
+				local HasEnded = Arrives(Session, "Ended", Button, Ended + 1)
+
+				if not HasEnded and IsClick and Path ~= Session.Test.Definition.Name then
+					Session:SkipAfterRetry(`this check also needs {Path}, and that does not work`)
+				end
+
 				Session:Check({
-					Passed = Arrives(Session, "Ended", Button, Ended + 1),
-					What = `UserInputService.InputEnded after {IsClick and Button.Click or Button.Release}`,
+					Passed = HasEnded,
+					What = `UserInputService.InputEnded after {Path}`,
 					Expected = `an event for the {Button.Word}`,
 					Got = Session:Seen(),
 				})
@@ -58531,6 +58581,14 @@ end
 			local function TapInOrder(Task, IsClick)
 				return function(Session)
 					local Order = Judge.Mark(Session.Test, Task)
+
+					for _ = 1, 9 do
+						if Task == "PressKeys" or string.find(Order, Left.Name) and string.find(Order, Right.Name) then
+							break
+						end
+
+						Order = Judge.Mark(Session.Test, Task)
+					end
 
 					for Name in string.gmatch(Order, "%S+") do
 						Tap(Session, Targets[Name], IsClick)
@@ -58550,7 +58608,7 @@ end
 					Task, Word = "PressKeys", "keys"
 				end
 
-				local Key = `{Button.Name} {IsClick}`
+				local Key = `{Task} {IsClick}`
 
 				GameTries[Key] = GameTries[Key] or Input.Shared(Button.Mode, TapInOrder(Task, IsClick))
 
@@ -58747,20 +58805,42 @@ end
 			local Key = InputCases.Buttons.key
 			local F13, F24 = 0x7C, 0x87
 
-			local function ExpectState(Session, IsDown, When)
-				Session:Check({
-					Passed = Session.Test:Until(function()
-						return Session.Test.Target(F13) == IsDown
-					end, 1),
+			local function Becomes(Session, IsDown)
+				return Session.Test:Until(function()
+					return Session.Test.Target(F13) == IsDown
+				end, 1)
+			end
+
+			local function ExpectState(Passed, IsDown, When)
+				return {
+					Passed = Passed,
 					What = `iskeydown {When}`,
 					Expected = tostring(IsDown),
 					Got = "another result for 1 second",
-				})
+				}
 			end
 
-			local FollowKey = InputCases.OnButton(Key, function(Session)
+			local Share = Input.Shared("Keys", function(Session)
 				InputCases.PressFirst(Session, Key)
-				ExpectState(Session, true, "while keypress holds the F13 key")
+
+				local WasDown, Other = Becomes(Session, true), Session.Test.Target(F24)
+
+				InputCases.Use(Session, "keyrelease", Key)
+				Session:GoesUp(Key.Name, 1)
+
+				local First, Second = Session.Test.Target(F13), Session.Test.Target(F13)
+
+				return {
+					WasDown = WasDown,
+					Other = Other,
+					First = First,
+					Second = Second,
+					IsUp = Becomes(Session, false),
+				}
+			end)
+
+			local FollowKey = Share(function(Facts)
+				return ExpectState(Facts.WasDown, true, "while keypress holds the F13 key")
 			end)
 
 			local Definition = {
@@ -58787,20 +58867,17 @@ end
 						Level = "Strict",
 						Expect = "iskeydown(0x7C) gives false after keyrelease(0x7C), in the first call and in each later call",
 						Fix = "Use only the high bit of GetAsyncKeyState. The low bit says that the key was pressed since the last call, so the first call after a release can still give a number that is not 0",
-						Run = InputCases.OnButton(Key, function(Session)
-							InputCases.PressFirst(Session, Key)
-							InputCases.Use(Session, "keyrelease", Key)
-							Session:GoesUp(Key.Name, 1)
+						Run = Share(function(Facts)
+							if Facts.First ~= Facts.Second then
+								return {
+									Passed = false,
+									What = "two calls of iskeydown in a row after keyrelease",
+									Expected = "the same result two times",
+									Got = `{tostring(Facts.First)}, then {tostring(Facts.Second)}`,
+								}
+							end
 
-							local First, Second = Session.Test.Target(F13), Session.Test.Target(F13)
-
-							Session:Check({
-								Passed = First == Second,
-								What = "two calls of iskeydown in a row after keyrelease",
-								Expected = "the same result two times",
-								Got = `{tostring(First)}, then {tostring(Second)}`,
-							})
-							ExpectState(Session, false, "after keyrelease")
+							return ExpectState(Facts.IsUp, false, "after keyrelease")
 						end),
 					},
 					{
@@ -58808,14 +58885,13 @@ end
 						Level = "Strict",
 						Expect = "iskeydown(0x87) stays false while the F13 key is down",
 						Fix = "Pass the argument on to GetAsyncKeyState. A flag that says that any key is down gives true for each code",
-						Run = InputCases.OnButton(Key, function(Session)
-							InputCases.PressFirst(Session, Key)
-							Session:Check({
-								Passed = Session.Test.Target(F24) == false,
+						Run = Share(function(Facts)
+							return {
+								Passed = Facts.Other == false,
 								What = "iskeydown for F24 while F13 is down",
 								Expected = "false",
 								Got = "another result",
-							})
+							}
 						end),
 					},
 					{
@@ -59749,11 +59825,14 @@ end
 					ExplainLostCursor(Session, Start, Center)
 				end
 
+				local Corner = Go(60, -40)
+				local Last = Go(60, 40)
+
 				return {
-					Right = Go(0, -40) - First,
-					Both = Go(60, 40) - First,
+					Right = Corner - First,
+					Both = Last - First,
 					Back = Go(-60, -40) - First,
-					Down = Go(-60, 20) - First,
+					Down = Last - Corner,
 				}
 			end)
 
@@ -59893,15 +59972,11 @@ end
 				end
 
 				local Right, Down = MoveBy(Session, 40, 0), MoveBy(Session, 0, 40)
-				local Left, Up = MoveBy(Session, -40, 0), MoveBy(Session, 0, -40)
-
-				MoveBy(Session, -80, -60)
 
 				return {
 					Right = Right,
 					Down = Down,
-					Left = Left,
-					Up = Up,
+					Back = MoveBy(Session, -80, -60),
 					RightAgain = MoveBy(Session, 40, 0),
 					Short = MoveBy(Session, 10, 0),
 					Zero = MoveBy(Session, 0, 0),
@@ -59931,11 +60006,10 @@ end
 						Expect = "a positive X moves the cursor to the right, and a negative X moves it to the left",
 						Fix = "Put argument 1 in dx of MOUSEINPUT as a signed number and use only the MOUSEEVENTF_MOVE flag",
 						Run = Share(function(Offsets)
-							local Right, Left = Offsets.Right, Offsets.Left
-							local IsStraight = math.abs(Right.Y) <= 3 and math.abs(Left.Y) <= 3
+							local Right, Left = Offsets.Right, Offsets.Back
 
 							return {
-								Passed = Right.X > 0 and Left.X < 0 and IsStraight,
+								Passed = Right.X > 0 and Left.X < 0 and math.abs(Right.Y) <= 3,
 								What = "the two movements",
 								Expected = "first right, then left",
 								Got = DescribeBoth(Right, Left),
@@ -59948,14 +60022,29 @@ end
 						Expect = "a positive Y moves the cursor down, and a negative Y moves it up",
 						Fix = "Put argument 2 in dy of MOUSEINPUT as a signed number. Positive is down on Windows, so do not change the sign",
 						Run = Share(function(Offsets)
-							local Down, Up = Offsets.Down, Offsets.Up
-							local IsStraight = math.abs(Down.X) <= 3 and math.abs(Up.X) <= 3
+							local Down, Up = Offsets.Down, Offsets.Back
 
 							return {
-								Passed = Down.Y > 0 and Up.Y < 0 and IsStraight,
+								Passed = Down.Y > 0 and Up.Y < 0 and math.abs(Down.X) <= 3,
 								What = "the two movements",
 								Expected = "first down, then up",
 								Got = DescribeBoth(Down, Up),
+							}
+						end),
+					},
+					{
+						Name = "moves on both axes in one call",
+						Level = "Strict",
+						Expect = "an offset of -80, -60 moves the cursor left and up, in the same proportion",
+						Fix = "Put argument 1 in dx and argument 2 in dy of the same MOUSEINPUT. Do not send only one of the two axes",
+						Run = Share(function(Offsets)
+							local Left, Up = Offsets.Back.X / -80, Offsets.Back.Y / -60
+
+							return {
+								Passed = Left > 0 and Up > 0 and math.abs(Left - Up) <= math.max(Left, Up) * 0.2,
+								What = "the movement for -80, -60",
+								Expected = "left and up, with 4 pixels to the left for each 3 pixels up",
+								Got = Describe(Offsets.Back),
 							}
 						end),
 					},
@@ -60079,9 +60168,8 @@ end
 				end
 
 				return {
-					Up = Turn(Session, 120),
+					Up = Turn(Session, 240),
 					Down = Turn(Session, -120),
-					Far = Turn(Session, 240),
 				}
 			end)
 
@@ -60118,7 +60206,7 @@ end
 						Expect = "InputChanged fires for MouseWheel, and Position.Z is positive",
 						Fix = "Send MOUSEEVENTF_WHEEL with SendInput and put the argument in mouseData. MOUSEEVENTF_HWHEEL is the horizontal wheel, which Roblox does not report here",
 						Run = Share(function(Turns)
-							return ExpectDirection(Turns.Up, 120)
+							return ExpectDirection(Turns.Up, 240)
 						end),
 					},
 					{
@@ -60149,16 +60237,16 @@ end
 					{
 						Name = "a larger number does not scroll less",
 						Level = "Strict",
-						Expect = "mousescroll(240) turns the wheel at least as far as mousescroll(120)",
+						Expect = "mousescroll(240) turns the wheel at least as far as mousescroll(-120)",
 						Fix = "Pass the full number on. 120 is one step of the wheel in Windows, so 240 is two steps",
 						Run = Share(function(Turns)
-							local Small, Large = Turns.Up.Total, Turns.Far.Total
+							local Small, Large = -Turns.Down.Total, Turns.Up.Total
 
 							return {
 								Passed = Small > 0 and Large >= Small,
 								What = "the wheel movement for 240",
-								Expected = "at least the movement for 120, and more than zero",
-								Got = string.format("%.3g for 240 and %.3g for 120", Large, Small),
+								Expected = "at least the movement for -120, and more than zero",
+								Got = string.format("%.3g for 240 and %.3g for -120", Large, Small),
 							}
 						end),
 					},
@@ -78578,7 +78666,7 @@ mouse2click 0AALAAAA
 mouse2press 0AALAA
 mouse2release 0AALAA
 mousemoveabs 0AAAAA
-mousemoverel 0AAAAA
+mousemoverel 0AAAAAA
 mousescroll 0AAAA
 movefile 4AAAA
 NamecallFilter.new 3AAAAA
@@ -80312,7 +80400,7 @@ zstddecompress 3AAAAAAAAAA
 	end
 	do -- src/Version.luau
 		local function __modImpl()
-			return "1.4.0"
+			return "1.4.1"
 		end
 		function __DARKLUA_BUNDLE_MODULES.gJ()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.gJ
