@@ -364,7 +364,6 @@ export type Functions = {
     ["debug.setconstant"]: (Target: Function | number, Index: number, Value: any) -> (),
     ["debug.setinfo"]: (Target: Function, Info: { [string]: any }) -> (),
     ["debug.setname"]: (Target: Function, Name: string) -> (),
-    ["debug.setproto"]: (Target: Function | number, Index: number, New: Function) -> (),
     ["debug.setsafeenv"]: (Target: Table | Function | thread, Enabled: boolean) -> (),
     ["debug.setstack"]: ((Level: number, Index: number, Value: any) -> ())
         & ((Thread: thread, Level: number, Index: number, Value: any) -> ()),

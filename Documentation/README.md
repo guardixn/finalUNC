@@ -1,6 +1,6 @@
 # Documentation
 
-How should `hookfunction` really behave? What does a script expect from `getgc`? Each of the 322 functions that finalUNC tests has a page here, with an example that runs, how to build it, and all of its checks (2439 in total) with the fix for each.
+How should `hookfunction` really behave? What does a script expect from `getgc`? Each of the 321 functions that finalUNC tests has a page here, with an example that runs, how to build it, and all of its checks (2434 in total) with the fix for each.
 
 New here? The [guide](Guide.md) shows how to run the test, read the result and fix what fails. All options are in the [settings](Settings.md). To add your own checks, read [writing checks](Writing-checks.md).
 
@@ -33,7 +33,7 @@ New here? The [guide](Guide.md) shows how to run the test, read the result and f
 | Extra | Fewer executors have it. finalUNC tests it when it is there, and it never changes the score |
 | Security | A protection of the user, with its own score |
 
-- **Closures and debug**: [Closures](#closures) (39), [Debug](#debug) (21), [Metatable](#metatable) (13), [Threads](#threads) (9)
+- **Closures and debug**: [Closures](#closures) (39), [Debug](#debug) (20), [Metatable](#metatable) (13), [Threads](#threads) (9)
 - **Environment and scripts**: [Environment](#environment) (9), [Scripts](#scripts) (21), [Reflection](#reflection) (9), [Actors](#actors) (15), [Miscellaneous](#miscellaneous) (15)
 - **Instances and signals**: [Instances](#instances) (16), [Cache](#cache) (4), [Signals](#signals) (25)
 - **Files and data**: [Filesystem](#filesystem) (25), [Crypt](#crypt) (7), [Encoding](#encoding) (10), [Regex](#regex) (2)
@@ -107,7 +107,6 @@ New here? The [guide](Guide.md) shows how to run the test, read the result and f
 | [debug.setconstant](Debug/debug.setconstant.md) | Standard | Replaces one constant of a Luau function |
 | [debug.setinfo](Debug/debug.setinfo.md) | Extra | Changes the debug facts of a Luau function, such as its name and its source |
 | [debug.setname](Debug/debug.setname.md) | Extra | Changes the name of a Luau function |
-| [debug.setproto](Debug/debug.setproto.md) | Extra | Replaces a function that is defined inside another function |
 | [debug.setsafeenv](Debug/debug.setsafeenv.md) | Extra | Turns the fast access to globals on or off for an environment table |
 | [debug.setstack](Debug/debug.setstack.md) | Standard | Changes a local value of a function that runs now |
 | [debug.setupvalue](Debug/debug.setupvalue.md) | Standard | Replaces one captured variable of a Luau function |

@@ -181,9 +181,6 @@ end)
 Add("Functions/Debug/debug.setname", function(): Types.Definition
     return require("@finalUNC/Functions/Debug/debug.setname")
 end)
-Add("Functions/Debug/debug.setproto", function(): Types.Definition
-    return require("@finalUNC/Functions/Debug/debug.setproto")
-end)
 Add("Functions/Debug/debug.setsafeenv", function(): Types.Definition
     return require("@finalUNC/Functions/Debug/debug.setsafeenv")
 end)

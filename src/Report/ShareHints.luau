@@ -56,7 +56,6 @@ debug.isvalidlevel 1AAAAA
 debug.setconstant 0ALAAAAAAAAAAANN
 debug.setinfo 3AAAAAAAAAAA
 debug.setname 3AAAAAAA
-debug.setproto 4AAAAA
 debug.setsafeenv 3AAAAAA
 debug.setstack 0ALAAAAAAAN
 debug.setupvalue 0AAAAAAAAAAANNN
