@@ -73,6 +73,7 @@ function Settings.Read(): (Types.Options, { string })
         Seed = Read("Seed", 0),
         Save = Read("Save", true),
         Window = Read("Window", true),
+        Invite = Read("Invite", true),
     }
 
     for Key: unknown in next, Given do

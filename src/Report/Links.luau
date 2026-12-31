@@ -43,6 +43,11 @@ Links.All = {
     },
 } :: { Link }
 
-Links.LoadLine = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()'
+Links.Lobby = {
+    PlaceId = 91616850510630,
+    Address = "https://www.roblox.com/games/91616850510630",
+}
+
+Links.LoadLine = 'loadstring(game:HttpGet("https://finalunc.cloud/script"))()'
 
 return Links

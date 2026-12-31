@@ -10,7 +10,7 @@ local Display = {}
 
 local Warn: (...any) -> () = warn
 
-local function CopyText(Text: string): boolean
+function Display.CopyText(Text: string): boolean
     local Copy: any = (Env.Find("setclipboard")) or Env.Resolve("setrbxclipboard")
 
     return type(Copy) == "function" and (Safe.Call(Copy, Text))
@@ -21,7 +21,7 @@ function Display.OpenWindow(self: SessionTypes.Session, Restart: SessionTypes.Re
         self.View = Window.New({
             Info = self.Info,
             Records = self.Records,
-            Copy = CopyText,
+            Copy = Display.CopyText,
             FullText = function(): string
                 return self:FullText()
             end,

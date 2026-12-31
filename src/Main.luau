@@ -1,6 +1,8 @@
 local Definitions = require("@finalUNC/Definitions")
+local Display = require("@finalUNC/Session/Display")
 local Env = require("@finalUNC/Shared/Env")
 local Flight = require("@finalUNC/Session/Flight")
+local Invite = require("@finalUNC/Window/Invite")
 local Progress = require("@finalUNC/Session/Progress")
 local Safe = require("@finalUNC/Shared/Safe")
 local Selection = require("@finalUNC/Settings/Selection")
@@ -100,7 +102,15 @@ function Main.Start(): ()
     end
 
     Env.Learn(Definitions)
-    Launch(Settings.Read())
+
+    local Options: Types.Options, Problems: { string } = Settings.Read()
+
+    if Options.Window and Options.Invite and Invite.IsNeeded() then
+        Progress.KeepRunning()
+        Invite.Show(Display.CopyText)
+    end
+
+    Launch(Options, Problems)
 end
 
 return Main

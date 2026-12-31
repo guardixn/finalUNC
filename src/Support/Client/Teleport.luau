@@ -265,34 +265,40 @@ local function Empty(Saved: { string }?): ()
     pcall(Refill, Env.Find("queueonteleport"), Saved)
 end
 
-local function Rejoin(Token: string): string?
-    local Service = game:GetService("TeleportService")
-    local Problem: string?
-    local Failed: RBXScriptConnection = Service.TeleportInitFailed:Connect(
-        function(_: Player, Result: Enum.TeleportResult): ()
+-- Gives back a problem. After a teleport that works, the game closes and nothing comes back
+function Teleport.Go(PlaceId: number, Data: any): string?
+    local Service, Player = game:GetService("TeleportService"), game:GetService("Players").LocalPlayer
+    local Problem: string?, Deadline: number = nil, os.clock() + 12
+    local Connections: { RBXScriptConnection } = {
+        Service.TeleportInitFailed:Connect(function(_: Player, Result: Enum.TeleportResult): ()
             Problem = `Roblox refused the teleport: {tostring(Result)}`
-        end
-    )
+        end),
+        Player.OnTeleport:Connect(function(State: Enum.TeleportState): ()
+            if State == Enum.TeleportState.Failed then
+                Problem = Problem or "Roblox stopped the teleport"
+            else
+                Deadline = os.clock() + 20
+            end
+        end),
+    }
 
     local Success: boolean = pcall(function(): ()
-        Service:Teleport(game.PlaceId, game:GetService("Players").LocalPlayer, {
-            Token = Token,
-        })
+        Service:Teleport(PlaceId, Player, Data)
     end)
-
-    local Deadline: number = os.clock() + 15
 
     while Success and not Problem and os.clock() < Deadline do
         task.wait()
     end
 
-    Failed:Disconnect()
+    for _, v: RBXScriptConnection in Connections do
+        v:Disconnect()
+    end
 
     if not Success then
         return "the call of TeleportService:Teleport raised an error"
     end
 
-    return Problem
+    return Problem or "nothing happened"
 end
 
 function Teleport.Launch(): (boolean, string)
@@ -327,7 +333,7 @@ function Teleport.Launch(): (boolean, string)
         pcall(Write, StatePath, Text)
 
         if ReadText(StatePath) == Text then
-            Problem = Rejoin(Token)
+            Problem = Teleport.Go(game.PlaceId, { Token = Token })
         else
             Problem = "the file for the result could not be written"
         end
