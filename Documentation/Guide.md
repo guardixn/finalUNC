@@ -70,9 +70,9 @@ Then run the failed functions again: **Run tests**, **Failed functions**. The ch
 
 ## Share a result
 
-Press **Share**, then **Result link**. You get a link to a page with the score, each function, each check, and how to fix the ones that failed. It fits in one Discord message. The console prints the same link after each run.
+Press **Share**, then **Result link**. You get a link to a page with the score, each function, each check, and how to fix the ones that failed. It has about 90 to 150 characters. The console prints the same link after each run.
 
-The link holds the result itself: the name and the version of the executor, the version of Roblox, the date, and the state of each check. Nothing is uploaded, and nothing about you or your game is in it.
+The link is short because it is packed, not because it is stored somewhere. It holds the result itself: the name and the version of the executor, the version of Roblox, the date, and the state of each check. Nothing is uploaded, and nothing about you or your game is in it.
 
 > [!NOTE]
 > Anyone can write a link like this by hand, so it is not a proof. If a score matters, ask for the full report, or run the test yourself.

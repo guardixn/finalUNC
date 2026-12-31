@@ -138,7 +138,8 @@ Where to look for the rest:
 | Which function crashed the last run | `Session/Flight.luau` |
 | The text of the report | `Report/init.luau`, `Report/Wording.luau` |
 | The prompt for an AI | `Report/FixPrompt.luau` |
-| The result link | `Report/ShareLink.luau` packs it, [`site/app.js`](site/app.js) unpacks it |
+| The result link | `Report/ShareLink.luau` and `Report/Packer.luau` pack it, [`site/unpack.js`](site/unpack.js) unpacks it. Both must do the same steps |
+| The web page for a result | [`site/app.js`](site/app.js), [`site/style.css`](site/style.css) |
 | The categories and their groups | `Shared/Categories.luau` |
 
 The window works in the same way: `Window/init.luau` holds its state, and each part has a folder with `Build` (makes it), `Arrange` (gives it its place) and `Paint` (fills it).
