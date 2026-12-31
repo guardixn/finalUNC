@@ -36,13 +36,6 @@ function Wording.ProofLines(Summary: Types.Summary): { string }
         )
     end
 
-    if Summary.Unanswered > 0 then
-        table.insert(
-            Lines,
-            `{CountNeeds(Summary.Unanswered)} your help for the full proof. Set Prompt = true in shared.finalUNC to get a question for each`
-        )
-    end
-
     return Lines
 end
 

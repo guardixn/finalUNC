@@ -39,7 +39,7 @@ Common mistakes:
 - The function is an alias of `rconsoletoggle`, so a second call shows the window.
 
 > [!NOTE]
-> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it lost the focus when the console opened and got it back after this call, or if you answer a question with `Prompt = true`. It then also asks if the text is still there.
+> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it lost the focus when the console opened and got it back after this call.
 
 ## What finalUNC checks
 
@@ -50,16 +50,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsolehide"}}
 ```
 
-**Core checks (4)**
+**Core checks (2)**
 
-<details>
-<summary>you see that the window is gone</summary>
-
-**Expected:** you see the console window before the call, and you do not see it after the call
-
-**How to fix:** Call ShowWindow with SW\_HIDE. A smaller or a minimized window is not hidden
-
-</details>
 <details>
 <summary>hides the console window</summary>
 
@@ -74,14 +66,6 @@ shared.finalUNC = {Only = {"rconsolehide"}}
 **Expected:** rconsolehidden is false again after rconsolehide and then rconsoleshow
 
 **How to fix:** Keep the console attached while it is hidden. In rconsoleshow, call ShowWindow with SW\_SHOW on the same window
-
-</details>
-<details>
-<summary>the text is still there</summary>
-
-**Expected:** a code from before rconsolehide is in the console after rconsoleshow, and you choose it
-
-**How to fix:** Only hide the window. FreeConsole deletes the screen buffer, and rconsoleshow then opens an empty console
 
 </details>
 

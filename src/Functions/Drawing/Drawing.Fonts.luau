@@ -1,5 +1,4 @@
 local Drawing = require("@finalUNC/Support/Screen/Drawing")
-local DrawnShapes = require("@finalUNC/Support/Screen/DrawnShapes")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
@@ -22,7 +21,7 @@ local Definition: Types.Definition = {
     Signature = "Drawing.Fonts: {UI: number, System: number, Plex: number, Monospace: number}",
     Lane = "Drawing",
     IsValue = true,
-    Cases = Proof.AfterEach(DrawnShapes.NeedProof, {
+    Cases = Proof.AfterEach(Proof.Unseen("No script can see the screen, so nothing proves that Drawing.new draws"), {
         {
             Name = "has the four font numbers",
             Level = "Core",
@@ -87,7 +86,6 @@ local Definition: Types.Definition = {
                 end
             end,
         },
-        DrawnShapes.NewCase(),
     }),
 }
 

@@ -44,7 +44,7 @@ Common mistakes:
 - The result from the time of the injection is kept.
 
 > [!NOTE]
-> A function that always gives `true` is wrong only while another window has the focus. To take the focus away, one check opens the console with `rconsolecreate` for a moment. If there is no console, or if Windows leaves the focus in the game, set `Prompt = true` and click another window when finalUNC asks for it. Without one of the two, the function has no result.
+> A function that always gives `true` is wrong only while another window has the focus. To take the focus away, one check opens the console with `rconsolecreate` for a moment. If the focus stays in the game, the function has no result.
 
 ## What finalUNC checks
 
@@ -55,7 +55,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"isrbxactive"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
 <details>
 <summary>is false after the focus goes away</summary>
@@ -63,14 +63,6 @@ shared.finalUNC = {Only = {"isrbxactive"}}
 **Expected:** the result is true while Roblox has the focus, and false when the engine reports that another window took it
 
 **How to fix:** Read GetForegroundWindow at each call and compare it with the Roblox window. Do not return a fixed value, and do not keep the result from the time of the injection
-
-</details>
-<details>
-<summary>is false while you use another window</summary>
-
-**Expected:** you click another window, and the result changes from true to false
-
-**How to fix:** Compare GetForegroundWindow with the window of Roblox in each call. Another window of the same process, such as your own interface or the console, is not the Roblox window
 
 </details>
 <details>

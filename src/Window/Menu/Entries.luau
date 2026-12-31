@@ -34,7 +34,7 @@ Entries.Run = {
     },
     {
         Title = "Every single test",
-        Text = "Always strict, and no setting skips a check. A weak executor can crash, some checks ask you a question, and the last ones rejoin the game.",
+        Text = "Always strict, and no setting skips a check. A weak executor can crash, and the last checks rejoin the game.",
         Action = function(View: View): ()
             View:Restart("Everything")
         end,

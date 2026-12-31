@@ -1,5 +1,4 @@
 local Console = require("@finalUNC/Support/Screen/Console")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -43,7 +42,7 @@ end
 
 local function ExpectButton(Test: Test, Flags: number, Button: string): ()
     local Text: string = `Click the button "{Button}". If there is no such button, click another one.`
-    local Call: Console.Call = Show(Test, Text, Question.NewCode(), Flags)
+    local Call: Console.Call = Show(Test, Text, Values.RandomName(), Flags)
 
     Test:Equal(Click(Test, Call), Numbers[Button], `the result after a click on {Button}`)
 end
@@ -81,31 +80,13 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "text and title are in the right place",
-            Level = "Strict",
-            Expect = "the first argument is the text in the box and the second is the title, so you know if the text names the correct title",
-            Fix = "MessageBoxW takes the window, the text, the caption and the flags. Pass argument 1 as the text and argument 2 as the caption",
-            Run = function(Test: Test)
-                local Title: string, IsTrue: boolean = Question.NewCode(), Values.RandomNumber(0, 1) == 1
-                local Named: string = IsTrue and Title or Question.NewCode()
-                local Text: string =
-                    `The title of this box is {Named}. Click Yes if this is true and No if it is false.`
-
-                Test:Equal(
-                    Click(Test, Show(Test, Text, Title, YesNo)),
-                    IsTrue and 6 or 7,
-                    `the result for a box with the title {Title} and a text that names {Named}`
-                )
-            end,
-        },
-        {
             Name = "the game continues while the box is open",
             Level = "Core",
             Expect = "only the calling thread waits, and at least 5 frames run in one second",
             Fix = "Call MessageBoxW on a worker thread, yield the Luau thread with lua_yield, and resume it on the scheduler with the result",
             Run = function(Test: Test)
                 local Call: Console.Call =
-                    Show(Test, "Wait two seconds, then click OK.", Question.NewCode(), Information)
+                    Show(Test, "Wait two seconds, then click OK.", Values.RandomName(), Information)
 
                 Test:False(Call.IsDone, "the end of the call before a click")
                 Console.GameContinues(Test)
@@ -119,7 +100,7 @@ local Definition: Types.Definition = {
             Fix = "Pass Flags to MessageBoxW without a change and push its int result with lua_pushinteger. Do not replace a result of 0 with nil or 1",
             Run = function(Test: Test)
                 local Text: string = "You must not see this box. Click any button to close it."
-                local Call: Console.Call = Show(Test, Text, Question.NewCode(), Refused)
+                local Call: Console.Call = Show(Test, Text, Values.RandomName(), Refused)
 
                 if
                     not Test:Until(function()

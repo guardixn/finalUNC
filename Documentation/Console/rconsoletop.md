@@ -44,7 +44,7 @@ Common mistakes:
 - `HWND_BOTTOM` for `false` puts the window behind the game.
 
 > [!NOTE]
-> A script cannot see the order of windows. With `Prompt = true`, finalUNC calls the function with `true` and `false` in random order, and you say if the console is in front of Roblox. Without your answers, the function has no result.
+> A script cannot see the order of windows, and an empty function looks the same to it. So finalUNC runs the checks, a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -55,16 +55,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsoletop"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
-<details>
-<summary>you see the console in front only after true</summary>
-
-**Expected:** after a click on the Roblox window, the console is in front of it for true and behind it for false
-
-**How to fix:** Pass HWND\_TOPMOST or HWND\_NOTOPMOST to SetWindowPos for the console window. SetForegroundWindow brings it to the front only until the next click
-
-</details>
 <details>
 <summary>true keeps the console open</summary>
 

@@ -10,16 +10,15 @@ local function Percent(Earned: number, Possible: number): number
     return math.floor(Earned / Possible * 1000 + 1e-6) / 10
 end
 
-local function Look(Record: Types.Record): (boolean, boolean, boolean)
-    local NeedsLobby: boolean, NeedsUser: boolean, IsLenient: boolean = false, false, false
+local function Look(Record: Types.Record): (boolean, boolean)
+    local NeedsLobby: boolean, IsLenient: boolean = false, false
 
     for _, v: Types.CaseResult in Record.Cases do
         NeedsLobby = NeedsLobby or v.NeedsLobby == true
-        NeedsUser = NeedsUser or v.NeedsUser == true
         IsLenient = IsLenient or v.IsLeftOut == true
     end
 
-    return NeedsLobby, NeedsUser, IsLenient
+    return NeedsLobby, IsLenient
 end
 
 local function IsCounted(Record: Types.Record): boolean
@@ -38,15 +37,14 @@ function Scores.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
 
     local ChecksPassed: number, ChecksRun: number = 0, 0
     local StandardWorks: number, ExtrasFound: number, ExtrasWorking: number = 0, 0, 0
-    local Protections: number, Unproven: number, Unanswered: number = 0, 0, 0
+    local Protections: number, Unproven: number = 0, 0
     local IsLenient: boolean = false
 
     for _, v: Types.Record in Records do
-        local NeedsLobby: boolean, NeedsUser: boolean, HasLeftOut: boolean = Look(v)
+        local NeedsLobby: boolean, HasLeftOut: boolean = Look(v)
 
         Protections += v.Tier == "Security" and 1 or 0
         Unproven += NeedsLobby and 1 or 0
-        Unanswered += NeedsUser and 1 or 0
         IsLenient = IsLenient or HasLeftOut
 
         if Counts[v.Status] then
@@ -80,7 +78,6 @@ function Scores.Summarize(Records: { Types.Record }, Elapsed: number, Problem: s
         ExtrasFound = ExtrasFound,
         ExtrasWorking = ExtrasWorking,
         Unproven = Unproven,
-        Unanswered = Unanswered,
         Problem = Problem,
         Counts = Counts,
         ChecksPassed = ChecksPassed,

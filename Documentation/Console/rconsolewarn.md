@@ -48,7 +48,7 @@ Common mistakes:
 - The function is an alias of `warn`, which the game can read with `LogService`.
 
 > [!NOTE]
-> A script cannot read the console. With `Prompt = true`, finalUNC prints a random code, and you choose the code that you see. Without your answer, the function has no result, because an empty function looks the same to a script.
+> A script cannot read the console, and an empty function looks the same to it. So finalUNC runs the checks, a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -59,16 +59,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsolewarn"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
-<details>
-<summary>you can read the text</summary>
-
-**Expected:** the warning is in the console window, and you choose the code that it contains
-
-**How to fix:** Write to the console window and not to the log of Roblox. An alias of warn prints to the wrong place
-
-</details>
 <details>
 <summary>works while the console is closed</summary>
 

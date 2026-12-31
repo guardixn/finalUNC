@@ -1,6 +1,5 @@
 local Console = require("@finalUNC/Support/Screen/Console")
 local Proof = require("@finalUNC/Support/Proof/Proof")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"rconsoletoggle">
@@ -34,25 +33,6 @@ local Definition: Types.Definition = {
     Timeout = 20,
     Ordered = true,
     Cases = Proof.AfterEach(NeedWindow, {
-        {
-            Name = "you see that the window goes and comes back",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 230,
-            Expect = "you do not see the console window after the first call, and you see it after the second call",
-            Fix = "Change the real window with ShowWindow. A flag that only rconsolehidden reads changes nothing on the screen",
-            Run = function(Test: Test)
-                local Window = Console.New(Test)
-
-                Window:NeedReadable()
-                Test:Runs("the first rconsoletoggle", Test.Target)
-                Window:SeesWindow(false, "the first rconsoletoggle")
-                Test:Runs("the second rconsoletoggle", Test.Target)
-                Window:SeesWindow(true, "the second rconsoletoggle")
-
-                Question.Remember(Test.Target, true)
-            end,
-        },
         {
             Name = "hides an open console",
             Level = "Core",

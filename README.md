@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-A test for Roblox script executors. It calls every function your executor adds, checks what comes back, and tells you what is wrong and how to fix it. **322 functions and protections, 2467 checks**, and you can read all of the code.
+A test for Roblox script executors. It calls every function your executor adds, checks what comes back, and tells you what is wrong and how to fix it. **322 functions and protections, 2439 checks**, and you can read all of the code.
 
 [Website](https://finalunc.cloud) | [Docs](https://docs.finalunc.cloud) | [Play the lobby](https://www.roblox.com/games/91616850510630) | [Discord](https://discord.gg/nvvkcE4dfQ)
 

@@ -1,5 +1,4 @@
 local Drawing = require("@finalUNC/Support/Screen/Drawing")
-local DrawnShapes = require("@finalUNC/Support/Screen/DrawnShapes")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 
@@ -13,7 +12,7 @@ local Definition: Types.Definition = {
     Purpose = "Tells whether a value is an object from Drawing.new",
     Signature = "isrenderobj(Object: any): boolean",
     Lane = "Drawing",
-    Cases = Proof.AfterEach(DrawnShapes.NeedProof, {
+    Cases = Proof.AfterEach(Proof.Unseen("No script can see the screen, so nothing proves that Drawing.new draws"), {
         {
             Name = "true for each drawing type",
             Level = "Core",
@@ -125,7 +124,6 @@ local Definition: Types.Definition = {
                 )
             end,
         },
-        DrawnShapes.NewCase(),
     }),
 }
 

@@ -8,7 +8,6 @@ export type Details = {
     read Stack: string?,
     read Reason: string?,
     read NeedsLobby: boolean?,
-    read NeedsUser: boolean?,
     read IsLeftOut: boolean?,
 }
 
@@ -67,21 +66,14 @@ function Records.Settle(Result: Types.CaseResult, State: Types.State, Details: D
     Result.What, Result.Expected, Result.Got = Details.What, Details.Expected, Details.Got
     Result.Error, Result.Stack = Details.Error, Details.Stack
     Result.Reason = Details.Reason
-    Result.NeedsLobby, Result.NeedsUser = Details.NeedsLobby, Details.NeedsUser
+    Result.NeedsLobby = Details.NeedsLobby
     Result.IsLeftOut = Details.IsLeftOut
 end
 
-function Records.SettleAll(
-    Record: Types.Record,
-    Status: Types.Status,
-    State: Types.State,
-    Reason: string,
-    NeedsUser: boolean?
-): ()
+function Records.SettleAll(Record: Types.Record, Status: Types.Status, State: Types.State, Reason: string): ()
     for _, v: Types.CaseResult in Record.Cases do
         Records.Settle(v, State, {
             Reason = Reason,
-            NeedsUser = NeedsUser,
         })
     end
 

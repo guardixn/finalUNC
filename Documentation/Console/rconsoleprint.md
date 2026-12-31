@@ -51,7 +51,7 @@ Common mistakes:
 - A handle from before `AllocConsole` is used, so the text goes nowhere.
 
 > [!NOTE]
-> A script cannot read the console. With `Prompt = true`, finalUNC prints a random code, and you choose the code that you see. Without your answer, the function has no result, because an empty function looks the same to a script.
+> A script cannot read the console, and an empty function looks the same to it. So finalUNC runs the checks, a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -62,16 +62,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsoleprint"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
-<details>
-<summary>you can read the text</summary>
-
-**Expected:** the text is in the console window, and you choose the code that it contains
-
-**How to fix:** After AllocConsole, open CONOUT$ again for stdout, or use WriteConsole with a fresh handle. An old handle writes to nowhere
-
-</details>
 <details>
 <summary>works while the console is closed</summary>
 

@@ -1,5 +1,4 @@
 local Drawing = require("@finalUNC/Support/Screen/Drawing")
-local DrawnShapes = require("@finalUNC/Support/Screen/DrawnShapes")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
@@ -20,7 +19,7 @@ local Definition: Types.Definition = {
     Purpose = "Reads a property of a drawing object by its name",
     Signature = "getrenderproperty(Object: Drawing, Property: string): any",
     Lane = "Drawing",
-    Cases = Proof.AfterEach(DrawnShapes.NeedProof, {
+    Cases = Proof.AfterEach(Proof.Unseen("No script can see the screen, so nothing proves that Drawing.new draws"), {
         {
             Name = "reads the current value",
             Level = "Core",
@@ -138,7 +137,6 @@ local Definition: Types.Definition = {
                 Test:Rejects("getrenderproperty with nil", Test.Target, nil, "Visible")
             end,
         },
-        DrawnShapes.NewCase(),
     }),
 }
 

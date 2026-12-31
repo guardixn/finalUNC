@@ -41,7 +41,7 @@ Common mistakes:
 - A texture is released a second time in the next call. Set the pointer to null after the release.
 
 > [!WARNING]
-> finalUNC calls this function, so the drawings of your other scripts disappear during the test. Run those scripts again to get them back. The result counts only with `Prompt = true`: you read a number that is drawn after the call at the place of the old shapes.
+> finalUNC calls this function, so the drawings of your other scripts disappear during the test. Run those scripts again to get them back. A script cannot see a drawing, so a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -52,7 +52,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"cleardrawcache"}}
 ```
 
-**Core checks (4)**
+**Core checks (2)**
 
 <details>
 <summary>destroys hidden and visible objects</summary>
@@ -63,27 +63,11 @@ shared.finalUNC = {Only = {"cleardrawcache"}}
 
 </details>
 <details>
-<summary>the shapes leave the screen</summary>
-
-**Expected:** you read a number that was drawn after the call. The old shapes at the same place do not cover it
-
-**How to fix:** Empty the list that the renderer reads. If only the handles get the destroyed mark, the shapes stay on the screen until the game ends
-
-</details>
-<details>
 <summary>Drawing.new works after it</summary>
 
 **Expected:** a Line that is made after the call exists in the next frame and keeps its Thickness
 
 **How to fix:** Empty the list but keep the renderer. If you release the renderer or run the clear later, new objects are lost too
-
-</details>
-<details>
-<summary>you can see the shapes</summary>
-
-**Expected:** you read a number that the seven types of Drawing.new form. No destroyed shape, no hidden shape and no shape with a lower ZIndex covers it
-
-**How to fix:** Draw each object of the list in each frame, in the order of ZIndex, and skip it when Visible is false. Destroy must take the object out of this list
 
 </details>
 

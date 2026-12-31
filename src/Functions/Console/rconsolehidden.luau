@@ -1,6 +1,5 @@
 local Console = require("@finalUNC/Support/Screen/Console")
 local Proof = require("@finalUNC/Support/Proof/Proof")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"rconsolehidden">
@@ -28,26 +27,6 @@ local Definition: Types.Definition = {
     Timeout = 20,
     Ordered = true,
     Cases = Proof.AfterEach(NeedWindow, {
-        {
-            Name = "says the same as you",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 160,
-            Expect = "the result is false while you see the console window, and true while you do not see it",
-            Fix = "Ask Windows for the state of the window in each call. A flag of your own is wrong when the window did not open",
-            Run = function(Test: Test)
-                local Window = Console.New(Test)
-
-                Window:NeedReadable()
-                Test:False(Test:Runs("rconsolehidden", Test.Target), "rconsolehidden while you can read the console")
-
-                Window:Close()
-                Test:True(Test:Runs("rconsolehidden", Test.Target), "rconsolehidden after rconsoledestroy")
-                Window:SeesWindow(false, "rconsoledestroy")
-
-                Question.Remember(Test.Target, true)
-            end,
-        },
         {
             Name = "false while the console is open",
             Level = "Core",

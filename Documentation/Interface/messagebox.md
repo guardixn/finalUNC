@@ -77,7 +77,7 @@ Common mistakes:
 - The result is changed. Try Again is 10 and Continue is 11, but the UNC page has 4 and 5 in its example.
 
 > [!NOTE]
-> Each check opens a box, so all of them run only with `Prompt = true`. Click the button that the text names. finalUNC picks it at random, so a fixed result fails. Without a click in 60 seconds, the check is skipped and the box stays open until you close it.
+> Each check opens a real box, so they are off by default and run only with `Prompt = true`. The box says which button to click. Without a click in 60 seconds, the check is skipped and the box stays open until you close it.
 
 ## What finalUNC checks
 
@@ -107,7 +107,7 @@ shared.finalUNC = {Only = {"messagebox"}}
 
 </details>
 
-**Edge cases (3)**
+**Edge cases (2)**
 
 <details>
 <summary>Try Again gives 10 and Continue gives 11</summary>
@@ -115,14 +115,6 @@ shared.finalUNC = {Only = {"messagebox"}}
 **Expected:** a box with Cancel, Try Again and Continue gives the number of Windows for one of the last two
 
 **How to fix:** Do not use a result table of your own. IDTRYAGAIN is 10 and IDCONTINUE is 11, while 4 is the older IDRETRY
-
-</details>
-<details>
-<summary>text and title are in the right place</summary>
-
-**Expected:** the first argument is the text in the box and the second is the title, so you know if the text names the correct title
-
-**How to fix:** MessageBoxW takes the window, the text, the caption and the flags. Pass argument 1 as the text and argument 2 as the caption
 
 </details>
 <details>

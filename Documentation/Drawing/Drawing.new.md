@@ -117,7 +117,7 @@ Common mistakes:
 - `TextBounds` is the number of letters times a fixed width, so `WWW` and `iii` have the same size.
 
 > [!NOTE]
-> No script can read the pixels of the overlay, and a table without a renderer can keep the same properties. So the Drawing functions have a result only with `Prompt = true`. You read a number on the screen, and each of its seven digits is made with another type. One correct answer counts for all functions that work with `Drawing.new`.
+> No script can read the pixels of the overlay, and a table without a renderer can keep the same properties. So for the Drawing functions a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -128,7 +128,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"Drawing.new"}}
 ```
 
-**Core checks (14)**
+**Core checks (13)**
 
 <details>
 <summary>makes each of the seven types</summary>
@@ -232,14 +232,6 @@ shared.finalUNC = {Only = {"Drawing.new"}}
 **Expected:** TextBounds is a Vector2 with a width and a height above 0 when the Text is not empty
 
 **How to fix:** Measure the text with the real font, for example ImFont::CalcTextSizeA, and return X and Y as a Vector2
-
-</details>
-<details>
-<summary>you can see the shapes</summary>
-
-**Expected:** you read a number that the seven types of Drawing.new form. No destroyed shape, no hidden shape and no shape with a lower ZIndex covers it
-
-**How to fix:** Draw each object of the list in each frame, in the order of ZIndex, and skip it when Visible is false. Destroy must take the object out of this list
 
 </details>
 

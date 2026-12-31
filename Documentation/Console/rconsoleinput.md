@@ -55,7 +55,7 @@ Common mistakes:
 - A part of the line break stays in the buffer, so the next call returns an empty line at once.
 
 > [!NOTE]
-> All checks need a person, so they run only with `Prompt = true`. finalUNC shows a random code in the game, and you type it in the console. Without an answer in 60 seconds, it skips the check.
+> The function waits for a person, so its check is off by default and runs only with `Prompt = true`. You don't have to type anything.
 
 ## What finalUNC checks
 
@@ -66,41 +66,14 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsoleinput"}}
 ```
 
-**Core checks (2)**
+**Core checks (1)**
 
 <details>
-<summary>returns the line that you typed</summary>
+<summary>waits for a line</summary>
 
-**Expected:** the result is the two codes that you typed, with the space between them
+**Expected:** the calling thread still waits half a second after the call, and the game continues
 
-**How to fix:** Read the whole line with ReadConsoleW on CONIN$ and push it with lua\_pushlstring. scanf with %s stops at the first space
-
-</details>
-<details>
-<summary>waits until you press Enter</summary>
-
-**Expected:** the calling thread still waits half a second after the call, the game continues, and a string comes after Enter
-
-**How to fix:** Return lua\_yield from the C function, read the line on a worker thread, and resume the thread of the script when the line is complete
-
-</details>
-
-**Edge cases (2)**
-
-<details>
-<summary>leaves out the line break</summary>
-
-**Expected:** the result has no line break at the end
-
-**How to fix:** Remove \r\n from the end of the text that ReadConsoleW gives. With it, a comparison such as Answer == "yes" is never true
-
-</details>
-<details>
-<summary>the second call waits for a new line</summary>
-
-**Expected:** two calls give the two lines in the order in which you typed them
-
-**How to fix:** Remove the line break of the first line from the input buffer. If it stays, the second call returns an empty line at once
+**How to fix:** Return lua\_yield from the C function, read the line with ReadConsoleW on a worker thread, and resume the thread of the script when the line is complete
 
 </details>
 <!-- checks:end -->

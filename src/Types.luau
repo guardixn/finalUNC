@@ -173,7 +173,6 @@ export type TestBase = {
     Failure: Failure?,
     SkipReason: string?,
     NeedsLobby: boolean?,
-    NeedsUser: boolean?,
     Uses: { [string]: boolean },
 
     read Describe: (Value: unknown) -> string,
@@ -244,7 +243,6 @@ export type CaseResult = {
     Stack: string?,
     Reason: string?,
     NeedsLobby: boolean?,
-    NeedsUser: boolean?,
     IsLeftOut: boolean?,
     Uses: { [string]: boolean }?,
 }
@@ -314,7 +312,6 @@ export type Summary = {
     ExtrasFound: number,
     ExtrasWorking: number,
     Unproven: number,
-    Unanswered: number,
     Problem: string?,
     Counts: Counts,
     ChecksPassed: number,

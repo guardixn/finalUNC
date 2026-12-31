@@ -43,7 +43,7 @@ Common mistakes:
 - The calls are counted, so one `rconsoledestroy` does not close the window.
 
 > [!NOTE]
-> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it lost the focus when the console opened, or if you answer a question with `Prompt = true`.
+> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it lost the focus when the console opened.
 
 ## What finalUNC checks
 
@@ -54,16 +54,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsolecreate"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
-<details>
-<summary>you can see the window</summary>
-
-**Expected:** you see no console window before the call, and you see it after the call
-
-**How to fix:** Call AllocConsole in the process that has a desktop. If a console exists, bring its window back with ShowWindow and SW\_SHOW
-
-</details>
 <details>
 <summary>opens the console window</summary>
 

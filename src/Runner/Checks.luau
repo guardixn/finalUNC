@@ -56,6 +56,10 @@ function Checks.IsOn(Options: RunnerTypes.Switches, Switch: Types.Switch): boole
 end
 
 function Checks.DescribeSwitch(OptIn: Types.Switch): string
+    if OptIn == "Prompt" then
+        return "off by default, because it opens a window that waits for your click. Set Prompt = true in shared.finalUNC to turn it on"
+    end
+
     return `off by default. Set {OptIn} = true in shared.finalUNC, or start "Every single test" in the window`
 end
 
@@ -112,7 +116,6 @@ function Checks.Run(
         if Case.OptIn and not Checks.IsOn(Options, Case.OptIn) then
             Records.Settle(Result, "Skipped", {
                 Reason = Checks.DescribeSwitch(Case.OptIn),
-                NeedsUser = Case.OptIn == "Prompt",
             })
             continue
         end

@@ -51,7 +51,7 @@ Common mistakes:
 - The text goes to `stderr`, but only `stdout` was opened again after `AllocConsole`.
 
 > [!NOTE]
-> A script cannot read the console. With `Prompt = true`, finalUNC prints a random code, and you choose the code that you see. Without your answer, the function has no result, because an empty function looks the same to a script.
+> A script cannot read the console, and an empty function looks the same to it. So finalUNC runs the checks, a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -62,16 +62,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsoleerr"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
-<details>
-<summary>you can read the text</summary>
-
-**Expected:** the error message is in the console window, and you choose the code that it contains
-
-**How to fix:** Open CONOUT$ again for stderr too after AllocConsole. Many versions do this only for stdout, so errors never appear
-
-</details>
 <details>
 <summary>works while the console is closed</summary>
 

@@ -1,7 +1,7 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Identity = require("@finalUNC/Support/Instances/Identity")
 local Input = require("@finalUNC/Support/Input/Input")
-local Question = require("@finalUNC/Support/Proof/Question")
+local Overlay = require("@finalUNC/Support/Screen/Overlay")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -130,7 +130,7 @@ local function AddTextBox(Test: Types.Test, IsEditable: boolean): TextBox
         Parent = Gui,
     })
 
-    if not Question.Show(Gui, true) then
+    if not Overlay.Show(Gui, true) then
         Test:Skip("a paste needs a TextBox that the scripts of the game cannot read, and this executor has no gethui")
     end
 

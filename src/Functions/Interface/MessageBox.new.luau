@@ -1,6 +1,5 @@
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof/Proof")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -27,7 +26,13 @@ local function Record(): ({ string }, (Choice: string) -> ())
     end
 end
 
-local NeedUser = Question.NeedUser("No script can see a message box, so only you can prove that this function works")
+local Clicked: { [unknown]: boolean } = {}
+
+local function NeedUser(Test: Test): ()
+    if not Clicked[Test.Target] then
+        Test:Skip("No script can see a message box. Set Prompt = true in shared.finalUNC, then you click one")
+    end
+end
 
 local Cases: { Types.Case } = Proof.AfterEach(NeedUser, {
     {
@@ -39,11 +44,12 @@ local Cases: { Types.Case } = Proof.AfterEach(NeedUser, {
         Fix = "Send the text from Buttons to the callback, not its number. Keep the list of texts with the box while it is open",
         Run = function(Test: Test)
             local Choices: { string }, Choose: (Choice: string) -> () = Record()
-            local Wanted: string = Question.NewCode()
+            local Names: { string } = Values.Shuffle({ "Left", "Middle", "Right" })
+            local Wanted: string = Names[1]
             local Box = Make(Test, {
-                Title = Question.NewCode(),
+                Title = Values.RandomName(),
                 Text = `Click the button {Wanted}. If there is no such button, close this box.`,
-                Buttons = Values.Shuffle({ Wanted, Question.NewCode(), Question.NewCode() }),
+                Buttons = Values.Shuffle(Names),
                 Duration = 60,
                 Yield = false,
                 Callback = Choose,
@@ -59,7 +65,7 @@ local Cases: { Types.Case } = Proof.AfterEach(NeedUser, {
             end
 
             Test:Equal(Choices[1], Wanted, `the choice after a click on {Wanted}`)
-            Question.Remember(Test.Target, true)
+            Clicked[Test.Target] = true
         end,
     },
     {
@@ -70,7 +76,7 @@ local Cases: { Types.Case } = Proof.AfterEach(NeedUser, {
         Run = function(Test: Test)
             local Choices: { string }, Choose: (Choice: string) -> () = Record()
             local Box = Make(Test, {
-                Title = Question.NewCode(),
+                Title = Values.RandomName(),
                 Text = Values.RandomName(),
                 Buttons = { "Ok" },
                 Duration = 0.1,
@@ -109,7 +115,7 @@ local Cases: { Types.Case } = Proof.AfterEach(NeedUser, {
             local Choices: { string }, Choose: (Choice: string) -> () = Record()
             local Returned: boolean, AtReturn: number = false, 0
             local Box = Make(Test, {
-                Title = Question.NewCode(),
+                Title = Values.RandomName(),
                 Text = "Do not click. This box closes after one second.",
                 Duration = 1,
                 Yield = true,
@@ -146,7 +152,7 @@ local Cases: { Types.Case } = Proof.AfterEach(NeedUser, {
             local Choices: { string }, Choose: (Choice: string) -> () = Record()
             local Frames: number = 0
             local Box = Make(Test, {
-                Title = Question.NewCode(),
+                Title = Values.RandomName(),
                 Text = "Do not click. This box closes after two seconds.",
                 Duration = 2,
                 Yield = true,
@@ -175,7 +181,7 @@ local Cases: { Types.Case } = Proof.AfterEach(NeedUser, {
             local Choices: { string }, Choose: (Choice: string) -> () = Record()
             local Returned: boolean = false
             local Box = Make(Test, {
-                Title = Question.NewCode(),
+                Title = Values.RandomName(),
                 Text = "Do not click. This box closes by itself.",
                 Duration = 5,
                 Yield = false,
@@ -216,7 +222,7 @@ local Cases: { Types.Case } = Proof.AfterEach(NeedUser, {
         Run = function(Test: Test)
             local Choices: { string }, Choose: (Choice: string) -> () = Record()
             local Box = Make(Test, {
-                Title = Question.NewCode(),
+                Title = Values.RandomName(),
                 Text = "Do not click. This box closes by itself.",
                 Duration = 1,
                 Yield = false,

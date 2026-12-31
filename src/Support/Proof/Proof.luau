@@ -30,6 +30,13 @@ function Proof.AfterEach(Prove: Prove, Cases: { Types.Case }): { Types.Case }
     end)
 end
 
+-- For functions whose effect no script can see. A pass would only say that the call raised no error
+function Proof.Unseen(Reason: string): Prove
+    return function(Test: Types.Test): ()
+        Test:Skip(Reason)
+    end
+end
+
 function Proof.Shared<T>(Perform: (Test: Types.Test) -> T): (Test: Types.Test) -> T
     local IsBusy: boolean, Result: T? = false, nil
     local Users: { [Types.Case]: Types.Test } = {}

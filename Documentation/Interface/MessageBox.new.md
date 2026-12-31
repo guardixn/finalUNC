@@ -78,7 +78,7 @@ Common mistakes:
 - The timer continues after `Close` and sends a second choice.
 
 > [!NOTE]
-> Checks that open a window run only with `Prompt = true`. The function gets a result only after your click on one of three buttons with random texts, because a timer without a window gives the same choices to a script.
+> Checks that open a window are off by default and run only with `Prompt = true`. The function gets a result only after your click on one of three buttons, because a timer without a window gives the same choices to a script.
 
 ## What finalUNC checks
 

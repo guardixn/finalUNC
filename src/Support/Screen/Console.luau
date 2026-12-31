@@ -1,6 +1,5 @@
 local Env = require("@finalUNC/Shared/Env")
 local Proof = require("@finalUNC/Support/Proof/Proof")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -23,11 +22,9 @@ export type Call = {
 }
 
 local Current: Window? = nil
-local IsReadable: boolean, FocusSeconds: number = false, 2
-local CodeQuestion: string = "Which code is the last one in the console window of your executor?"
-local WindowQuestion: string = "Is the console window of your executor on the screen now?"
+local FocusSeconds: number = 2
 local NoWindow: string =
-    "No script can see the console window, and Roblox did not report that it took and gave back the focus. So only you can prove that this function works"
+    "No script can see the console window, and Roblox did not report that it took and gave back the focus. So nothing proves that this function works"
 
 local function ReadHidden(): boolean?
     local Success: boolean, Value: unknown = pcall((Env.Find("rconsolehidden")))
@@ -146,48 +143,6 @@ function Console.Print(self: Window, Text: string): ()
     self:Use("rconsoleprint", Text)
 end
 
-function Console.ReadCode(self: Window, Code: string, What: string): ()
-    Question.Read(self.Test, CodeQuestion, Code, What)
-end
-
-function Console.NeedReadable(self: Window): ()
-    local Code: string = Question.NewCode()
-
-    self:Prepare()
-
-    if IsReadable then
-        return
-    end
-
-    self:Print(`{Code}\n`)
-
-    local Answer: string? = Question.Ask(self.Test, CodeQuestion, { Code, Question.None })
-
-    if Answer ~= Code then
-        self.Test:Skip(
-            "you cannot read the console, so this check proves nothing. See the results of rconsolecreate and rconsoleprint"
-        )
-    end
-
-    IsReadable = true
-end
-
-function Console.SeesWindow(self: Window, Want: boolean, After: string): ()
-    local Answer: string? = Question.Ask(self.Test, WindowQuestion, { "Yes", "No" })
-
-    self.Test:Equal(Answer, Want and "Yes" or "No", `your answer, is the console window on the screen after {After}`)
-end
-
-function Console.NeedGone(self: Window): ()
-    self:Close()
-
-    if Question.Ask(self.Test, WindowQuestion, { "Yes", "No" }) ~= "No" then
-        self.Test:Skip(
-            "the console window is still open after rconsoledestroy, so nobody can see if the function opens it"
-        )
-    end
-end
-
 function Console.NeedWindow(MovesFocus: (Window: Window, Target: any) -> boolean): (Test: Types.Test) -> ()
     local Watch = Proof.Shared(function(Test: Types.Test): { HasMoved: boolean }
         return {
@@ -196,13 +151,13 @@ function Console.NeedWindow(MovesFocus: (Window: Window, Target: any) -> boolean
     end)
 
     return function(Test: Types.Test): ()
-        if not Question.WasSeen(Test.Target) and not Watch(Test).HasMoved then
-            Question.NeedAnswer(Test, Test.Target, NoWindow)
+        if not Watch(Test).HasMoved then
+            Test:Skip(NoWindow)
         end
     end
 end
 
-Console.NeedText = Question.NeedUser("No script can read the console, so only you can prove that this function works")
+Console.NeedText = Proof.Unseen("No script can read the console, so nothing proves that the text arrives there")
 
 function Console.StartCall(Test: Types.Test, ...: unknown): Call
     local Call: Call = {
@@ -271,16 +226,6 @@ end
 function Console.PrintEmpty(Test: Types.Test): ()
     Console.New(Test)
     Test:Equal(Test:Runs(`{Test.TargetName} with an empty string`, Test.Target, ""), nil, "the return value")
-end
-
-function Console.PrintAsk(Test: Types.Test): ()
-    local Window, Code: string = Console.New(Test), Question.NewCode()
-
-    Window:Prepare()
-    Test:Runs(`{Test.TargetName} with a code`, Test.Target, `{Code}\n`)
-    Window:ReadCode(Code, "the code that you read in the console")
-
-    Question.Remember(Test.Target, true)
 end
 
 return Console

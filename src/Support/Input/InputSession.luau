@@ -1,5 +1,5 @@
 local Env = require("@finalUNC/Shared/Env")
-local Question = require("@finalUNC/Support/Proof/Question")
+local Overlay = require("@finalUNC/Support/Screen/Overlay")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -529,7 +529,7 @@ function InputSession.AddShield(self: Session): ()
         SaveClick("MouseButton2")
     end)
 
-    if not Question.Show(Gui) then
+    if not Overlay.Show(Gui) then
         self.Test:Skip("finalUNC cannot make its safety button, so a click could hit the game")
     end
 

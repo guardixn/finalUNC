@@ -68,12 +68,10 @@ function Trial.Judge(Test: Types.Test, Outcome: Outcome, Limit: number): (Types.
     end
 
     if Test.SkipReason then
-        return "Skipped",
-            {
-                Reason = Test.SkipReason,
-                NeedsLobby = Test.NeedsLobby,
-                NeedsUser = Test.NeedsUser,
-            }
+        return "Skipped", {
+            Reason = Test.SkipReason,
+            NeedsLobby = Test.NeedsLobby,
+        }
     end
 
     if not Outcome.HasBegun then

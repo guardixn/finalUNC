@@ -45,7 +45,7 @@ Common mistakes:
 - The title goes to the window of Roblox.
 
 > [!NOTE]
-> A script cannot read the title, so finalUNC cannot set your old title back. With `Prompt = true`, you choose the title that you see. Without your answer, the function has no result.
+> A script cannot read the title, so finalUNC cannot set your old title back. For the same reason a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -56,16 +56,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsolesettitle"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
-<details>
-<summary>you can read the title</summary>
-
-**Expected:** you choose the title of the console window. It was set before rconsolecreate
-
-**How to fix:** Set the saved title after AllocConsole. Use the console window from GetConsoleWindow, not the window of Roblox
-
-</details>
 <details>
 <summary>works while the console is closed</summary>
 

@@ -71,7 +71,7 @@ Common mistakes:
 - The font is collected while a `Text` still uses it. Keep a reference.
 
 > [!NOTE]
-> The checks use a font of 628 bytes that is part of finalUNC. Its letter A is a white box, so no file is needed. With `Prompt = true`, you count the boxes on the screen, which proves that the text has this font. Without your answer, the function has no result.
+> The checks use a font of 628 bytes that is part of finalUNC, so no file is needed. A script cannot see the letters, so a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -82,7 +82,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"DrawFont.Register"}}
 ```
 
-**Core checks (4)**
+**Core checks (3)**
 
 <details>
 <summary>makes a font from valid data</summary>
@@ -106,14 +106,6 @@ shared.finalUNC = {Only = {"DrawFont.Register"}}
 **Expected:** GetTextBounds gives a Vector2, and 20 letters are wider than one letter
 
 **How to fix:** Add the advance width of each glyph, scaled by Size / PixelSize, and return the sum as X
-
-</details>
-<details>
-<summary>you can see the letters of the font</summary>
-
-**Expected:** you count the boxes on the screen, because the letter A of this font is a white box
-
-**How to fix:** Render the glyphs of the file into the font atlas and upload the new atlas texture. With the old texture, the text is invisible or has the letters of another font
 
 </details>
 

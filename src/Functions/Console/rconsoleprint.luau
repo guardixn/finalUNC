@@ -13,18 +13,9 @@ local Definition: Types.Definition = {
     Signature = "rconsoleprint(Text: string): ()",
     Lane = "Solo",
     Timeout = 20,
-    Blind = "A script cannot read the console, so this function has a result only with the Prompt setting. Then you read the console and answer a question",
+    Blind = "A script cannot read the console, so finalUNC cannot prove that this function works, and skips it",
     Ordered = true,
     Cases = Proof.AfterEach(Console.NeedText, {
-        {
-            Name = "you can read the text",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 80,
-            Expect = "the text is in the console window, and you choose the code that it contains",
-            Fix = "After AllocConsole, open CONOUT$ again for stdout, or use WriteConsole with a fresh handle. An old handle writes to nowhere",
-            Run = Console.PrintAsk,
-        },
         {
             Name = "works while the console is closed",
             Level = "Core",

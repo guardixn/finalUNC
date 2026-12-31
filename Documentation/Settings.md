@@ -33,11 +33,11 @@ If you mistype a name, you get a message and the run goes on.
 | --- | --- | --- |
 | `Standard` | `false` | Runs only the functions that every executor should have, and the security checks. The score stays the same, because the extras never count |
 | `Lenient` | `false` | Leaves out the edge cases. A function works or it doesn't |
-| `All` | `false` | Turns on `Crash`, `Prompt` and `Teleport`, waits for checks that hang, and lists each extra that is missing |
+| `All` | `false` | Turns on `Crash` and `Teleport`, waits for checks that hang, and lists each extra that is missing |
 | `Only` | `{}` | Runs only these functions or categories |
 | `Skip` | `{}` | Leaves out these functions or categories |
 | `Crash` | `false` | Also runs checks that can crash a weak executor |
-| `Prompt` | `false` | Also asks you what you see, or opens a window and waits for your click. Drawings, dialogs, message boxes and the text of the console need this for a full result |
+| `Prompt` | `false` | Also tests functions that open a window and wait for your click, such as file dialogs and message boxes. No other setting turns this on |
 | `Teleport` | `false` | Also tests the teleport queue. The game rejoins after the run, and you run finalUNC again to see the result |
 | `Custom` | `{}` | Adds your own checks, see below |
 

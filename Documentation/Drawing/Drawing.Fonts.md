@@ -64,7 +64,7 @@ Common mistakes:
 - One file is used for all four numbers, so a table in `Monospace` does not line up.
 
 > [!NOTE]
-> A script cannot see a drawing. So these checks count only with `Prompt = true`, after you read a number on the screen, see [Drawing.new](Drawing.new.md).
+> A script cannot see a drawing. So a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -75,7 +75,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"Drawing.Fonts"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
 <details>
 <summary>has the four font numbers</summary>
@@ -91,14 +91,6 @@ shared.finalUNC = {Only = {"Drawing.Fonts"}}
 **Expected:** Font of a Text gives back each of the four numbers after it was written
 
 **How to fix:** Let the Font setter accept 0 to 3 and store the number. A setter that limits the value to the fonts that did load gives back 0
-
-</details>
-<details>
-<summary>you can see the shapes</summary>
-
-**Expected:** you read a number that the seven types of Drawing.new form. No destroyed shape, no hidden shape and no shape with a lower ZIndex covers it
-
-**How to fix:** Draw each object of the list in each frame, in the order of ZIndex, and skip it when Visible is false. Destroy must take the object out of this list
 
 </details>
 

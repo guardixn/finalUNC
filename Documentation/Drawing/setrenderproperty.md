@@ -57,7 +57,7 @@ Common mistakes:
 - No check of the type. The renderer then reads a string pointer as a number.
 
 > [!NOTE]
-> A script cannot see a drawing. So these checks count only with `Prompt = true`, after you read a number on the screen, see [Drawing.new](Drawing.new.md).
+> A script cannot see a drawing. So a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -68,7 +68,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"setrenderproperty"}}
 ```
 
-**Core checks (9)**
+**Core checks (8)**
 
 <details>
 <summary>writes each property of a Line</summary>
@@ -132,14 +132,6 @@ shared.finalUNC = {Only = {"setrenderproperty"}}
 **Expected:** a write to Thickness of one Line leaves Thickness of another Line at 9
 
 **How to fix:** Take the state from the userdata in argument 1. A pointer to the last created object changes the wrong shape
-
-</details>
-<details>
-<summary>you can see the shapes</summary>
-
-**Expected:** you read a number that the seven types of Drawing.new form. No destroyed shape, no hidden shape and no shape with a lower ZIndex covers it
-
-**How to fix:** Draw each object of the list in each frame, in the order of ZIndex, and skip it when Visible is false. Destroy must take the object out of this list
 
 </details>
 

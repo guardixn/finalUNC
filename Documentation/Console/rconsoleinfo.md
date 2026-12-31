@@ -45,7 +45,7 @@ Common mistakes:
 - The text is the format of `printf`. A `%s` in the text then closes the game.
 
 > [!NOTE]
-> A script cannot read the console. With `Prompt = true`, finalUNC prints a random code, and you choose the code that you see. Without your answer, the function has no result, because an empty function looks the same to a script.
+> A script cannot read the console, and an empty function looks the same to it. So finalUNC runs the checks, a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -56,16 +56,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsoleinfo"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
-<details>
-<summary>you can read the text</summary>
-
-**Expected:** the information line is in the console window, and you choose the code that it contains
-
-**How to fix:** Use the same output handle as rconsoleprint. A handle of your own stays closed after the console opens for the second time
-
-</details>
 <details>
 <summary>works while the console is closed</summary>
 

@@ -13,18 +13,9 @@ local Definition: Types.Definition = {
     Signature = "rconsolewarn(Text: string): ()",
     Lane = "Solo",
     Timeout = 20,
-    Blind = "A script cannot read the console, so this function has a result only with the Prompt setting. Then you read the console and answer a question",
+    Blind = "A script cannot read the console, so finalUNC cannot prove that this function works, and skips it",
     Ordered = true,
     Cases = Proof.AfterEach(Console.NeedText, {
-        {
-            Name = "you can read the text",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 80,
-            Expect = "the warning is in the console window, and you choose the code that it contains",
-            Fix = "Write to the console window and not to the log of Roblox. An alias of warn prints to the wrong place",
-            Run = Console.PrintAsk,
-        },
         {
             Name = "works while the console is closed",
             Level = "Core",

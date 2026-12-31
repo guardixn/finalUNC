@@ -1,5 +1,4 @@
 local Drawing = require("@finalUNC/Support/Screen/Drawing")
-local DrawnShapes = require("@finalUNC/Support/Screen/DrawnShapes")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
@@ -39,7 +38,7 @@ local Definition: Types.Definition = {
     Purpose = "Destroys every object that Drawing.new made",
     Signature = "cleardrawcache(): ()",
     Lane = "Drawing",
-    Cases = Proof.AfterEach(DrawnShapes.NeedProof, {
+    Cases = Proof.AfterEach(Proof.Unseen("No script can see the screen, so nothing proves that Drawing.new draws"), {
         {
             Name = "destroys hidden and visible objects",
             Level = "Core",
@@ -70,23 +69,6 @@ local Definition: Types.Definition = {
                 for Kind: string, Object: ExecutorTypes.Drawing in Shown do
                     Drawing.Exists(Test, Object, false, `a visible {Kind} after cleardrawcache`)
                 end
-            end,
-        },
-        {
-            Name = "the shapes leave the screen",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 160,
-            Expect = "you read a number that was drawn after the call. The old shapes at the same place do not cover it",
-            Fix = "Empty the list that the renderer reads. If only the handles get the destroyed mark, the shapes stay on the screen until the game ends",
-            Run = function(Test: Test)
-                DrawnShapes.Check(Test)
-
-                local Answer: string?, Number: string = DrawnShapes.Ask(Test, function()
-                    Test:Runs("cleardrawcache", Test.Target)
-                end)
-
-                Test:Equal(Answer, Number, "the number that you read after cleardrawcache")
             end,
         },
         {
@@ -141,7 +123,6 @@ local Definition: Types.Definition = {
                 Test:Equal(Test:Runs("the second call", Test.Target), nil, "the return value of the second call")
             end,
         },
-        DrawnShapes.NewCase(),
     }),
 }
 

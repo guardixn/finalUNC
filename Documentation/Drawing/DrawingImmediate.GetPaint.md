@@ -90,7 +90,7 @@ Common mistakes:
 - `Rectangle` treats `Size` as the second corner.
 
 > [!NOTE]
-> With `Prompt = true`, you read a number on the screen that `Line`, `FilledRectangle`, `FilledTriangle` and `FilledQuad` form. Without your answer, the function has no result, because a script cannot see a shape.
+> A script cannot see a drawing. So a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -101,7 +101,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"DrawingImmediate.GetPaint"}}
 ```
 
-**Core checks (4)**
+**Core checks (3)**
 
 <details>
 <summary>runs the function in each frame</summary>
@@ -117,14 +117,6 @@ shared.finalUNC = {Only = {"DrawingImmediate.GetPaint"}}
 **Expected:** the function does not run in later frames after Disconnect
 
 **How to fix:** Remove the function from the paint list in Disconnect. If it stays, the shape never leaves the screen
-
-</details>
-<details>
-<summary>you can see the shapes</summary>
-
-**Expected:** you read a number that Line, FilledRectangle, FilledTriangle and FilledQuad form. No shape of a lower layer and no shape of a disconnected function covers it
-
-**How to fix:** Draw the shapes of all layers after the frame of the game, the lowest ZIndex first, and forget them when the frame ends
 
 </details>
 <details>

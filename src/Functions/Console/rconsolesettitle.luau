@@ -1,6 +1,5 @@
 local Console = require("@finalUNC/Support/Screen/Console")
 local Proof = require("@finalUNC/Support/Proof/Proof")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -15,33 +14,9 @@ local Definition: Types.Definition = {
     Signature = "rconsolesettitle(Title: string): ()",
     Lane = "Solo",
     Timeout = 20,
-    Blind = "A script cannot read the title of the console, so this function has a result only with the Prompt setting. Then you read the title and answer a question",
+    Blind = "A script cannot read the title of the console, so finalUNC cannot prove that this function works, and skips it",
     Ordered = true,
     Cases = Proof.AfterEach(Console.NeedText, {
-        {
-            Name = "you can read the title",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 80,
-            Expect = "you choose the title of the console window. It was set before rconsolecreate",
-            Fix = "Set the saved title after AllocConsole. Use the console window from GetConsoleWindow, not the window of Roblox",
-            Run = function(Test: Test)
-                local Window, Title: string = Console.New(Test), Question.NewCode()
-
-                Window:Close()
-                Test:Runs("rconsolesettitle", Test.Target, Title)
-                Window:Open()
-                Window:Use("rconsoleclear")
-
-                Question.Read(
-                    Test,
-                    "Which code is the title of the console window of your executor?",
-                    Title,
-                    "the title that you read"
-                )
-                Question.Remember(Test.Target, true)
-            end,
-        },
         {
             Name = "works while the console is closed",
             Level = "Core",

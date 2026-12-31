@@ -43,7 +43,7 @@ Common mistakes:
 - A window handle from the first console is used for the second one. Call `GetConsoleWindow` each time.
 
 > [!NOTE]
-> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it lost the focus when the console opened and got it back after this call, or if you answer a question with `Prompt = true`. If your console was open before the test, finalUNC opens it again, but the old text can be gone.
+> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it lost the focus when the console opened and got it back after this call. If your console was open before the test, finalUNC opens it again, but the old text can be gone.
 
 ## What finalUNC checks
 
@@ -54,16 +54,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsoledestroy"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
-<details>
-<summary>you see that the window is gone</summary>
-
-**Expected:** you see the console window before the call, and you do not see it after the call
-
-**How to fix:** Hide the window before FreeConsole. If another process shares the console, the window stays open after FreeConsole
-
-</details>
 <details>
 <summary>closes the console window</summary>
 

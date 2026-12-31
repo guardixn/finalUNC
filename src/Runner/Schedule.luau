@@ -91,7 +91,7 @@ function Schedule.RunTogether(
     end
 end
 
-local function NeedsUser(Definition: Types.Definition): boolean
+local function WaitsForClick(Definition: Types.Definition): boolean
     for _, v: Types.Case in Definition.Cases do
         if v.OptIn == "Prompt" then
             return true
@@ -102,7 +102,7 @@ local function NeedsUser(Definition: Types.Definition): boolean
 end
 
 local function LaneOf(Definition: Types.Definition, Options: Types.Options): Types.Lane?
-    if Options.Debug or Options.Prompt and NeedsUser(Definition) then
+    if Options.Debug or Options.Prompt and WaitsForClick(Definition) then
         return "Solo"
     end
 

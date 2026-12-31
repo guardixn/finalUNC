@@ -62,7 +62,7 @@ Common mistakes:
 - A result from a cache, which is old after the next write.
 
 > [!NOTE]
-> A script cannot see a drawing. So these checks count only with `Prompt = true`, after you read a number on the screen, see [Drawing.new](Drawing.new.md).
+> A script cannot see a drawing. So a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -73,7 +73,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"getrenderproperty"}}
 ```
 
-**Core checks (9)**
+**Core checks (8)**
 
 <details>
 <summary>reads the current value</summary>
@@ -137,14 +137,6 @@ shared.finalUNC = {Only = {"getrenderproperty"}}
 **Expected:** PointA to PointC, Thickness and Filled and the shared properties of a Triangle are the same as with a normal read
 
 **How to fix:** Read the points at the offsets of the Triangle class. The offsets of a Quad give Thickness or Filled from the wrong place
-
-</details>
-<details>
-<summary>you can see the shapes</summary>
-
-**Expected:** you read a number that the seven types of Drawing.new form. No destroyed shape, no hidden shape and no shape with a lower ZIndex covers it
-
-**How to fix:** Draw each object of the list in each frame, in the order of ZIndex, and skip it when Visible is false. Destroy must take the object out of this list
 
 </details>
 

@@ -53,7 +53,7 @@ Common mistakes:
 - A comparison with the text in `__type` accepts a fake, because each script can write that text.
 
 > [!NOTE]
-> A script cannot see a drawing. So these checks count only with `Prompt = true`, after you read a number on the screen, see [Drawing.new](Drawing.new.md).
+> A script cannot see a drawing. So a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -64,7 +64,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"isrenderobj"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
 <details>
 <summary>true for each drawing type</summary>
@@ -80,14 +80,6 @@ shared.finalUNC = {Only = {"isrenderobj"}}
 **Expected:** a table, an Instance, text, a number and nil give false and raise no error
 
 **How to fix:** Use lua\_touserdata and compare the metatable. luaL\_checkudata raises an error, and a test for type userdata alone accepts each Instance
-
-</details>
-<details>
-<summary>you can see the shapes</summary>
-
-**Expected:** you read a number that the seven types of Drawing.new form. No destroyed shape, no hidden shape and no shape with a lower ZIndex covers it
-
-**How to fix:** Draw each object of the list in each frame, in the order of ZIndex, and skip it when Visible is false. Destroy must take the object out of this list
 
 </details>
 

@@ -39,7 +39,7 @@ Common mistakes:
 - An own flag that changes only here. After `rconsolecreate` or `rconsolehide`, the next toggle does nothing.
 
 > [!NOTE]
-> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it got the focus back after the first call and lost it after the second one, or if you answer a question with `Prompt = true`.
+> A script cannot see the window, and a flag in a Luau script can imitate this function and `rconsolehidden` together. So the result counts only if Roblox reports that it got the focus back after the first call and lost it after the second one.
 
 ## What finalUNC checks
 
@@ -50,16 +50,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsoletoggle"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
-<details>
-<summary>you see that the window goes and comes back</summary>
-
-**Expected:** you do not see the console window after the first call, and you see it after the second call
-
-**How to fix:** Change the real window with ShowWindow. A flag that only rconsolehidden reads changes nothing on the screen
-
-</details>
 <details>
 <summary>hides an open console</summary>
 

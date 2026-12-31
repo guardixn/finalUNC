@@ -1,6 +1,5 @@
 local Console = require("@finalUNC/Support/Screen/Console")
 local Proof = require("@finalUNC/Support/Proof/Proof")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -23,23 +22,6 @@ local Definition: Types.Definition = {
     Timeout = 20,
     Ordered = true,
     Cases = Proof.AfterEach(NeedWindow, {
-        {
-            Name = "you see that the window is gone",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 160,
-            Expect = "you see the console window before the call, and you do not see it after the call",
-            Fix = "Hide the window before FreeConsole. If another process shares the console, the window stays open after FreeConsole",
-            Run = function(Test: Test)
-                local Window = Console.New(Test)
-
-                Window:NeedReadable()
-                Test:Runs("rconsoledestroy", Test.Target)
-                Window:SeesWindow(false, "rconsoledestroy")
-
-                Question.Remember(Test.Target, true)
-            end,
-        },
         {
             Name = "closes the console window",
             Level = "Core",

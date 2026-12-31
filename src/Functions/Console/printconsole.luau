@@ -1,11 +1,8 @@
 local Proof = require("@finalUNC/Support/Proof/Proof")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"printconsole">
-
-local Lost: string = "I do not find it"
 
 local function PrintInColor(Test: Test, Text: string): (boolean, unknown)
     local Success: boolean, Result: unknown = Test:Try(Test.Target, Text, 255, 200, 0)
@@ -29,9 +26,8 @@ local function PrintText(Test: Test, Text: string): unknown
     return (Test:Runs("printconsole with a text and the kind Output", Test.Target, Text, "Output"))
 end
 
-local NeedUser = Question.NeedUser(
-    "No script can read the interface of the executor, so only you can prove that this function works"
-)
+local NeedUser =
+    Proof.Unseen("No script can read the interface of the executor, so nothing proves that this function works")
 
 local Definition: Types.Definition = {
     Name = "printconsole",
@@ -40,37 +36,9 @@ local Definition: Types.Definition = {
     Purpose = "Writes a line to the output of the executor's own interface",
     Signature = "printconsole(Text: string, Red: number?, Green: number?, Blue: number?): ()",
     Lane = "Solo",
-    Blind = "A script cannot read the interface of the executor, so this function has a result only with the Prompt setting. Then you read the output of your executor and answer a question",
+    Blind = "A script cannot read the interface of the executor, so finalUNC cannot prove that this function works, and skips it",
     Ordered = true,
     Cases = Proof.AfterEach(NeedUser, {
-        {
-            Name = "you can read the text",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 80,
-            Expect = "you choose the code that is the last line in the output of your executor",
-            Fix = "Send the line to the output view of your interface, also when the view is not open. An alias of print writes to the console of Roblox, which is the wrong place",
-            Run = function(Test: Test)
-                local Code: string, Text: string =
-                    Question.NewCode(),
-                    "Which code is the last line in the output view of your executor? This is not the F9 console of Roblox."
-                local Choices: { string } =
-                    Values.Shuffle({ Code, Question.NewCode(), Question.NewCode(), Question.NewCode() })
-
-                table.insert(Choices, Question.None)
-                table.insert(Choices, Lost)
-                PrintText(Test, Code)
-
-                local Answer: string? = Question.Ask(Test, Text, Choices)
-
-                if Answer == Lost then
-                    Test:Skip("you did not find the output view of your executor")
-                end
-
-                Test:Equal(Answer, Code, "the code that you read in the output of the executor")
-                Question.Remember(Test.Target, true)
-            end,
-        },
         {
             Name = "writes a text",
             Level = "Core",

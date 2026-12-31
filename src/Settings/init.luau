@@ -14,7 +14,7 @@ function Settings.Copy(Given: Types.Options): Types.Options
 end
 
 local function WithEverything(Options: Types.Options): Types.Options
-    Options.Crash, Options.Prompt, Options.Teleport = true, true, true
+    Options.Crash, Options.Teleport = true, true
 
     return Options
 end

@@ -1,6 +1,5 @@
 local Console = require("@finalUNC/Support/Screen/Console")
 local Proof = require("@finalUNC/Support/Proof/Proof")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 
 type Test = Types.TestOf<"rconsolecreate">
@@ -22,23 +21,6 @@ local Definition: Types.Definition = {
     Timeout = 20,
     Ordered = true,
     Cases = Proof.AfterEach(NeedWindow, {
-        {
-            Name = "you can see the window",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 160,
-            Expect = "you see no console window before the call, and you see it after the call",
-            Fix = "Call AllocConsole in the process that has a desktop. If a console exists, bring its window back with ShowWindow and SW_SHOW",
-            Run = function(Test: Test)
-                local Window = Console.New(Test)
-
-                Window:NeedGone()
-                Test:Runs("rconsolecreate", Test.Target)
-                Window:SeesWindow(true, "rconsolecreate")
-
-                Question.Remember(Test.Target, true)
-            end,
-        },
         {
             Name = "opens the console window",
             Level = "Core",

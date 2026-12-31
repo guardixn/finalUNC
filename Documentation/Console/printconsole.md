@@ -41,7 +41,7 @@ Common mistakes:
 - The function is an alias of `print`, which the game can read with `LogService`.
 
 > [!NOTE]
-> A script cannot read the interface of the executor. With `Prompt = true`, finalUNC writes a random code, and you choose the code that you see there. Without your answer, the function has no result.
+> A script cannot read the interface of the executor, and an empty function looks the same to it. So finalUNC runs the checks, a failure counts, and a pass does not.
 
 ## What finalUNC checks
 
@@ -52,16 +52,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"printconsole"}}
 ```
 
-**Core checks (2)**
+**Core checks (1)**
 
-<details>
-<summary>you can read the text</summary>
-
-**Expected:** you choose the code that is the last line in the output of your executor
-
-**How to fix:** Send the line to the output view of your interface, also when the view is not open. An alias of print writes to the console of Roblox, which is the wrong place
-
-</details>
 <details>
 <summary>writes a text</summary>
 

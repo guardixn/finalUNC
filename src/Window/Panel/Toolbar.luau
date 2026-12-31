@@ -118,7 +118,7 @@ local function DescribePlace(View: View): string
         return Text
     end
 
-    return Text .. DescribeNeeds(Summary.Unproven, "the lobby") .. DescribeNeeds(Summary.Unanswered, "your help")
+    return Text .. DescribeNeeds(Summary.Unproven, "the lobby")
 end
 
 function Toolbar.Paint(View: View): ()

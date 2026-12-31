@@ -42,7 +42,7 @@ Common mistakes:
 - Only the visible part is cleared, so the user finds the old text above it.
 
 > [!NOTE]
-> A script cannot read the console. With `Prompt = true`, finalUNC prints a code before and after the call, and you choose the codes that you see. Without your answer, the function has no result. The test removes the text that is in your console now.
+> A script cannot read the console, and an empty function looks the same to it. So finalUNC runs the checks, a failure counts, and a pass does not. The test removes the text that is in your console now.
 
 ## What finalUNC checks
 
@@ -53,16 +53,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsoleclear"}}
 ```
 
-**Core checks (2)**
+**Core checks (1)**
 
-<details>
-<summary>you see only the new text</summary>
-
-**Expected:** you choose the code that was printed after the call. The code from before the call is not in the console
-
-**How to fix:** Clear the whole screen buffer, not only the visible part, and empty the text that waits for the window
-
-</details>
 <details>
 <summary>clears and keeps the console open</summary>
 

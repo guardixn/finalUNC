@@ -46,7 +46,7 @@ Common mistakes:
 - The number from Windows is pushed as it is. In Luau, 0 is a true value.
 
 > [!NOTE]
-> A flag in a Luau script can imitate this function. So the result counts only if it changes together with the focus that Roblox reports when the console opens and closes, or if it says the same as you with `Prompt = true`.
+> A flag in a Luau script can imitate this function. So the result counts only if it changes together with the focus that Roblox reports when the console opens and closes.
 
 ## What finalUNC checks
 
@@ -57,16 +57,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"rconsolehidden"}}
 ```
 
-**Core checks (3)**
+**Core checks (2)**
 
-<details>
-<summary>says the same as you</summary>
-
-**Expected:** the result is false while you see the console window, and true while you do not see it
-
-**How to fix:** Ask Windows for the state of the window in each call. A flag of your own is wrong when the window did not open
-
-</details>
 <details>
 <summary>false while the console is open</summary>
 

@@ -88,20 +88,20 @@ Lenient is good for a quick look at what is really broken. Strict finds the rare
 
 ## Run every single test
 
-Some checks are off by default, because they can crash a weak executor, ask you a question, or rejoin the game. To turn them all on, press **Run tests** and pick **Every single test**, or set it before you start:
+Some checks are off by default, because they can crash a weak executor or rejoin the game. To turn them all on, press **Run tests** and pick **Every single test**, or set it before you start:
 
 ```lua
 shared.finalUNC = {All = true}
 ```
 
-Stay at the PC. finalUNC asks you what you see on the screen, because no script can see a drawing or a console window. The teleport checks come last. They wait for a click on **Rejoin now**, so you can copy the results first.
+The teleport checks come last. They wait for a click on **Rejoin now**, so you can copy the results first.
 
 A few checks can still be skipped, and each one tells you why:
 
 - The check needs a second function that your executor doesn't have.
 - The executor has two names for one function. It is tested one time.
 - The game has no object of that kind. Use the [lobby](https://www.roblox.com/games/91616850510630), it has all of them.
-- You didn't answer the question.
+- No script can see if it worked, for example text in the console window or a drawing on the screen.
 
 ## When the game crashes or freezes
 
@@ -142,13 +142,11 @@ A few lines in the report need an explanation:
 
 **"12 functions need the finalUNC lobby for the full proof."** The checks passed, but this game has no script that can confirm it from the other side. The score stays the same.
 
-**"28 functions need your help for the full proof."** Nobody told finalUNC if the drawing or the window was really there. Set `Prompt = true` and answer the questions.
-
 **"Score: none, because the runner failed its own test."** finalUNC tests itself first. Something changed how `pcall`, `task.spawn` or another basic function works, so no result would be right. Join again and run only finalUNC.
 
 ## What a full score means for other tests
 
-The Standard has every function that sUNC, UNC, ThoroughTest and Myriad test. We compared our checks with theirs, and where one of them is stricter, finalUNC is as strict. So an executor with 100% in a strict run, and with 100% for Security, should also pass the others. Set `Crash` and `Prompt` for this comparison, because a check that did not run proves nothing.
+The Standard has every function that sUNC, UNC, ThoroughTest and Myriad test. We compared our checks with theirs, and where one of them is stricter, finalUNC is as strict. So an executor with 100% in a strict run, and with 100% for Security, should also pass the others. Set `Crash` for this comparison, because a check that did not run proves nothing.
 
 These are the exceptions:
 

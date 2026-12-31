@@ -1,31 +1,12 @@
 local Drawing = require("@finalUNC/Support/Screen/Drawing")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof/Proof")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
 type Test = Types.TestOf<"DrawingImmediate.GetPaint">
 type Draw = ExecutorTypes.Function
 type Font = (number | ExecutorTypes.DrawFont)?
-
-local Dot: number = 10
-local Shapes: { [string]: (Draw: Draw, Corner: Vector2, Color: Color3) -> () } = {
-    Line = function(Draw: Draw, Corner: Vector2, Color: Color3): ()
-        local Left: Vector2 = Corner + Vector2.yAxis * (Dot / 2)
-
-        Draw(Left, Left + Vector2.xAxis * Dot, Color, 1, Dot)
-    end,
-    FilledRectangle = function(Draw: Draw, Corner: Vector2, Color: Color3): ()
-        Draw(Corner, Vector2.one * Dot, Color, 1, 0)
-    end,
-    FilledTriangle = function(Draw: Draw, Corner: Vector2, Color: Color3): ()
-        Draw(Corner + Vector2.xAxis * (Dot / 2), Corner + Vector2.one * Dot, Corner + Vector2.yAxis * Dot, Color, 1)
-    end,
-    FilledQuad = function(Draw: Draw, Corner: Vector2, Color: Color3): ()
-        Draw(Corner, Corner + Vector2.xAxis * Dot, Corner + Vector2.one * Dot, Corner + Vector2.yAxis * Dot, Color, 1)
-    end,
-}
 
 local function Paint(Test: Test, Layer: number, Action: () -> ()): RBXScriptConnection
     local Painted = Test:Runs(`DrawingImmediate.GetPaint({Layer})`, Test.Target, Layer):Connect(Action)
@@ -154,26 +135,7 @@ local function TextCase(
     end)
 end
 
-local function PaintNumber(
-    Test: Test,
-    Kinds: { string },
-    Number: string,
-    GetCorner: (Position: number) -> Vector2,
-    Layer: number,
-    Color: Color3
-): RBXScriptConnection
-    return Paint(Test, Layer, function(): ()
-        for Position: number, Kind: string in Kinds do
-            local Digit: string, Draw = string.sub(Number, Position, Position), Test:Has(`DrawingImmediate.{Kind}`)
-
-            Question.DrawDigit(Digit, GetCorner(Position), function(Corner: Vector2): ()
-                Shapes[Kind](Draw, Corner, Color)
-            end)
-        end
-    end)
-end
-
-local NeedUser = Question.NeedUser("No script can see a shape, so only you can prove that this function works")
+local NeedUser = Proof.Unseen("No script can see a shape, so nothing proves that this function works")
 
 local Definition: Types.Definition = {
     Name = "DrawingImmediate.GetPaint",
@@ -181,7 +143,7 @@ local Definition: Types.Definition = {
     Tier = "Extra",
     Purpose = "Gives a signal that fires in each drawn frame, where the DrawingImmediate functions can draw",
     Signature = "DrawingImmediate.GetPaint(ZIndex: number?): RBXScriptSignal",
-    Blind = "A script cannot see the screen, so this function has a result only with the Prompt setting. Then you read a number that the shapes form",
+    Blind = "A script cannot see the screen, so finalUNC cannot prove that this function works, and skips it",
     Lane = "Drawing",
     Cases = Proof.AfterEach(NeedUser, {
         {
@@ -243,42 +205,6 @@ local Definition: Types.Definition = {
                 end, 2)
 
                 Test:Equal(Calls, Before, "the number of calls, 10 frames after Disconnect")
-            end,
-        },
-        {
-            Name = "you can see the shapes",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 80,
-            Expect = "you read a number that Line, FilledRectangle, FilledTriangle and FilledQuad form. No shape of a lower layer and no shape of a disconnected function covers it",
-            Fix = "Draw the shapes of all layers after the frame of the game, the lowest ZIndex first, and forget them when the frame ends",
-            Run = function(Test: Test)
-                local Kinds: { string } = Values.Shuffle({ "Line", "FilledRectangle", "FilledTriangle", "FilledQuad" })
-                local Eights: string, White: Color3 = string.rep("8", #Kinds), Color3.new(1, 1, 1)
-
-                for _, v: string in Kinds do
-                    if not Test:Has(`DrawingImmediate.{v}`) then
-                        Test:Skip(`this check also needs DrawingImmediate.{v}, which this executor does not have`)
-                    end
-                end
-
-                local Answer: string?, Number: string = Question.AskNumber(
-                    Test,
-                    Kinds,
-                    function(Number: string, GetCorner: (Position: number) -> Vector2): ()
-                        local Old = PaintNumber(Test, Kinds, Eights, GetCorner, 9, White)
-
-                        task.wait()
-                        task.wait()
-                        Old:Disconnect()
-
-                        PaintNumber(Test, Kinds, Number, GetCorner, 5, White)
-                        PaintNumber(Test, Kinds, Eights, GetCorner, 2, Color3.new(0, 0, 0))
-                    end
-                )
-
-                Test:Equal(Answer, Number, "the number that you read on the screen")
-                Question.Remember(Test.Target, true)
             end,
         },
         {

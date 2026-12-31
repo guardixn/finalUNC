@@ -46,7 +46,7 @@ return Definition
 | `Tier` | `Standard`: sUNC, UNC, ThoroughTest or Myriad tests it, or at least 9 of the 12 executors that we compared have it. `Extra`: fewer executors have it, so it never changes the score. A function that is new or that few scripts use starts here. `Security`: a protection, with its own score. |
 | `Purpose` | One sentence that says what the function does. The user sees it when the function is missing. |
 | `Signature` | The call with its types. |
-| `Cases` | The checks, the most important one first. The report keeps this order. The run does not: first the questions for the user (`OptIn = "Prompt"`), then the Core cases in a random order, then the Strict cases. |
+| `Cases` | The checks, the most important one first. The report keeps this order. The run does not: first the checks that wait for a click (`OptIn = "Prompt"`), then the Core cases in a random order, then the Strict cases. |
 
 These fields are optional:
 
@@ -55,7 +55,7 @@ These fields are optional:
 | `Aliases` | A list of other names for the same function. This is the only place for them: `Test:Need`, `Test:Find` and `Env.Find` read this list. |
 | `Lane` | Functions in the same lane never run at the same time. Without a lane, a function runs next to all others. See [Lanes](#lanes). |
 | `Timeout` | Seconds for each check. The default is 10. |
-| `Ordered` | True when a case needs the result of a case before it. Then the cases run in the order of the file. Use it only if you cannot split the cases. A question to the user comes first anyway. |
+| `Ordered` | True when a case needs the result of a case before it. Then the cases run in the order of the file. Use it only if you cannot split the cases. A check that waits for a click comes first anyway. |
 | `OptIn` | `Crash`, `Teleport` or `Prompt` (needs a click from the user). The checks run only if the user turns that setting on. |
 | `Virtual` | True when there is no global to find, such as a security check. |
 | `IsValue` | True when the global is a table or a value, not a function. |
@@ -77,7 +77,7 @@ finalUNC tests many functions at the same time. Two checks must not touch the sa
 | `Request`, `HttpGet`, `HttpPost`, `WebSocket` | The public echo servers. Each lane sends one request after the other, so the servers do not refuse them |
 | `Solo` | Everything. These functions run alone, after all others, because they take the focus of the window, ask the executor for something that can open a window, or change the frame rate or the identity |
 
-When the user turns `Prompt` on, each function with a question runs in `Solo`, so there is only one question at a time.
+When the user turns `Prompt` on, each function that waits for a click runs in `Solo`, so there is only one window at a time.
 
 Each case has these fields, and can have its own `Timeout` and `OptIn`:
 
@@ -188,9 +188,9 @@ Cases = Proof.AfterEach(Assets.NeedDisk, {
 | `Proof.Once(FindDoubt)` | Makes a proof that runs one time for all functions. `FindDoubt` returns nil, or a text that says what is not proven. |
 | `Proof.Shared(Perform)` | The same for any result: one slow try, and many checks read what it found |
 
-These proofs exist: `Actors.NeedActor` (the code runs in a real Actor), `Assets.NeedDisk` (the files are on the disk), `Network.NewWebProof()` (a picture came from the web), `FastFlags.NeedEngine` (Roblox shows the value of a flag), `RakNet.NeedPackets` (a packet had the data of a remote), `Hooks.Prove` (hookfunction changes a function for the VM), `Threads.ProveOthHook`, `Protos.Prove`, `DrawnShapes.NeedProof`, `Console.NeedText` and `Console.NeedWindow`.
+These proofs exist: `Actors.NeedActor` (the code runs in a real Actor), `Assets.NeedDisk` (the files are on the disk), `Network.NewWebProof()` (a picture came from the web), `FastFlags.NeedEngine` (Roblox shows the value of a flag), `RakNet.NeedPackets` (a packet had the data of a remote), `Hooks.Prove` (hookfunction changes a function for the VM), `Threads.ProveOthHook`, `Protos.Prove`, `Console.NeedText` and `Console.NeedWindow`.
 
-If no script can see the effect, only the user can. Then a check with `OptIn = "Prompt"` asks a question with `require("@finalUNC/Support/Proof/Question")` and saves the answer with `Question.Remember(Test.Target, true)`. The other checks use `Proof.AfterEach(Question.NeedUser(Reason), Cases)`: they always run, a failure counts, and a pass counts only after the user answered. If the user saw another function than `Test.Target`, call `Question.NeedAnswer(Test, Function, Reason)` in your own proof. The report counts these functions in one line.
+If no script can see the effect, use `Proof.AfterEach(Proof.Unseen(Reason), Cases)`: the checks run and a failure counts, but a pass is skipped with your reason. Never ask the user what is on the screen.
 
 A bad check. The executor made both functions, so a Luau table between them is enough to pass:
 
@@ -236,7 +236,6 @@ A helper that more than one function needs is in `src/Support`, in a folder for 
 | `Proof/Judge` | Asks the server of the lobby, and gives the game functions with known content |
 | `Proof/Lobby` | Finds the objects of the lobby. `Lobby.Need` and `Lobby.NeedFixture` skip the check in other games |
 | `Proof/Proof` | Puts a proof around many checks, and shares a slow try between them |
-| `Proof/Question` | Asks the user, and remembers what the user saw |
 | `Closures/Hooks` | A `hookfunction` that is proven to work, for checks that need a hook |
 | `Closures/Compile` | Makes a function from source text with `loadstring` |
 | `Scripts/GameModules` | Loads and finds the ModuleScripts and scripts of the game |
@@ -262,7 +261,6 @@ A helper that more than one function needs is in `src/Support`, in a folder for 
 | Crypt | `Files/Crypt` | The published test vectors of AES and the cipher calls |
 | Debug | `Closures/Debug` | Makes functions with random constants, upvalues and nested functions |
 | Drawing | `Screen/Drawing` | Makes drawing objects and checks their properties |
-| | `Screen/DrawnShapes` | Asks the user which number the shapes form |
 | Environment | `Scripts/Environment` | Finds the environments of scripts, and the search checks of getgc and filtergc |
 | Filesystem | `Files/Filesystem` | Paths, safe deletes, and the checks that load, move and write functions share |
 | | `Files/FileDialogs` | The windows that choose a file |

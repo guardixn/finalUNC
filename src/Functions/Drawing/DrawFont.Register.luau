@@ -2,7 +2,6 @@ local Drawing = require("@finalUNC/Support/Screen/Drawing")
 local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Proof = require("@finalUNC/Support/Proof/Proof")
-local Question = require("@finalUNC/Support/Proof/Question")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -20,7 +19,7 @@ local function Register(Test: Test, Glyphs: { { number } }?): ExecutorTypes.Draw
     return Font or Test:Skip("there is no font object")
 end
 
-local NeedUser = Question.NeedUser("No script can see the letters, so only you can prove that this function works")
+local NeedUser = Proof.Unseen("No script can see the letters, so nothing proves that this function works")
 
 local Definition: Types.Definition = {
     Name = "DrawFont.Register",
@@ -28,7 +27,7 @@ local Definition: Types.Definition = {
     Tier = "Extra",
     Purpose = "Loads a font from the bytes of a font file, for use in drawings",
     Signature = "DrawFont.Register(Data: string, Options: {PixelSize: number, Glyphs: {{number}}?}): DrawFont?",
-    Blind = "A script cannot see the letters, so this function has a result only with the Prompt setting. Then you count the boxes that the font draws",
+    Blind = "A script cannot see the letters, so finalUNC cannot prove that this function works, and skips it",
     Lane = "Drawing",
     Cases = Proof.AfterEach(NeedUser, {
         {
@@ -123,38 +122,6 @@ local Definition: Types.Definition = {
                     end),
                     "TextBounds.X > 0 with the new font"
                 )
-            end,
-        },
-        {
-            Name = "you can see the letters of the font",
-            Level = "Core",
-            OptIn = "Prompt",
-            Timeout = 80,
-            Expect = "you count the boxes on the screen, because the letter A of this font is a white box",
-            Fix = "Render the glyphs of the file into the font atlas and upload the new atlas texture. With the old texture, the text is invisible or has the letters of another font",
-            Run = function(Test: Test)
-                local Font, Object = Register(Test), Drawing.New(Test, "Text")
-                local Amount: number, Choices: { string } =
-                    Values.RandomNumber(3, 7), { "3", "4", "5", "6", "7", Question.None }
-
-                if not pcall(Env.NewIndex, Object, "Font", Font) then
-                    Test:Skip(
-                        "a Text does not accept the font, so the font cannot be on the screen. See the check with this name"
-                    )
-                end
-
-                local Text: string =
-                    "How many white boxes do you see above this text? If you see letters or nothing, choose the last answer."
-                local Asked = Question.Open(Test, Text, Choices, 40)
-
-                Object.Text = string.rep("A ", Amount)
-                Object.Size = 30
-                Object.Position = Asked.Stage
-                Object.Color = Color3.new(1, 1, 1)
-                Object.Visible = true
-
-                Test:Equal(Question.Wait(Test, Asked), tostring(Amount), "the number of boxes that you counted")
-                Question.Remember(Test.Target, true)
             end,
         },
     }),
