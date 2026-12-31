@@ -2,7 +2,7 @@ import { readLink } from "./unpack.js";
 import { SCORED, creditOf, isExtra, lenientScoreOf, scoreOf } from "./score.js";
 
 const STATUSES = ["Working", "Partial", "Broken", "Missing", "Skipped"];
-const PAGES = "https://github.com/sevenv1/finalUNC/blob/main/";
+const PAGES = "https://docs.finalunc.cloud/";
 // A result of a test executor with a few broken functions. Its names file stays in data/, so this link keeps working
 const EXAMPLE = "#RGLD5_p0TK4o9wthILOtT310FA-RjWXhyulpTimug6rDD70sPuXdutFwst56DK9RZZlInv-SVSYL23nzXEYPpN20lxaf7OgMA18NKw";
 const SHAPES = {
@@ -15,6 +15,7 @@ const SHAPES = {
 Object.assign(SHAPES, { Passed: SHAPES.Working, Failed: SHAPES.Broken, NotRun: SHAPES.Missing });
 
 const $ = (id) => document.getElementById(id);
+const HOME_TITLE = document.title;
 const NOTE = $("note").textContent;
 
 function make(tag, className, text) {
@@ -81,7 +82,7 @@ async function fillBody(body, f) {
   }
   if (known.f) {
     const link = make("a", "", "Documentation of this function");
-    link.href = `${PAGES}Documentation/${known.f}`;
+    link.href = PAGES + known.f;
     const line = make("p");
     line.append(link);
     body.append(line);
@@ -225,7 +226,7 @@ async function open() {
     $("start").hidden = false;
     $("problem").textContent = problem.message;
   }
-  document.title = "finalUNC result";
+  document.title = HOME_TITLE;
   showExample().catch(() => {});
 }
 
@@ -241,7 +242,7 @@ function copies(button, read) {
 $("paste").addEventListener("input", (event) => {
   const text = event.target.value.trim(), at = text.indexOf("#");
   if (at >= 0) location.hash = text.slice(at);
-  else if (/^https:\/\/finalunc\.sevenv1\.workers\.dev\/\w{7}$/.test(text)) location.href = text;
+  else if (/^https:\/\/finalunc\.cloud\/\w{7}$/.test(text)) location.href = text;
 });
 copies($("copy-run"), () => $("run").textContent);
 copies($("copy-link"), () => location.href);

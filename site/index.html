@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>finalUNC result</title>
+<title>finalUNC, test every function of a Roblox executor</title>
 <meta name="description" content="Every function of a Roblox script executor, tested. Open the link to see what works and what does not.">
-<meta property="og:title" content="finalUNC result">
+<meta property="og:title" content="finalUNC">
 <meta property="og:description" content="Every function of a Roblox script executor, tested. Open the link to see what works and what does not.">
-<meta property="og:image" content="https://sevenv1.github.io/finalUNC/preview.png">
+<meta property="og:image" content="https://finalunc.cloud/preview.png">
 <meta name="theme-color" content="#17181a">
+<link rel="canonical" href="https://finalunc.cloud/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -20,7 +21,7 @@
   <div>
     <a class="logo" href="./"><img src="logo.svg" alt="finalUNC" height="26"></a>
     <nav>
-      <a href="https://github.com/sevenv1/finalUNC/blob/main/Documentation/README.md">Docs</a>
+      <a href="https://docs.finalunc.cloud">Docs</a>
       <a href="https://www.roblox.com/games/91616850510630">Lobby</a>
       <a href="https://github.com/sevenv1/finalUNC">GitHub</a>
       <a href="https://discord.gg/nvvkcE4dfQ">Discord</a>
@@ -36,14 +37,24 @@
     <button id="copy-run" class="primary">Copy the script</button>
     <p>Then press <b>Share</b> and <b>Result link</b> in the window. The link opens this page with your result.</p>
     <label for="paste">Got a link? Paste it here</label>
-    <input id="paste" type="url" placeholder="https://sevenv1.github.io/finalUNC/#..." autocomplete="off">
+    <input id="paste" type="url" placeholder="https://finalunc.cloud/..." autocomplete="off">
     <p id="problem" role="alert"></p>
   </div>
-  <a id="example" class="card" hidden>
-    <span class="top"><b>Example result</b> <strong></strong></span>
-    <span class="bar" aria-hidden="true"></span>
-    <span class="counts"></span>
-  </a>
+  <div class="cards">
+    <a id="example" class="card" hidden>
+      <span class="top"><b>Example result</b> <strong></strong></span>
+      <span class="bar" aria-hidden="true"></span>
+      <span class="counts"></span>
+    </a>
+    <a class="card" href="https://docs.finalunc.cloud/guide#verified-links">
+      <b>Verified links</b>
+      <span>Run it in the lobby, and the game server checks and saves your result. Good for showing it to other people.</span>
+    </a>
+    <a class="card" href="https://docs.finalunc.cloud">
+      <b>Docs</b>
+      <span>How each function should work, with an example that runs and the fix for each check.</span>
+    </a>
+  </div>
 </main>
 
 <main id="result" hidden>
@@ -78,7 +89,7 @@
       <div>
         <p class="who">finalUNC</p>
         <p id="note" class="bubble">Heads up: finalUNC is open source, so anyone can make a link like this by hand. If a score matters to you, ask for a verified link or run the test yourself.</p>
-        <a href="https://github.com/sevenv1/finalUNC/blob/main/Documentation/Guide.md#how-the-score-works">How the score works</a>
+        <a href="https://docs.finalunc.cloud/guide#how-the-score-works">How the score works</a>
       </div>
     </aside>
   </div>

@@ -70,6 +70,8 @@ label { display: block; padding-top: 18px; font-weight: 600; }
 .intro label + input { margin-top: 8px; }
 #problem:not(:empty) { color: var(--broken); }
 .card { display: block; padding: 18px 20px 20px; background: var(--panel); border-radius: 12px; color: var(--text); }
+.cards { display: grid; gap: 12px; }
+.card > b + span { display: block; margin-top: 4px; color: var(--muted); }
 .card:hover { background: var(--raise); text-decoration: none; }
 .card .top { align-items: baseline; }
 .card strong { font-size: 32px; font-weight: 800; letter-spacing: -.02em; }

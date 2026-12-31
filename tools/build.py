@@ -381,13 +381,9 @@ def write_page(meta):
 
 INTRO = """# Documentation
 
-Every function that finalUNC tests has its own page: how to call it, an example that runs, how to build it, and each check with its fix. That is {entries} pages and {checks} checks.
+How should `hookfunction` really behave? What does a script expect from `getgc`? Each of the {entries} functions that finalUNC tests has a page here, with an example that runs, how to build it, and all of its checks ({checks} in total) with the fix for each.
 
-| Start here | |
-| --- | --- |
-| [Guide](Guide.md) | Run the test, read a result, fix a failure, use the AI prompt |
-| [Settings](Settings.md) | Every option, and a snippet for each common case |
-| [Writing checks](Writing-checks.md) | The format of a check, the `Test` object and the helpers |
+New here? The [guide](Guide.md) shows how to run the test, read the result and fix what fails. All options are in the [settings](Settings.md). To add your own checks, read [writing checks](Writing-checks.md).
 
 ## I want to...
 
@@ -475,11 +471,21 @@ def classes(meta, letters):
     return "".join((case.get("OptIn") or meta.get("OptIn") or letters[i:i + 1] or "S")[0] for i, case in enumerate(meta["Cases"]))
 
 
+FORWARD = """<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>finalUNC</title>
+<script>location.replace("https://finalunc.cloud/" + location.hash)</script>
+<p>finalUNC moved to <a href="https://finalunc.cloud">finalunc.cloud</a>. Your link works there too.</p>
+"""
+
+
 def write_site(folder, metas):
-    """Old files in data stay, so old links keep working. A link of version 1.0 or 1.1 needs the ones with letters in the name."""
-    (folder / "data").mkdir(parents=True, exist_ok=True)
+    """Old files in data stay, so old links keep working. The branch gh-pages keeps all of them."""
+    folder.mkdir(exist_ok=True)
+    shutil.copytree(SITE / "data", folder / "data", dirs_exist_ok=True)
     logos = {"favicon/favicon.svg": "favicon.svg", "wordmark/wordmark-transparent-for-dark.svg": "logo.svg", "icon-round/icon-round-blue.svg": "avatar.svg"}
-    for source, name in [*((path, path.name) for path in (ROOT / "site").iterdir()),
+    for source, name in [*((path, path.name) for path in (ROOT / "site").iterdir() if path.is_file()),
                          *((ROOT / "logo-assets/svg" / path, name) for path, name in logos.items()),
                          (ROOT / "logo-assets/banners/github-social-preview.png", "preview.png")]:
         shutil.copyfile(source, folder / name)
@@ -488,14 +494,15 @@ def write_site(folder, metas):
         [meta["Name"], meta["Category"], meta["Tier"], "".join(case.get("Level", "Core")[0] for case in meta["Cases"]),
          [case["Name"] for case in meta["Cases"]], classes(meta, known.get(meta["Name"], ("2", ""))[1]), known.get(meta["Name"], ("2", ""))[0]]
         for meta in metas]}
-    texts = {meta["Name"]: {"p": meta["Purpose"], "s": meta["Signature"], "f": page_of(meta).relative_to(DOCS).as_posix(),
+    texts = {meta["Name"]: {"p": meta["Purpose"], "s": meta["Signature"], "f": page_of(meta).stem,
                             "c": {case["Name"]: [case["Expect"], case["Fix"]] for case in meta["Cases"]}} for meta in metas}
-    target, text = folder / f"data/{number}.json", json.dumps(names, separators=(",", ":"))
+    target, text = SITE / f"data/{number}.json", json.dumps(names, separators=(",", ":"))
     if target.exists() and [[*row[:1], *row[2:]] for row in json.loads(read(target))["functions"]] != [[*row[:1], *row[2:]] for row in names["functions"]]:
         sys.exit(f"{target} belongs to another version with the same number. Raise the version in src/Version.luau")
     write(target, text)
+    write(folder / f"data/{number}.json", text)
+    write(folder / "_headers", "/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Cache-Control: public, max-age=300, no-transform\n")
     write(folder / "data/texts.json", json.dumps(texts, separators=(",", ":")))
-    write(folder / ".nojekyll", "")
 
 
 def git(*arguments):
@@ -509,8 +516,8 @@ def site(metas):
         made = git("worktree", "add", *(["-B", "gh-pages", SITE, "origin/gh-pages"] if known else ["--orphan", "-b", "gh-pages", SITE]))
         if made.returncode:
             sys.exit(made.stderr)
-    write_site(SITE, metas)
-    shutil.copytree(SITE, PAGE, ignore=shutil.ignore_patterns(".git", ".nojekyll"), dirs_exist_ok=True)
+    write_site(PAGE, metas)
+    write(SITE / "index.html", FORWARD)
     folder = SITE.relative_to(ROOT).as_posix()
     print(f"ok: {folder} has the page for {number_of(metas)}. Publish it when you push finalUNC.luau:\n"
           f"git -C {folder} add -A && git -C {folder} commit -m \"Update the page\" && git -C {folder} push origin gh-pages")
