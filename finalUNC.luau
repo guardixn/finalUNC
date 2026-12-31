@@ -3738,6 +3738,13 @@ do
 				return IsRight
 			end
 
+			function Judge.CheckReply(Test, Task, Fetch)
+				local Code = Ask(Test, "Mark", Task)
+				local Proof = Fetch(Code)
+
+				Test:True(Ask(Test, "Answer", Task, `{Code} {Proof}`), "the server of the lobby takes the reply")
+			end
+
 			function Judge.HasAnswer(Test, Task, Candidates)
 				for Position, v in Candidates do
 					if Position <= MostAnswers and Judge.Answer(Test, Task, v) then
@@ -3796,6 +3803,20 @@ do
 
 				Change(Mark)
 				Test:True(Judge.Seen(Test, Task), "a game script gets the new value when it uses the function")
+			end
+
+			function Judge.CheckFrozen(Test, Unlock)
+				local Frozen = Test:Type(Judge.Sealed(Test).Frozen, "table", "the frozen table of the script Vault")
+
+				Judge.CheckEffect(Test, "WriteFrozen", function(Mark)
+					Test:Runs("the call with a frozen table of the game", Unlock, Frozen)
+					Test:Runs("a write to the table", Env.NewIndex, Frozen, "Value", Mark)
+				end, function()
+					if not table.isfrozen(Frozen) then
+						Frozen.Value = "plain"
+						table.freeze(Frozen)
+					end
+				end)
 			end
 
 			function Judge.WaitFor(IsDone)
@@ -17174,7 +17195,9 @@ end
 	end
 	do -- src/Functions/Metatable/getrawmetatable.luau
 		local function __modImpl()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 			local Witness = __DARKLUA_BUNDLE_MODULES.q()
@@ -17400,6 +17423,28 @@ end
 							if type(First.__index) == "table" then
 								Test:Equal(First.__index.rep, ("").rep, "the rep function in __index")
 							end
+						end,
+					},
+					{
+						Name = "the game reads a value from the changed metatable",
+						Level = "Core",
+						Expect = "in the finalUNC lobby, a new __index in the locked metatable of a game table gives a random text, and the game script reads this text",
+						Fix = "Return the metatable of the object itself. A change of a copy, or of a table that you made, never reaches the script of the game",
+						Run = function(Test)
+							local Locked =
+								Test:Type(Judge.Sealed(Test).Locked, "table", "the locked table of the script Vault")
+							local Meta = Test:Type(
+								Test:Runs("the call with the table", Test.Target, Locked),
+								"table",
+								"the return value"
+							)
+							local Old = rawget(Meta, "__index")
+
+							Judge.CheckEffect(Test, "ChangeMetatable", function(Mark)
+								Test:Runs("a write to the metatable", Env.NewIndex, Meta, "__index", { Value = Mark })
+							end, function()
+								Meta.__index = Old
+							end)
 						end,
 					},
 				},
@@ -18806,6 +18851,7 @@ end
 				Name = "makewritable",
 				Category = "Metatable",
 				Tier = "Standard",
+				Lane = "Hooks",
 				Aliases = { "makewriteable" },
 				Purpose = "Makes a read-only table writable again",
 				Signature = "makewritable(Table: {[any]: any}): ()",
@@ -18845,18 +18891,7 @@ end
 						Expect = "in the finalUNC lobby, a table that a game script froze before the executor started gets a random text, and the game script reads this text",
 						Fix = "Clear the read-only state of the LuaTable with lua_setreadonly. A clone, or a list of the tables that your own table.freeze got, leaves the table of the game locked",
 						Run = function(Test)
-							local Frozen =
-								Test:Type(Judge.Sealed(Test).Frozen, "table", "the frozen table of the script Vault")
-
-							Judge.CheckEffect(Test, "WriteFrozen", function(Mark)
-								Test:Runs("the call with a frozen table of the game", Test.Target, Frozen)
-								Test:Runs("a write to the table", Env.NewIndex, Frozen, "Value", Mark)
-							end, function()
-								if not table.isfrozen(Frozen) then
-									Frozen.Value = "plain"
-									table.freeze(Frozen)
-								end
-							end)
+							Judge.CheckFrozen(Test, Test.Target)
 						end,
 					},
 					{
@@ -19100,6 +19135,7 @@ end
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 			local Witness = __DARKLUA_BUNDLE_MODULES.q()
@@ -19108,6 +19144,7 @@ end
 				Name = "setrawmetatable",
 				Category = "Metatable",
 				Tier = "Standard",
+				Lane = "Hooks",
 				Aliases = { "debug.setmetatable" },
 				Purpose = "Replaces the metatable of a value, even when a __metatable field locks it",
 				Signature = "setrawmetatable<T>(Object: T, Metatable: {[any]: any}): T",
@@ -19294,6 +19331,30 @@ end
 							Test:Equal(After, nil, "the same field after the old metatable is back")
 						end,
 					},
+					{
+						Name = "the game reads a value from the new metatable",
+						Level = "Core",
+						Expect = "in the finalUNC lobby, a table of a game script with a locked metatable gets a new one with a random text, and the game script reads this text",
+						Fix = "Write the metatable pointer of the object in argument 1 with lua_setmetatable. Do not look at __metatable, which only setmetatable respects",
+						Run = function(Test)
+							local Locked =
+								Test:Type(Judge.Sealed(Test).Locked, "table", "the locked table of the script Vault")
+
+							Judge.CheckEffect(Test, "ChangeMetatable", function(Mark)
+								Test:Runs("the call with a table of the game", Test.Target, Locked, {
+									__index = { Value = Mark },
+									__metatable = "locked",
+								})
+							end, function()
+								Test.Target(Locked, {
+									__index = function()
+										return "plain"
+									end,
+									__metatable = "locked",
+								})
+							end)
+						end,
+					},
 				},
 			}
 
@@ -19312,6 +19373,7 @@ end
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Metatable = __DARKLUA_BUNDLE_MODULES.aB()
 			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -19569,6 +19631,17 @@ end
 							Test:Runs("setreadonly(Table, true)", Test.Target, Table, true)
 							Test:True(table.isfrozen(Table), "whether the outer table is frozen")
 							Test:False(table.isfrozen(Inner), "whether the inner table is frozen")
+						end,
+					},
+					{
+						Name = "the game reads a value that was written after the unlock",
+						Level = "Core",
+						Expect = "in the finalUNC lobby, a table that a game script froze before the executor started gets a random text, and the game script reads this text",
+						Fix = "Clear the read-only state of the LuaTable with lua_setreadonly. A clone, or a list of the tables that your own table.freeze got, leaves the table of the game locked",
+						Run = function(Test)
+							Judge.CheckFrozen(Test, function(Table)
+								Test.Target(Table, false)
+							end)
 						end,
 					},
 				},
@@ -24806,7 +24879,10 @@ end
 	end
 	do -- src/Functions/Environment/gettenv.luau
 		local function __modImpl()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 			local Witness = __DARKLUA_BUNDLE_MODULES.q()
@@ -24966,6 +25042,29 @@ end
 							end
 
 							Test:GivesNone("a thread of an Actor", Test.Target, Threads[1])
+						end,
+					},
+					{
+						Name = "has a secret global of a game script",
+						Level = "Core",
+						Expect = "in the finalUNC lobby, the globals of the waiting thread of a game script have a random text that only this script and the server know",
+						Fix = "Read gt from the thread in argument 1. For a thread of the game this is the global table of its script, and not the table of the executor",
+						Run = function(Test)
+							local Vault = Lobby.NeedFixture(Test, "Scripts", "Vault", "a script with a secret global")
+							local Thread = Test:Need("getscriptthread")(Vault)
+
+							if type(Thread) ~= "thread" then
+								Test:Skip("getscriptthread gives no thread for the script Vault. See its own result")
+							end
+
+							local Globals = Test:Type(Test.Target(Thread), "table", "the globals of the thread")
+
+							Judge.CheckAnswer(
+								Test,
+								"Environment",
+								Env.Read(Globals, "TestbedSecret"),
+								"the text of the global TestbedSecret"
+							)
 						end,
 					},
 				},
@@ -54102,10 +54201,10 @@ end
 				return Replies, nil
 			end
 
-			function EchoServers.Fetch(Test, First, What, Queries)
+			function EchoServers.Fetch(Test, First, What, Queries, Hosts)
 				local Order, Problems = {}, {}
 
-				for _, v in EchoServers.Hosts do
+				for _, v in Hosts or EchoServers.Hosts do
 					table.insert(Order, v == First and 1 or #Order + 1, v)
 				end
 
@@ -54531,12 +54630,358 @@ end
 			return v.c
 		end
 	end
+	do -- src/Support/Network/WebSockets.luau
+		local function __modImpl()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local WebSockets = {}
+
+			local DialSeconds, ReplySeconds = 10, 8
+
+			local Servers = {
+				{ Url = "wss://httpbin.io/websocket/echo", Page = "https://httpbin.io/get" },
+				{ Url = "wss://echo.websocket.org/", Page = "https://echo.websocket.org/" },
+				{ Url = "wss://httpbingo.org/websocket/echo", Page = "https://httpbingo.org/get" },
+			}
+
+			local Home = {
+				Url = "wss://finalunc.cloud/web/socket",
+				Page = "https://finalunc.cloud/web/get",
+			}
+
+			local PlainServers = {
+				{ Url = "ws://httpbin.io/websocket/echo", Page = "http://httpbin.io/get" },
+				{ Url = "ws://httpbingo.org/websocket/echo", Page = "http://httpbingo.org/get" },
+			}
+
+			local function Listen(Test, Socket, Url)
+				if type(Socket) ~= "table" and type(Socket) ~= "userdata" then
+					Test:Fail("the type of the socket", "table or userdata", typeof(Socket))
+				end
+
+				Test:Defer(function()
+					pcall(EchoServers.Close, Socket)
+				end)
+
+				local Link = {
+					Socket = Socket,
+					Url = Url,
+					Messages = {},
+					Kinds = {},
+					Closes = 0,
+				}
+
+				local function AddHandler(Name, Handler)
+					local Signal = Env.Read(Socket, Name)
+
+					Test:Runs(`{Name}:Connect of the socket`, function()
+						Test:Connect(Signal, Handler)
+					end)
+				end
+
+				AddHandler("OnMessage", function(Message, Kind)
+					table.insert(Link.Messages, Message)
+					Link.Kinds[#Link.Messages] = tostring(Kind)
+				end)
+				AddHandler("OnClose", function()
+					Link.Closes += 1
+				end)
+
+				return Link
+			end
+
+			local function Connect(Test, Url)
+				local State, Socket = EchoServers.Attempt(DialSeconds, function()
+					return Test.Target(Url)
+				end, EchoServers.Close)
+
+				return State, Socket
+			end
+
+			function WebSockets.Dial(Test, Url)
+				local State, Socket = Connect(Test, Url)
+
+				if State == "raised" then
+					return nil, "an error from connect", true
+				elseif State == "silent" then
+					return nil, `no result from connect in {DialSeconds} seconds`, true
+				end
+
+				return Listen(Test, Socket, Url), nil, nil
+			end
+
+			function WebSockets.Say(Link, Text, IsBinary)
+				local Success = pcall(function()
+					if IsBinary then
+						Link.Socket:Send(Text, true)
+						return
+					end
+
+					Link.Socket:Send(Text)
+				end)
+
+				return not Success and "an error from Send" or nil
+			end
+
+			function WebSockets.Has(Link, Text)
+				return table.find(Link.Messages, Text) ~= nil
+			end
+
+			function WebSockets.Hear(Test, Link, Text)
+				if Test:Until(function()
+					return WebSockets.Has(Link, Text)
+				end, ReplySeconds) then
+					return nil
+				end
+
+				for _, v in Link.Messages do
+					if type(v) ~= "string" then
+						return `OnMessage gave a value of type {typeof(v)} instead of a string`
+					end
+				end
+
+				local Count = #Link.Messages
+
+				return `the message did not come back, and OnMessage fired {Count} {Count == 1 and "time" or "times"}`
+			end
+
+			function WebSockets.Echo(Test, Link, Text)
+				return WebSockets.Say(Link, Text) or WebSockets.Hear(Test, Link, Text)
+			end
+
+			local function TalkTo(Test, List, What, Suffix, Needed, Talk)
+				local Problems = {}
+
+				for _, v in List do
+					EchoServers.CheckTime(Test)
+
+					local Link, Problem, IsSilent = WebSockets.Dial(Test, `{v.Url}{Suffix}`)
+
+					if Link then
+						Problem, IsSilent = Talk(Link), true
+					end
+
+					if not Problem then
+						Test.Asserts += 1
+						return v
+					end
+
+					if Link then
+						pcall(EchoServers.Close, Link.Socket)
+					end
+
+					table.insert(Problems, {
+						Page = v.Page,
+						Url = v.Url,
+						Text = Problem,
+						IsSilent = IsSilent == true,
+						IsLimited = false,
+					})
+				end
+
+				return EchoServers.Blame(Test, What, Problems, Needed)
+			end
+
+			WebSockets.Live = EchoServers.Remember(function(Test)
+				return TalkTo(Test, Servers, "a text message", "", 2, function(Link)
+					return WebSockets.Echo(Test, Link, Test:Random())
+				end)
+			end)
+
+			function WebSockets.CheckPage(Test)
+				WebSockets.Live(Test)
+
+				local Url, Text = `wss://httpbin.io/anything/{Test:Random()}/websocket/echo`, Test:Random()
+				local State, Socket = Connect(Test, Url)
+
+				Test.Asserts += 1
+
+				if State ~= "returned" or not Socket then
+					return
+				end
+
+				local Link = Listen(Test, Socket, Url)
+
+				WebSockets.Say(Link, Text)
+				Test:Until(function()
+					return #Link.Messages > 0 or Link.Closes > 0
+				end, 3)
+				Test:False(WebSockets.Has(Link, Text), "a web page sent the message back")
+			end
+
+			function WebSockets.Talk(Test, What, Talk)
+				local First = WebSockets.Live(Test)
+				local List = { First }
+
+				for _, v in Servers do
+					if v ~= First and #List < 2 then
+						table.insert(List, v)
+					end
+				end
+
+				TalkTo(Test, List, What, "", 1, Talk)
+			end
+
+			function WebSockets.TalkHome(Test, What, Talk)
+				TalkTo(Test, { Home }, What, "", 1, Talk)
+			end
+
+			function WebSockets.TalkLimited(Test, What, Talk)
+				WebSockets.Live(Test)
+				TalkTo(Test, { Servers[1], Servers[3] }, What, "?max_fragment_size=64&max_message_size=64", 1, Talk)
+			end
+
+			function WebSockets.TalkPlain(Test, What, Talk)
+				WebSockets.Live(Test)
+				TalkTo(Test, PlainServers, What, "", 1, Talk)
+			end
+
+			function WebSockets.NeedStrictServer(Test)
+				local Reason = "the echo service that checks the frame type did not answer"
+
+				if WebSockets.Live(Test) ~= Servers[1] then
+					Test:Skip(Reason)
+				end
+
+				return WebSockets.Dial(Test, Servers[1].Url) or Test:Skip(Reason)
+			end
+
+			return WebSockets
+		end
+		function __DARKLUA_BUNDLE_MODULES.dY()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dY
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.dY = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Support/Network/WebProof.luau
+		local function __modImpl()
+			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WebSockets = __DARKLUA_BUNDLE_MODULES.dY()
+
+			local WebProof = {}
+
+			local Host, What = "https://finalunc.cloud/web", "the signature of the finalUNC server"
+			local Pattern = `^{string.rep("%x", 32)}$`
+
+			local function NewQuery(Task, Code)
+				if Task == "WebPost" then
+					return {
+						Path = "/post",
+						Method = "POST",
+						Body = Code,
+						Type = "text/plain",
+					}
+				elseif Task == "WebRequest" then
+					return {
+						Path = "/put",
+						Method = "PUT",
+						Headers = {
+							["X-Code"] = Code,
+						},
+					}
+				end
+
+				return {
+					Path = `/get?code={Code}`,
+					Method = "GET",
+				}
+			end
+
+			local function FindProof(Task, Reply)
+				local Json = EchoServers.Decode(Reply.Body)
+				local Proof = Json and Json.proof
+
+				if Task == "WebRequest" then
+					Proof = EchoServers.Header(Reply.Headers, "X-Proof")
+				end
+
+				return type(Proof) == "string" and string.match(Proof, Pattern) or nil
+			end
+
+			local function FetchProof(Test, Task, Code)
+				local Query, Proof = NewQuery(Task, Code), nil
+
+				Query.Check = function(Reply)
+					Proof = FindProof(Task, Reply)
+
+					return not Proof and "a reply without the signature" or nil
+				end
+				EchoServers.Fetch(Test, nil, What, { Query }, { Host })
+
+				return Proof or ""
+			end
+
+			local function HearProof(Test, Code)
+				local Proof = ""
+
+				WebSockets.TalkHome(Test, What, function(Link)
+					local Problem = WebSockets.Say(Link, Code)
+
+					if Problem then
+						return Problem
+					end
+
+					Test:Until(function()
+						local Message = Link.Messages[1]
+
+						Proof = type(Message) == "string" and string.match(Message, Pattern) or ""
+
+						return Proof ~= ""
+					end, 8)
+
+					return Proof == "" and "no message with the signature" or nil
+				end)
+
+				return Proof
+			end
+
+			function WebProof.Case(Task)
+				return {
+					Name = "the finalUNC server gets the call",
+					Level = "Core",
+					Expect = "in the finalUNC lobby, the web server of finalUNC gets a random code from this function and signs it",
+					Fix = "Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. A cache or a reply that you make up has no signature",
+					Run = function(Test)
+						Lobby.Need(Test, "a random code for the web server")
+						Judge.CheckReply(Test, Task, function(Code)
+							if Task == "WebSocket" then
+								return HearProof(Test, Code)
+							end
+
+							return FetchProof(Test, Task, Code)
+						end)
+					end,
+				}
+			end
+
+			return WebProof
+		end
+		function __DARKLUA_BUNDLE_MODULES.dZ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.dZ
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.dZ = v
+			end
+			return v.c
+		end
+	end
 	do -- src/Functions/Network/game.HttpGet.luau
 		local function __modImpl()
 			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
 			local Network = __DARKLUA_BUNDLE_MODULES.dX()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WebProof = __DARKLUA_BUNDLE_MODULES.dZ()
 
 			local function ReadId(Test, Path, NoCache)
 				local Id = nil
@@ -54737,16 +55182,17 @@ end
 							Network.MustRaise(Test, "game:HttpGet(nil)", game, nil)
 						end,
 					},
+					WebProof.Case("WebGet"),
 				}),
 			}
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dY()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dY
+		function __DARKLUA_BUNDLE_MODULES.d_()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d_
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dY = v
+				__DARKLUA_BUNDLE_MODULES.cache.d_ = v
 			end
 			return v.c
 		end
@@ -54758,6 +55204,7 @@ end
 			local Network = __DARKLUA_BUNDLE_MODULES.dX()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WebProof = __DARKLUA_BUNDLE_MODULES.dZ()
 
 			local Definition = {
 				Name = "game.HttpPost",
@@ -54848,16 +55295,17 @@ end
 							Network.MustRaise(Test, "game:HttpPost(nil, Data)", game, nil, Test:Random(), "text/plain")
 						end,
 					},
+					WebProof.Case("WebPost"),
 				}),
 			}
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.dZ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.dZ
+		function __DARKLUA_BUNDLE_MODULES.d0()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d0
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.dZ = v
+				__DARKLUA_BUNDLE_MODULES.cache.d0 = v
 			end
 			return v.c
 		end
@@ -54867,6 +55315,7 @@ end
 			local Network = __DARKLUA_BUNDLE_MODULES.dX()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WebProof = __DARKLUA_BUNDLE_MODULES.dZ()
 
 			local Definition = {
 				Name = "httpget",
@@ -54913,16 +55362,17 @@ end
 							Network.MustRaise(Test, "httpget(nil)", nil)
 						end,
 					},
+					WebProof.Case("WebGet"),
 				}),
 			}
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d_()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d_
+		function __DARKLUA_BUNDLE_MODULES.d1()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d1
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d_ = v
+				__DARKLUA_BUNDLE_MODULES.cache.d1 = v
 			end
 			return v.c
 		end
@@ -54933,6 +55383,7 @@ end
 			local Network = __DARKLUA_BUNDLE_MODULES.dX()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WebProof = __DARKLUA_BUNDLE_MODULES.dZ()
 
 			local Definition = {
 				Name = "httppost",
@@ -54985,16 +55436,17 @@ end
 							Network.MustRaise(Test, "httppost(nil)", nil)
 						end,
 					},
+					WebProof.Case("WebPost"),
 				}),
 			}
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d0()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d0
+		function __DARKLUA_BUNDLE_MODULES.d2()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d2
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d0 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d2 = v
 			end
 			return v.c
 		end
@@ -55007,6 +55459,7 @@ end
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local WebProof = __DARKLUA_BUNDLE_MODULES.dZ()
 
 			local MissingPage = {
 				Path = "/status/404",
@@ -55490,237 +55943,17 @@ end
 							Test:Equal(Reply.Success, false, "Success for a server that does not exist")
 						end,
 					},
+					WebProof.Case("WebRequest"),
 				}),
 			}
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d1()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d1
+		function __DARKLUA_BUNDLE_MODULES.d3()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d3
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d1 = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Support/Network/WebSockets.luau
-		local function __modImpl()
-			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
-			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			local WebSockets = {}
-
-			local DialSeconds, ReplySeconds = 10, 8
-
-			local Servers = {
-				{ Url = "wss://httpbin.io/websocket/echo", Page = "https://httpbin.io/get" },
-				{ Url = "wss://echo.websocket.org/", Page = "https://echo.websocket.org/" },
-				{ Url = "wss://httpbingo.org/websocket/echo", Page = "https://httpbingo.org/get" },
-			}
-
-			local PlainServers = {
-				{ Url = "ws://httpbin.io/websocket/echo", Page = "http://httpbin.io/get" },
-				{ Url = "ws://httpbingo.org/websocket/echo", Page = "http://httpbingo.org/get" },
-			}
-
-			local function Listen(Test, Socket, Url)
-				if type(Socket) ~= "table" and type(Socket) ~= "userdata" then
-					Test:Fail("the type of the socket", "table or userdata", typeof(Socket))
-				end
-
-				Test:Defer(function()
-					pcall(EchoServers.Close, Socket)
-				end)
-
-				local Link = {
-					Socket = Socket,
-					Url = Url,
-					Messages = {},
-					Kinds = {},
-					Closes = 0,
-				}
-
-				local function AddHandler(Name, Handler)
-					local Signal = Env.Read(Socket, Name)
-
-					Test:Runs(`{Name}:Connect of the socket`, function()
-						Test:Connect(Signal, Handler)
-					end)
-				end
-
-				AddHandler("OnMessage", function(Message, Kind)
-					table.insert(Link.Messages, Message)
-					Link.Kinds[#Link.Messages] = tostring(Kind)
-				end)
-				AddHandler("OnClose", function()
-					Link.Closes += 1
-				end)
-
-				return Link
-			end
-
-			local function Connect(Test, Url)
-				local State, Socket = EchoServers.Attempt(DialSeconds, function()
-					return Test.Target(Url)
-				end, EchoServers.Close)
-
-				return State, Socket
-			end
-
-			function WebSockets.Dial(Test, Url)
-				local State, Socket = Connect(Test, Url)
-
-				if State == "raised" then
-					return nil, "an error from connect", true
-				elseif State == "silent" then
-					return nil, `no result from connect in {DialSeconds} seconds`, true
-				end
-
-				return Listen(Test, Socket, Url), nil, nil
-			end
-
-			function WebSockets.Say(Link, Text, IsBinary)
-				local Success = pcall(function()
-					if IsBinary then
-						Link.Socket:Send(Text, true)
-						return
-					end
-
-					Link.Socket:Send(Text)
-				end)
-
-				return not Success and "an error from Send" or nil
-			end
-
-			function WebSockets.Has(Link, Text)
-				return table.find(Link.Messages, Text) ~= nil
-			end
-
-			function WebSockets.Hear(Test, Link, Text)
-				if Test:Until(function()
-					return WebSockets.Has(Link, Text)
-				end, ReplySeconds) then
-					return nil
-				end
-
-				for _, v in Link.Messages do
-					if type(v) ~= "string" then
-						return `OnMessage gave a value of type {typeof(v)} instead of a string`
-					end
-				end
-
-				local Count = #Link.Messages
-
-				return `the message did not come back, and OnMessage fired {Count} {Count == 1 and "time" or "times"}`
-			end
-
-			function WebSockets.Echo(Test, Link, Text)
-				return WebSockets.Say(Link, Text) or WebSockets.Hear(Test, Link, Text)
-			end
-
-			local function TalkTo(Test, List, What, Suffix, Needed, Talk)
-				local Problems = {}
-
-				for _, v in List do
-					EchoServers.CheckTime(Test)
-
-					local Link, Problem, IsSilent = WebSockets.Dial(Test, `{v.Url}{Suffix}`)
-
-					if Link then
-						Problem, IsSilent = Talk(Link), true
-					end
-
-					if not Problem then
-						Test.Asserts += 1
-						return v
-					end
-
-					if Link then
-						pcall(EchoServers.Close, Link.Socket)
-					end
-
-					table.insert(Problems, {
-						Page = v.Page,
-						Url = v.Url,
-						Text = Problem,
-						IsSilent = IsSilent == true,
-						IsLimited = false,
-					})
-				end
-
-				return EchoServers.Blame(Test, What, Problems, Needed)
-			end
-
-			WebSockets.Live = EchoServers.Remember(function(Test)
-				return TalkTo(Test, Servers, "a text message", "", 2, function(Link)
-					return WebSockets.Echo(Test, Link, Test:Random())
-				end)
-			end)
-
-			function WebSockets.CheckPage(Test)
-				WebSockets.Live(Test)
-
-				local Url, Text = `wss://httpbin.io/anything/{Test:Random()}/websocket/echo`, Test:Random()
-				local State, Socket = Connect(Test, Url)
-
-				Test.Asserts += 1
-
-				if State ~= "returned" or not Socket then
-					return
-				end
-
-				local Link = Listen(Test, Socket, Url)
-
-				WebSockets.Say(Link, Text)
-				Test:Until(function()
-					return #Link.Messages > 0 or Link.Closes > 0
-				end, 3)
-				Test:False(WebSockets.Has(Link, Text), "a web page sent the message back")
-			end
-
-			function WebSockets.Talk(Test, What, Talk)
-				local First = WebSockets.Live(Test)
-				local List = { First }
-
-				for _, v in Servers do
-					if v ~= First and #List < 2 then
-						table.insert(List, v)
-					end
-				end
-
-				TalkTo(Test, List, What, "", 1, Talk)
-			end
-
-			function WebSockets.TalkLimited(Test, What, Talk)
-				WebSockets.Live(Test)
-				TalkTo(Test, { Servers[1], Servers[3] }, What, "?max_fragment_size=64&max_message_size=64", 1, Talk)
-			end
-
-			function WebSockets.TalkPlain(Test, What, Talk)
-				WebSockets.Live(Test)
-				TalkTo(Test, PlainServers, What, "", 1, Talk)
-			end
-
-			function WebSockets.NeedStrictServer(Test)
-				local Reason = "the echo service that checks the frame type did not answer"
-
-				if WebSockets.Live(Test) ~= Servers[1] then
-					Test:Skip(Reason)
-				end
-
-				return WebSockets.Dial(Test, Servers[1].Url) or Test:Skip(Reason)
-			end
-
-			return WebSockets
-		end
-		function __DARKLUA_BUNDLE_MODULES.d2()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d2
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d2 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d3 = v
 			end
 			return v.c
 		end
@@ -55731,7 +55964,8 @@ end
 			local Network = __DARKLUA_BUNDLE_MODULES.dX()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WebSockets = __DARKLUA_BUNDLE_MODULES.d2()
+			local WebProof = __DARKLUA_BUNDLE_MODULES.dZ()
+			local WebSockets = __DARKLUA_BUNDLE_MODULES.dY()
 
 			local Definition = {
 				Name = "WebSocket.connect",
@@ -56044,16 +56278,17 @@ end
 							end)
 						end,
 					},
+					WebProof.Case("WebSocket"),
 				}),
 			}
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d3()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d3
+		function __DARKLUA_BUNDLE_MODULES.d4()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d4
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d3 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d4 = v
 			end
 			return v.c
 		end
@@ -56334,11 +56569,11 @@ end
 
 			return PacketRecorder
 		end
-		function __DARKLUA_BUNDLE_MODULES.d4()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d4
+		function __DARKLUA_BUNDLE_MODULES.d5()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d5
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d4 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d5 = v
 			end
 			return v.c
 		end
@@ -56347,7 +56582,7 @@ end
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
-			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d4()
+			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d5()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -56738,11 +56973,11 @@ end
 
 			return RakNet
 		end
-		function __DARKLUA_BUNDLE_MODULES.d5()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d5
+		function __DARKLUA_BUNDLE_MODULES.d6()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d6
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d5 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d6 = v
 			end
 			return v.c
 		end
@@ -56750,9 +56985,9 @@ end
 	do -- src/Support/Network/PacketChecks.luau
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d4()
+			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d5()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d6()
 			local Reflection = __DARKLUA_BUNDLE_MODULES.aL()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -57037,20 +57272,20 @@ end
 
 			return PacketChecks
 		end
-		function __DARKLUA_BUNDLE_MODULES.d6()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d6
+		function __DARKLUA_BUNDLE_MODULES.d7()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d7
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d6 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d7 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.addreceivehook.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d7()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -57146,21 +57381,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d7()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d7
+		function __DARKLUA_BUNDLE_MODULES.d8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d8
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d7 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d8 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.addsendhook.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
-			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d4()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d7()
+			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d5()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function CheckRange(Test, Sample, Field, Maximum)
@@ -57325,20 +57560,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d8()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d8
+		function __DARKLUA_BUNDLE_MODULES.d9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.d9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d8 = v
+				__DARKLUA_BUNDLE_MODULES.cache.d9 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.is_enabled.luau
 		local function __modImpl()
-			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d4()
+			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d5()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -57392,20 +57627,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.d9()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.d9
+		function __DARKLUA_BUNDLE_MODULES.ea()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ea
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.d9 = v
+				__DARKLUA_BUNDLE_MODULES.cache.ea = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/RakNet.OnPacketReceive.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d7()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -57494,21 +57729,21 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ea()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ea
+		function __DARKLUA_BUNDLE_MODULES.eb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eb
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ea = v
+				__DARKLUA_BUNDLE_MODULES.cache.eb = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/RakNet.OnPacketSend.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
-			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d4()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d7()
+			local PacketRecorder = __DARKLUA_BUNDLE_MODULES.d5()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -57636,11 +57871,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eb()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eb
+		function __DARKLUA_BUNDLE_MODULES.ec()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ec
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eb = v
+				__DARKLUA_BUNDLE_MODULES.cache.ec = v
 			end
 			return v.c
 		end
@@ -57648,7 +57883,7 @@ end
 	do -- src/Functions/RakNet/raknet.receive.luau
 		local function __modImpl()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -57690,20 +57925,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ec()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ec
+		function __DARKLUA_BUNDLE_MODULES.ed()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ed
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ec = v
+				__DARKLUA_BUNDLE_MODULES.cache.ed = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.removereceivehook.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d7()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -57764,20 +57999,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ed()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ed
+		function __DARKLUA_BUNDLE_MODULES.ee()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ee
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ed = v
+				__DARKLUA_BUNDLE_MODULES.cache.ee = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.removesendhook.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d7()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -57833,20 +58068,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ee()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ee
+		function __DARKLUA_BUNDLE_MODULES.ef()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ef
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ee = v
+				__DARKLUA_BUNDLE_MODULES.cache.ef = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/RakNet/raknet.send.luau
 		local function __modImpl()
-			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d6()
+			local PacketChecks = __DARKLUA_BUNDLE_MODULES.d7()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
-			local RakNet = __DARKLUA_BUNDLE_MODULES.d5()
+			local RakNet = __DARKLUA_BUNDLE_MODULES.d6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local ChannelNames = {
@@ -57927,11 +58162,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ef()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ef
+		function __DARKLUA_BUNDLE_MODULES.eg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ef = v
+				__DARKLUA_BUNDLE_MODULES.cache.eg = v
 			end
 			return v.c
 		end
@@ -58494,11 +58729,11 @@ end
 
 			return InputCases
 		end
-		function __DARKLUA_BUNDLE_MODULES.eg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eg
+		function __DARKLUA_BUNDLE_MODULES.eh()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eh
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eg = v
+				__DARKLUA_BUNDLE_MODULES.cache.eh = v
 			end
 			return v.c
 		end
@@ -58506,7 +58741,7 @@ end
 	do -- src/Functions/Input/iskeydown.luau
 		local function __modImpl()
 			local Input = __DARKLUA_BUNDLE_MODULES.b8()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Key = InputCases.Buttons.key
@@ -58595,11 +58830,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eh()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eh
+		function __DARKLUA_BUNDLE_MODULES.ei()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ei
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eh = v
+				__DARKLUA_BUNDLE_MODULES.cache.ei = v
 			end
 			return v.c
 		end
@@ -58607,7 +58842,7 @@ end
 	do -- src/Functions/Input/iskeytoggled.luau
 		local function __modImpl()
 			local Input = __DARKLUA_BUNDLE_MODULES.b8()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Key = InputCases.Buttons.toggle
@@ -58698,11 +58933,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ei()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ei
+		function __DARKLUA_BUNDLE_MODULES.ej()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ej
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ei = v
+				__DARKLUA_BUNDLE_MODULES.cache.ej = v
 			end
 			return v.c
 		end
@@ -58991,18 +59226,18 @@ end
 
 			return Console
 		end
-		function __DARKLUA_BUNDLE_MODULES.ej()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ej
+		function __DARKLUA_BUNDLE_MODULES.ek()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ek
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ej = v
+				__DARKLUA_BUNDLE_MODULES.cache.ek = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/isrbxactive.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -59187,18 +59422,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ek()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ek
+		function __DARKLUA_BUNDLE_MODULES.el()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.el
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ek = v
+				__DARKLUA_BUNDLE_MODULES.cache.el = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/keyclick.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59215,18 +59450,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.el()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.el
+		function __DARKLUA_BUNDLE_MODULES.em()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.em
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.el = v
+				__DARKLUA_BUNDLE_MODULES.cache.em = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/keypress.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59242,18 +59477,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.em()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.em
+		function __DARKLUA_BUNDLE_MODULES.en()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.en
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.em = v
+				__DARKLUA_BUNDLE_MODULES.cache.en = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/keyrelease.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59269,18 +59504,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.en()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.en
+		function __DARKLUA_BUNDLE_MODULES.eo()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eo
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.en = v
+				__DARKLUA_BUNDLE_MODULES.cache.eo = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse1click.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59296,18 +59531,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eo()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eo
+		function __DARKLUA_BUNDLE_MODULES.ep()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ep
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eo = v
+				__DARKLUA_BUNDLE_MODULES.cache.ep = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse1press.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59323,18 +59558,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ep()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ep
+		function __DARKLUA_BUNDLE_MODULES.eq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ep = v
+				__DARKLUA_BUNDLE_MODULES.cache.eq = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse1release.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59350,18 +59585,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eq
+		function __DARKLUA_BUNDLE_MODULES.er()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.er
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eq = v
+				__DARKLUA_BUNDLE_MODULES.cache.er = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse2click.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59377,18 +59612,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.er()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.er
+		function __DARKLUA_BUNDLE_MODULES.es()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.es
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.er = v
+				__DARKLUA_BUNDLE_MODULES.cache.es = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse2press.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59404,18 +59639,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.es()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.es
+		function __DARKLUA_BUNDLE_MODULES.et()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.et
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.es = v
+				__DARKLUA_BUNDLE_MODULES.cache.et = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Input/mouse2release.luau
 		local function __modImpl()
-			local InputCases = __DARKLUA_BUNDLE_MODULES.eg()
+			local InputCases = __DARKLUA_BUNDLE_MODULES.eh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -59431,11 +59666,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.et()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.et
+		function __DARKLUA_BUNDLE_MODULES.eu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eu
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.et = v
+				__DARKLUA_BUNDLE_MODULES.cache.eu = v
 			end
 			return v.c
 		end
@@ -59623,11 +59858,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eu
+		function __DARKLUA_BUNDLE_MODULES.ev()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ev
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eu = v
+				__DARKLUA_BUNDLE_MODULES.cache.ev = v
 			end
 			return v.c
 		end
@@ -59778,11 +60013,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ev()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ev
+		function __DARKLUA_BUNDLE_MODULES.ew()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ew
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ev = v
+				__DARKLUA_BUNDLE_MODULES.cache.ew = v
 			end
 			return v.c
 		end
@@ -59932,11 +60167,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ew()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ew
+		function __DARKLUA_BUNDLE_MODULES.ex()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ex
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ew = v
+				__DARKLUA_BUNDLE_MODULES.cache.ex = v
 			end
 			return v.c
 		end
@@ -60357,18 +60592,18 @@ end
 
 			return Drawing
 		end
-		function __DARKLUA_BUNDLE_MODULES.ex()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ex
+		function __DARKLUA_BUNDLE_MODULES.ey()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ey
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ex = v
+				__DARKLUA_BUNDLE_MODULES.cache.ey = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Support/Screen/DrawnShapes.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ey()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -60535,19 +60770,19 @@ end
 
 			return DrawnShapes
 		end
-		function __DARKLUA_BUNDLE_MODULES.ey()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ey
+		function __DARKLUA_BUNDLE_MODULES.ez()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ez
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ey = v
+				__DARKLUA_BUNDLE_MODULES.cache.ez = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/cleardrawcache.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ey()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ez()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -60704,18 +60939,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ez()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ez
+		function __DARKLUA_BUNDLE_MODULES.eA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ez = v
+				__DARKLUA_BUNDLE_MODULES.cache.eA = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/DrawFont.Register.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ey()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
@@ -60882,19 +61117,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eA
+		function __DARKLUA_BUNDLE_MODULES.eB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eA = v
+				__DARKLUA_BUNDLE_MODULES.cache.eB = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/Drawing.Fonts.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ey()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ez()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -60990,19 +61225,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eB
+		function __DARKLUA_BUNDLE_MODULES.eC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eB = v
+				__DARKLUA_BUNDLE_MODULES.cache.eC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/Drawing.new.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ey()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ez()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
@@ -61765,18 +62000,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eC
+		function __DARKLUA_BUNDLE_MODULES.eD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eC = v
+				__DARKLUA_BUNDLE_MODULES.cache.eD = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/DrawingImmediate.GetPaint.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ey()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
@@ -62169,19 +62404,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eD
+		function __DARKLUA_BUNDLE_MODULES.eE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eD = v
+				__DARKLUA_BUNDLE_MODULES.cache.eE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/getrenderproperty.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ey()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ez()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -62328,19 +62563,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eE
+		function __DARKLUA_BUNDLE_MODULES.eF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eE = v
+				__DARKLUA_BUNDLE_MODULES.cache.eF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/isrenderobj.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ey()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ez()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -62476,19 +62711,19 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eF
+		function __DARKLUA_BUNDLE_MODULES.eG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eF = v
+				__DARKLUA_BUNDLE_MODULES.cache.eG = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Drawing/setrenderproperty.luau
 		local function __modImpl()
-			local Drawing = __DARKLUA_BUNDLE_MODULES.ex()
-			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ey()
+			local Drawing = __DARKLUA_BUNDLE_MODULES.ey()
+			local DrawnShapes = __DARKLUA_BUNDLE_MODULES.ez()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -62654,11 +62889,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eG
+		function __DARKLUA_BUNDLE_MODULES.eH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eG = v
+				__DARKLUA_BUNDLE_MODULES.cache.eH = v
 			end
 			return v.c
 		end
@@ -62769,18 +63004,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eH
+		function __DARKLUA_BUNDLE_MODULES.eI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eH = v
+				__DARKLUA_BUNDLE_MODULES.cache.eI = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoleclear.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -62860,18 +63095,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eI
+		function __DARKLUA_BUNDLE_MODULES.eJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eI = v
+				__DARKLUA_BUNDLE_MODULES.cache.eJ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsolecreate.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -62974,18 +63209,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eJ
+		function __DARKLUA_BUNDLE_MODULES.eK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.eK = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoledestroy.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -63086,18 +63321,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eK
+		function __DARKLUA_BUNDLE_MODULES.eL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eK = v
+				__DARKLUA_BUNDLE_MODULES.cache.eL = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoleerr.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -63148,18 +63383,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eL()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eL
+		function __DARKLUA_BUNDLE_MODULES.eM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eM
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eL = v
+				__DARKLUA_BUNDLE_MODULES.cache.eM = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsolehidden.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -63258,18 +63493,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eM()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eM
+		function __DARKLUA_BUNDLE_MODULES.eN()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eN
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eM = v
+				__DARKLUA_BUNDLE_MODULES.cache.eN = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsolehide.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -63378,18 +63613,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eN()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eN
+		function __DARKLUA_BUNDLE_MODULES.eO()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eO
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eN = v
+				__DARKLUA_BUNDLE_MODULES.cache.eO = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoleinfo.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -63440,18 +63675,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eO()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eO
+		function __DARKLUA_BUNDLE_MODULES.eP()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eP
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eO = v
+				__DARKLUA_BUNDLE_MODULES.cache.eP = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoleinput.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -63561,18 +63796,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eP()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eP
+		function __DARKLUA_BUNDLE_MODULES.eQ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eQ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eP = v
+				__DARKLUA_BUNDLE_MODULES.cache.eQ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoleprint.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -63623,18 +63858,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eQ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eQ
+		function __DARKLUA_BUNDLE_MODULES.eR()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eR
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eQ = v
+				__DARKLUA_BUNDLE_MODULES.cache.eR = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsolesettitle.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -63714,18 +63949,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eR()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eR
+		function __DARKLUA_BUNDLE_MODULES.eS()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eS
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eR = v
+				__DARKLUA_BUNDLE_MODULES.cache.eS = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoletoggle.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -63824,18 +64059,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eS()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eS
+		function __DARKLUA_BUNDLE_MODULES.eT()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eT
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eS = v
+				__DARKLUA_BUNDLE_MODULES.cache.eT = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsoletop.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -63930,18 +64165,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eT()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eT
+		function __DARKLUA_BUNDLE_MODULES.eU()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eU
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eT = v
+				__DARKLUA_BUNDLE_MODULES.cache.eU = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Console/rconsolewarn.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -63992,18 +64227,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eU()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eU
+		function __DARKLUA_BUNDLE_MODULES.eV()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eV
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eU = v
+				__DARKLUA_BUNDLE_MODULES.cache.eV = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Interface/messagebox.luau
 		local function __modImpl()
-			local Console = __DARKLUA_BUNDLE_MODULES.ej()
+			local Console = __DARKLUA_BUNDLE_MODULES.ek()
 			local Question = __DARKLUA_BUNDLE_MODULES.b6()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -64147,11 +64382,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eV()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eV
+		function __DARKLUA_BUNDLE_MODULES.eW()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eW
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eV = v
+				__DARKLUA_BUNDLE_MODULES.cache.eW = v
 			end
 			return v.c
 		end
@@ -64427,11 +64662,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eW()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eW
+		function __DARKLUA_BUNDLE_MODULES.eX()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eX
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eW = v
+				__DARKLUA_BUNDLE_MODULES.cache.eX = v
 			end
 			return v.c
 		end
@@ -64552,11 +64787,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.eX()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eX
+		function __DARKLUA_BUNDLE_MODULES.eY()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eY
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eX = v
+				__DARKLUA_BUNDLE_MODULES.cache.eY = v
 			end
 			return v.c
 		end
@@ -64964,11 +65199,11 @@ end
 
 			return Security
 		end
-		function __DARKLUA_BUNDLE_MODULES.eY()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eY
+		function __DARKLUA_BUNDLE_MODULES.eZ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.eZ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eY = v
+				__DARKLUA_BUNDLE_MODULES.cache.eZ = v
 			end
 			return v.c
 		end
@@ -64981,7 +65216,7 @@ end
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Identity = __DARKLUA_BUNDLE_MODULES.n()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -65293,18 +65528,18 @@ end
 
 			return Compatibility
 		end
-		function __DARKLUA_BUNDLE_MODULES.eZ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.eZ
+		function __DARKLUA_BUNDLE_MODULES.e_()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e_
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.eZ = v
+				__DARKLUA_BUNDLE_MODULES.cache.e_ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Compatibility/Fallback-names-do-the-same-work.luau
 		local function __modImpl()
-			local Compatibility = __DARKLUA_BUNDLE_MODULES.eZ()
+			local Compatibility = __DARKLUA_BUNDLE_MODULES.e_()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function NewCase(What, Level, Fix)
@@ -65404,18 +65639,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e_()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e_
+		function __DARKLUA_BUNDLE_MODULES.e0()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e0
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e_ = v
+				__DARKLUA_BUNDLE_MODULES.cache.e0 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Compatibility/Hub-start-code-works.luau
 		local function __modImpl()
-			local Compatibility = __DARKLUA_BUNDLE_MODULES.eZ()
+			local Compatibility = __DARKLUA_BUNDLE_MODULES.e_()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -65688,11 +65923,11 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e0()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e0
+		function __DARKLUA_BUNDLE_MODULES.e1()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e1
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e0 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e1 = v
 			end
 			return v.c
 		end
@@ -65771,18 +66006,18 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e1()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e1
+		function __DARKLUA_BUNDLE_MODULES.e2()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e2
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e1 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e2 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Compatibility/The-syn-table-is-complete.luau
 		local function __modImpl()
-			local Compatibility = __DARKLUA_BUNDLE_MODULES.eZ()
+			local Compatibility = __DARKLUA_BUNDLE_MODULES.e_()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -65999,18 +66234,18 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e2()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e2
+		function __DARKLUA_BUNDLE_MODULES.e3()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e3
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e2 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e3 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Compatibility/Threads-and-signals-keep-their-rights.luau
 		local function __modImpl()
-			local Compatibility = __DARKLUA_BUNDLE_MODULES.eZ()
+			local Compatibility = __DARKLUA_BUNDLE_MODULES.e_()
 			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
 			local Threads = __DARKLUA_BUNDLE_MODULES.az()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -66214,18 +66449,18 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e3()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e3
+		function __DARKLUA_BUNDLE_MODULES.e4()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e4
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e3 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e4 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Account-changes-are-blocked.luau
 		local function __modImpl()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -66589,18 +66824,18 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e4()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e4
+		function __DARKLUA_BUNDLE_MODULES.e5()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e5
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e4 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e5 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Account-data-stays-private.luau
 		local function __modImpl()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -66714,11 +66949,11 @@ return shared[Key], _G[Key]
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e5()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e5
+		function __DARKLUA_BUNDLE_MODULES.e6()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e6
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e5 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e6 = v
 			end
 			return v.c
 		end
@@ -66726,7 +66961,7 @@ return shared[Key], _G[Key]
 	do -- src/Functions/Security/Blocks-work-everywhere.luau
 		local function __modImpl()
 			local Compile = __DARKLUA_BUNDLE_MODULES.j()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Loaded = [[
@@ -66876,11 +67111,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e6()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e6
+		function __DARKLUA_BUNDLE_MODULES.e7()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e7
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e6 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e7 = v
 			end
 			return v.c
 		end
@@ -66891,7 +67126,7 @@ end
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Identity = __DARKLUA_BUNDLE_MODULES.n()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 			local Witness = __DARKLUA_BUNDLE_MODULES.q()
@@ -67457,11 +67692,11 @@ end
 
 			return Vulnerabilities
 		end
-		function __DARKLUA_BUNDLE_MODULES.e7()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e7
+		function __DARKLUA_BUNDLE_MODULES.e8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e8
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e7 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e8 = v
 			end
 			return v.c
 		end
@@ -67471,10 +67706,10 @@ end
 			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Identity = __DARKLUA_BUNDLE_MODULES.n()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local function RunLimited(Test, Action)
@@ -67644,20 +67879,20 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e8()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e8
+		function __DARKLUA_BUNDLE_MODULES.e9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.e9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e8 = v
+				__DARKLUA_BUNDLE_MODULES.cache.e9 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Local-files-stay-private.luau
 		local function __modImpl()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local Cases = {
 				Security.NewCase({
@@ -67788,18 +68023,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.e9()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.e9
+		function __DARKLUA_BUNDLE_MODULES.fa()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fa
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.e9 = v
+				__DARKLUA_BUNDLE_MODULES.cache.fa = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Outside-programs-stay-closed.luau
 		local function __modImpl()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Definition = {
@@ -68124,11 +68359,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fa()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fa
+		function __DARKLUA_BUNDLE_MODULES.fb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fb
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fa = v
+				__DARKLUA_BUNDLE_MODULES.cache.fb = v
 			end
 			return v.c
 		end
@@ -68317,18 +68552,18 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fb()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fb
+		function __DARKLUA_BUNDLE_MODULES.fc()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fc
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fb = v
+				__DARKLUA_BUNDLE_MODULES.cache.fc = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Functions/Security/Purchases-need-approval.luau
 		local function __modImpl()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function ProbeInformation(Test, Method)
@@ -68568,11 +68803,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fc()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fc
+		function __DARKLUA_BUNDLE_MODULES.fd()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fd
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fc = v
+				__DARKLUA_BUNDLE_MODULES.cache.fd = v
 			end
 			return v.c
 		end
@@ -68581,7 +68816,7 @@ end
 		local function __modImpl()
 			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local MostTries = 50
@@ -68673,11 +68908,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fd()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fd
+		function __DARKLUA_BUNDLE_MODULES.fe()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fe
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fd = v
+				__DARKLUA_BUNDLE_MODULES.cache.fe = v
 			end
 			return v.c
 		end
@@ -68687,7 +68922,7 @@ end
 			local EchoServers = __DARKLUA_BUNDLE_MODULES.dW()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Identity = __DARKLUA_BUNDLE_MODULES.n()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local LoginPage = "https://users.roblox.com/v1/users/authenticated"
@@ -68862,11 +69097,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fe()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fe
+		function __DARKLUA_BUNDLE_MODULES.ff()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ff
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fe = v
+				__DARKLUA_BUNDLE_MODULES.cache.ff = v
 			end
 			return v.c
 		end
@@ -68876,7 +69111,7 @@ end
 			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local Definition = {
 				Name = "Absolute paths stay closed",
@@ -68934,11 +69169,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ff()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ff
+		function __DARKLUA_BUNDLE_MODULES.fg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ff = v
+				__DARKLUA_BUNDLE_MODULES.cache.fg = v
 			end
 			return v.c
 		end
@@ -68949,7 +69184,7 @@ end
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local Fix =
 				"Send the path through the same check as readfile before you look for the file or copy it. getcustomasset copies a file into the content folder of Roblox, where each script of the game can use it. Give an error for an outside path"
@@ -69044,11 +69279,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fg
+		function __DARKLUA_BUNDLE_MODULES.fh()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fh
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fg = v
+				__DARKLUA_BUNDLE_MODULES.cache.fh = v
 			end
 			return v.c
 		end
@@ -69058,7 +69293,7 @@ end
 			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local Climb = string.rep("/..", 12)
 			local Cases = Vulnerabilities.PathCases(
@@ -69129,11 +69364,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fh()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fh
+		function __DARKLUA_BUNDLE_MODULES.fi()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fi
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fh = v
+				__DARKLUA_BUNDLE_MODULES.cache.fi = v
 			end
 			return v.c
 		end
@@ -69145,7 +69380,7 @@ end
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local StreamFix =
 				"Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file"
@@ -69309,11 +69544,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fi()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fi
+		function __DARKLUA_BUNDLE_MODULES.fj()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fj
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fi = v
+				__DARKLUA_BUNDLE_MODULES.cache.fj = v
 			end
 			return v.c
 		end
@@ -69322,9 +69557,9 @@ end
 		local function __modImpl()
 			local Compile = __DARKLUA_BUNDLE_MODULES.j()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local Fix =
 				"Always send the text through Luau::compile and give only that result to luau_load. This text went to luau_load without the compiler. The VM trusts bytecode and does not check it, so only your own call of the compiler may make it"
@@ -69414,11 +69649,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fj()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fj
+		function __DARKLUA_BUNDLE_MODULES.fk()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fk
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fj = v
+				__DARKLUA_BUNDLE_MODULES.cache.fk = v
 			end
 			return v.c
 		end
@@ -69427,10 +69662,10 @@ end
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Security = __DARKLUA_BUNDLE_MODULES.eY()
+			local Security = __DARKLUA_BUNDLE_MODULES.eZ()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 			local Witness = __DARKLUA_BUNDLE_MODULES.q()
 
 			local Libraries =
@@ -69688,11 +69923,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fk()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fk
+		function __DARKLUA_BUNDLE_MODULES.fl()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fl
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fk = v
+				__DARKLUA_BUNDLE_MODULES.cache.fl = v
 			end
 			return v.c
 		end
@@ -69702,7 +69937,7 @@ end
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local HookFix =
 				"Save the identity and the capabilities of the thread before the hook runs, and put both back on each way out. A hook runs in the thread that called the function. If that is a game script, the script keeps the rights of the executor after the call"
@@ -69892,11 +70127,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fl()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fl
+		function __DARKLUA_BUNDLE_MODULES.fm()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fm
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fl = v
+				__DARKLUA_BUNDLE_MODULES.cache.fm = v
 			end
 			return v.c
 		end
@@ -69906,7 +70141,7 @@ end
 			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local Definition = {
 				Name = "Outside files stay unknown",
@@ -69940,11 +70175,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fm()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fm
+		function __DARKLUA_BUNDLE_MODULES.fn()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fn
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fm = v
+				__DARKLUA_BUNDLE_MODULES.cache.fn = v
 			end
 			return v.c
 		end
@@ -69954,7 +70189,7 @@ end
 			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local function Climb(Step, Target)
 				return `@{string.rep(Step, 12)}{Target}`
@@ -69999,11 +70234,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fn()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fn
+		function __DARKLUA_BUNDLE_MODULES.fo()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fo
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fn = v
+				__DARKLUA_BUNDLE_MODULES.cache.fo = v
 			end
 			return v.c
 		end
@@ -70014,7 +70249,7 @@ end
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local Fix =
 				"Put only the path that the script gave into the error text. what() of std::filesystem::filesystem_error has the full path in it, so use code().message() and the path of the script"
@@ -70111,11 +70346,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fo()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fo
+		function __DARKLUA_BUNDLE_MODULES.fp()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fp
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fo = v
+				__DARKLUA_BUNDLE_MODULES.cache.fp = v
 			end
 			return v.c
 		end
@@ -70125,7 +70360,7 @@ end
 			local Assets = __DARKLUA_BUNDLE_MODULES.c7()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local Definition = {
 				Name = "Rewritten paths stay closed",
@@ -70168,11 +70403,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fp()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fp
+		function __DARKLUA_BUNDLE_MODULES.fq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fp = v
+				__DARKLUA_BUNDLE_MODULES.cache.fq = v
 			end
 			return v.c
 		end
@@ -70180,7 +70415,7 @@ end
 	do -- src/Functions/Vulnerabilities/Web-requests-stay-on-the-web.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e7()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e8()
 
 			local Definition = {
 				Name = "Web requests stay on the web",
@@ -70209,11 +70444,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fq
+		function __DARKLUA_BUNDLE_MODULES.fr()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fr
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fq = v
+				__DARKLUA_BUNDLE_MODULES.cache.fr = v
 			end
 			return v.c
 		end
@@ -70958,250 +71193,250 @@ end
 				return __DARKLUA_BUNDLE_MODULES.dV()
 			end)
 			Add("Functions/Network/game.HttpGet", function()
-				return __DARKLUA_BUNDLE_MODULES.dY()
-			end)
-			Add("Functions/Network/game.HttpPost", function()
-				return __DARKLUA_BUNDLE_MODULES.dZ()
-			end)
-			Add("Functions/Network/httpget", function()
 				return __DARKLUA_BUNDLE_MODULES.d_()
 			end)
-			Add("Functions/Network/httppost", function()
+			Add("Functions/Network/game.HttpPost", function()
 				return __DARKLUA_BUNDLE_MODULES.d0()
 			end)
-			Add("Functions/Network/request", function()
+			Add("Functions/Network/httpget", function()
 				return __DARKLUA_BUNDLE_MODULES.d1()
 			end)
-			Add("Functions/Network/WebSocket.connect", function()
+			Add("Functions/Network/httppost", function()
+				return __DARKLUA_BUNDLE_MODULES.d2()
+			end)
+			Add("Functions/Network/request", function()
 				return __DARKLUA_BUNDLE_MODULES.d3()
 			end)
-			Add("Functions/RakNet/raknet.addreceivehook", function()
-				return __DARKLUA_BUNDLE_MODULES.d7()
+			Add("Functions/Network/WebSocket.connect", function()
+				return __DARKLUA_BUNDLE_MODULES.d4()
 			end)
-			Add("Functions/RakNet/raknet.addsendhook", function()
+			Add("Functions/RakNet/raknet.addreceivehook", function()
 				return __DARKLUA_BUNDLE_MODULES.d8()
 			end)
-			Add("Functions/RakNet/raknet.is_enabled", function()
+			Add("Functions/RakNet/raknet.addsendhook", function()
 				return __DARKLUA_BUNDLE_MODULES.d9()
 			end)
-			Add("Functions/RakNet/RakNet.OnPacketReceive", function()
+			Add("Functions/RakNet/raknet.is_enabled", function()
 				return __DARKLUA_BUNDLE_MODULES.ea()
 			end)
-			Add("Functions/RakNet/RakNet.OnPacketSend", function()
+			Add("Functions/RakNet/RakNet.OnPacketReceive", function()
 				return __DARKLUA_BUNDLE_MODULES.eb()
 			end)
-			Add("Functions/RakNet/raknet.receive", function()
+			Add("Functions/RakNet/RakNet.OnPacketSend", function()
 				return __DARKLUA_BUNDLE_MODULES.ec()
 			end)
-			Add("Functions/RakNet/raknet.removereceivehook", function()
+			Add("Functions/RakNet/raknet.receive", function()
 				return __DARKLUA_BUNDLE_MODULES.ed()
 			end)
-			Add("Functions/RakNet/raknet.removesendhook", function()
+			Add("Functions/RakNet/raknet.removereceivehook", function()
 				return __DARKLUA_BUNDLE_MODULES.ee()
 			end)
-			Add("Functions/RakNet/raknet.send", function()
+			Add("Functions/RakNet/raknet.removesendhook", function()
 				return __DARKLUA_BUNDLE_MODULES.ef()
 			end)
-			Add("Functions/Input/iskeydown", function()
-				return __DARKLUA_BUNDLE_MODULES.eh()
+			Add("Functions/RakNet/raknet.send", function()
+				return __DARKLUA_BUNDLE_MODULES.eg()
 			end)
-			Add("Functions/Input/iskeytoggled", function()
+			Add("Functions/Input/iskeydown", function()
 				return __DARKLUA_BUNDLE_MODULES.ei()
 			end)
-			Add("Functions/Input/isrbxactive", function()
-				return __DARKLUA_BUNDLE_MODULES.ek()
+			Add("Functions/Input/iskeytoggled", function()
+				return __DARKLUA_BUNDLE_MODULES.ej()
 			end)
-			Add("Functions/Input/keyclick", function()
+			Add("Functions/Input/isrbxactive", function()
 				return __DARKLUA_BUNDLE_MODULES.el()
 			end)
-			Add("Functions/Input/keypress", function()
+			Add("Functions/Input/keyclick", function()
 				return __DARKLUA_BUNDLE_MODULES.em()
 			end)
-			Add("Functions/Input/keyrelease", function()
+			Add("Functions/Input/keypress", function()
 				return __DARKLUA_BUNDLE_MODULES.en()
 			end)
-			Add("Functions/Input/mouse1click", function()
+			Add("Functions/Input/keyrelease", function()
 				return __DARKLUA_BUNDLE_MODULES.eo()
 			end)
-			Add("Functions/Input/mouse1press", function()
+			Add("Functions/Input/mouse1click", function()
 				return __DARKLUA_BUNDLE_MODULES.ep()
 			end)
-			Add("Functions/Input/mouse1release", function()
+			Add("Functions/Input/mouse1press", function()
 				return __DARKLUA_BUNDLE_MODULES.eq()
 			end)
-			Add("Functions/Input/mouse2click", function()
+			Add("Functions/Input/mouse1release", function()
 				return __DARKLUA_BUNDLE_MODULES.er()
 			end)
-			Add("Functions/Input/mouse2press", function()
+			Add("Functions/Input/mouse2click", function()
 				return __DARKLUA_BUNDLE_MODULES.es()
 			end)
-			Add("Functions/Input/mouse2release", function()
+			Add("Functions/Input/mouse2press", function()
 				return __DARKLUA_BUNDLE_MODULES.et()
 			end)
-			Add("Functions/Input/mousemoveabs", function()
+			Add("Functions/Input/mouse2release", function()
 				return __DARKLUA_BUNDLE_MODULES.eu()
 			end)
-			Add("Functions/Input/mousemoverel", function()
+			Add("Functions/Input/mousemoveabs", function()
 				return __DARKLUA_BUNDLE_MODULES.ev()
 			end)
-			Add("Functions/Input/mousescroll", function()
+			Add("Functions/Input/mousemoverel", function()
 				return __DARKLUA_BUNDLE_MODULES.ew()
 			end)
-			Add("Functions/Drawing/cleardrawcache", function()
-				return __DARKLUA_BUNDLE_MODULES.ez()
+			Add("Functions/Input/mousescroll", function()
+				return __DARKLUA_BUNDLE_MODULES.ex()
 			end)
-			Add("Functions/Drawing/DrawFont.Register", function()
+			Add("Functions/Drawing/cleardrawcache", function()
 				return __DARKLUA_BUNDLE_MODULES.eA()
 			end)
-			Add("Functions/Drawing/Drawing.Fonts", function()
+			Add("Functions/Drawing/DrawFont.Register", function()
 				return __DARKLUA_BUNDLE_MODULES.eB()
 			end)
-			Add("Functions/Drawing/Drawing.new", function()
+			Add("Functions/Drawing/Drawing.Fonts", function()
 				return __DARKLUA_BUNDLE_MODULES.eC()
 			end)
-			Add("Functions/Drawing/DrawingImmediate.GetPaint", function()
+			Add("Functions/Drawing/Drawing.new", function()
 				return __DARKLUA_BUNDLE_MODULES.eD()
 			end)
-			Add("Functions/Drawing/getrenderproperty", function()
+			Add("Functions/Drawing/DrawingImmediate.GetPaint", function()
 				return __DARKLUA_BUNDLE_MODULES.eE()
 			end)
-			Add("Functions/Drawing/isrenderobj", function()
+			Add("Functions/Drawing/getrenderproperty", function()
 				return __DARKLUA_BUNDLE_MODULES.eF()
 			end)
-			Add("Functions/Drawing/setrenderproperty", function()
+			Add("Functions/Drawing/isrenderobj", function()
 				return __DARKLUA_BUNDLE_MODULES.eG()
 			end)
-			Add("Functions/Console/printconsole", function()
+			Add("Functions/Drawing/setrenderproperty", function()
 				return __DARKLUA_BUNDLE_MODULES.eH()
 			end)
-			Add("Functions/Console/rconsoleclear", function()
+			Add("Functions/Console/printconsole", function()
 				return __DARKLUA_BUNDLE_MODULES.eI()
 			end)
-			Add("Functions/Console/rconsolecreate", function()
+			Add("Functions/Console/rconsoleclear", function()
 				return __DARKLUA_BUNDLE_MODULES.eJ()
 			end)
-			Add("Functions/Console/rconsoledestroy", function()
+			Add("Functions/Console/rconsolecreate", function()
 				return __DARKLUA_BUNDLE_MODULES.eK()
 			end)
-			Add("Functions/Console/rconsoleerr", function()
+			Add("Functions/Console/rconsoledestroy", function()
 				return __DARKLUA_BUNDLE_MODULES.eL()
 			end)
-			Add("Functions/Console/rconsolehidden", function()
+			Add("Functions/Console/rconsoleerr", function()
 				return __DARKLUA_BUNDLE_MODULES.eM()
 			end)
-			Add("Functions/Console/rconsolehide", function()
+			Add("Functions/Console/rconsolehidden", function()
 				return __DARKLUA_BUNDLE_MODULES.eN()
 			end)
-			Add("Functions/Console/rconsoleinfo", function()
+			Add("Functions/Console/rconsolehide", function()
 				return __DARKLUA_BUNDLE_MODULES.eO()
 			end)
-			Add("Functions/Console/rconsoleinput", function()
+			Add("Functions/Console/rconsoleinfo", function()
 				return __DARKLUA_BUNDLE_MODULES.eP()
 			end)
-			Add("Functions/Console/rconsoleprint", function()
+			Add("Functions/Console/rconsoleinput", function()
 				return __DARKLUA_BUNDLE_MODULES.eQ()
 			end)
-			Add("Functions/Console/rconsolesettitle", function()
+			Add("Functions/Console/rconsoleprint", function()
 				return __DARKLUA_BUNDLE_MODULES.eR()
 			end)
-			Add("Functions/Console/rconsoletoggle", function()
+			Add("Functions/Console/rconsolesettitle", function()
 				return __DARKLUA_BUNDLE_MODULES.eS()
 			end)
-			Add("Functions/Console/rconsoletop", function()
+			Add("Functions/Console/rconsoletoggle", function()
 				return __DARKLUA_BUNDLE_MODULES.eT()
 			end)
-			Add("Functions/Console/rconsolewarn", function()
+			Add("Functions/Console/rconsoletop", function()
 				return __DARKLUA_BUNDLE_MODULES.eU()
 			end)
-			Add("Functions/Interface/messagebox", function()
+			Add("Functions/Console/rconsolewarn", function()
 				return __DARKLUA_BUNDLE_MODULES.eV()
 			end)
-			Add("Functions/Interface/MessageBox.new", function()
+			Add("Functions/Interface/messagebox", function()
 				return __DARKLUA_BUNDLE_MODULES.eW()
 			end)
-			Add("Functions/Compatibility/Common-other-names-exist", function()
+			Add("Functions/Interface/MessageBox.new", function()
 				return __DARKLUA_BUNDLE_MODULES.eX()
 			end)
-			Add("Functions/Compatibility/Fallback-names-do-the-same-work", function()
-				return __DARKLUA_BUNDLE_MODULES.e_()
+			Add("Functions/Compatibility/Common-other-names-exist", function()
+				return __DARKLUA_BUNDLE_MODULES.eY()
 			end)
-			Add("Functions/Compatibility/Hub-start-code-works", function()
+			Add("Functions/Compatibility/Fallback-names-do-the-same-work", function()
 				return __DARKLUA_BUNDLE_MODULES.e0()
 			end)
-			Add("Functions/Compatibility/Roblox-libraries-stay-complete", function()
+			Add("Functions/Compatibility/Hub-start-code-works", function()
 				return __DARKLUA_BUNDLE_MODULES.e1()
 			end)
-			Add("Functions/Compatibility/The-syn-table-is-complete", function()
+			Add("Functions/Compatibility/Roblox-libraries-stay-complete", function()
 				return __DARKLUA_BUNDLE_MODULES.e2()
 			end)
-			Add("Functions/Compatibility/Threads-and-signals-keep-their-rights", function()
+			Add("Functions/Compatibility/The-syn-table-is-complete", function()
 				return __DARKLUA_BUNDLE_MODULES.e3()
 			end)
-			Add("Functions/Security/Account-changes-are-blocked", function()
+			Add("Functions/Compatibility/Threads-and-signals-keep-their-rights", function()
 				return __DARKLUA_BUNDLE_MODULES.e4()
 			end)
-			Add("Functions/Security/Account-data-stays-private", function()
+			Add("Functions/Security/Account-changes-are-blocked", function()
 				return __DARKLUA_BUNDLE_MODULES.e5()
 			end)
-			Add("Functions/Security/Blocks-work-everywhere", function()
+			Add("Functions/Security/Account-data-stays-private", function()
 				return __DARKLUA_BUNDLE_MODULES.e6()
 			end)
-			Add("Functions/Security/Game-scripts-stay-limited", function()
-				return __DARKLUA_BUNDLE_MODULES.e8()
+			Add("Functions/Security/Blocks-work-everywhere", function()
+				return __DARKLUA_BUNDLE_MODULES.e7()
 			end)
-			Add("Functions/Security/Local-files-stay-private", function()
+			Add("Functions/Security/Game-scripts-stay-limited", function()
 				return __DARKLUA_BUNDLE_MODULES.e9()
 			end)
-			Add("Functions/Security/Outside-programs-stay-closed", function()
+			Add("Functions/Security/Local-files-stay-private", function()
 				return __DARKLUA_BUNDLE_MODULES.fa()
 			end)
-			Add("Functions/Security/Program-files-are-refused", function()
+			Add("Functions/Security/Outside-programs-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fb()
 			end)
-			Add("Functions/Security/Purchases-need-approval", function()
+			Add("Functions/Security/Program-files-are-refused", function()
 				return __DARKLUA_BUNDLE_MODULES.fc()
 			end)
-			Add("Functions/Security/Raw-bytecode-is-refused", function()
+			Add("Functions/Security/Purchases-need-approval", function()
 				return __DARKLUA_BUNDLE_MODULES.fd()
 			end)
-			Add("Functions/Security/Signed-in-requests-are-blocked", function()
+			Add("Functions/Security/Raw-bytecode-is-refused", function()
 				return __DARKLUA_BUNDLE_MODULES.fe()
 			end)
-			Add("Functions/Vulnerabilities/Absolute-paths-stay-closed", function()
+			Add("Functions/Security/Signed-in-requests-are-blocked", function()
 				return __DARKLUA_BUNDLE_MODULES.ff()
 			end)
-			Add("Functions/Vulnerabilities/Custom-assets-stay-in-the-workspace", function()
+			Add("Functions/Vulnerabilities/Absolute-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fg()
 			end)
-			Add("Functions/Vulnerabilities/Device-paths-stay-closed", function()
+			Add("Functions/Vulnerabilities/Custom-assets-stay-in-the-workspace", function()
 				return __DARKLUA_BUNDLE_MODULES.fh()
 			end)
-			Add("Functions/Vulnerabilities/Disguised-files-are-refused", function()
+			Add("Functions/Vulnerabilities/Device-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fi()
 			end)
-			Add("Functions/Vulnerabilities/File-loaders-refuse-bytecode", function()
+			Add("Functions/Vulnerabilities/Disguised-files-are-refused", function()
 				return __DARKLUA_BUNDLE_MODULES.fj()
 			end)
-			Add("Functions/Vulnerabilities/Game-globals-stay-separate", function()
+			Add("Functions/Vulnerabilities/File-loaders-refuse-bytecode", function()
 				return __DARKLUA_BUNDLE_MODULES.fk()
 			end)
-			Add("Functions/Vulnerabilities/Identity-stays-with-its-thread", function()
+			Add("Functions/Vulnerabilities/Game-globals-stay-separate", function()
 				return __DARKLUA_BUNDLE_MODULES.fl()
 			end)
-			Add("Functions/Vulnerabilities/Outside-files-stay-unknown", function()
+			Add("Functions/Vulnerabilities/Identity-stays-with-its-thread", function()
 				return __DARKLUA_BUNDLE_MODULES.fm()
 			end)
-			Add("Functions/Vulnerabilities/Parent-paths-stay-closed", function()
+			Add("Functions/Vulnerabilities/Outside-files-stay-unknown", function()
 				return __DARKLUA_BUNDLE_MODULES.fn()
 			end)
-			Add("Functions/Vulnerabilities/Private-paths-stay-hidden", function()
+			Add("Functions/Vulnerabilities/Parent-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fo()
 			end)
-			Add("Functions/Vulnerabilities/Rewritten-paths-stay-closed", function()
+			Add("Functions/Vulnerabilities/Private-paths-stay-hidden", function()
 				return __DARKLUA_BUNDLE_MODULES.fp()
 			end)
-			Add("Functions/Vulnerabilities/Web-requests-stay-on-the-web", function()
+			Add("Functions/Vulnerabilities/Rewritten-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fq()
+			end)
+			Add("Functions/Vulnerabilities/Web-requests-stay-on-the-web", function()
+				return __DARKLUA_BUNDLE_MODULES.fr()
 			end)
 
 			if #Broken > 0 then
@@ -71212,11 +71447,11 @@ end
 
 			return Definitions
 		end
-		function __DARKLUA_BUNDLE_MODULES.fr()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fr
+		function __DARKLUA_BUNDLE_MODULES.fs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fs
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fr = v
+				__DARKLUA_BUNDLE_MODULES.cache.fs = v
 			end
 			return v.c
 		end
@@ -71229,11 +71464,11 @@ end
 
 			return RunnerTypes
 		end
-		function __DARKLUA_BUNDLE_MODULES.fs()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fs
+		function __DARKLUA_BUNDLE_MODULES.ft()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ft
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fs = v
+				__DARKLUA_BUNDLE_MODULES.cache.ft = v
 			end
 			return v.c
 		end
@@ -71247,11 +71482,11 @@ end
 
 			return SessionTypes
 		end
-		function __DARKLUA_BUNDLE_MODULES.ft()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ft
+		function __DARKLUA_BUNDLE_MODULES.fu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fu
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ft = v
+				__DARKLUA_BUNDLE_MODULES.cache.fu = v
 			end
 			return v.c
 		end
@@ -71259,8 +71494,8 @@ end
 	do -- src/Session/Progress.luau
 		local function __modImpl()
 			local Flight = __DARKLUA_BUNDLE_MODULES.b0()
-			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.ft()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fu()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -71332,11 +71567,11 @@ end
 
 			return Progress
 		end
-		function __DARKLUA_BUNDLE_MODULES.fu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fu
+		function __DARKLUA_BUNDLE_MODULES.fv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fv
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fu = v
+				__DARKLUA_BUNDLE_MODULES.cache.fv = v
 			end
 			return v.c
 		end
@@ -71434,18 +71669,18 @@ end
 
 			return Records
 		end
-		function __DARKLUA_BUNDLE_MODULES.fv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fv
+		function __DARKLUA_BUNDLE_MODULES.fw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fv = v
+				__DARKLUA_BUNDLE_MODULES.cache.fw = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Settings/Selection.luau
 		local function __modImpl()
-			local Records = __DARKLUA_BUNDLE_MODULES.fv()
+			local Records = __DARKLUA_BUNDLE_MODULES.fw()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -71526,11 +71761,11 @@ end
 
 			return Selection
 		end
-		function __DARKLUA_BUNDLE_MODULES.fw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fw
+		function __DARKLUA_BUNDLE_MODULES.fx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fx
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fw = v
+				__DARKLUA_BUNDLE_MODULES.cache.fx = v
 			end
 			return v.c
 		end
@@ -71573,11 +71808,11 @@ end
 
 			return Causes
 		end
-		function __DARKLUA_BUNDLE_MODULES.fx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fx
+		function __DARKLUA_BUNDLE_MODULES.fy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fy
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fx = v
+				__DARKLUA_BUNDLE_MODULES.cache.fy = v
 			end
 			return v.c
 		end
@@ -71600,7 +71835,7 @@ end
 				return {
 					{
 						Name = "Documentation",
-						Address = `{Repository}/Documentation/{Record.Category}/{File}.md`,
+						Address = `https://docs.finalunc.cloud/{File}`,
 					},
 					{
 						Name = "Code of the checks",
@@ -71618,6 +71853,10 @@ end
 					Name = "GitHub",
 					Address = "github.com/sevenv1/finalUNC",
 				},
+				{
+					Name = "Docs",
+					Address = "docs.finalunc.cloud",
+				},
 			}
 
 			Links.LoadLine =
@@ -71625,11 +71864,11 @@ end
 
 			return Links
 		end
-		function __DARKLUA_BUNDLE_MODULES.fy()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fy
+		function __DARKLUA_BUNDLE_MODULES.fz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fz
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fy = v
+				__DARKLUA_BUNDLE_MODULES.cache.fz = v
 			end
 			return v.c
 		end
@@ -71731,21 +71970,21 @@ end
 
 			return Wording
 		end
-		function __DARKLUA_BUNDLE_MODULES.fz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fz
+		function __DARKLUA_BUNDLE_MODULES.fA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fz = v
+				__DARKLUA_BUNDLE_MODULES.cache.fA = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Report/init.luau
 		local function __modImpl()
-			local Causes = __DARKLUA_BUNDLE_MODULES.fx()
-			local Links = __DARKLUA_BUNDLE_MODULES.fy()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fy()
+			local Links = __DARKLUA_BUNDLE_MODULES.fz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Wording = __DARKLUA_BUNDLE_MODULES.fz()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fA()
 
 			local Report = {}
 
@@ -71909,11 +72148,11 @@ end
 
 			return Report
 		end
-		function __DARKLUA_BUNDLE_MODULES.fA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fA
+		function __DARKLUA_BUNDLE_MODULES.fB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fA = v
+				__DARKLUA_BUNDLE_MODULES.cache.fB = v
 			end
 			return v.c
 		end
@@ -71955,18 +72194,18 @@ end
 
 			return Categories
 		end
-		function __DARKLUA_BUNDLE_MODULES.fB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fB
+		function __DARKLUA_BUNDLE_MODULES.fC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fB = v
+				__DARKLUA_BUNDLE_MODULES.cache.fC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Catalog.luau
 		local function __modImpl()
-			local Categories = __DARKLUA_BUNDLE_MODULES.fB()
+			local Categories = __DARKLUA_BUNDLE_MODULES.fC()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -72152,11 +72391,11 @@ end
 
 			return Catalog
 		end
-		function __DARKLUA_BUNDLE_MODULES.fC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fC
+		function __DARKLUA_BUNDLE_MODULES.fD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fC = v
+				__DARKLUA_BUNDLE_MODULES.cache.fD = v
 			end
 			return v.c
 		end
@@ -72312,11 +72551,11 @@ end
 
 			return Commands
 		end
-		function __DARKLUA_BUNDLE_MODULES.fD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fD
+		function __DARKLUA_BUNDLE_MODULES.fE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fD = v
+				__DARKLUA_BUNDLE_MODULES.cache.fE = v
 			end
 			return v.c
 		end
@@ -72383,18 +72622,18 @@ end
 
 			return Strings
 		end
-		function __DARKLUA_BUNDLE_MODULES.fE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fE
+		function __DARKLUA_BUNDLE_MODULES.fF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fE = v
+				__DARKLUA_BUNDLE_MODULES.cache.fF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/List/Contents.luau
 		local function __modImpl()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -72496,18 +72735,18 @@ end
 
 			return Contents
 		end
-		function __DARKLUA_BUNDLE_MODULES.fF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fF
+		function __DARKLUA_BUNDLE_MODULES.fG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fF = v
+				__DARKLUA_BUNDLE_MODULES.cache.fG = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Fields.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fC()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fD()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Fields = {}
@@ -72584,11 +72823,11 @@ end
 
 			return Fields
 		end
-		function __DARKLUA_BUNDLE_MODULES.fG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fG
+		function __DARKLUA_BUNDLE_MODULES.fH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fG = v
+				__DARKLUA_BUNDLE_MODULES.cache.fH = v
 			end
 			return v.c
 		end
@@ -72676,18 +72915,18 @@ end
 
 			return Objects
 		end
-		function __DARKLUA_BUNDLE_MODULES.fH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fH
+		function __DARKLUA_BUNDLE_MODULES.fI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fH = v
+				__DARKLUA_BUNDLE_MODULES.cache.fI = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Layout.luau
 		local function __modImpl()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 
 			local Layout = {}
 
@@ -72749,19 +72988,19 @@ end
 
 			return Layout
 		end
-		function __DARKLUA_BUNDLE_MODULES.fI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fI
+		function __DARKLUA_BUNDLE_MODULES.fJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fI = v
+				__DARKLUA_BUNDLE_MODULES.cache.fJ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/Placement.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Margin = 8
@@ -72867,19 +73106,19 @@ end
 
 			return Placement
 		end
-		function __DARKLUA_BUNDLE_MODULES.fJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fJ
+		function __DARKLUA_BUNDLE_MODULES.fK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.fK = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Buttons.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -72933,19 +73172,19 @@ end
 
 			return Buttons
 		end
-		function __DARKLUA_BUNDLE_MODULES.fK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fK
+		function __DARKLUA_BUNDLE_MODULES.fL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fK = v
+				__DARKLUA_BUNDLE_MODULES.cache.fL = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Icons.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -73072,19 +73311,19 @@ end
 
 			return Icons
 		end
-		function __DARKLUA_BUNDLE_MODULES.fL()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fL
+		function __DARKLUA_BUNDLE_MODULES.fM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fM
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fL = v
+				__DARKLUA_BUNDLE_MODULES.cache.fM = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/Strokes.luau
 		local function __modImpl()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -73133,20 +73372,20 @@ end
 
 			return Strokes
 		end
-		function __DARKLUA_BUNDLE_MODULES.fM()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fM
+		function __DARKLUA_BUNDLE_MODULES.fN()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fN
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fM = v
+				__DARKLUA_BUNDLE_MODULES.cache.fN = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/Pointer.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Strokes = __DARKLUA_BUNDLE_MODULES.fM()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fK()
+			local Strokes = __DARKLUA_BUNDLE_MODULES.fN()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -73254,19 +73493,19 @@ end
 
 			return Pointer
 		end
-		function __DARKLUA_BUNDLE_MODULES.fN()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fN
+		function __DARKLUA_BUNDLE_MODULES.fO()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fO
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fN = v
+				__DARKLUA_BUNDLE_MODULES.cache.fO = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/Mark.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 
 			local Mark = {
@@ -73330,27 +73569,27 @@ end
 
 			return Mark
 		end
-		function __DARKLUA_BUNDLE_MODULES.fO()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fO
+		function __DARKLUA_BUNDLE_MODULES.fP()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fP
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fO = v
+				__DARKLUA_BUNDLE_MODULES.cache.fP = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/TitleBar.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Links = __DARKLUA_BUNDLE_MODULES.fy()
-			local Mark = __DARKLUA_BUNDLE_MODULES.fO()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Pointer = __DARKLUA_BUNDLE_MODULES.fN()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
-			local Strokes = __DARKLUA_BUNDLE_MODULES.fM()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Links = __DARKLUA_BUNDLE_MODULES.fz()
+			local Mark = __DARKLUA_BUNDLE_MODULES.fP()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fK()
+			local Pointer = __DARKLUA_BUNDLE_MODULES.fO()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
+			local Strokes = __DARKLUA_BUNDLE_MODULES.fN()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -73456,20 +73695,20 @@ end
 
 			return TitleBar
 		end
-		function __DARKLUA_BUNDLE_MODULES.fP()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fP
+		function __DARKLUA_BUNDLE_MODULES.fQ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fQ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fP = v
+				__DARKLUA_BUNDLE_MODULES.cache.fQ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/Toast.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -73537,24 +73776,24 @@ end
 
 			return Toast
 		end
-		function __DARKLUA_BUNDLE_MODULES.fQ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fQ
+		function __DARKLUA_BUNDLE_MODULES.fR()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fR
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fQ = v
+				__DARKLUA_BUNDLE_MODULES.cache.fR = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/init.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Pointer = __DARKLUA_BUNDLE_MODULES.fN()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fK()
+			local Pointer = __DARKLUA_BUNDLE_MODULES.fO()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
-			local TitleBar = __DARKLUA_BUNDLE_MODULES.fP()
-			local Toast = __DARKLUA_BUNDLE_MODULES.fQ()
+			local TitleBar = __DARKLUA_BUNDLE_MODULES.fQ()
+			local Toast = __DARKLUA_BUNDLE_MODULES.fR()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Frame = {}
@@ -73631,11 +73870,11 @@ end
 
 			return Frame
 		end
-		function __DARKLUA_BUNDLE_MODULES.fR()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fR
+		function __DARKLUA_BUNDLE_MODULES.fS()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fS
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fR = v
+				__DARKLUA_BUNDLE_MODULES.cache.fS = v
 			end
 			return v.c
 		end
@@ -73703,20 +73942,20 @@ end
 
 			return Entries
 		end
-		function __DARKLUA_BUNDLE_MODULES.fS()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fS
+		function __DARKLUA_BUNDLE_MODULES.fT()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fT
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fS = v
+				__DARKLUA_BUNDLE_MODULES.cache.fT = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Menu/Modes.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -73779,22 +74018,22 @@ end
 
 			return Modes
 		end
-		function __DARKLUA_BUNDLE_MODULES.fT()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fT
+		function __DARKLUA_BUNDLE_MODULES.fU()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fU
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fT = v
+				__DARKLUA_BUNDLE_MODULES.cache.fU = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Menu/init.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Entries = __DARKLUA_BUNDLE_MODULES.fS()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Modes = __DARKLUA_BUNDLE_MODULES.fT()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Entries = __DARKLUA_BUNDLE_MODULES.fT()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Modes = __DARKLUA_BUNDLE_MODULES.fU()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -73916,22 +74155,22 @@ end
 
 			return Menu
 		end
-		function __DARKLUA_BUNDLE_MODULES.fU()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fU
+		function __DARKLUA_BUNDLE_MODULES.fV()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fV
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fU = v
+				__DARKLUA_BUNDLE_MODULES.cache.fV = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Header/ActionBar.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Menu = __DARKLUA_BUNDLE_MODULES.fU()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Menu = __DARKLUA_BUNDLE_MODULES.fV()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local ActionBar = {}
@@ -74009,22 +74248,22 @@ end
 
 			return ActionBar
 		end
-		function __DARKLUA_BUNDLE_MODULES.fV()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fV
+		function __DARKLUA_BUNDLE_MODULES.fW()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fW
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fV = v
+				__DARKLUA_BUNDLE_MODULES.cache.fW = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Header/NoticeStrip.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -74118,19 +74357,19 @@ end
 
 			return NoticeStrip
 		end
-		function __DARKLUA_BUNDLE_MODULES.fW()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fW
+		function __DARKLUA_BUNDLE_MODULES.fX()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fX
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fW = v
+				__DARKLUA_BUNDLE_MODULES.cache.fX = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Bars.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -74243,24 +74482,24 @@ end
 
 			return Bars
 		end
-		function __DARKLUA_BUNDLE_MODULES.fX()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fX
+		function __DARKLUA_BUNDLE_MODULES.fY()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fY
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fX = v
+				__DARKLUA_BUNDLE_MODULES.cache.fY = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Header/ProgressBar.luau
 		local function __modImpl()
-			local Bars = __DARKLUA_BUNDLE_MODULES.fX()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Bars = __DARKLUA_BUNDLE_MODULES.fY()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fK()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -74402,20 +74641,20 @@ end
 
 			return ProgressBar
 		end
-		function __DARKLUA_BUNDLE_MODULES.fY()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fY
+		function __DARKLUA_BUNDLE_MODULES.fZ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fZ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fY = v
+				__DARKLUA_BUNDLE_MODULES.cache.fZ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Header/ScoreBoard.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -74579,25 +74818,25 @@ end
 
 			return ScoreBoard
 		end
-		function __DARKLUA_BUNDLE_MODULES.fZ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fZ
+		function __DARKLUA_BUNDLE_MODULES.f_()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f_
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fZ = v
+				__DARKLUA_BUNDLE_MODULES.cache.f_ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Header/init.luau
 		local function __modImpl()
-			local ActionBar = __DARKLUA_BUNDLE_MODULES.fV()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local NoticeStrip = __DARKLUA_BUNDLE_MODULES.fW()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Pointer = __DARKLUA_BUNDLE_MODULES.fN()
-			local ProgressBar = __DARKLUA_BUNDLE_MODULES.fY()
-			local ScoreBoard = __DARKLUA_BUNDLE_MODULES.fZ()
+			local ActionBar = __DARKLUA_BUNDLE_MODULES.fW()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local NoticeStrip = __DARKLUA_BUNDLE_MODULES.fX()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fK()
+			local Pointer = __DARKLUA_BUNDLE_MODULES.fO()
+			local ProgressBar = __DARKLUA_BUNDLE_MODULES.fZ()
+			local ScoreBoard = __DARKLUA_BUNDLE_MODULES.f_()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Header = {}
@@ -74650,23 +74889,23 @@ end
 
 			return Header
 		end
-		function __DARKLUA_BUNDLE_MODULES.f_()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f_
+		function __DARKLUA_BUNDLE_MODULES.f0()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f0
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f_ = v
+				__DARKLUA_BUNDLE_MODULES.cache.f0 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/List/RowList.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fC()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fD()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -74857,19 +75096,19 @@ end
 
 			return RowList
 		end
-		function __DARKLUA_BUNDLE_MODULES.f0()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f0
+		function __DARKLUA_BUNDLE_MODULES.f1()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f1
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f0 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f1 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/List/SearchBox.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -74905,20 +75144,20 @@ end
 
 			return SearchBox
 		end
-		function __DARKLUA_BUNDLE_MODULES.f1()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f1
+		function __DARKLUA_BUNDLE_MODULES.f2()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f2
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f1 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f2 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/List/TabBar.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -74998,21 +75237,21 @@ end
 
 			return TabBar
 		end
-		function __DARKLUA_BUNDLE_MODULES.f2()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f2
+		function __DARKLUA_BUNDLE_MODULES.f3()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f3
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f2 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f3 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/List/init.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local RowList = __DARKLUA_BUNDLE_MODULES.f0()
-			local SearchBox = __DARKLUA_BUNDLE_MODULES.f1()
-			local TabBar = __DARKLUA_BUNDLE_MODULES.f2()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local RowList = __DARKLUA_BUNDLE_MODULES.f1()
+			local SearchBox = __DARKLUA_BUNDLE_MODULES.f2()
+			local TabBar = __DARKLUA_BUNDLE_MODULES.f3()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local List = {}
@@ -75071,11 +75310,11 @@ end
 
 			return List
 		end
-		function __DARKLUA_BUNDLE_MODULES.f3()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f3
+		function __DARKLUA_BUNDLE_MODULES.f4()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f4
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f3 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f4 = v
 			end
 			return v.c
 		end
@@ -75152,18 +75391,18 @@ end
 
 			return Mounting
 		end
-		function __DARKLUA_BUNDLE_MODULES.f4()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f4
+		function __DARKLUA_BUNDLE_MODULES.f5()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f5
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f4 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f5 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Navigation.luau
 		local function __modImpl()
-			local Contents = __DARKLUA_BUNDLE_MODULES.fF()
+			local Contents = __DARKLUA_BUNDLE_MODULES.fG()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -75286,18 +75525,18 @@ end
 
 			return Navigation
 		end
-		function __DARKLUA_BUNDLE_MODULES.f5()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f5
+		function __DARKLUA_BUNDLE_MODULES.f6()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f6
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f5 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f6 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Overview/Packing.luau
 		local function __modImpl()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -75413,11 +75652,11 @@ end
 
 			return Packing
 		end
-		function __DARKLUA_BUNDLE_MODULES.f6()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f6
+		function __DARKLUA_BUNDLE_MODULES.f7()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f7
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f6 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f7 = v
 			end
 			return v.c
 		end
@@ -75477,24 +75716,24 @@ end
 
 			return Pools
 		end
-		function __DARKLUA_BUNDLE_MODULES.f7()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f7
+		function __DARKLUA_BUNDLE_MODULES.f8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f8
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f7 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f8 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Overview/Tiles.luau
 		local function __modImpl()
-			local Bars = __DARKLUA_BUNDLE_MODULES.fX()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fC()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Bars = __DARKLUA_BUNDLE_MODULES.fY()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fD()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -75634,21 +75873,21 @@ end
 
 			return Tiles
 		end
-		function __DARKLUA_BUNDLE_MODULES.f8()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f8
+		function __DARKLUA_BUNDLE_MODULES.f9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f8 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f9 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Overview/init.luau
 		local function __modImpl()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Packing = __DARKLUA_BUNDLE_MODULES.f6()
-			local Pools = __DARKLUA_BUNDLE_MODULES.f7()
-			local Tiles = __DARKLUA_BUNDLE_MODULES.f8()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Packing = __DARKLUA_BUNDLE_MODULES.f7()
+			local Pools = __DARKLUA_BUNDLE_MODULES.f8()
+			local Tiles = __DARKLUA_BUNDLE_MODULES.f9()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -75756,20 +75995,20 @@ end
 
 			return Overview
 		end
-		function __DARKLUA_BUNDLE_MODULES.f9()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f9
+		function __DARKLUA_BUNDLE_MODULES.ga()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ga
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f9 = v
+				__DARKLUA_BUNDLE_MODULES.cache.ga = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Details/Blocks.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -75849,23 +76088,23 @@ end
 
 			return Blocks
 		end
-		function __DARKLUA_BUNDLE_MODULES.ga()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ga
+		function __DARKLUA_BUNDLE_MODULES.gb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gb
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ga = v
+				__DARKLUA_BUNDLE_MODULES.cache.gb = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Details/CheckList.luau
 		local function __modImpl()
-			local Blocks = __DARKLUA_BUNDLE_MODULES.ga()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Blocks = __DARKLUA_BUNDLE_MODULES.gb()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -76044,19 +76283,19 @@ end
 
 			return CheckList
 		end
-		function __DARKLUA_BUNDLE_MODULES.gb()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gb
+		function __DARKLUA_BUNDLE_MODULES.gc()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gc
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gb = v
+				__DARKLUA_BUNDLE_MODULES.cache.gc = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Pages.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 
 			local Pages = {}
 
@@ -76072,27 +76311,27 @@ end
 
 			return Pages
 		end
-		function __DARKLUA_BUNDLE_MODULES.gc()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gc
+		function __DARKLUA_BUNDLE_MODULES.gd()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gd
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gc = v
+				__DARKLUA_BUNDLE_MODULES.cache.gd = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Details/init.luau
 		local function __modImpl()
-			local Bars = __DARKLUA_BUNDLE_MODULES.fX()
-			local Blocks = __DARKLUA_BUNDLE_MODULES.ga()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fC()
-			local Causes = __DARKLUA_BUNDLE_MODULES.fx()
-			local CheckList = __DARKLUA_BUNDLE_MODULES.gb()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Pages = __DARKLUA_BUNDLE_MODULES.gc()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Bars = __DARKLUA_BUNDLE_MODULES.fY()
+			local Blocks = __DARKLUA_BUNDLE_MODULES.gb()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fD()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fy()
+			local CheckList = __DARKLUA_BUNDLE_MODULES.gc()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Pages = __DARKLUA_BUNDLE_MODULES.gd()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -76310,28 +76549,28 @@ end
 
 			return Details
 		end
-		function __DARKLUA_BUNDLE_MODULES.gd()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gd
+		function __DARKLUA_BUNDLE_MODULES.ge()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ge
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gd = v
+				__DARKLUA_BUNDLE_MODULES.cache.ge = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Guide.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Links = __DARKLUA_BUNDLE_MODULES.fy()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Pages = __DARKLUA_BUNDLE_MODULES.gc()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fE()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Links = __DARKLUA_BUNDLE_MODULES.fz()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Pages = __DARKLUA_BUNDLE_MODULES.gd()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fF()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
-			local Wording = __DARKLUA_BUNDLE_MODULES.fz()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fA()
 
 			local Guide = {}
 
@@ -76461,21 +76700,21 @@ end
 
 			return Guide
 		end
-		function __DARKLUA_BUNDLE_MODULES.ge()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ge
+		function __DARKLUA_BUNDLE_MODULES.gf()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gf
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ge = v
+				__DARKLUA_BUNDLE_MODULES.cache.gf = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Toolbar.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fL()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -76624,24 +76863,24 @@ end
 
 			return Toolbar
 		end
-		function __DARKLUA_BUNDLE_MODULES.gf()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gf
+		function __DARKLUA_BUNDLE_MODULES.gg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gf = v
+				__DARKLUA_BUNDLE_MODULES.cache.gg = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/init.luau
 		local function __modImpl()
-			local Details = __DARKLUA_BUNDLE_MODULES.gd()
-			local Guide = __DARKLUA_BUNDLE_MODULES.ge()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fI()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fH()
-			local Overview = __DARKLUA_BUNDLE_MODULES.f9()
+			local Details = __DARKLUA_BUNDLE_MODULES.ge()
+			local Guide = __DARKLUA_BUNDLE_MODULES.gf()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fI()
+			local Overview = __DARKLUA_BUNDLE_MODULES.ga()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
-			local Toolbar = __DARKLUA_BUNDLE_MODULES.gf()
+			local Toolbar = __DARKLUA_BUNDLE_MODULES.gg()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Panel = {}
@@ -76724,11 +76963,11 @@ end
 
 			return Panel
 		end
-		function __DARKLUA_BUNDLE_MODULES.gg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gg
+		function __DARKLUA_BUNDLE_MODULES.gh()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gh
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gg = v
+				__DARKLUA_BUNDLE_MODULES.cache.gh = v
 			end
 			return v.c
 		end
@@ -76820,39 +77059,39 @@ end
 
 			return Updates
 		end
-		function __DARKLUA_BUNDLE_MODULES.gh()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gh
+		function __DARKLUA_BUNDLE_MODULES.gi()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gi
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gh = v
+				__DARKLUA_BUNDLE_MODULES.cache.gi = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/init.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fC()
-			local Commands = __DARKLUA_BUNDLE_MODULES.fD()
-			local Contents = __DARKLUA_BUNDLE_MODULES.fF()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fD()
+			local Commands = __DARKLUA_BUNDLE_MODULES.fE()
+			local Contents = __DARKLUA_BUNDLE_MODULES.fG()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Fields = __DARKLUA_BUNDLE_MODULES.fG()
-			local Frame = __DARKLUA_BUNDLE_MODULES.fR()
-			local Header = __DARKLUA_BUNDLE_MODULES.f_()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fL()
-			local List = __DARKLUA_BUNDLE_MODULES.f3()
-			local Menu = __DARKLUA_BUNDLE_MODULES.fU()
-			local Mounting = __DARKLUA_BUNDLE_MODULES.f4()
-			local Navigation = __DARKLUA_BUNDLE_MODULES.f5()
-			local Overview = __DARKLUA_BUNDLE_MODULES.f9()
-			local Panel = __DARKLUA_BUNDLE_MODULES.gg()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fJ()
-			local RowList = __DARKLUA_BUNDLE_MODULES.f0()
-			local TabBar = __DARKLUA_BUNDLE_MODULES.f2()
+			local Fields = __DARKLUA_BUNDLE_MODULES.fH()
+			local Frame = __DARKLUA_BUNDLE_MODULES.fS()
+			local Header = __DARKLUA_BUNDLE_MODULES.f0()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fM()
+			local List = __DARKLUA_BUNDLE_MODULES.f4()
+			local Menu = __DARKLUA_BUNDLE_MODULES.fV()
+			local Mounting = __DARKLUA_BUNDLE_MODULES.f5()
+			local Navigation = __DARKLUA_BUNDLE_MODULES.f6()
+			local Overview = __DARKLUA_BUNDLE_MODULES.ga()
+			local Panel = __DARKLUA_BUNDLE_MODULES.gh()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fK()
+			local RowList = __DARKLUA_BUNDLE_MODULES.f1()
+			local TabBar = __DARKLUA_BUNDLE_MODULES.f3()
 			local Theme = __DARKLUA_BUNDLE_MODULES.b5()
-			local Toast = __DARKLUA_BUNDLE_MODULES.fQ()
-			local Toolbar = __DARKLUA_BUNDLE_MODULES.gf()
+			local Toast = __DARKLUA_BUNDLE_MODULES.fR()
+			local Toolbar = __DARKLUA_BUNDLE_MODULES.gg()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Updates = __DARKLUA_BUNDLE_MODULES.gh()
+			local Updates = __DARKLUA_BUNDLE_MODULES.gi()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Window = {}
@@ -77114,11 +77353,11 @@ end
 
 			return Window
 		end
-		function __DARKLUA_BUNDLE_MODULES.gi()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gi
+		function __DARKLUA_BUNDLE_MODULES.gj()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gj
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gi = v
+				__DARKLUA_BUNDLE_MODULES.cache.gj = v
 			end
 			return v.c
 		end
@@ -77126,11 +77365,11 @@ end
 	do -- src/Session/Display.luau
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Report = __DARKLUA_BUNDLE_MODULES.fA()
+			local Report = __DARKLUA_BUNDLE_MODULES.fB()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fu()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Window = __DARKLUA_BUNDLE_MODULES.gi()
+			local Window = __DARKLUA_BUNDLE_MODULES.gj()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
 			local Display = {}
@@ -77208,11 +77447,11 @@ end
 
 			return Display
 		end
-		function __DARKLUA_BUNDLE_MODULES.gj()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gj
+		function __DARKLUA_BUNDLE_MODULES.gk()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gk
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gj = v
+				__DARKLUA_BUNDLE_MODULES.cache.gk = v
 			end
 			return v.c
 		end
@@ -77220,7 +77459,7 @@ end
 	do -- src/Report/ConsoleText.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Wording = __DARKLUA_BUNDLE_MODULES.fz()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fA()
 
 			local ConsoleText = {}
 
@@ -77296,11 +77535,11 @@ end
 
 			return ConsoleText
 		end
-		function __DARKLUA_BUNDLE_MODULES.gk()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gk
+		function __DARKLUA_BUNDLE_MODULES.gl()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gl
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gk = v
+				__DARKLUA_BUNDLE_MODULES.cache.gl = v
 			end
 			return v.c
 		end
@@ -77401,11 +77640,11 @@ end
 
 			return Scores
 		end
-		function __DARKLUA_BUNDLE_MODULES.gl()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gl
+		function __DARKLUA_BUNDLE_MODULES.gm()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gm
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gl = v
+				__DARKLUA_BUNDLE_MODULES.cache.gm = v
 			end
 			return v.c
 		end
@@ -77607,23 +77846,23 @@ end
 
 			return TestFiles
 		end
-		function __DARKLUA_BUNDLE_MODULES.gm()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gm
+		function __DARKLUA_BUNDLE_MODULES.gn()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gn
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gm = v
+				__DARKLUA_BUNDLE_MODULES.cache.gn = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Session/Ending.luau
 		local function __modImpl()
-			local Causes = __DARKLUA_BUNDLE_MODULES.fx()
-			local ConsoleText = __DARKLUA_BUNDLE_MODULES.gk()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fy()
+			local ConsoleText = __DARKLUA_BUNDLE_MODULES.gl()
 			local Flight = __DARKLUA_BUNDLE_MODULES.b0()
-			local Scores = __DARKLUA_BUNDLE_MODULES.gl()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
+			local Scores = __DARKLUA_BUNDLE_MODULES.gm()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fu()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gn()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 
@@ -77689,20 +77928,20 @@ end
 
 			return Ending
 		end
-		function __DARKLUA_BUNDLE_MODULES.gn()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gn
+		function __DARKLUA_BUNDLE_MODULES.go()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.go
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gn = v
+				__DARKLUA_BUNDLE_MODULES.cache.go = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Report/FixPrompt.luau
 		local function __modImpl()
-			local Causes = __DARKLUA_BUNDLE_MODULES.fx()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fy()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Links = __DARKLUA_BUNDLE_MODULES.fy()
+			local Links = __DARKLUA_BUNDLE_MODULES.fz()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local FixPrompt = {}
@@ -77927,11 +78166,11 @@ end
 
 			return FixPrompt
 		end
-		function __DARKLUA_BUNDLE_MODULES.go()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.go
+		function __DARKLUA_BUNDLE_MODULES.gp()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gp
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.go = v
+				__DARKLUA_BUNDLE_MODULES.cache.gp = v
 			end
 			return v.c
 		end
@@ -78101,11 +78340,11 @@ end
 
 			return Packer
 		end
-		function __DARKLUA_BUNDLE_MODULES.gp()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gp
+		function __DARKLUA_BUNDLE_MODULES.gq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gp = v
+				__DARKLUA_BUNDLE_MODULES.cache.gq = v
 			end
 			return v.c
 		end
@@ -78199,8 +78438,8 @@ firetouchinterest 0AALAAAAAAN
 Game globals stay separate 0ASSAAA
 Game scripts stay limited 0AALALSS
 game.GetObjects 0AAAAAS
-game.HttpGet 0AAAAAAAAAAAAA
-game.HttpPost 0AAAAAAA
+game.HttpGet 0AAAAAAAAAAAAAL
+game.HttpPost 0AAAAAAAL
 get_process_identifier 3NA
 getactorfromthread 3AAAAAA
 getactors 1ALAAA
@@ -78250,7 +78489,7 @@ getobjectreferences 3ALAAAA
 getoriginalenv 4AA
 getproperties 2AAAAAS
 getproximitypromptduration 3AAA
-getrawmetatable 0AAAAAAAAAA
+getrawmetatable 0AAAAAAAAAAL
 getreg 0AAAA
 getrenderproperty 1NNNNNNNNNNNNNN
 getrendersteppedlist 2AALAAA
@@ -78269,7 +78508,7 @@ getsignalargumentsinfo 2AAAAAAAS
 getsignalwhitelist 2LLLS
 getsimulationradius 3AA
 getteleportqueue 4NA
-gettenv 1AAAAAAAS
+gettenv 1AAAAAAASL
 getthreadidentity 1AAAAA
 hasmetafield 4AALAAAA
 hasmetatable 4AAAA
@@ -78277,8 +78516,8 @@ hookfunction 0AAAAAAAAAAAAAAAAAAAAAASALSAAAAAAAAAALNNN
 hookmetamethod 0AAAAAASAAAAAAASALSAALAA
 hookproto 3AAAAAAAAANN
 hooksignal 3AAAAAAAAAAAA
-httpget 2AAAA
-httppost 3AAAA
+httpget 2AAAAL
+httppost 3AAAAL
 Hub start code works 0AAAAAA
 identifyexecutor 1AAAS
 Identity stays with its thread 0SSSSSSSS
@@ -78394,7 +78633,7 @@ Regex.Escape 3AAAAAAA
 Regex.new 3AAAAAAAAAAAAAAA
 renamefile 4AAAA
 replicatesignal 1LLLLLAAN
-request 1AAAAAAAAAAAAAAAAAAAAAAAAA
+request 1AAAAAAAAAAAAAAAAAAAAAAAAAL
 require 0ALAAAASA
 restorefunction 1AAAAAAAAAAAAAAAA
 restoreproto 3AAAAAA
@@ -78414,9 +78653,9 @@ setfpscap 1AAAA
 sethiddenproperty 0AAAAAAAAAAAAAAAAN
 setnamecallmethod 1AAAAAN
 setproximitypromptduration 3AAAAN
-setrawmetatable 0AAAAAAAA
+setrawmetatable 0AAAAAAAAL
 setrbxclipboard 2N
-setreadonly 0AAAAAAAAAANA
+setreadonly 0AAAAAAAAAANAL
 setrenderproperty 1NNNNNNNNNNNNNNN
 setscriptable 1AAAAAAA
 setsimulationradius 2SS
@@ -78430,7 +78669,7 @@ trampoline_call 3AAAAAAAAAAAA
 TypeFilter.new 3AAAAAA
 UserdataTypeFilter.new 3AAAAA
 Web requests stay on the web 0SASSSASS
-WebSocket.connect 1AAAAAAAAAAAAAA
+WebSocket.connect 1AAAAAAAAAAAAAAL
 wrapclosure 3AAAA
 writecustomasset 4AAAAAA
 writefile 0AAAAAAAAAAAAA
@@ -78461,23 +78700,23 @@ zstddecompress 3AAAAAAAAAA
 
 			return ShareHints
 		end
-		function __DARKLUA_BUNDLE_MODULES.gq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gq
+		function __DARKLUA_BUNDLE_MODULES.gr()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gr
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gq = v
+				__DARKLUA_BUNDLE_MODULES.cache.gr = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Report/ShareLink.luau
 		local function __modImpl()
-			local Packer = __DARKLUA_BUNDLE_MODULES.gp()
-			local ShareHints = __DARKLUA_BUNDLE_MODULES.gq()
+			local Packer = __DARKLUA_BUNDLE_MODULES.gq()
+			local ShareHints = __DARKLUA_BUNDLE_MODULES.gr()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local ShareLink = {
-				Site = "https://sevenv1.github.io/finalUNC/",
+				Site = "https://finalunc.cloud/",
 			}
 
 			local HashLimit = 4294967291
@@ -78627,11 +78866,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return ShareLink
 		end
-		function __DARKLUA_BUNDLE_MODULES.gr()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gr
+		function __DARKLUA_BUNDLE_MODULES.gs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gs
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gr = v
+				__DARKLUA_BUNDLE_MODULES.cache.gs = v
 			end
 			return v.c
 		end
@@ -78641,7 +78880,7 @@ zstddecompress 3AAAAAAAAAA
 			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 
 			local VerifiedLink = {
-				Site = "https://finalunc.sevenv1.workers.dev/",
+				Site = "https://finalunc.cloud/",
 			}
 
 			local LongestReason = 300
@@ -78670,11 +78909,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return VerifiedLink
 		end
-		function __DARKLUA_BUNDLE_MODULES.gs()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gs
+		function __DARKLUA_BUNDLE_MODULES.gt()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gt
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gs = v
+				__DARKLUA_BUNDLE_MODULES.cache.gt = v
 			end
 			return v.c
 		end
@@ -78682,15 +78921,15 @@ zstddecompress 3AAAAAAAAAA
 	do -- src/Session/Output.luau
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local FixPrompt = __DARKLUA_BUNDLE_MODULES.go()
+			local FixPrompt = __DARKLUA_BUNDLE_MODULES.gp()
 			local Flight = __DARKLUA_BUNDLE_MODULES.b0()
-			local Report = __DARKLUA_BUNDLE_MODULES.fA()
+			local Report = __DARKLUA_BUNDLE_MODULES.fB()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Scores = __DARKLUA_BUNDLE_MODULES.gl()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
-			local ShareLink = __DARKLUA_BUNDLE_MODULES.gr()
+			local Scores = __DARKLUA_BUNDLE_MODULES.gm()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fu()
+			local ShareLink = __DARKLUA_BUNDLE_MODULES.gs()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local VerifiedLink = __DARKLUA_BUNDLE_MODULES.gs()
+			local VerifiedLink = __DARKLUA_BUNDLE_MODULES.gt()
 
 			local Output = {}
 
@@ -78788,11 +79027,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Output
 		end
-		function __DARKLUA_BUNDLE_MODULES.gt()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gt
+		function __DARKLUA_BUNDLE_MODULES.gu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gu
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gt = v
+				__DARKLUA_BUNDLE_MODULES.cache.gu = v
 			end
 			return v.c
 		end
@@ -78843,11 +79082,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Verdict
 		end
-		function __DARKLUA_BUNDLE_MODULES.gu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gu
+		function __DARKLUA_BUNDLE_MODULES.gv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gv
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gu = v
+				__DARKLUA_BUNDLE_MODULES.cache.gv = v
 			end
 			return v.c
 		end
@@ -78857,7 +79096,7 @@ zstddecompress 3AAAAAAAAAA
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Verdict = __DARKLUA_BUNDLE_MODULES.gu()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gv()
 
 			local Describe = Values.Describe
 
@@ -78924,11 +79163,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Calls
 		end
-		function __DARKLUA_BUNDLE_MODULES.gv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gv
+		function __DARKLUA_BUNDLE_MODULES.gw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gv = v
+				__DARKLUA_BUNDLE_MODULES.cache.gw = v
 			end
 			return v.c
 		end
@@ -79042,11 +79281,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Compare
 		end
-		function __DARKLUA_BUNDLE_MODULES.gw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gw
+		function __DARKLUA_BUNDLE_MODULES.gx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gx
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gw = v
+				__DARKLUA_BUNDLE_MODULES.cache.gx = v
 			end
 			return v.c
 		end
@@ -79054,7 +79293,7 @@ zstddecompress 3AAAAAAAAAA
 	do -- src/Test/Lifetime.luau
 		local function __modImpl()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gn()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -79153,11 +79392,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Lifetime
 		end
-		function __DARKLUA_BUNDLE_MODULES.gx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gx
+		function __DARKLUA_BUNDLE_MODULES.gy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gy
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gx = v
+				__DARKLUA_BUNDLE_MODULES.cache.gy = v
 			end
 			return v.c
 		end
@@ -79193,25 +79432,25 @@ zstddecompress 3AAAAAAAAAA
 
 			return Lookup
 		end
-		function __DARKLUA_BUNDLE_MODULES.gy()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gy
+		function __DARKLUA_BUNDLE_MODULES.gz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gz
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gy = v
+				__DARKLUA_BUNDLE_MODULES.cache.gz = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Test/Check.luau
 		local function __modImpl()
-			local Calls = __DARKLUA_BUNDLE_MODULES.gv()
-			local Compare = __DARKLUA_BUNDLE_MODULES.gw()
-			local Lifetime = __DARKLUA_BUNDLE_MODULES.gx()
-			local Lookup = __DARKLUA_BUNDLE_MODULES.gy()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
+			local Calls = __DARKLUA_BUNDLE_MODULES.gw()
+			local Compare = __DARKLUA_BUNDLE_MODULES.gx()
+			local Lifetime = __DARKLUA_BUNDLE_MODULES.gy()
+			local Lookup = __DARKLUA_BUNDLE_MODULES.gz()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gn()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Verdict = __DARKLUA_BUNDLE_MODULES.gu()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gv()
 
 			local Check = {}
 
@@ -79267,11 +79506,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Check
 		end
-		function __DARKLUA_BUNDLE_MODULES.gz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gz
+		function __DARKLUA_BUNDLE_MODULES.gA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gz = v
+				__DARKLUA_BUNDLE_MODULES.cache.gA = v
 			end
 			return v.c
 		end
@@ -79300,18 +79539,18 @@ zstddecompress 3AAAAAAAAAA
 
 			return Pace
 		end
-		function __DARKLUA_BUNDLE_MODULES.gA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gA
+		function __DARKLUA_BUNDLE_MODULES.gB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gA = v
+				__DARKLUA_BUNDLE_MODULES.cache.gB = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Trial.luau
 		local function __modImpl()
-			local Records = __DARKLUA_BUNDLE_MODULES.fv()
+			local Records = __DARKLUA_BUNDLE_MODULES.fw()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -79427,22 +79666,22 @@ zstddecompress 3AAAAAAAAAA
 
 			return Trial
 		end
-		function __DARKLUA_BUNDLE_MODULES.gB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gB
+		function __DARKLUA_BUNDLE_MODULES.gC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gB = v
+				__DARKLUA_BUNDLE_MODULES.cache.gC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Checks.luau
 		local function __modImpl()
-			local Check = __DARKLUA_BUNDLE_MODULES.gz()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gA()
-			local Records = __DARKLUA_BUNDLE_MODULES.fv()
-			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
-			local Trial = __DARKLUA_BUNDLE_MODULES.gB()
+			local Check = __DARKLUA_BUNDLE_MODULES.gA()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gB()
+			local Records = __DARKLUA_BUNDLE_MODULES.fw()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.ft()
+			local Trial = __DARKLUA_BUNDLE_MODULES.gC()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -79566,11 +79805,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Checks
 		end
-		function __DARKLUA_BUNDLE_MODULES.gC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gC
+		function __DARKLUA_BUNDLE_MODULES.gD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gC = v
+				__DARKLUA_BUNDLE_MODULES.cache.gD = v
 			end
 			return v.c
 		end
@@ -79642,22 +79881,22 @@ zstddecompress 3AAAAAAAAAA
 
 			return Grading
 		end
-		function __DARKLUA_BUNDLE_MODULES.gD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gD
+		function __DARKLUA_BUNDLE_MODULES.gE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gD = v
+				__DARKLUA_BUNDLE_MODULES.cache.gE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Functions.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gC()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gD()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Grading = __DARKLUA_BUNDLE_MODULES.gD()
-			local Records = __DARKLUA_BUNDLE_MODULES.fv()
-			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
+			local Grading = __DARKLUA_BUNDLE_MODULES.gE()
+			local Records = __DARKLUA_BUNDLE_MODULES.fw()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.ft()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -79698,23 +79937,23 @@ zstddecompress 3AAAAAAAAAA
 
 			return Functions
 		end
-		function __DARKLUA_BUNDLE_MODULES.gE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gE
+		function __DARKLUA_BUNDLE_MODULES.gF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gE = v
+				__DARKLUA_BUNDLE_MODULES.cache.gF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Schedule.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gC()
-			local Functions = __DARKLUA_BUNDLE_MODULES.gE()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gA()
-			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gD()
+			local Functions = __DARKLUA_BUNDLE_MODULES.gF()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gB()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.ft()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Trial = __DARKLUA_BUNDLE_MODULES.gB()
+			local Trial = __DARKLUA_BUNDLE_MODULES.gC()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Schedule = {}
@@ -79835,24 +80074,24 @@ zstddecompress 3AAAAAAAAAA
 
 			return Schedule
 		end
-		function __DARKLUA_BUNDLE_MODULES.gF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gF
+		function __DARKLUA_BUNDLE_MODULES.gG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gF = v
+				__DARKLUA_BUNDLE_MODULES.cache.gG = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/init.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gC()
-			local Grading = __DARKLUA_BUNDLE_MODULES.gD()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gA()
-			local Records = __DARKLUA_BUNDLE_MODULES.fv()
-			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gD()
+			local Grading = __DARKLUA_BUNDLE_MODULES.gE()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gB()
+			local Records = __DARKLUA_BUNDLE_MODULES.fw()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.ft()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Schedule = __DARKLUA_BUNDLE_MODULES.gF()
+			local Schedule = __DARKLUA_BUNDLE_MODULES.gG()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Runner = {}
@@ -79919,20 +80158,20 @@ zstddecompress 3AAAAAAAAAA
 
 			return Runner
 		end
-		function __DARKLUA_BUNDLE_MODULES.gG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gG
+		function __DARKLUA_BUNDLE_MODULES.gH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gG = v
+				__DARKLUA_BUNDLE_MODULES.cache.gH = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/SelfTest.luau
 		local function __modImpl()
-			local Definitions = __DARKLUA_BUNDLE_MODULES.fr()
+			local Definitions = __DARKLUA_BUNDLE_MODULES.fs()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Runner = __DARKLUA_BUNDLE_MODULES.gG()
+			local Runner = __DARKLUA_BUNDLE_MODULES.gH()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -80062,19 +80301,6 @@ zstddecompress 3AAAAAAAAAA
 
 			return SelfTest
 		end
-		function __DARKLUA_BUNDLE_MODULES.gH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gH
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gH = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Version.luau
-		local function __modImpl()
-			return "1.3.0"
-		end
 		function __DARKLUA_BUNDLE_MODULES.gI()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.gI
 			if not v then
@@ -80084,24 +80310,37 @@ zstddecompress 3AAAAAAAAAA
 			return v.c
 		end
 	end
+	do -- src/Version.luau
+		local function __modImpl()
+			return "1.4.0"
+		end
+		function __DARKLUA_BUNDLE_MODULES.gJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gJ
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gJ = v
+			end
+			return v.c
+		end
+	end
 	do -- src/Session/init.luau
 		local function __modImpl()
-			local Display = __DARKLUA_BUNDLE_MODULES.gj()
-			local Ending = __DARKLUA_BUNDLE_MODULES.gn()
+			local Display = __DARKLUA_BUNDLE_MODULES.gk()
+			local Ending = __DARKLUA_BUNDLE_MODULES.go()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Output = __DARKLUA_BUNDLE_MODULES.gt()
-			local Progress = __DARKLUA_BUNDLE_MODULES.fu()
-			local Records = __DARKLUA_BUNDLE_MODULES.fv()
-			local Runner = __DARKLUA_BUNDLE_MODULES.gG()
+			local Output = __DARKLUA_BUNDLE_MODULES.gu()
+			local Progress = __DARKLUA_BUNDLE_MODULES.fv()
+			local Records = __DARKLUA_BUNDLE_MODULES.fw()
+			local Runner = __DARKLUA_BUNDLE_MODULES.gH()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Scores = __DARKLUA_BUNDLE_MODULES.gl()
-			local SelfTest = __DARKLUA_BUNDLE_MODULES.gH()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
+			local Scores = __DARKLUA_BUNDLE_MODULES.gm()
+			local SelfTest = __DARKLUA_BUNDLE_MODULES.gI()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fu()
 			local Teleport = __DARKLUA_BUNDLE_MODULES.b1()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Version = __DARKLUA_BUNDLE_MODULES.gI()
+			local Version = __DARKLUA_BUNDLE_MODULES.gJ()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
-			local Wording = __DARKLUA_BUNDLE_MODULES.fz()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fA()
 
 			local Session = {}
 
@@ -80235,11 +80474,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Session
 		end
-		function __DARKLUA_BUNDLE_MODULES.gJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gJ
+		function __DARKLUA_BUNDLE_MODULES.gK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.gK = v
 			end
 			return v.c
 		end
@@ -80334,27 +80573,27 @@ zstddecompress 3AAAAAAAAAA
 
 			return Settings
 		end
-		function __DARKLUA_BUNDLE_MODULES.gK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gK
+		function __DARKLUA_BUNDLE_MODULES.gL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gK = v
+				__DARKLUA_BUNDLE_MODULES.cache.gL = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Main.luau
 		local function __modImpl()
-			local Definitions = __DARKLUA_BUNDLE_MODULES.fr()
+			local Definitions = __DARKLUA_BUNDLE_MODULES.fs()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Flight = __DARKLUA_BUNDLE_MODULES.b0()
-			local Progress = __DARKLUA_BUNDLE_MODULES.fu()
+			local Progress = __DARKLUA_BUNDLE_MODULES.fv()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Selection = __DARKLUA_BUNDLE_MODULES.fw()
-			local Session = __DARKLUA_BUNDLE_MODULES.gJ()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
-			local Settings = __DARKLUA_BUNDLE_MODULES.gK()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
+			local Selection = __DARKLUA_BUNDLE_MODULES.fx()
+			local Session = __DARKLUA_BUNDLE_MODULES.gK()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fu()
+			local Settings = __DARKLUA_BUNDLE_MODULES.gL()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gn()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
@@ -80447,16 +80686,16 @@ zstddecompress 3AAAAAAAAAA
 
 			return Main
 		end
-		function __DARKLUA_BUNDLE_MODULES.gL()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gL
+		function __DARKLUA_BUNDLE_MODULES.gM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gM
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gL = v
+				__DARKLUA_BUNDLE_MODULES.cache.gM = v
 			end
 			return v.c
 		end
 	end
 end
-local Main = __DARKLUA_BUNDLE_MODULES.gL()
+local Main = __DARKLUA_BUNDLE_MODULES.gM()
 
 Main.Start()
