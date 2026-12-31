@@ -72241,6 +72241,31 @@ end
 				end, "the link to your result")
 			end
 
+			function Commands.CopyVerifiedLink(self)
+				if not self:IsReady() then
+					self:Say("Wait until the current run ends")
+					return
+				end
+
+				self:Say("The lobby checks your result")
+				task.spawn(function()
+					local Success, Link, Reason = pcall(self.Settings.Verify)
+
+					if self.IsDead then
+						return
+					end
+
+					if not Success or not Link then
+						self:Say(`No verified link: {Reason or Link}`)
+						return
+					end
+
+					self:Copy(function()
+						return Link
+					end, "your verified link")
+				end)
+			end
+
 			local function Report(self, Success, Started)
 				if not Success then
 					self:Say(`Could not start: {tostring(Started)}`)
@@ -73658,6 +73683,13 @@ end
 					Text = "A web page with your result. Post it anywhere.",
 					Action = function(View)
 						View:CopyLink()
+					end,
+				},
+				{
+					Title = "Verified link",
+					Text = "Only in the lobby. Its server checks and saves the result.",
+					Action = function(View)
+						View:CopyVerifiedLink()
 					end,
 				},
 				{
@@ -76849,6 +76881,7 @@ end
 			Window.CopyCase = Commands.CopyCase
 			Window.CopyFix = Commands.CopyFix
 			Window.CopyLink = Commands.CopyLink
+			Window.CopyVerifiedLink = Commands.CopyVerifiedLink
 			Window.Rerun = Commands.Rerun
 			Window.Restart = Commands.Restart
 			Window.RunFailures = Commands.RunFailures
@@ -77130,6 +77163,9 @@ end
 						end,
 						Link = function()
 							return self:Link()
+						end,
+						Verify = function()
+							return self:Verify()
 						end,
 						Rerun = function(Records)
 							return self:Rerun(Records)
@@ -78600,6 +78636,49 @@ zstddecompress 3AAAAAAAAAA
 			return v.c
 		end
 	end
+	do -- src/Report/VerifiedLink.luau
+		local function __modImpl()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+
+			local VerifiedLink = {
+				Site = "https://finalunc.sevenv1.workers.dev/",
+			}
+
+			local LongestReason = 300
+
+			function VerifiedLink.Save(Link)
+				local Remote = Lobby.Find("Shared", "Remotes.Judge")
+
+				if not Remote then
+					return nil,
+						"Only the finalUNC lobby can verify a result. Join it, run finalUNC there, then press this again"
+				end
+
+				local Packed = string.match(Link, "#(.+)$")
+				local Success, Id, Reason = pcall(function()
+					return Remote:InvokeServer("Save", Packed)
+				end)
+
+				if Success and type(Id) == "string" and string.match(Id, "^%w%w%w%w%w%w%w$") then
+					return VerifiedLink.Site .. Id, nil
+				end
+
+				local Text = Success and Reason or Id
+
+				return nil, type(Text) == "string" and string.sub(Text, 1, LongestReason) or "The lobby gave no answer"
+			end
+
+			return VerifiedLink
+		end
+		function __DARKLUA_BUNDLE_MODULES.gs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gs
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gs = v
+			end
+			return v.c
+		end
+	end
 	do -- src/Session/Output.luau
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
@@ -78611,6 +78690,7 @@ zstddecompress 3AAAAAAAAAA
 			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
 			local ShareLink = __DARKLUA_BUNDLE_MODULES.gr()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local VerifiedLink = __DARKLUA_BUNDLE_MODULES.gs()
 
 			local Output = {}
 
@@ -78634,6 +78714,16 @@ zstddecompress 3AAAAAAAAAA
 
 			function Output.Link(self)
 				return self.Summary and ShareLink.Write(self.Definitions, self.Records, self.Info, self.Summary)
+			end
+
+			function Output.Verify(self)
+				local Link = self:Link()
+
+				if not Link then
+					return nil, "No check ran, so there is no result to save"
+				end
+
+				return VerifiedLink.Save(Link)
 			end
 
 			function Output.Publish(self)
@@ -78698,11 +78788,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Output
 		end
-		function __DARKLUA_BUNDLE_MODULES.gs()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gs
+		function __DARKLUA_BUNDLE_MODULES.gt()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gt
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gs = v
+				__DARKLUA_BUNDLE_MODULES.cache.gt = v
 			end
 			return v.c
 		end
@@ -78753,11 +78843,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Verdict
 		end
-		function __DARKLUA_BUNDLE_MODULES.gt()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gt
+		function __DARKLUA_BUNDLE_MODULES.gu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gu
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gt = v
+				__DARKLUA_BUNDLE_MODULES.cache.gu = v
 			end
 			return v.c
 		end
@@ -78767,7 +78857,7 @@ zstddecompress 3AAAAAAAAAA
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Verdict = __DARKLUA_BUNDLE_MODULES.gt()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gu()
 
 			local Describe = Values.Describe
 
@@ -78834,11 +78924,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Calls
 		end
-		function __DARKLUA_BUNDLE_MODULES.gu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gu
+		function __DARKLUA_BUNDLE_MODULES.gv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gv
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gu = v
+				__DARKLUA_BUNDLE_MODULES.cache.gv = v
 			end
 			return v.c
 		end
@@ -78952,11 +79042,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Compare
 		end
-		function __DARKLUA_BUNDLE_MODULES.gv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gv
+		function __DARKLUA_BUNDLE_MODULES.gw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gv = v
+				__DARKLUA_BUNDLE_MODULES.cache.gw = v
 			end
 			return v.c
 		end
@@ -79063,11 +79153,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Lifetime
 		end
-		function __DARKLUA_BUNDLE_MODULES.gw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gw
+		function __DARKLUA_BUNDLE_MODULES.gx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gx
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gw = v
+				__DARKLUA_BUNDLE_MODULES.cache.gx = v
 			end
 			return v.c
 		end
@@ -79103,25 +79193,25 @@ zstddecompress 3AAAAAAAAAA
 
 			return Lookup
 		end
-		function __DARKLUA_BUNDLE_MODULES.gx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gx
+		function __DARKLUA_BUNDLE_MODULES.gy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gy
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gx = v
+				__DARKLUA_BUNDLE_MODULES.cache.gy = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Test/Check.luau
 		local function __modImpl()
-			local Calls = __DARKLUA_BUNDLE_MODULES.gu()
-			local Compare = __DARKLUA_BUNDLE_MODULES.gv()
-			local Lifetime = __DARKLUA_BUNDLE_MODULES.gw()
-			local Lookup = __DARKLUA_BUNDLE_MODULES.gx()
+			local Calls = __DARKLUA_BUNDLE_MODULES.gv()
+			local Compare = __DARKLUA_BUNDLE_MODULES.gw()
+			local Lifetime = __DARKLUA_BUNDLE_MODULES.gx()
+			local Lookup = __DARKLUA_BUNDLE_MODULES.gy()
 			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Verdict = __DARKLUA_BUNDLE_MODULES.gt()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gu()
 
 			local Check = {}
 
@@ -79177,11 +79267,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Check
 		end
-		function __DARKLUA_BUNDLE_MODULES.gy()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gy
+		function __DARKLUA_BUNDLE_MODULES.gz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gz
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gy = v
+				__DARKLUA_BUNDLE_MODULES.cache.gz = v
 			end
 			return v.c
 		end
@@ -79210,11 +79300,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Pace
 		end
-		function __DARKLUA_BUNDLE_MODULES.gz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gz
+		function __DARKLUA_BUNDLE_MODULES.gA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gz = v
+				__DARKLUA_BUNDLE_MODULES.cache.gA = v
 			end
 			return v.c
 		end
@@ -79337,22 +79427,22 @@ zstddecompress 3AAAAAAAAAA
 
 			return Trial
 		end
-		function __DARKLUA_BUNDLE_MODULES.gA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gA
+		function __DARKLUA_BUNDLE_MODULES.gB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gA = v
+				__DARKLUA_BUNDLE_MODULES.cache.gB = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Checks.luau
 		local function __modImpl()
-			local Check = __DARKLUA_BUNDLE_MODULES.gy()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gz()
+			local Check = __DARKLUA_BUNDLE_MODULES.gz()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gA()
 			local Records = __DARKLUA_BUNDLE_MODULES.fv()
 			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
-			local Trial = __DARKLUA_BUNDLE_MODULES.gA()
+			local Trial = __DARKLUA_BUNDLE_MODULES.gB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -79476,11 +79566,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Checks
 		end
-		function __DARKLUA_BUNDLE_MODULES.gB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gB
+		function __DARKLUA_BUNDLE_MODULES.gC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gB = v
+				__DARKLUA_BUNDLE_MODULES.cache.gC = v
 			end
 			return v.c
 		end
@@ -79552,20 +79642,20 @@ zstddecompress 3AAAAAAAAAA
 
 			return Grading
 		end
-		function __DARKLUA_BUNDLE_MODULES.gC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gC
+		function __DARKLUA_BUNDLE_MODULES.gD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gC = v
+				__DARKLUA_BUNDLE_MODULES.cache.gD = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Functions.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gB()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gC()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Grading = __DARKLUA_BUNDLE_MODULES.gC()
+			local Grading = __DARKLUA_BUNDLE_MODULES.gD()
 			local Records = __DARKLUA_BUNDLE_MODULES.fv()
 			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -79608,23 +79698,23 @@ zstddecompress 3AAAAAAAAAA
 
 			return Functions
 		end
-		function __DARKLUA_BUNDLE_MODULES.gD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gD
+		function __DARKLUA_BUNDLE_MODULES.gE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gD = v
+				__DARKLUA_BUNDLE_MODULES.cache.gE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Schedule.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gB()
-			local Functions = __DARKLUA_BUNDLE_MODULES.gD()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gz()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gC()
+			local Functions = __DARKLUA_BUNDLE_MODULES.gE()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gA()
 			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Trial = __DARKLUA_BUNDLE_MODULES.gA()
+			local Trial = __DARKLUA_BUNDLE_MODULES.gB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Schedule = {}
@@ -79745,24 +79835,24 @@ zstddecompress 3AAAAAAAAAA
 
 			return Schedule
 		end
-		function __DARKLUA_BUNDLE_MODULES.gE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gE
+		function __DARKLUA_BUNDLE_MODULES.gF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gE = v
+				__DARKLUA_BUNDLE_MODULES.cache.gF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/init.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gB()
-			local Grading = __DARKLUA_BUNDLE_MODULES.gC()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gz()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gC()
+			local Grading = __DARKLUA_BUNDLE_MODULES.gD()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gA()
 			local Records = __DARKLUA_BUNDLE_MODULES.fv()
 			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fs()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Schedule = __DARKLUA_BUNDLE_MODULES.gE()
+			local Schedule = __DARKLUA_BUNDLE_MODULES.gF()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Runner = {}
@@ -79829,11 +79919,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Runner
 		end
-		function __DARKLUA_BUNDLE_MODULES.gF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gF
+		function __DARKLUA_BUNDLE_MODULES.gG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gF = v
+				__DARKLUA_BUNDLE_MODULES.cache.gG = v
 			end
 			return v.c
 		end
@@ -79842,7 +79932,7 @@ zstddecompress 3AAAAAAAAAA
 		local function __modImpl()
 			local Definitions = __DARKLUA_BUNDLE_MODULES.fr()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Runner = __DARKLUA_BUNDLE_MODULES.gF()
+			local Runner = __DARKLUA_BUNDLE_MODULES.gG()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -79972,19 +80062,6 @@ zstddecompress 3AAAAAAAAAA
 
 			return SelfTest
 		end
-		function __DARKLUA_BUNDLE_MODULES.gG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gG
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gG = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Version.luau
-		local function __modImpl()
-			return "1.2.0"
-		end
 		function __DARKLUA_BUNDLE_MODULES.gH()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.gH
 			if not v then
@@ -79994,22 +80071,35 @@ zstddecompress 3AAAAAAAAAA
 			return v.c
 		end
 	end
+	do -- src/Version.luau
+		local function __modImpl()
+			return "1.3.0"
+		end
+		function __DARKLUA_BUNDLE_MODULES.gI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gI
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gI = v
+			end
+			return v.c
+		end
+	end
 	do -- src/Session/init.luau
 		local function __modImpl()
 			local Display = __DARKLUA_BUNDLE_MODULES.gj()
 			local Ending = __DARKLUA_BUNDLE_MODULES.gn()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Output = __DARKLUA_BUNDLE_MODULES.gs()
+			local Output = __DARKLUA_BUNDLE_MODULES.gt()
 			local Progress = __DARKLUA_BUNDLE_MODULES.fu()
 			local Records = __DARKLUA_BUNDLE_MODULES.fv()
-			local Runner = __DARKLUA_BUNDLE_MODULES.gF()
+			local Runner = __DARKLUA_BUNDLE_MODULES.gG()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Scores = __DARKLUA_BUNDLE_MODULES.gl()
-			local SelfTest = __DARKLUA_BUNDLE_MODULES.gG()
+			local SelfTest = __DARKLUA_BUNDLE_MODULES.gH()
 			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
 			local Teleport = __DARKLUA_BUNDLE_MODULES.b1()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Version = __DARKLUA_BUNDLE_MODULES.gH()
+			local Version = __DARKLUA_BUNDLE_MODULES.gI()
 			local WindowTypes = __DARKLUA_BUNDLE_MODULES.b4()
 			local Wording = __DARKLUA_BUNDLE_MODULES.fz()
 
@@ -80132,6 +80222,7 @@ zstddecompress 3AAAAAAAAAA
 					FullText = Output.FullText,
 					FixText = Output.FixText,
 					Link = Output.Link,
+					Verify = Output.Verify,
 					Publish = Output.Publish,
 					Save = Output.Save,
 					SaveFixPrompt = Output.SaveFixPrompt,
@@ -80144,11 +80235,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Session
 		end
-		function __DARKLUA_BUNDLE_MODULES.gI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gI
+		function __DARKLUA_BUNDLE_MODULES.gJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gI = v
+				__DARKLUA_BUNDLE_MODULES.cache.gJ = v
 			end
 			return v.c
 		end
@@ -80243,11 +80334,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Settings
 		end
-		function __DARKLUA_BUNDLE_MODULES.gJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gJ
+		function __DARKLUA_BUNDLE_MODULES.gK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.gK = v
 			end
 			return v.c
 		end
@@ -80260,9 +80351,9 @@ zstddecompress 3AAAAAAAAAA
 			local Progress = __DARKLUA_BUNDLE_MODULES.fu()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Selection = __DARKLUA_BUNDLE_MODULES.fw()
-			local Session = __DARKLUA_BUNDLE_MODULES.gI()
+			local Session = __DARKLUA_BUNDLE_MODULES.gJ()
 			local SessionTypes = __DARKLUA_BUNDLE_MODULES.ft()
-			local Settings = __DARKLUA_BUNDLE_MODULES.gJ()
+			local Settings = __DARKLUA_BUNDLE_MODULES.gK()
 			local TestFiles = __DARKLUA_BUNDLE_MODULES.gm()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -80356,16 +80447,16 @@ zstddecompress 3AAAAAAAAAA
 
 			return Main
 		end
-		function __DARKLUA_BUNDLE_MODULES.gK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gK
+		function __DARKLUA_BUNDLE_MODULES.gL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gK = v
+				__DARKLUA_BUNDLE_MODULES.cache.gL = v
 			end
 			return v.c
 		end
 	end
 end
-local Main = __DARKLUA_BUNDLE_MODULES.gK()
+local Main = __DARKLUA_BUNDLE_MODULES.gL()
 
 Main.Start()
