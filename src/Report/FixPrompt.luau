@@ -88,6 +88,11 @@ local function AddFailedCheck(Lines: { string }, Case: Types.CaseResult): ()
     table.insert(Lines, "")
     table.insert(Lines, `### {Case.Level == "Core" and "Core check" or "Edge case"} failed: {Case.Name}`)
     table.insert(Lines, "")
+
+    if Case.Steps then
+        table.insert(Lines, `- Worked before it: {Flat(table.concat(Case.Steps, "; "))}`)
+    end
+
     table.insert(Lines, `- Problem: {Flat(Case.What)}`)
     table.insert(Lines, `- Expected: {Flat(Case.Expected)}`)
     table.insert(Lines, `- Got: {Flat(Case.Got)}`)

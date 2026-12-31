@@ -21,6 +21,8 @@ local function ReadRejection(self: Test, What: string, Success: boolean, ...: an
         )
     end
 
+    Verdict.Pass(self, `{What} raised an error, as it should`)
+
     return (...)
 end
 
@@ -40,6 +42,8 @@ local function ReadResults(self: Test, What: string, Success: boolean, ...: any)
     if not Success then
         self:Fail(What, "no error", `the error {Describe((...))}`)
     end
+
+    Verdict.Pass(self, What)
 
     return ...
 end

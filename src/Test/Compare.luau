@@ -1,5 +1,6 @@
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
+local Verdict = require("@finalUNC/Test/Verdict")
 
 type Test = Types.TestBase
 local Describe: (unknown) -> string = Values.Describe
@@ -15,6 +16,8 @@ function Compare.Equal<T>(self: Test, Got: T, Want: unknown, What: string): T
         self:Fail(What, Expected, Expected == Actual and `{Actual}, but not the same one` or Actual)
     end
 
+    Verdict.Pass(self, What, Got)
+
     return Got
 end
 
@@ -24,6 +27,8 @@ function Compare.Differs<T>(self: Test, Got: T, Other: unknown, What: string): T
     if Values.AreEqual(Got, Other) then
         self:Fail(What, `anything except {Describe(Other)}`, Describe(Got))
     end
+
+    Verdict.Pass(self, What, Got)
 
     return Got
 end
@@ -45,6 +50,8 @@ function Compare.Type(self: Test, Got: any, Want: string, What: string): any
         self:Fail(What, `a value of type {Want}`, `{Describe(Got)} (type {Kind})`)
     end
 
+    Verdict.Pass(self, `{What} is a {Want}`)
+
     return Got
 end
 
@@ -53,6 +60,7 @@ function Compare.OneOf<T>(self: Test, Got: T, Allowed: { unknown }, What: string
 
     for _, v: unknown in Allowed do
         if Values.AreEqual(Got, v) then
+            Verdict.Pass(self, What, Got)
             return Got
         end
     end
@@ -70,6 +78,7 @@ function Compare.Near(self: Test, Got: unknown, Want: number, Tolerance: number,
     self.Asserts += 1
 
     if type(Got) == "number" and math.abs(Got - Want) <= Tolerance then
+        Verdict.Pass(self, What, Got)
         return Got
     end
 
@@ -84,6 +93,8 @@ function Compare.Same<T>(self: Test, Got: T, Want: unknown, What: string): T
     if Where then
         self:Fail(`{What} (at {Where})`, Describe(B), Describe(A))
     end
+
+    Verdict.Pass(self, What)
 
     return Got
 end

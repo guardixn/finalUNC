@@ -19,6 +19,7 @@ function Check.New(Definition: Types.Definition, Case: Types.Case, Target: any, 
         Undo = {},
         Uses = {},
         Asserts = 0,
+        Steps = {},
         Closed = false,
 
         Describe = Values.Describe,

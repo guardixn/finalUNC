@@ -168,6 +168,8 @@ export type TestBase = {
     Notes: { string },
     Undo: { () -> () },
     Asserts: number,
+    Steps: { string },
+    LastStep: string?,
     Closed: boolean,
     Began: number?,
     Failure: Failure?,
@@ -241,6 +243,7 @@ export type CaseResult = {
     Got: string?,
     Error: string?,
     Stack: string?,
+    Steps: { string }?,
     Reason: string?,
     NeedsLobby: boolean?,
     IsLeftOut: boolean?,
@@ -289,6 +292,7 @@ export type Options = {
     Seed: number,
     Save: boolean,
     Window: boolean,
+    Invite: boolean,
 }
 
 export type Info = {

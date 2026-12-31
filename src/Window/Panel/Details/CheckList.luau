@@ -100,6 +100,10 @@ local function ReadContents(Case: Types.CaseResult, State: Types.State): { Conte
     end
 
     if State == "Failed" then
+        if Case.Steps then
+            Add("Note", "Worked", table.concat(Case.Steps, "\n"))
+        end
+
         Add("Row", "Problem", Case.What)
         Add("Expected", "Expected", Case.Expected)
         Add("Got", "Got", Case.Got)

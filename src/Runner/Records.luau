@@ -6,6 +6,7 @@ export type Details = {
     read Got: string?,
     read Error: string?,
     read Stack: string?,
+    read Steps: { string }?,
     read Reason: string?,
     read NeedsLobby: boolean?,
     read IsLeftOut: boolean?,
@@ -65,7 +66,7 @@ function Records.Settle(Result: Types.CaseResult, State: Types.State, Details: D
     Result.State = State
     Result.What, Result.Expected, Result.Got = Details.What, Details.Expected, Details.Got
     Result.Error, Result.Stack = Details.Error, Details.Stack
-    Result.Reason = Details.Reason
+    Result.Steps, Result.Reason = Details.Steps, Details.Reason
     Result.NeedsLobby = Details.NeedsLobby
     Result.IsLeftOut = Details.IsLeftOut
 end

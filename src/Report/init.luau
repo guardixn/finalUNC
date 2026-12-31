@@ -5,6 +5,10 @@ local Wording = require("@finalUNC/Report/Wording")
 
 local Report = {}
 
+local function StepText(Case: Types.CaseResult, Start: string, Join: string): string?
+    return Case.Steps and Start .. table.concat(Case.Steps, Join) or nil
+end
+
 local Order: { Types.Status } = { "Broken", "Partial", "Missing", "Skipped", "Working" }
 
 function Report.CaseText(Record: Types.Record, Case: Types.CaseResult, Info: Types.Info): string
@@ -21,6 +25,7 @@ function Report.CaseText(Record: Types.Record, Case: Types.CaseResult, Info: Typ
     table.insert(Lines, "")
 
     if IsFailed then
+        Add("Worked before it", StepText(Case, "\n- ", "\n- "))
         Add("Problem", Case.What)
         Add("Expected", Case.Expected)
         Add("Got", Case.Got)
@@ -60,6 +65,11 @@ function Report.CaseLines(Case: Types.CaseResult): { string }
 
     if Case.State == "Failed" then
         table.insert(Lines, `[fail] {Case.Name}`)
+
+        if Case.Steps then
+            table.insert(Lines, `    worked before it: {table.concat(Case.Steps, "; ")}`)
+        end
+
         table.insert(Lines, `    problem:  {Case.What}`)
         table.insert(Lines, `    expected: {Case.Expected}`)
         table.insert(Lines, `    got:      {Case.Got}`)

@@ -57,7 +57,7 @@ function Trial.Start(Case: Types.Case, Test: Types.Test, Limit: number): Outcome
     return Outcome
 end
 
-function Trial.Judge(Test: Types.Test, Outcome: Outcome, Limit: number): (Types.State, Records.Details)
+local function Decide(Test: Types.Test, Outcome: Outcome, Limit: number): (Types.State, Records.Details)
     if Test.Failure then
         return "Failed",
             {
@@ -119,6 +119,16 @@ function Trial.Judge(Test: Types.Test, Outcome: Outcome, Limit: number): (Types.
     end
 
     return "Passed", {}
+end
+
+function Trial.Judge(Test: Types.Test, Outcome: Outcome, Limit: number): (Types.State, Records.Details)
+    local State: Types.State, Details: any = Decide(Test, Outcome, Limit)
+
+    if State == "Failed" and #Test.Steps > 0 then
+        Details.Steps = Test.Steps
+    end
+
+    return State, Details
 end
 
 return Trial
