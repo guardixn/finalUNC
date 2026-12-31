@@ -7,7 +7,7 @@ type Memory = {
 }
 
 local ShareLink = {
-    Site = "https://sevenv1.github.io/finalUNC/",
+    Site = "https://finalunc.cloud/",
 }
 
 -- site/unpack.js reads this format. Change both together. Old links keep working, because each build has its own names file

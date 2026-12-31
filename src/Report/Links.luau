@@ -19,7 +19,7 @@ function Links.Of(Record: Types.Record): { Link }
     return {
         {
             Name = "Documentation",
-            Address = `{Repository}/Documentation/{Record.Category}/{File}.md`,
+            Address = `https://docs.finalunc.cloud/{File}`,
         },
         {
             Name = "Code of the checks",
@@ -36,6 +36,10 @@ Links.All = {
     {
         Name = "GitHub",
         Address = "github.com/sevenv1/finalUNC",
+    },
+    {
+        Name = "Docs",
+        Address = "docs.finalunc.cloud",
     },
 } :: { Link }
 

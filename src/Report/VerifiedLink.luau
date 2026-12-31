@@ -1,7 +1,7 @@
 local Lobby = require("@finalUNC/Support/Proof/Lobby")
 
 local VerifiedLink = {
-    Site = "https://finalunc.sevenv1.workers.dev/",
+    Site = "https://finalunc.cloud/",
 }
 
 local LongestReason: number = 300
