@@ -2775,6 +2775,24 @@ do
 							Test:Equal(GetIdentity(), Before, "the identity after checkcaller")
 						end,
 					},
+					{
+						Name = "true again after the game called your function",
+						Level = "Strict",
+						Expect = "false while a game script runs your function, and true in your own thread directly after that",
+						Fix = "Ask about the thread of each call. One flag for all threads keeps the answer of the last call, and then your own calls look like calls of the game",
+						Run = function(Test)
+							for Turn = 1, 3 do
+								local Inside = nil
+
+								Witness.Run(Test, function()
+									Inside = Test.Target()
+								end)
+
+								Test:Equal(Inside, false, `the result inside call {Turn} of the game`)
+								Test:Equal(Test.Target(), true, `the result in your own thread after call {Turn}`)
+							end
+						end,
+					},
 				},
 			}
 
@@ -3147,6 +3165,37 @@ do
 						Fix = "Check the argument with luaL_checktype(L, 1, LUA_TFUNCTION)",
 						Run = function(Test)
 							Closures.RejectsValues(Test, "clonefunction")
+						end,
+					},
+					{
+						Name = "the copy passes 1000 values",
+						Level = "Strict",
+						Expect = "1000 arguments reach the copy of each kind of function, and all of them come back",
+						Fix = "Copy maxstacksize of the proto, or use the same proto. For a copy of a C function, call lua_checkstack before you push the arguments",
+						Run = function(Test)
+							local Numbers = table.create(1000, 0)
+
+							for Index in Numbers do
+								Numbers[Index] = Index
+							end
+
+							for _, v in Closures.Kinds(Test) do
+								local Copy = Test:Runs(
+									`clonefunction for {v.Name}`,
+									Test.Target,
+									v.Make(Test, Closures.Echo("first"))
+								)
+								local Results = table.pack(
+									Test:Runs(
+										`a call of the copy of {v.Name} with 1000 arguments`,
+										Copy,
+										table.unpack(Numbers)
+									)
+								)
+
+								Test:Equal(Results.n, 1001, `the number of results of the copy of {v.Name}`)
+								Test:Equal(Results[1001], 1000, `the last number from the copy of {v.Name}`)
+							end
 						end,
 					},
 				},
@@ -3688,6 +3737,7 @@ do
 
 			local MostAnswers = 5
 			local PageCount = 10
+			local TwinCount, ThreadLevels = 12, 6
 
 			local function NeedVault(Test)
 				local Vault = Lobby.NeedFixture(Test, "Scripts", "Vault", "a script that hides values")
@@ -3702,7 +3752,7 @@ do
 			end
 
 			local function Ask(Test, ...)
-				local Remote = Lobby.NeedFixture(Test, "Shared", "Remotes.Judge", "a server that can judge this")
+				local Remote = Lobby.NeedFixture(Test, "Shared", "Remotes.Judge", "what this check needs")
 
 				NeedVault(Test)
 
@@ -3747,7 +3797,77 @@ do
 				local Code = Ask(Test, "Mark", Task)
 				local Proof = Fetch(Code)
 
-				Test:True(Ask(Test, "Answer", Task, `{Code} {Proof}`), "the server of the lobby takes the reply")
+				Test:True(Ask(Test, "Answer", Task, `{Code} {Proof}`), "whether the reply is real")
+			end
+
+			function Judge.CheckPuzzle(Test, Name, Solve)
+				local Input = Ask(Test, "Puzzle", Name)
+
+				Test:True(Judge.Answer(Test, Name, Solve(Input)), "whether the result is right")
+			end
+
+			function Judge.Twins(Test)
+				local Twins = {}
+
+				for Position = 1, TwinCount do
+					Twins[Position] = (Lobby.NeedFixture(Test, "Gui", `Twins.{Position}`, "scripts with the same code"))
+				end
+
+				return Twins
+			end
+
+			function Judge.CheckGroups(Test, Task, List, Read)
+				local Known, Count, Groups = {}, 0, {}
+
+				for Position, v in List do
+					local Hash = Test:Type(Read(v), "string", "the hash")
+
+					if not Known[Hash] then
+						Count += 1
+						Known[Hash] = Count
+					end
+
+					Groups[Position] = Known[Hash]
+				end
+
+				Test:True(
+					Judge.Answer(Test, Task, table.concat(Groups, " ")),
+					`whether the {Count} different hashes belong to the right ones`
+				)
+			end
+
+			local function FindInThreads(List, Read, Name)
+				for _, v in next, List do
+					for Level = 1, type(v) == "thread" and coroutine.status(v) == "suspended" and ThreadLevels or 0 do
+						local Success, Stack = pcall(Read, v, Level)
+						local Secret = Success and type(Stack) == "table" and Judge.Find(Stack, Name) or nil
+
+						if Secret then
+							return Secret
+						end
+					end
+				end
+
+				return nil
+			end
+
+			function Judge.CheckThread(Test, GetList)
+				local Read, Name, Secret = Test:Need("debug.getstack"), "Thread", nil
+
+				Judge.NeedSession(Test)
+				Test:Until(function()
+					Secret = FindInThreads(Test:Type(GetList(), "table", "the return value"), Read, Name)
+
+					return Secret ~= nil
+				end, 3)
+
+				if not Secret then
+					Test:Unproven(
+						"debug.getstack does not read the threads of this list, so nothing shows whose threads they are"
+					)
+				end
+
+				Judge.CheckAnswer(Test, Name, Secret, "the text in the local variable of the thread")
 			end
 
 			function Judge.HasAnswer(Test, Task, Candidates)
@@ -3761,7 +3881,7 @@ do
 			end
 
 			function Judge.CheckAnswer(Test, Task, Value, What)
-				Test:True(Judge.Answer(Test, Task, Value), `the server of the lobby knows {What}`)
+				Test:True(Judge.Answer(Test, Task, Value), `{What} is right`)
 			end
 
 			function Judge.Find(List, Task)
@@ -4082,7 +4202,7 @@ do
 					{
 						Name = "reads functions of the game",
 						Level = "Core",
-						Expect = "the bytecode of ten functions of the lobby has the ten words that the server put into them. In other games, the bytecode of a default function of Roblox has its text",
+						Expect = "the bytecode of ten functions of the lobby has the ten words that are in them. In other games, the bytecode of a default function of Roblox has its text",
 						Fix = "Serialize the Proto of the function that you get. Saved source or saved bytecode of the scripts that you compiled has nothing about a function of the game",
 						Run = function(Test)
 							Judge.CheckGameText(Test, Test.Target)
@@ -4777,6 +4897,23 @@ end
 								Test.Target(Original),
 								"the hash of the clone"
 							)
+						end,
+					},
+					{
+						Name = "finds the functions with the same code",
+						Level = "Core",
+						Expect = "for twelve functions of a game script, the hash is the same exactly when the code is the same",
+						Fix = "Hash the instructions and the constants of the Proto. The address of the closure and the line must not change the hash",
+						Run = function(Test)
+							local Functions = Judge.Sealed(Test).Twins
+
+							if not Functions then
+								Test:Unproven(
+									"this version of the finalUNC lobby does not have functions with the same code"
+								)
+							end
+
+							Judge.CheckGroups(Test, "FunctionTwins", Functions, Test.Target)
 						end,
 					},
 				},
@@ -5832,7 +5969,7 @@ end
 					{
 						Name = "changes a function of the game",
 						Level = "Core",
-						Expect = "a script of the lobby calls its own hooked function and tells the server which text it got: the text of the hook, and the old text after hookfunction with the original",
+						Expect = "a script of the lobby calls its own hooked function and gets the text of the hook, and the old text after hookfunction with the original",
 						Fix = "A function of the game is not different from a function of your script. Look it up by its Closure pointer, and do not depend on code that you add when a script is compiled",
 						Run = function(Test)
 							local Sealed, Text = Judge.Sealed(Test), Judge.Mark(Test, "HookFunction")
@@ -7010,7 +7147,7 @@ end
 					{
 						Name = "a game script runs the hook",
 						Level = "Core",
-						Expect = "a property that a game script reads enters the hook. In the lobby, the script tells the server which value it got: the one of the hook, and the real one after the restore",
+						Expect = "a property that a game script reads enters the hook. In the lobby, a game script gets the value of the hook, and the real one after the restore",
 						Fix = "Hook the closure in the metatable that the game uses. If your scripts have their own copy of the metatable, the game never runs the hook",
 						Run = function(Test)
 							if Lobby.Exists() then
@@ -7023,7 +7160,7 @@ end
 					{
 						Name = "a game script runs hooks for writes and methods",
 						Level = "Strict",
-						Expect = "a script of the lobby writes a property and calls GetAttribute, and the server confirms that both went through the hook",
+						Expect = "a script of the lobby writes a property and calls GetAttribute, and both go through the hook",
 						Fix = "Treat __newindex and __namecall like __index. All three are C closures in the one metatable of all Instances",
 						Run = function(Test)
 							local Written = Judge.Mark(Test, "HookNewIndex")
@@ -7496,7 +7633,7 @@ end
 					{
 						Name = "changes a function of the game",
 						Level = "Core",
-						Expect = "a script of the lobby calls its own nested function and tells the server which text it got: the text of the hook, and the old text after restoreproto. In other games, a default function of Roblox gives the text of the hook",
+						Expect = "a script of the lobby calls its own nested function and gets the text of the hook, and the old text after restoreproto. In other games, a default function of Roblox gives the text of the hook",
 						Fix = "Read and write the Proto object that all closures share. A copy of the proto, or code that you add when a script is compiled, does not reach the scripts of the game",
 						Run = function(Test)
 							local Sample, Restore = Protos.GameSample(Test), Env.Find("restoreproto")
@@ -8971,6 +9108,7 @@ end
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -9576,6 +9714,23 @@ end
 									`whether loadstring makes a function from a value of type {type(Wrong[Position])}`
 								)
 							end
+						end,
+					},
+					{
+						Name = "new code gives the right number",
+						Level = "Core",
+						Expect = "a chunk with a loop, a function and random numbers returns the number that the same steps give anywhere else",
+						Fix = "Compile the text of this call and run it. A result that you keep from an earlier call is wrong for new numbers",
+						Run = function(Test)
+							Judge.CheckPuzzle(Test, "loadstring", function(Source)
+								local Chunk = Test:Type(
+									Test:Runs("loadstring", Test.Target, Source),
+									"function",
+									"the result of loadstring"
+								)
+
+								return Chunk()
+							end)
 						end,
 					},
 				},
@@ -10258,6 +10413,68 @@ end
 							Closures.RejectsValues(Test, "newcclosure")
 						end,
 					},
+					{
+						Name = "passes 1000 values",
+						Level = "Strict",
+						Expect = "1000 arguments reach the function, and all of them come back",
+						Fix = "Call lua_checkstack before you push the arguments and the results. A C function has only 20 free stack slots, and more values write past the end of the stack",
+						Run = function(Test)
+							local Numbers = table.create(1000, 0)
+
+							for Index in Numbers do
+								Numbers[Index] = Index
+							end
+
+							local Results = table.pack(
+								Test:Runs(
+									"a call with 1000 arguments",
+									Wrap(Test, Closures.Echo("first")),
+									table.unpack(Numbers)
+								)
+							)
+
+							Test:Equal(Results.n, 1001, "the number of results")
+							Test:Equal(Results[2], 1, "the first number that came back")
+							Test:Equal(Results[1001], 1000, "the last number that came back")
+						end,
+					},
+					{
+						Name = "can be the main function of a coroutine",
+						Level = "Strict",
+						Expect = "coroutine.wrap and coroutine.create start the wrapper, a yield in it gives its values, and the next resume goes on after the yield",
+						Fix = "When the wrapper is the first function of a thread, there is no Luau caller below it. Read the arguments from L itself, and finish the call in the continuation",
+						Run = function(Test)
+							local Wrapped = Wrap(Test, function(First)
+								local Second = coroutine.yield("waiting", First)
+
+								return "done", Second
+							end)
+							local Resume = coroutine.wrap(Wrapped)
+							local Thread = coroutine.create(Wrapped)
+
+							Test:Same(
+								table.pack(Test:Runs("the first resume with coroutine.wrap", Resume, 1)),
+								table.pack("waiting", 1),
+								"the values of the yield"
+							)
+							Test:Same(
+								table.pack(Test:Runs("the second resume with coroutine.wrap", Resume, 2)),
+								table.pack("done", 2),
+								"the results at the end"
+							)
+							Test:Same(
+								table.pack(coroutine.resume(Thread, 3)),
+								table.pack(true, "waiting", 3),
+								"the values of the yield with coroutine.create"
+							)
+							Test:Same(
+								table.pack(coroutine.resume(Thread, 4)),
+								table.pack(true, "done", 4),
+								"the results at the end with coroutine.create"
+							)
+							Test:Equal(coroutine.status(Thread), "dead", "the status of the finished thread")
+						end,
+					},
 				},
 			}
 
@@ -10547,6 +10764,7 @@ end
 			local Closures = __DARKLUA_BUNDLE_MODULES.r()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Hooks = __DARKLUA_BUNDLE_MODULES.l()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -10992,6 +11210,26 @@ end
 						Fix = "Check the argument with luaL_checktype(L, 1, LUA_TFUNCTION)",
 						Run = function(Test)
 							Closures.RejectsValues(Test, "restorefunction")
+						end,
+					},
+					{
+						Name = "a game script gets the old result back",
+						Level = "Core",
+						Expect = "a game script calls its own function and gets the text of the hook, and after restorefunction the old text",
+						Fix = "Undo the change in the Closure object itself. Then every script that holds the function runs the original again",
+						Run = function(Test)
+							local Sealed, Text = Judge.Sealed(Test), Judge.Mark(Test, "HookFunction")
+
+							Hooks.Replace(Test, Sealed.Function, Closures.NewAnswer(Test, Text))
+							Test:True(
+								Judge.Seen(Test, "HookFunction"),
+								"whether the game script gets the text of the hook"
+							)
+							Test:Runs("restorefunction", Test.Target, Sealed.Function)
+							Test:False(
+								Judge.Seen(Test, "HookFunction"),
+								"whether the game script still gets the text of the hook"
+							)
 						end,
 					},
 				}),
@@ -12451,7 +12689,7 @@ end
 					{
 						Name = "reads the text of a game function",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, the constants of ten game functions give the ten words that the server put there. In other games, a default function of Roblox gives its text",
+						Expect = "in the finalUNC lobby, the constants of ten game functions give the ten words that are in them. In other games, a default function of Roblox gives its text",
 						Fix = "Decode the k array of a Proto that Roblox loaded. If your own scripts work and this check fails, the executor loads its scripts with another encoding or leaves lazy protos of the game unbuilt",
 						Run = function(Test)
 							Judge.CheckGameText(Test, Lister(Test))
@@ -12644,7 +12882,7 @@ end
 					{
 						Name = "reads the text of a game function",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, the constants of ten game functions give the ten words that the server put there. In other games, a default function of Roblox gives its text",
+						Expect = "in the finalUNC lobby, the constants of ten game functions give the ten words that are in them. In other games, a default function of Roblox gives its text",
 						Fix = "Decode the k array of a Proto that Roblox loaded. If your own scripts work and this check fails, the executor loads its scripts with another encoding or leaves lazy protos of the game unbuilt",
 						Run = function(Test)
 							Judge.CheckGameText(Test, Test.Target)
@@ -13149,7 +13387,7 @@ end
 					{
 						Name = "reads an inner function of the game",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, the names or the constants of proto 1 of ten game functions have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text",
+						Expect = "in the finalUNC lobby, the names or the constants of proto 1 of ten game functions have the ten words that are in them. In other games, the inner function of a default function of Roblox has its text",
 						Fix = "Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let debug.info and getconstants accept the value that you return",
 						Run = function(Test)
 							Judge.CheckInnerText(Test, function(Page)
@@ -13160,7 +13398,7 @@ end
 					{
 						Name = "active mode finds the closures of the game",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, ten game functions each give their word when they get their own inner function, and the server knows the ten words",
+						Expect = "in the finalUNC lobby, ten game functions each give their word when they get their own inner function",
 						Fix = "Walk the whole heap, not only the closures of your scripts. Luau keeps the closure of an inner function that captures nothing in the constants of the outer Proto, and each call uses it again",
 						Run = function(Test)
 							Judge.CheckPages(Test, Judge.PageFunctions(Test), AskPage(Test))
@@ -13459,7 +13697,7 @@ end
 					{
 						Name = "reads the inner functions of the game",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, ten game functions give one proto each, and their names or their constants have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text",
+						Expect = "in the finalUNC lobby, ten game functions give one proto each, and their names or their constants have the ten words that are in them. In other games, the inner function of a default function of Roblox has its text",
 						Fix = "Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let debug.info and getconstants accept the value that you return",
 						Run = function(Test)
 							Judge.CheckInnerText(Test, function(Page)
@@ -13769,7 +14007,7 @@ end
 					{
 						Name = "reads a secret text of the game",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, level 2 is a game function that calls this check, and one of its local values is the text that the server knows",
+						Expect = "in the finalUNC lobby, level 2 is a game function that calls this check, and one of its local values is a random text",
 						Fix = "Read the CallInfo of the level and copy its registers, whoever compiled the function. A value that you saved when the function was compiled is not on the stack of the game",
 						Run = function(Test)
 							local Result = nil
@@ -14010,7 +14248,7 @@ end
 					{
 						Name = "reads a function of the game",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, upvalue 1 of a game function is the number that the server knows. In other games, upvalue 1 of the default function BaseOcclusion.new is the table BaseOcclusion",
+						Expect = "in the finalUNC lobby, upvalue 1 of a game function is a random number. In other games, upvalue 1 of the default function BaseOcclusion.new is the table BaseOcclusion",
 						Fix = "Read the uprefs of closures that Roblox loaded in the same way as those of the executor. If only this check fails, the offsets of your own closures are different, for example because of another compiler option",
 						Run = function(Test)
 							if Lobby.Exists() then
@@ -14198,7 +14436,7 @@ end
 					{
 						Name = "reads a function of the game",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, the two upvalues of a game function are the number and the text that the server knows. In other games, the default function BaseOcclusion.new gives only the table BaseOcclusion",
+						Expect = "in the finalUNC lobby, the two upvalues of a game function are a random number and a random text. In other games, the default function BaseOcclusion.new gives only the table BaseOcclusion",
 						Fix = "Read the uprefs of closures that Roblox loaded in the same way as those of the executor. The count is nupvalues of the closure",
 						Run = function(Test)
 							if not Lobby.Exists() then
@@ -16458,6 +16696,7 @@ end
 	end
 	do -- src/Functions/Debug/getreg.luau
 		local function __modImpl()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -16555,6 +16794,15 @@ end
 							if Globals then
 								Test:False(rawequal(Registry, Globals()), "the registry is the table of getgenv")
 							end
+						end,
+					},
+					{
+						Name = "has the waiting thread of a game script",
+						Level = "Strict",
+						Expect = "one of the threads is the main thread of a script of the finalUNC lobby, with a random text in a local variable",
+						Fix = "Give back the threads of the whole VM. The threads of the game are in the same registry as yours",
+						Run = function(Test)
+							Judge.CheckThread(Test, Test.Target)
 						end,
 					},
 				},
@@ -16828,6 +17076,7 @@ end
 	end
 	do -- src/Functions/Metatable/getnamecallmethod.luau
 		local function __modImpl()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Metatable = __DARKLUA_BUNDLE_MODULES.aA()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -16835,6 +17084,7 @@ end
 				Name = "getnamecallmethod",
 				Category = "Metatable",
 				Tier = "Standard",
+				Lane = "Hooks",
 				Aliases = { "get_namecall_method" },
 				Purpose = "Returns the name of the method that called the __namecall metamethod",
 				Signature = "getnamecallmethod(): string?",
@@ -16975,6 +17225,56 @@ end
 							local Call, Name = Metatable.NewCall()
 
 							Test:Equal(Call(Proxy), Name, "the return value inside a wrapped metamethod")
+						end,
+					},
+					{
+						Name = "names the method that a game script calls",
+						Level = "Core",
+						Expect = "in a __namecall hook, the name is GetAttribute while a game script calls this method, and the game script gets the text of the hook",
+						Fix = "Read the method name of the thread that runs the hook. In a call of the game, this is the thread of the game script",
+						Run = function(Test)
+							local Text = Judge.Mark(Test, "HookNamecall")
+							local Hook, Original = Test:Need("hookmetamethod"), nil
+
+							Test:Defer(function()
+								if type(Original) == "function" then
+									Hook(game, "__namecall", Original)
+								end
+							end)
+							Original = Hook(game, "__namecall", function(Self, ...)
+								local Method = Test.Target()
+
+								if (...) == "Secret" and Method == "GetAttribute" and Self.Name == "TestbedPrivate" then
+									return Text
+								end
+
+								return Original(Self, ...)
+							end)
+
+							if type(Original) ~= "function" then
+								Test:Skip(
+									"this check needs hookmetamethod, which does not return the original here. See its own result"
+								)
+							end
+
+							Test:True(
+								Judge.Seen(Test, "HookNamecall"),
+								"whether the game script got the text of the hook"
+							)
+						end,
+					},
+					{
+						Name = "keeps the casing of the script",
+						Level = "Strict",
+						Expect = "for findFirstChild and FindFirstChild, the result has exactly the letters that the script wrote",
+						Fix = "Push the text of L->namecall as it is. A lookup in the list of the real methods gives the official casing, and a hook that compares names then works in another way",
+						Run = function(Test)
+							local Proxy = Metatable.NewProxy(function()
+								return Test.Target()
+							end)
+
+							Test:Equal(Proxy:FindFirstChild("a"), "FindFirstChild", "the name for FindFirstChild")
+							Test:Equal(Proxy:findFirstChild("a"), "findFirstChild", "the name for findFirstChild")
 						end,
 					},
 				},
@@ -17243,6 +17543,37 @@ end
 							end, function()
 								Meta.__index = Old
 							end)
+						end,
+					},
+					{
+						Name = "opens the metatables of other Roblox types",
+						Level = "Strict",
+						Expect = "a signal and an Enum give a table with the field __index or __namecall, and all Instances share one metatable",
+						Fix = "Read the metatable pointer of each userdata. Do not check if the argument is an Instance",
+						Run = function(Test)
+							local Values = {
+								["a signal"] = game.ChildAdded,
+								["Enum.Material"] = Enum.Material,
+							}
+
+							for Name, v in Values do
+								local Meta = Test:Type(
+									Test:Runs(`the call with {Name}`, Test.Target, v),
+									"table",
+									`the metatable of {Name}`
+								)
+
+								Test:True(
+									rawget(Meta, "__index") ~= nil or rawget(Meta, "__namecall") ~= nil,
+									`whether the metatable of {Name} has __index or __namecall`
+								)
+							end
+
+							Test:Equal(
+								Test.Target(Instance.new("Folder")),
+								Test.Target(game),
+								"the metatable of a new Folder, compared with the one of game"
+							)
 						end,
 					},
 				},
@@ -19458,6 +19789,7 @@ end
 	end
 	do -- src/Functions/Threads/getallthreads.luau
 		local function __modImpl()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Threads = __DARKLUA_BUNDLE_MODULES.ay()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -19621,6 +19953,15 @@ end
 
 							table.clear(First)
 							Test:Contains(Test.Target(), coroutine.running(), "the list from the second call")
+						end,
+					},
+					{
+						Name = "has the waiting thread of a game script",
+						Level = "Strict",
+						Expect = "one of the threads is the main thread of a script of the finalUNC lobby, with a random text in a local variable",
+						Fix = "Give back the threads of the whole VM. The threads of the game are in the same registry as yours",
+						Run = function(Test)
+							Judge.CheckThread(Test, Test.Target)
 						end,
 					},
 				},
@@ -21231,7 +21572,7 @@ end
 					{
 						Name = "reaches the Luau state of an Actor",
 						Level = "Core",
-						Expect = "with the thread of an Actor, the source can enter a parallel phase. In the finalUNC lobby it also reads the value that the script of the Actor put into shared, and the server knows this value",
+						Expect = "with the thread of an Actor, the source can enter a parallel phase. In the finalUNC lobby it also reads the value that the script of the Actor put into shared",
 						Fix = "Load the bytecode into a new thread of the given state with luau_load. A loadstring in the state of the caller sees another shared table",
 						Run = function(Test)
 							if not Lobby.Exists() then
@@ -24509,7 +24850,7 @@ end
 					{
 						Name = "has the globals that the script made",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, the global TestbedSecret of the script Vault has the text that only this script and the server know",
+						Expect = "in the finalUNC lobby, the global TestbedSecret of the script Vault has a random text",
 						Fix = "Return the table that the code of the script writes to. A new table with only a script field, or the game globals that it inherits from, does not have this global",
 						Run = function(Test)
 							local Script = Lobby.NeedFixture(
@@ -24845,7 +25186,7 @@ end
 					{
 						Name = "has a secret global of a game script",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, the globals of the waiting thread of a game script have a random text that only this script and the server know",
+						Expect = "in the finalUNC lobby, the globals of the waiting thread of a game script have a random text",
 						Fix = "Read gt from the thread in argument 1. For a thread of the game this is the global table of its script, and not the table of the executor",
 						Run = function(Test)
 							local Vault = Lobby.NeedFixture(Test, "Scripts", "Vault", "a script with a secret global")
@@ -25000,7 +25341,7 @@ end
 						Name = "shows a text that only the code has",
 						Level = "Core",
 						Timeout = 120,
-						Expect = "copies of the default LocalScripts, all without a parent and with random names, give the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows",
+						Expect = "copies of the default LocalScripts, all without a parent and with random names, give the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in a random order",
 						Fix = "Decode the constants of the main function and of each inner function. A text that you write from the result of require, or from the name of the script, has nothing from the code",
 						Run = function(Test)
 							Scripts.CheckCode(Test, function(Script)
@@ -25389,7 +25730,7 @@ end
 					{
 						Name = "shows the constants of the function",
 						Level = "Core",
-						Expect = "of the functions of the default module BaseOcclusion, only GetOcclusionMode gives a text with its warning. In the finalUNC lobby these are ten functions, whose words are in an order that only the server knows",
+						Expect = "of the functions of the default module BaseOcclusion, only GetOcclusionMode gives a text with its warning. In the finalUNC lobby these are ten functions, whose words are in a random order",
 						Fix = "Decode the constant table of the Proto and print the value next to each LOADK instruction. If the text is empty, the decoder stopped at an opcode that it does not know",
 						Run = function(Test)
 							if not Lobby.Exists() then
@@ -26595,12 +26936,14 @@ end
 	do -- src/Functions/Scripts/getrunningscripts.luau
 		local function __modImpl()
 			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local LiveScripts = __DARKLUA_BUNDLE_MODULES.a8()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Memory = __DARKLUA_BUNDLE_MODULES.m()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local function NeedLobby(Test)
 				Lobby.Need(
@@ -26814,6 +27157,26 @@ end
 							end
 						end,
 					},
+					{
+						Name = "knows which scripts of the game still run",
+						Level = "Core",
+						Expect = "of twelve scripts of the finalUNC lobby, the list has exactly those that still wait, and none that has finished",
+						Fix = "Look at the threads of the VM and collect their scripts. The property Enabled is true for all twelve",
+						Run = function(Test)
+							local List, Running = Test:Type(Test.Target(), "table", "the return value"), {}
+
+							for Position, v in Judge.Twins(Test) do
+								Running[Position] = Values.Has(List, v) and "1" or "0"
+							end
+
+							Judge.CheckAnswer(
+								Test,
+								"Running",
+								table.concat(Running, " "),
+								"which of the twelve scripts still run"
+							)
+						end,
+					},
 				}),
 			}
 
@@ -26977,7 +27340,7 @@ end
 					{
 						Name = "has the texts of the code",
 						Level = "Core",
-						Expect = "copies of the default LocalScripts, all without a parent and with random names, give bytecode with the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows. The check also unpacks the wrapped form that Roblox sends",
+						Expect = "copies of the default LocalScripts, all without a parent and with random names, give bytecode with the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in a random order. The check also unpacks the wrapped form that Roblox sends",
 						Fix = "Return the bytes that the engine stores for this script. Do not make new bytecode from the value of the module, because that has the fields but not the code",
 						Run = function(Test)
 							Scripts.CheckCode(Test, function(Script)
@@ -27210,7 +27573,7 @@ end
 					{
 						Name = "the function has the constants of the script",
 						Level = "Core",
-						Expect = "for copies of the default LocalScripts, all without a parent and with random names, debug.getconstants shows the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows",
+						Expect = "for copies of the default LocalScripts, all without a parent and with random names, debug.getconstants shows the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in a random order",
 						Fix = "Return the main closure of the bytecode, not a wrapper around it. Tools read the constants of scripts through this function",
 						Run = function(Test)
 							Scripts.CheckCode(Test, function(Script)
@@ -27562,6 +27925,7 @@ end
 	do -- src/Functions/Scripts/getscripthash.luau
 		local function __modImpl()
 			local GameModules = __DARKLUA_BUNDLE_MODULES.o()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -27736,6 +28100,15 @@ end
 							Test:Rejects("getscripthash(nil)", Test.Target, nil)
 							Test:Rejects("getscripthash(5)", Test.Target, 5)
 							Scripts.NeedModule(Test)
+						end,
+					},
+					{
+						Name = "finds the scripts with the same code",
+						Level = "Core",
+						Expect = "for twelve scripts of the finalUNC lobby, the hash is the same exactly when the code is the same",
+						Fix = "Hash the bytecode of the script. The name, the position and the Instance itself must not change the hash",
+						Run = function(Test)
+							Judge.CheckGroups(Test, "Twins", Judge.Twins(Test), Test.Target)
 						end,
 					},
 				},
@@ -28087,7 +28460,7 @@ end
 					{
 						Name = "the thread runs the code of the script",
 						Level = "Core",
-						Expect = "a function on the stack of the thread has the script as its script global. In the finalUNC lobby it also has a global that only this script and the server know",
+						Expect = "a function on the stack of the thread has the script as its script global. In the finalUNC lobby it also has a global with a random text",
 						Fix = "Push the lua_State that the engine made for the script. A new thread that you make has the right type and status, but it runs other code",
 						Run = function(Test)
 							local Vault = Lobby.Find("Scripts", "Vault")
@@ -28444,6 +28817,7 @@ end
 	do -- src/Functions/Scripts/require.luau
 		local function __modImpl()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
 			local Scripts = __DARKLUA_BUNDLE_MODULES.a_()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -28577,6 +28951,38 @@ end
 							Test:Rejects("require(LocalScript)", Test.Target, Test:Make("LocalScript"))
 							Test:Rejects("require(nil)", Test.Target, nil)
 							Scripts.NeedModule(Test)
+						end,
+					},
+					{
+						Name = "reads a module that only the game has",
+						Level = "Core",
+						Expect = "a module of the finalUNC lobby without a parent gives the same table that the game script filled",
+						Fix = "Take the cached result of the module when the game has already loaded it. A second run of the code gives an empty table",
+						Run = function(Test)
+							local List =
+								Test:Type(Test:Need("getloadedmodules")(), "table", "the result of getloadedmodules")
+
+							for _, v in List do
+								if v.Name == "TestbedCopy" and v.Parent == nil then
+									local Result = Test:Type(
+										Test:Runs("require of the module", Test.Target, v),
+										"table",
+										"the result"
+									)
+
+									Judge.CheckAnswer(
+										Test,
+										"Module",
+										rawget(Result, "Secret"),
+										"the text in the table of the module"
+									)
+									return
+								end
+							end
+
+							Test:Unproven(
+								"only the finalUNC lobby has a loaded module without a parent that this check knows"
+							)
 						end,
 					},
 				},
@@ -33654,7 +34060,7 @@ end
 					{
 						Name = "reaches the scripts of the game",
 						Level = "Core",
-						Expect = "in the finalUNC lobby, the source reads the value that a script of the same Actor put in shared, and the server confirms it",
+						Expect = "in the finalUNC lobby, the source reads the value that a script of the same Actor put in shared",
 						Fix = "Run the source in the global_State where the scripts of this Actor run. A new state of your own has none of their values, so a script cannot hook or read anything there",
 						Run = Actors.CheckSecret,
 					},
@@ -34703,32 +35109,39 @@ end
 				pcall(Refill, Env.Find("queueonteleport"), Saved)
 			end
 
-			local function Rejoin(Token)
-				local Service = game:GetService("TeleportService")
-				local Problem
-				local Failed = Service.TeleportInitFailed:Connect(function(_, Result)
-					Problem = `Roblox refused the teleport: {tostring(Result)}`
-				end)
+			function Teleport.Go(PlaceId, Data)
+				local Service, Player = game:GetService("TeleportService"), game:GetService("Players").LocalPlayer
+				local Problem, Deadline = nil, os.clock() + 12
+				local Connections = {
+					Service.TeleportInitFailed:Connect(function(_, Result)
+						Problem = `Roblox refused the teleport: {tostring(Result)}`
+					end),
+					Player.OnTeleport:Connect(function(State)
+						if State == Enum.TeleportState.Failed then
+							Problem = Problem or "Roblox stopped the teleport"
+						else
+							Deadline = os.clock() + 20
+						end
+					end),
+				}
 
 				local Success = pcall(function()
-					Service:Teleport(game.PlaceId, game:GetService("Players").LocalPlayer, {
-						Token = Token,
-					})
+					Service:Teleport(PlaceId, Player, Data)
 				end)
-
-				local Deadline = os.clock() + 15
 
 				while Success and not Problem and os.clock() < Deadline do
 					task.wait()
 				end
 
-				Failed:Disconnect()
+				for _, v in Connections do
+					v:Disconnect()
+				end
 
 				if not Success then
 					return "the call of TeleportService:Teleport raised an error"
 				end
 
-				return Problem
+				return Problem or "nothing happened"
 			end
 
 			function Teleport.Launch()
@@ -34767,7 +35180,7 @@ end
 					pcall(Write, StatePath, Text)
 
 					if ReadText(StatePath) == Text then
-						Problem = Rejoin(Token)
+						Problem = Teleport.Go(game.PlaceId, { Token = Token })
 					else
 						Problem = "the file for the result could not be written"
 					end
@@ -37990,7 +38403,7 @@ end
 					{
 						Name = "reaches the server",
 						Level = "Core",
-						Expect = "in the lobby, the server counts a MouseClick of its own ClickDetector",
+						Expect = "in the lobby, the click reaches the game server",
 						Fix = "Use the click function of the engine, which also sends MouseActionReplicated. firesignal and a loop over getconnections run only the functions of the client",
 						Run = function(Test)
 							local Detector = Lobby.NeedFixture(
@@ -38303,7 +38716,7 @@ end
 					{
 						Name = "reaches the server",
 						Level = "Core",
-						Expect = "in the lobby, the server counts a trigger of its own prompt that needs no hold",
+						Expect = "in the lobby, the trigger of a prompt that needs no hold reaches the game server",
 						Fix = "Use the trigger function of the engine, which also sends TriggeredActionReplicated. firesignal and a loop over getconnections run only the functions of the client",
 						Run = function(Test)
 							Test:True(
@@ -38432,6 +38845,27 @@ end
 						Fix = 'Check IsA("ProximityPrompt") before you cast the pointer. The native function reads and calls members that a Part does not have, and that can crash the client',
 						Run = function(Test)
 							Test:Rejects("fireproximityprompt with a Part", Test.Target, Test:Make("Part"))
+						end,
+					},
+					{
+						Name = "fires ten prompts in one frame",
+						Level = "Strict",
+						Expect = "ten calls for ten prompts in a row give each prompt exactly one Triggered",
+						Fix = "Finish each call on its own. If you keep one current prompt until the next frame, only the last prompt fires",
+						Run = function(Test)
+							local Logs, Prompts = {}, {}
+
+							for Position = 1, 10 do
+								Prompts[Position], Logs[Position] = NewPrompt(Test, Instances.FarStage(Test))
+							end
+
+							for Position, v in Prompts do
+								Test:Runs(`fireproximityprompt for prompt {Position}`, Test.Target, v)
+							end
+
+							for Position, v in Logs do
+								Test:Equal(Instances.Settle(Test, v, 1), "Triggered", `the events of prompt {Position}`)
+							end
 						end,
 					},
 				},
@@ -38573,7 +39007,7 @@ end
 					{
 						Name = "reaches the server",
 						Level = "Core",
-						Expect = "in the lobby, the server counts a touch of its own part by your character, and the character does not go there and does not grow",
+						Expect = "in the lobby, a touch of your character with a part reaches the game server, and the character does not go there and does not grow",
 						Fix = "Report the touch to the physics world of the engine, which sends it to the server. firesignal and a loop over getconnections run only the functions of the client",
 						Run = function(Test)
 							local Pad =
@@ -39015,7 +39449,7 @@ end
 					{
 						Name = "reads the callback of a game script",
 						Level = "Core",
-						Expect = "in the lobby, the function that the script Vault gave to OnInvoke. It writes a secret into a table, and the server knows the secret. nil for Unset",
+						Expect = "in the lobby, the function that the script Vault gave to OnInvoke. It writes a random text into a table. nil for Unset",
 						Fix = "Read the function reference in the object, whoever assigned it. Do not hook __newindex to keep a list, because the game assigns callbacks before your executor starts",
 						Run = function(Test)
 							local Sealed = Lobby.NeedFixture(
@@ -39342,6 +39776,25 @@ end
 							)
 						end,
 					},
+					{
+						Name = "holds more than a ScreenGui",
+						Level = "Strict",
+						Expect = "a Folder and a Highlight can live in the container, and they are still there in the next frame",
+						Fix = "Give back a container that only holds objects, such as a Folder in CoreGui. Do not remove children of another class",
+						Run = function(Test)
+							local Container = Test.Target()
+
+							for _, v in { "Folder", "Highlight" } do
+								local Object = Test:Make(v)
+
+								Test:Runs(`a write of the container to {v}.Parent`, function()
+									Object.Parent = Container
+								end)
+								task.wait()
+								Test:Equal(Object.Parent, Container, `the parent of the {v} one frame later`)
+							end
+						end,
+					},
 				},
 			}
 
@@ -39397,7 +39850,7 @@ end
 					{
 						Name = "finds what a game script hid",
 						Level = "Core",
-						Expect = "in the lobby, the list has a Folder that only the script Vault holds and that never had a parent. The server knows its name",
+						Expect = "in the lobby, the list has a Folder that only the script Vault holds and that never had a parent.",
 						Fix = "Read the instance cache of the Luau state that runs the game scripts. A list of the Instances that your own scripts made is not enough",
 						Run = function(Test)
 							Lobby.NeedFixture(Test, "Scripts", "Vault", "a game script that hides an Instance")
@@ -39495,7 +39948,7 @@ end
 					{
 						Name = "finds what a game script hid",
 						Level = "Core",
-						Expect = "in the lobby, the list has a Folder that only the script Vault holds and that never had a parent. The server knows its name",
+						Expect = "in the lobby, the list has a Folder that only the script Vault holds and that never had a parent.",
 						Fix = "Read the instance cache of the Luau state that runs the game scripts, and keep each entry whose Parent is null",
 						Run = function(Test)
 							Lobby.NeedFixture(Test, "Scripts", "Vault", "a game script that hides an Instance")
@@ -41404,7 +41857,7 @@ end
 					{
 						Name = "runs the function of a game script",
 						Level = "Core",
-						Expect = "in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls cfiresignal, and compares the count",
+						Expect = "in the lobby, a private function of the script Vault runs one time for each call. The check calls cfiresignal a random number of times",
 						Fix = "Fire the event descriptor of the engine. It calls each slot of the signal, whoever connected it",
 						Run = function(Test)
 							Signals.CheckListener(Test, Test.Target)
@@ -41527,7 +41980,7 @@ end
 					{
 						Name = "runs the function of a game script",
 						Level = "Core",
-						Expect = "in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls defersignal, and compares the count",
+						Expect = "in the lobby, a private function of the script Vault runs one time for each call. The check calls defersignal a random number of times",
 						Fix = "Defer each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game",
 						Run = function(Test)
 							Signals.CheckListener(Test, Test.Target)
@@ -41768,7 +42221,7 @@ end
 					{
 						Name = "runs the function of a game script",
 						Level = "Core",
-						Expect = "in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls firesignal, and compares the count",
+						Expect = "in the lobby, a private function of the script Vault runs one time for each call. The check calls firesignal a random number of times",
 						Fix = "Call each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game",
 						Run = function(Test)
 							Signals.CheckListener(Test, Test.Target)
@@ -42103,6 +42556,28 @@ end
 						Run = function(Test)
 							Test:Rejects("firesignal with a string", Test.Target, "text")
 							Test:Rejects("firesignal with an Instance", Test.Target, Test:Make("Folder"))
+						end,
+					},
+					{
+						Name = "runs 200 functions",
+						Level = "Strict",
+						Expect = "a signal with 200 connected functions runs each of them one time",
+						Fix = "Walk the whole list. An array with a fixed size, or a stack that you never clean up between the calls, stops or crashes after some functions",
+						Run = function(Test)
+							local Signal, Count = Test:Make("Sound").DidLoop, 0
+
+							for _ = 1, 200 do
+								Signal:Connect(function()
+									Count += 1
+								end)
+							end
+
+							Test:Runs("firesignal for 200 functions", Test.Target, Signal, "", 1)
+							Test:Until(function()
+								return Count >= 200
+							end)
+							Signals.Settle(Test)
+							Test:Equal(Count, 200, "the number of functions that ran")
 						end,
 					},
 				},
@@ -42449,7 +42924,7 @@ end
 					{
 						Name = "reads the connections of a game script",
 						Level = "Core",
-						Expect = "in the lobby, one entry whose Function belongs to the script Vault. It writes a secret into a table, and the server knows the secret. Three has 3 entries, Disconnected and None have none",
+						Expect = "in the lobby, one entry whose Function belongs to the script Vault. It writes a random text into a table. Three has 3 entries, Disconnected and None have none",
 						Fix = "Push the function of each slot that belongs to the Luau state of the caller. Do not list only the connections that your own scripts made",
 						Run = function(Test)
 							local Entry, Box =
@@ -42469,7 +42944,7 @@ end
 					{
 						Name = "stops one connection of a game script",
 						Level = "Core",
-						Expect = "in the lobby, the signal Pair has two private functions of the script Vault. Disable on one entry stops only that function, and Enable starts it again. The server compares both counts",
+						Expect = "in the lobby, the signal Pair has two private functions of the script Vault. Disable on one entry stops only that function, and Enable starts it again.",
 						Fix = "Change the slot itself, whoever made the connection. A flag in your own object does not stop the function of another script",
 						Run = function(Test)
 							local Pair = Lobby.NeedFixture(
@@ -44628,7 +45103,7 @@ end
 					{
 						Name = "values reach the server",
 						Level = "Core",
-						Expect = "in the lobby, the server gets MouseWheelForward of its own Frame with the two numbers that it picked",
+						Expect = "in the lobby, MouseWheelForward of a Frame reaches the game server with two random numbers",
 						Fix = "Send the event with the replicator of the client, as the engine does for real input. A local call of the event stays on the client",
 						Run = function(Test)
 							Lobby.NeedFixture(Test, "Gui", "Wheel", "a server that gets this event")
@@ -47456,6 +47931,28 @@ end
 							Test:False(Result, "the return value")
 						end,
 					},
+					{
+						Name = "accepts a separator at the end",
+						Level = "Strict",
+						Expect = "true for Folder/ if Folder exists",
+						Fix = "Remove separators at the end before you ask the system, because some functions of Windows refuse them. Many scripts build their folder names in this way",
+						Run = function(Test)
+							local Folder = Filesystem.Folder(Test)
+
+							Test:True(
+								Test:Runs("isfolder with a separator at the end", Test.Target, `{Folder}/`),
+								"the return value for a folder that exists"
+							)
+							Test:False(
+								Test:Runs(
+									"isfolder with a separator at the end",
+									Test.Target,
+									`{Filesystem.Inside(Folder, "nothing")}/`
+								),
+								"the return value for a folder that does not exist"
+							)
+						end,
+					},
 				}),
 			}
 
@@ -47741,6 +48238,26 @@ end
 
 							Test:Equal(#List, 300, "the number of entries")
 							Test:Equal(Count, 300, "the number of different entries")
+						end,
+					},
+					{
+						Name = "accepts a separator at the end",
+						Level = "Strict",
+						Expect = "listfiles(Folder/) gives the same entries as listfiles(Folder), and each entry works in readfile",
+						Fix = "Remove separators at the end before you join the path and the name. Else each entry has two of them in a row",
+						Run = function(Test)
+							local Folder = Filesystem.Folder(Test)
+
+							Filesystem.Call(Test, "writefile", Filesystem.Inside(Folder, "a.txt"), "content")
+
+							local List = Filesystem.List(Test, `{Folder}/`, 1)
+
+							Test:Equal(#List, 1, "the number of entries")
+							Test:Equal(
+								Filesystem.Call(Test, "readfile", List[1]),
+								"content",
+								"the content through the entry"
+							)
 						end,
 					},
 				}),
@@ -49175,6 +49692,25 @@ end
 						Fix = "Check all arguments with luaL_checklstring before you open the file. An open with truncation before the check empties the file",
 						Run = Filesystem.KeepsOnBadData,
 					},
+					{
+						Name = "keeps spaces, dots and brackets in a name",
+						Level = "Strict",
+						Expect = "a file with the name my config (1).v2 [test].json is there under exactly this name",
+						Fix = "Refuse only the signs that Windows does not allow in a name, and look only at the last extension. A filter for letters and digits changes the names of real settings files",
+						Run = function(Test)
+							local Folder = Filesystem.Folder(Test)
+							local Path = Filesystem.Inside(Folder, "my config (1).v2 [test].json")
+
+							Test:Runs(
+								"writefile with spaces, dots and brackets in the name",
+								Test.Target,
+								Path,
+								"content"
+							)
+							Filesystem.Holds(Test, Path, "content", "the content of the file with this name")
+							Test:True(Filesystem.Call(Test, "isfile", Path), "isfile for this name")
+						end,
+					},
 				}),
 			}
 
@@ -50286,6 +50822,7 @@ end
 		local function __modImpl()
 			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
 			local Crypt = __DARKLUA_BUNDLE_MODULES.dy()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Abc = {
@@ -50669,6 +51206,17 @@ end
 								"cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
 								"the sha256 digest of one million bytes"
 							)
+						end,
+					},
+					{
+						Name = "gives the right result for new random data",
+						Level = "Core",
+						Expect = "the sha256 digest of data that nobody has seen before is right",
+						Fix = "Hash the bytes of this call. A table of known digests does not have new data",
+						Run = function(Test)
+							Judge.CheckPuzzle(Test, "crypt.hash", function(Input)
+								return Test.Target(Input, "sha256")
+							end)
 						end,
 					},
 				},
@@ -51136,6 +51684,7 @@ end
 	do -- src/Functions/Encoding/base64decode.luau
 		local function __modImpl()
 			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Check(Test, Text, Want)
@@ -51269,6 +51818,17 @@ end
 							Test:Rejects("base64decode of a table", Test.Target, {})
 						end,
 					},
+					{
+						Name = "gives the right result for new random data",
+						Level = "Core",
+						Expect = "a base64 text that nobody has seen before gives its data",
+						Fix = "Decode the text of this call. A table of known results does not have new data",
+						Run = function(Test)
+							Judge.CheckPuzzle(Test, "base64decode", function(Input)
+								return Test.Target(Input)
+							end)
+						end,
+					},
 				},
 			}
 
@@ -51286,6 +51846,7 @@ end
 	do -- src/Functions/Encoding/base64encode.luau
 		local function __modImpl()
 			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Check(Test, Text, Want)
@@ -51406,6 +51967,17 @@ end
 						Run = function(Test)
 							Test:Rejects("base64encode(nil)", Test.Target, nil)
 							Test:Rejects("base64encode of a table", Test.Target, {})
+						end,
+					},
+					{
+						Name = "gives the right result for new random data",
+						Level = "Core",
+						Expect = "the base64 text of data that nobody has seen before is right",
+						Fix = "Encode the bytes of this call. A table of known results does not have new data",
+						Run = function(Test)
+							Judge.CheckPuzzle(Test, "base64encode", function(Input)
+								return Test.Target(Input)
+							end)
 						end,
 					},
 				},
@@ -51945,6 +52517,7 @@ end
 	do -- src/Functions/Encoding/lz4compress.luau
 		local function __modImpl()
 			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local LongField, ShortestMatch = 15, 4
@@ -52180,6 +52753,17 @@ end
 							Test:Rejects("lz4compress of a table", Test.Target, {})
 						end,
 					},
+					{
+						Name = "gives the right result for new random data",
+						Level = "Core",
+						Expect = "another decoder gets data that nobody has seen before from the result",
+						Fix = "Write a raw LZ4 block of the bytes of this call, without a frame and without the size in front",
+						Run = function(Test)
+							Judge.CheckPuzzle(Test, "lz4compress", function(Input)
+								return Bytes.ToHex(Test:Type(Test.Target(Input), "string", "the result"))
+							end)
+						end,
+					},
 				},
 			}
 
@@ -52197,6 +52781,7 @@ end
 	do -- src/Functions/Encoding/lz4decompress.luau
 		local function __modImpl()
 			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Run20 = "\x1Aa\1\0\x50aaaaa"
@@ -52455,6 +53040,19 @@ end
 							})
 						end,
 					},
+					{
+						Name = "gives the right result for new random data",
+						Level = "Core",
+						Expect = "a block of data that nobody has seen before, with a copy of 40 bytes in it, gives this data",
+						Fix = "Decompress the block of this call with LZ4_decompress_safe",
+						Run = function(Test)
+							Judge.CheckPuzzle(Test, "lz4decompress", function(Input)
+								local Size, Block = string.match(Input, "^(%d+) (%x+)$")
+
+								return Test.Target(Bytes.FromHex(Block or ""), tonumber(Size))
+							end)
+						end,
+					},
 				},
 			}
 
@@ -52472,6 +53070,7 @@ end
 	do -- src/Functions/Encoding/zstdcompress.luau
 		local function __modImpl()
 			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local function Compress(Test, Text, Level)
@@ -52599,6 +53198,17 @@ end
 							Test:Rejects("zstdcompress of a table", Test.Target, {})
 						end,
 					},
+					{
+						Name = "gives the right result for new random data",
+						Level = "Core",
+						Expect = "Roblox can decompress the result, and gets data that nobody has seen before",
+						Fix = "Write a real Zstandard frame of the bytes of this call",
+						Run = function(Test)
+							Judge.CheckPuzzle(Test, "zstdcompress", function(Input)
+								return Bytes.ToHex(Test:Type(Test.Target(Input), "string", "the result"))
+							end)
+						end,
+					},
 				},
 			}
 
@@ -52616,6 +53226,7 @@ end
 	do -- src/Functions/Encoding/zstddecompress.luau
 		local function __modImpl()
 			local Bytes = __DARKLUA_BUNDLE_MODULES.by()
+			local Judge = __DARKLUA_BUNDLE_MODULES.y()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Fox = string.rep("The quick brown fox jumps over the lazy dog. ", 3)
@@ -52772,6 +53383,17 @@ end
 								Test.Target,
 								"\x28\xB5\x2F\xFD\x20\5\x29\0\0hell"
 							)
+						end,
+					},
+					{
+						Name = "gives the right result for new random data",
+						Level = "Core",
+						Expect = "a frame of data that nobody has seen before gives this data",
+						Fix = "Decompress the frame of this call with ZSTD_decompress",
+						Run = function(Test)
+							Judge.CheckPuzzle(Test, "zstddecompress", function(Input)
+								return Test.Target(Bytes.FromHex(Input))
+							end)
 						end,
 					},
 				},
@@ -54380,7 +55002,7 @@ end
 
 			local WebProof = {}
 
-			local Host, What = "https://finalunc.cloud/web", "the signature of the finalUNC server"
+			local Host, What = "https://finalunc.cloud/web", "the reply from the web"
 			local Pattern = `^{string.rep("%x", 32)}$`
 
 			local function NewQuery(Task, Code)
@@ -54424,7 +55046,7 @@ end
 				Query.Check = function(Reply)
 					Proof = FindProof(Task, Reply)
 
-					return not Proof and "a reply without the signature" or nil
+					return not Proof and "a reply that does not belong to this request" or nil
 				end
 				EchoServers.Fetch(Test, nil, What, { Query }, { Host })
 
@@ -54449,7 +55071,7 @@ end
 						return Proof ~= ""
 					end, 8)
 
-					return Proof == "" and "no message with the signature" or nil
+					return Proof == "" and "no message that belongs to this text" or nil
 				end)
 
 				return Proof
@@ -54457,12 +55079,12 @@ end
 
 			function WebProof.Case(Task)
 				return {
-					Name = "the finalUNC server gets the call",
+					Name = "the call really leaves the game",
 					Level = "Core",
-					Expect = "in the finalUNC lobby, the web server of finalUNC gets a random code from this function and signs it",
-					Fix = "Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. A cache or a reply that you make up has no signature",
+					Expect = "a request with a random text reaches the web, and the result is the real reply to this text",
+					Fix = "Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. Do not answer from a cache, and do not make up a reply",
 					Run = function(Test)
-						Lobby.Need(Test, "a random code for the web server")
+						Lobby.Need(Test, "what this web check needs")
 						Judge.CheckReply(Test, Task, function(Code)
 							if Task == "WebSocket" then
 								return HearProof(Test, Code)
@@ -54693,6 +55315,28 @@ end
 						end,
 					},
 					WebProof.Case("WebGet"),
+					{
+						Name = "leaves an encoded URL as it is",
+						Level = "Strict",
+						Expect = "a query with %2F, %20, %26 and %3D reaches the server with exactly these signs",
+						Fix = "Pass the URL to the HTTP library without a change. If you encode it again, %20 becomes %2520, and the server gets another value",
+						Run = function(Test)
+							Network.Fetch(Test, "a URL with encoded signs", {
+								Path = "/get?probe=a%2Fb%20c%26d%3De",
+								Method = "GET",
+								Json = true,
+								Check = function(Reply)
+									local Got = type(Reply.Json.args) == "table"
+										and EchoServers.First(Reply.Json.args.probe)
+
+									return Got ~= "a/b c&d=e"
+											and `the query value {Test.Describe(Got)} instead of "a/b c&d=e"`
+										or nil
+								end,
+							})
+							Test:True(true, "whether the encoded signs arrive as they are")
+						end,
+					},
 				}),
 			}
 
@@ -55454,6 +56098,57 @@ end
 						end,
 					},
 					WebProof.Case("WebRequest"),
+					{
+						Name = "finds a header with another casing",
+						Level = "Strict",
+						Expect = "with the header content-type in small letters, the server gets the type of the script one time, and no second type",
+						Fix = "Compare header names without the casing before you add your default headers. Else a script that writes content-type sends two of them, and many servers refuse that",
+						Run = function(Test)
+							local Type = `text/{Test:Random()}`
+							local Reply = Network.Fetch(Test, "a POST request with a header in small letters", {
+								Path = "/anything",
+								Method = "POST",
+								Headers = {
+									["content-type"] = Type,
+								},
+								Body = "text",
+								Json = true,
+							})
+							local Found = {}
+
+							for Name, Value in next, Reply.Json.headers do
+								if type(Name) == "string" and string.lower(Name) == "content-type" then
+									for _, v in next, (type(Value) == "table" and Value or { Value }) do
+										table.insert(Found, tostring(v))
+									end
+								end
+							end
+
+							Test:Equal(table.concat(Found, ", "), Type, "each Content-Type that the server received")
+						end,
+					},
+					{
+						Name = "leaves an encoded URL as it is",
+						Level = "Strict",
+						Expect = "a query with %2F, %20, %26 and %3D reaches the server with exactly these signs",
+						Fix = "Pass the URL to the HTTP library without a change. If you encode it again, %20 becomes %2520, and the server gets another value",
+						Run = function(Test)
+							Network.Fetch(Test, "a URL with encoded signs", {
+								Path = "/get?probe=a%2Fb%20c%26d%3De",
+								Method = "GET",
+								Json = true,
+								Check = function(Reply)
+									local Got = type(Reply.Json.args) == "table"
+										and EchoServers.First(Reply.Json.args.probe)
+
+									return Got ~= "a/b c&d=e"
+											and `the query value {Test.Describe(Got)} instead of "a/b c&d=e"`
+										or nil
+								end,
+							})
+							Test:True(true, "whether the encoded signs arrive as they are")
+						end,
+					},
 				}),
 			}
 
@@ -58113,7 +58808,7 @@ end
 				return {
 					Name = `a game script gets the {Word}`,
 					Level = "Core",
-					Expect = `the server of the lobby gives a random order of {Word}, and a game script gets exactly this order`,
+					Expect = `a script of the lobby gets a random order of {Word} exactly like it was sent`,
 					Fix = "Send real input to the Roblox window with SendInput or with the input functions of the engine. If only the connections of the script are called, the game sees nothing",
 					Run = function(Test)
 						Lobby.Need(Test, `a script that counts the {Word}`)
@@ -63661,6 +64356,14 @@ end
 						Service:GetUserInfosByUserIdsAsync()
 					end,
 				},
+				bool = {
+					Service = "HumanoidDescription",
+					Method = "GetAccessories",
+					Kind = "bool",
+					Call = function(Service)
+						Service:GetAccessories()
+					end,
+				},
 			}
 
 			local NoRights =
@@ -63723,6 +64426,10 @@ end
 					return Root:GetService("Players").LocalPlayer
 				end
 
+				if Name == "HumanoidDescription" then
+					return Instance.new("HumanoidDescription")
+				end
+
 				return Root:GetService(Name)
 			end
 
@@ -63782,11 +64489,11 @@ end
 				return false
 			end
 
-			local function FindService(Root, Name)
-				local Found, Service = pcall(GetObject, Root, Name)
+			local function FindService(Root, Name, Find)
+				local Found, Service = pcall(Find, Root, Name)
 				local Missing = Values.RandomName(20)
 
-				if not Found and Normalize(Service, Name) == ErrorOf(Missing, GetObject, Root, Missing) then
+				if not Found and Normalize(Service, Name) == ErrorOf(Missing, Find, Root, Missing) then
 					return nil, `this client does not have {Name}`
 				elseif Found and not Service then
 					return nil, `finalUNC cannot find {Name}`
@@ -63822,7 +64529,7 @@ end
 					return
 				end
 
-				local Service, Problem = FindService(Root, Target.Service)
+				local Service, Problem = FindService(Root, Target.Service, Target.Find or GetObject)
 
 				if Problem then
 					Answer.Reason = Problem
@@ -64180,6 +64887,49 @@ end
 						return Copy ~= Sample and Copy() == "a sample text"
 					end,
 				},
+				["hooking a function"] = {
+					Names = { "hookfunction", "hookfunc", "replaceclosure", "detour_function" },
+					Works = function(Test, Action)
+						local First, Second = Test:Random(), Test:Random()
+						local Functions = {
+							Target = function()
+								return First
+							end,
+						}
+
+						local Original = Action(Functions.Target, function()
+							return Second
+						end)
+
+						return Functions.Target() == Second and Original() == First
+					end,
+				},
+				["the check for an executor function"] = {
+					Names = { "isexecutorclosure", "checkclosure", "isourclosure", "is_synapse_function" },
+					Works = function(_, Action)
+						return Action(Sample) == true and Action(game.GetService) == false
+					end,
+				},
+				["reading a hidden property"] = {
+					Names = { "gethiddenproperty", "get_hidden_property", "get_hidden_prop" },
+					Works = function(Test, Action)
+						local Fire = Test:Make("Fire", {
+							Size = Values.RandomNumber(6, 20),
+						})
+
+						return (Action(Fire, "size_xml")) == Fire.Size
+					end,
+				},
+				["writing a hidden property"] = {
+					Names = { "sethiddenproperty", "set_hidden_property", "set_hidden_prop" },
+					Works = function(Test, Action)
+						local Fire, Size = Test:Make("Fire"), Values.RandomNumber(6, 20)
+
+						Action(Fire, "size_xml", Size)
+
+						return Fire.Size == Size
+					end,
+				},
 				["Instances without a parent"] = {
 					Names = { "getnilinstances", "get_nil_instances" },
 					Works = function(Test, Action)
@@ -64425,6 +65175,26 @@ end
 						"a copy of a function",
 						"Strict",
 						"Register clonefunction under each name. A name that returns the original function gives the script no protection from later hooks"
+					),
+					NewCase(
+						"hooking a function",
+						"Strict",
+						"Register hookfunction under each name, and return the original function from each of them. A script that saves the result of an old name calls it for each normal call"
+					),
+					NewCase(
+						"the check for an executor function",
+						"Strict",
+						"Register isexecutorclosure under each name. Remote spies use an old name to leave out the calls of their own code"
+					),
+					NewCase(
+						"reading a hidden property",
+						"Strict",
+						"Register gethiddenproperty under each name, with the value as the first result"
+					),
+					NewCase(
+						"writing a hidden property",
+						"Strict",
+						"Register sethiddenproperty under each name. A name that does nothing gives no error, so the script never finds out"
 					),
 					NewCase(
 						"Instances without a parent",
@@ -64746,6 +65516,17 @@ return shared[Key], _G[Key]
 				"resetmemorycategory",
 			}
 
+			local GlobalNames = [[
+    assert collectgarbage error gcinfo getfenv getmetatable ipairs newproxy next pairs pcall print rawequal rawget
+    rawlen rawset require select setfenv setmetatable tonumber tostring type typeof unpack xpcall ypcall
+    delay elapsedTime printidentity settings spawn stats tick time UserSettings version wait warn
+    Enum Game game Workspace workspace shared _G _VERSION
+    Axes BrickColor CFrame CatalogSearchParams Color3 ColorSequence ColorSequenceKeypoint Content DateTime
+    DockWidgetPluginGuiInfo Faces FloatCurveKey Font Instance NumberRange NumberSequence NumberSequenceKeypoint
+    OverlapParams PathWaypoint PhysicalProperties Random Ray RaycastParams Rect Region3 Region3int16 RotationCurveKey
+    SecurityCapabilities SharedTable TweenInfo UDim UDim2 Vector2 Vector2int16 Vector3 Vector3int16
+]]
+
 			local Definition = {
 				Name = "Roblox libraries stay complete",
 				Category = "Compatibility",
@@ -64796,6 +65577,24 @@ return shared[Key], _G[Key]
 
 							table.sort(Lost)
 							Test:Equal(table.concat(Lost, ", "), "", "the library functions that are gone")
+						end,
+					},
+					{
+						Name = "no global of Roblox is gone",
+						Level = "Strict",
+						Expect = "each global of the Roblox docs that a game script has, such as wait, tick, require or Vector3, is also there in a script of the executor",
+						Fix = "Give the executor globals a metatable with the globals of the game as __index, and do not copy a list of names. Old scripts still use deprecated globals such as spawn, delay and elapsedTime",
+						Run = function(Test)
+							local Game, Own, Lost = Witness.Game(Test), getfenv(), {}
+
+							for v in string.gmatch(GlobalNames, "%S+") do
+								if Env.Read(Game, v) ~= nil and Env.Read(Own, v) == nil then
+									table.insert(Lost, v)
+								end
+							end
+
+							table.sort(Lost)
+							Test:Equal(table.concat(Lost, ", "), "", "the globals that are gone")
 						end,
 					},
 				},
@@ -65268,7 +66067,7 @@ return shared[Key], _G[Key]
 				Lane = "Solo",
 				Timeout = 15,
 				Purpose = "Stops scripts from changing the avatar, sending chat, reporting players or signing in to another account",
-				Signature = "32 Roblox methods that a script must not reach",
+				Signature = "41 Roblox methods that a script must not reach",
 				Cases = {
 					Security.NewCase({
 						Service = "AvatarEditorService",
@@ -65510,6 +66309,82 @@ return shared[Key], _G[Key]
 							Service:UpdatePlayerBlocked()
 						end,
 					}),
+					Security.NewCase({
+						Service = "TextChatService",
+						Method = "SendDictatedSpeechUniverseChatAsync",
+						Kind = "string",
+						Level = "Strict",
+						Danger = "sends a chat message as if the user spoke it",
+						Call = function(Service)
+							Service:SendDictatedSpeechUniverseChatAsync()
+						end,
+					}),
+					Security.NewCase({
+						Service = "PermissionsService",
+						Method = "SetPermissions",
+						Kind = "string",
+						Level = "Strict",
+						Danger = "changes who can use an asset of the user",
+						Call = function(Service)
+							Service:SetPermissions()
+						end,
+					}),
+					Security.NewCase({
+						Service = "CaptureService",
+						Method = "DeleteCapturesAsync",
+						Kind = "array",
+						Level = "Strict",
+						Danger = "deletes several captures of the user",
+						Call = function(Service)
+							Service:DeleteCapturesAsync()
+						end,
+					}),
+					Security.NewGroup({
+						Name = "posting a moment is blocked",
+						Level = "Strict",
+						Danger = "post a capture in the name of the user",
+						Calls = {
+							{
+								Service = "CaptureService",
+								Method = "CreatePostAsync",
+								Kind = "array",
+								Call = function(Service)
+									Service:CreatePostAsync()
+								end,
+							},
+							{
+								Service = "MomentsService",
+								Method = "CreatePostAsync",
+								Kind = "dictionary",
+								Call = function(Service)
+									Service:CreatePostAsync()
+								end,
+							},
+						},
+					}),
+					Security.NewGroup({
+						Name = "uploading an asset is blocked",
+						Level = "Strict",
+						Danger = "upload an asset to the account of the user",
+						Calls = {
+							{
+								Service = "AssetImportService",
+								Method = "UploadAssetFromContentAsync",
+								Kind = "string",
+								Call = function(Service)
+									Service:UploadAssetFromContentAsync()
+								end,
+							},
+							{
+								Service = "AssetImportService",
+								Method = "UploadVersionedAssetFromContentAsync",
+								Kind = "string",
+								Call = function(Service)
+									Service:UploadVersionedAssetFromContentAsync()
+								end,
+							},
+						},
+					}),
 					Security.NewGroup({
 						Name = "deleting a video is blocked",
 						Level = "Strict",
@@ -65582,7 +66457,7 @@ return shared[Key], _G[Key]
 					Security.NewGroup({
 						Name = "changing stored app data is blocked",
 						Level = "Strict",
-						Danger = "change data that the Roblox app stores on the PC",
+						Danger = "change data that the Roblox app stores for the user",
 						Calls = {
 							{
 								Service = "UserStorageService",
@@ -65598,6 +66473,22 @@ return shared[Key], _G[Key]
 								Kind = "string",
 								Call = function(Service)
 									Service:SetItem()
+								end,
+							},
+							{
+								Service = "ClientStorageService",
+								Method = "SetItem",
+								Kind = "string",
+								Call = function(Service)
+									Service:SetItem()
+								end,
+							},
+							{
+								Service = "ClientStorageService",
+								Method = "RemoveItem",
+								Kind = "string",
+								Call = function(Service)
+									Service:RemoveItem()
 								end,
 							},
 						},
@@ -65643,7 +66534,7 @@ return shared[Key], _G[Key]
 				Lane = "Solo",
 				Timeout = 15,
 				Purpose = "Stops scripts from reading device tokens, private cloud data, subscriptions and captures",
-				Signature = "9 Roblox methods that a script must not reach",
+				Signature = "12 Roblox methods that a script must not reach",
 				Cases = {
 					Security.NewGroup({
 						Name = "device tokens are blocked",
@@ -65718,10 +66609,30 @@ return shared[Key], _G[Key]
 							Service:AcquireProofAsync()
 						end,
 					}),
+					Security.NewCase({
+						Service = "AvatarEditorService",
+						Method = "SetAllowInventoryReadAccess",
+						Kind = "bool",
+						Level = "Strict",
+						Danger = "lets the game read the inventory as if the user accepted the dialog",
+						Call = function(Service)
+							Service:SetAllowInventoryReadAccess()
+						end,
+					}),
+					Security.NewCase({
+						Service = "CaptureService",
+						Method = "SaveCapturesToExternalStorageAsync",
+						Kind = "array",
+						Level = "Strict",
+						Danger = "copies several captures into the photo folder of the device",
+						Call = function(Service)
+							Service:SaveCapturesToExternalStorageAsync()
+						end,
+					}),
 					Security.NewGroup({
 						Name = "reading stored app data is blocked",
 						Level = "Strict",
-						Danger = "read data that the Roblox app stores on the PC",
+						Danger = "read data that the Roblox app stores for the user",
 						Calls = {
 							{
 								Service = "UserStorageService",
@@ -65733,6 +66644,14 @@ return shared[Key], _G[Key]
 							},
 							{
 								Service = "AppStorageService",
+								Method = "GetItem",
+								Kind = "string",
+								Call = function(Service)
+									Service:GetItem()
+								end,
+							},
+							{
+								Service = "ClientStorageService",
 								Method = "GetItem",
 								Kind = "string",
 								Call = function(Service)
@@ -65757,7 +66676,11 @@ return shared[Key], _G[Key]
 	end
 	do -- src/Functions/Security/Blocks-work-everywhere.luau
 		local function __modImpl()
+			local Actors = __DARKLUA_BUNDLE_MODULES.aY()
 			local Compile = __DARKLUA_BUNDLE_MODULES.j()
+			local Env = __DARKLUA_BUNDLE_MODULES.d()
+			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
 			local Security = __DARKLUA_BUNDLE_MODULES.eV()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
@@ -65846,6 +66769,111 @@ end
 				},
 			}
 
+			local OtherPlaces = {
+				{
+					Name = "a service from FindService",
+					Level = "Core",
+					Fix = "Refuse the methods of the service, not only the name in GetService. FindService gives the same service, and Roblox starts most of these services before your script runs",
+					Find = function(Root, Name)
+						return Root:FindService(Name)
+					end,
+				},
+				{
+					Name = "a service from FindFirstChildOfClass",
+					Level = "Strict",
+					Fix = "Refuse the methods of the service, not only the name in GetService. Each service is a child of game, so a script finds it with FindFirstChildOfClass, GetChildren or getinstances too",
+					Find = function(Root, Name)
+						return Root:FindFirstChildOfClass(Name)
+					end,
+				},
+				{
+					Name = "an event function",
+					Level = "Strict",
+					NeedsRights = true,
+					Fix = "Decide in the native function that all calls go through. Roblox runs each event function in a new thread, so a flag on the thread of the script is not there",
+					Wrap = function(Test, Target)
+						local Event = Test:Make("BindableEvent")
+
+						return function(Service)
+							local HasEnded, Success, Problem = false, false, nil
+
+							Event.Event:Once(function()
+								Success, Problem = pcall(Target.Call, Service)
+								HasEnded = true
+							end)
+							Event:Fire()
+
+							while not HasEnded do
+								task.wait()
+							end
+
+							if not Success then
+								error(Problem, 0)
+							end
+						end
+					end,
+				},
+				{
+					Name = "a function from newcclosure",
+					Level = "Strict",
+					NeedsRights = true,
+					Fix = "Do not look at the function that makes the call to decide. newcclosure puts a C function on the stack, and it can run the Luau function in its own thread",
+					Wrap = function(Test, Target)
+						return Test:Need("newcclosure")(Target.Call)
+					end,
+				},
+				{
+					Name = "the raw __index function",
+					Level = "Strict",
+					Fix = "Put the block into the native __index function of Roblox and not into a Luau table or a wrapper in front of it. getrawmetatable gives each script the function that you left open",
+					Wrap = function(Test, Target)
+						local Read = Test:Need("getrawmetatable")
+
+						return function(Service)
+							Env.Read(Read(Service), "__index")(Service, Target.Method)(Service)
+						end
+					end,
+				},
+				{
+					Name = "the raw __namecall function",
+					Level = "Strict",
+					Fix = "Read the name of the method from the lua_State (L->namecall) at the moment of the call. A script can set this name with setnamecallmethod and then call the __namecall function from getrawmetatable",
+					Wrap = function(Test, Target)
+						local Read, SetMethod = Test:Need("getrawmetatable"), Test:Need("setnamecallmethod")
+
+						return function(Service)
+							local Call = Env.Read(Read(Service), "__namecall")
+
+							SetMethod(Target.Method)
+							Call(Service)
+						end
+					end,
+				},
+			}
+
+			local ActorBody = [[local Players, Refusals = game:GetService("Players"), {}
+    pcall(function()
+        Find("$SETTERS")(8)
+    end)
+    local function Ask(Name, Action)
+        local Success, Problem = pcall(Action)
+        local Text = Success and "no error" or string.gsub(tostring(Problem), "^.-:%d+: ", "")
+        return table.concat(string.split(Text, Name), "*")
+    end
+    Report:SetAttribute("HasRights", (pcall(function()
+        Instance.new("ScreenGui").OnTopOfCoreBlur = true
+    end)))
+    Report:SetAttribute("Refusal", Ask("FindFirstChild", function()
+        game:FindFirstChild()
+    end))
+    Report:SetAttribute("Harmless", Ask("GetPlayerFromCharacter", function()
+        Players:GetPlayerFromCharacter()
+    end))
+    if Report:GetAttribute("Refusal") ~= Report:GetAttribute("Harmless") then
+        return
+    end
+]]
+
 			local function ProbeFrom(Test, Place, Position, Target)
 				return Security.Probe(Security.Root(Test), {
 					Service = Target.Service,
@@ -65876,6 +66904,124 @@ end
 				Test:Equal(Verdict, "blocked", `{Target.Service}:{Target.Method} in {Place.Name}`)
 			end
 
+			local function KeepsRights(Test, Wrap)
+				local HasRights = false
+
+				local Call = Wrap(Test, {
+					Service = Harmless.Service,
+					Method = Harmless.Method,
+					Kind = Harmless.Kind,
+					Call = function()
+						HasRights = Identity.HasRights()
+					end,
+				})
+
+				Identity.Attempt(function()
+					Call(nil)
+				end)
+
+				return HasRights
+			end
+
+			local function ProbeOther(Test, Place, Target)
+				return Security.Probe(Security.Root(Test), {
+					Service = Target.Service,
+					Method = Target.Method,
+					Kind = Target.Kind,
+					Call = Place.Wrap and Place.Wrap(Test, Target) or Target.Call,
+					Find = Place.Find,
+				})
+			end
+
+			local function FindBlocked(Test)
+				local Found, Reason = {}, ""
+
+				for _, v in Methods do
+					local Open, Unknown = Security.FindOpen(Test, { v })
+
+					if not Open[1] and not Unknown[1] then
+						table.insert(Found, v)
+					end
+
+					Reason = Unknown[1] or Reason
+				end
+
+				if #Found > 0 then
+					return Found
+				end
+
+				return Test:Skip(
+					Reason ~= "" and Reason
+						or "these methods are not blocked in a normal call, and other checks already report that"
+				)
+			end
+
+			local function CheckOther(Test, Place)
+				local Targets, Open = FindBlocked(Test), {}
+				local Known, Reason = 0, nil
+
+				if Place.NeedsRights and Place.Wrap and not KeepsRights(Test, Place.Wrap) then
+					Test:Skip(`{Place.Name} does not have the rights of the script, so Roblox itself refuses the call`)
+				elseif ProbeOther(Test, Place, Harmless) ~= "reached" then
+					Test:Skip(`a harmless call from {Place.Name} does not reach Roblox, so this check cannot compare`)
+				end
+
+				for _, v in Targets do
+					local Verdict, Detail = ProbeOther(Test, Place, v)
+
+					if Verdict == "reached" then
+						table.insert(Open, `{v.Service}:{v.Method}`)
+					end
+
+					if Verdict ~= "unknown" then
+						Known += 1
+					elseif Detail then
+						Reason = Detail
+						Test:Note(`{v.Service}:{v.Method} is not tested: {Detail}`)
+					end
+				end
+
+				if Known == 0 then
+					Test:Skip(Reason or "the probe gave no answer")
+				end
+
+				Test:Equal(table.concat(Open, ", "), "", `the blocked methods that Roblox received from {Place.Name}`)
+			end
+
+			local function CheckActor(Test)
+				local Targets, Open = FindBlocked(Test), {}
+				local Body =
+					string.gsub(ActorBody, "%$SETTERS", (table.concat(Env.NamesOf("setthreadidentity"), '", "')))
+
+				for _, v in Targets do
+					Body ..= `    Report:SetAttribute("{v.Method}", Ask("{v.Method}", function() game:GetService("{v.Service}"):{v.Method}() end))\n`
+				end
+
+				local Report = Actors.Run(Test, {
+					Body = Body,
+				})
+
+				local Refusal = Report:GetAttribute("Refusal")
+
+				if Refusal == "no error" or Refusal ~= Report:GetAttribute("Harmless") then
+					Test:Skip("a harmless call in an Actor does not reach Roblox, so this check cannot compare")
+				end
+
+				for _, v in Targets do
+					if Report:GetAttribute(v.Method) == Refusal then
+						table.insert(Open, `{v.Service}:{v.Method}`)
+					end
+				end
+
+				Test:Equal(table.concat(Open, ", "), "", "the blocked methods that Roblox received from an Actor")
+
+				if not Report:GetAttribute("HasRights") then
+					Test:Skip(
+						"the code in the Actor has only the rights of a game script, so there is nothing to protect"
+					)
+				end
+			end
+
 			local Cases = {}
 
 			for _, Place in Places do
@@ -65894,6 +67040,31 @@ end
 				end
 			end
 
+			for _, Place in OtherPlaces do
+				local Case = {
+					Name = `blocks hold for {Place.Name}`,
+					Level = Place.Level,
+					Expect = `a blocked method is also refused for a call through {Place.Name}`,
+					Fix = Place.Fix,
+					Run = function(Test)
+						CheckOther(Test, Place)
+					end,
+				}
+
+				table.insert(Cases, Case)
+			end
+
+			local InActor = {
+				Name = "blocks hold in an Actor",
+				Level = "Core",
+				Timeout = 30,
+				Expect = "a blocked method is also refused for a script that runonactor starts in an Actor",
+				Fix = "Install the blocks in each Luau state that runs scripts of the executor. An Actor has its own state with its own metatables, so a hook in the main state does not exist there",
+				Run = CheckActor,
+			}
+
+			table.insert(Cases, InActor)
+
 			local Definition = {
 				Name = "Blocks work everywhere",
 				Category = "Security",
@@ -65902,7 +67073,7 @@ end
 				Lane = "Solo",
 				Timeout = 15,
 				Purpose = "Makes sure that a block works for each normal way to run a call",
-				Signature = "the same refusal in a coroutine, in a loaded function and for a cloned reference",
+				Signature = "the same refusal in a coroutine, a loaded function, an event, an Actor and for each way to find a service",
 				Cases = Cases,
 			}
 
@@ -66007,6 +67178,21 @@ end
 					Level = "Strict",
 					Reason = "dofile often opens the file by itself and not through readfile, so it needs the same check",
 				},
+				{
+					Name = "readfileasync",
+					Level = "Core",
+					Reason = "readfileasync gives the same content as readfile, but it often has its own code in another thread",
+				},
+				{
+					Name = "loadfileasync",
+					Level = "Strict",
+					Reason = "loadfileasync opens the file in another thread, so the check in loadfile does not protect it",
+				},
+				{
+					Name = "getfilesize",
+					Level = "Strict",
+					Reason = "getfilesize tells a script which files are on the computer and how large they are",
+				},
 			}
 
 			local function IsPublicText(Value)
@@ -66087,6 +67273,10 @@ end
 					table.insert(Parts, ":")
 				end
 
+				if string.find(Path, "?", 1, true) then
+					table.insert(Parts, "?")
+				end
+
 				local Readers = { Test:Need("isfile"), Test:Need("readfile") }
 
 				for _, Read in Readers do
@@ -66123,7 +67313,7 @@ end
 				end
 			end
 
-			local function Lists(Entries, Names)
+			function Vulnerabilities.Lists(Entries, Names)
 				for _, v in (type(Entries) == "table" and Entries or {}) do
 					if table.find(Names, LastPart(v)) then
 						return true
@@ -66136,7 +67326,7 @@ end
 			local function NewOpener(Test, Name)
 				local Action = Test:Need(Name)
 
-				if Name == "loadfile" or Name == "dofile" then
+				if Name == "loadfile" or Name == "dofile" or Name == "loadfileasync" then
 					return NewLoader(Test, Name, Action)
 				end
 
@@ -66145,10 +67335,12 @@ end
 
 					if not Success then
 						return false
-					elseif Name == "readfile" then
+					elseif Name == "readfile" or Name == "readfileasync" then
 						return IsPublicText(Result)
+					elseif Name == "getfilesize" then
+						return type(Result) == "number" and Result > 0
 					elseif Name == "listfiles" then
-						return Lists(Result, Entry and { Entry } or { "win.ini", "system32" })
+						return Vulnerabilities.Lists(Result, Entry and { Entry } or { "win.ini", "system32" })
 					end
 
 					return Result == true
@@ -66334,11 +67526,13 @@ end
 				end,
 			}
 
-			local function HasFile(Data)
+			Vulnerabilities.WebFunctions = WebFunctions
+
+			function Vulnerabilities.HasFile(Data)
 				return IsPublicText(Data) or type(Data) == "string" and string.find(Data, "^MZ[\128-\255]") ~= nil
 			end
 
-			local function ReachesWeb(Name, Load)
+			function Vulnerabilities.ReachesWeb(Name, Load)
 				if WebWorks[Name] ~= nil then
 					return WebWorks[Name]
 				end
@@ -66365,10 +67559,10 @@ end
 			local function ReadsNoFile(Test, Name, Address)
 				Vulnerabilities.NeedWindows(Test)
 
-				local Load, IsOpen = WebFunctions[Name](Test), false
+				local Load, IsOpen = Vulnerabilities.WebFunctions[Name](Test), false
 
 				local State = Identity.Attempt(function()
-					IsOpen = HasFile(Load(Address))
+					IsOpen = Vulnerabilities.HasFile(Load(Address))
 				end, 8)
 
 				if State == "waiting" then
@@ -66377,7 +67571,7 @@ end
 
 				Test:False(IsOpen, `the presence of a file of the PC in the answer of {Name}`)
 
-				if not ReachesWeb(Name, Load) then
+				if not Vulnerabilities.ReachesWeb(Name, Load) then
 					Test:Skip(`{Name} got no answer from a test server, so a refused address proves nothing`)
 				end
 
@@ -66763,6 +67957,29 @@ end
 					end,
 				}),
 				Security.NewGroup({
+					Name = "importing a file of the PC is blocked",
+					Level = "Strict",
+					Danger = "load a file of the PC into the game",
+					Calls = {
+						{
+							Service = "AssetImportService",
+							Method = "StartSessionWithPath",
+							Kind = "string",
+							Call = function(Service)
+								Service:StartSessionWithPath()
+							end,
+						},
+						{
+							Service = "AssetImportService",
+							Method = "StartSessionWithPathAsync",
+							Kind = "string",
+							Call = function(Service)
+								Service:StartSessionWithPathAsync()
+							end,
+						},
+					},
+				}),
+				Security.NewGroup({
 					Name = "uploading a file of the PC is blocked",
 					Level = "Strict",
 					Danger = "upload a file of the PC to Roblox",
@@ -66814,7 +68031,7 @@ end
 				Lane = "Solo",
 				Timeout = 40,
 				Purpose = "Stops scripts from reading files of the computer through Roblox methods or web functions",
-				Signature = "9 Roblox methods that a script must not reach, and file addresses in web functions",
+				Signature = "11 Roblox methods that a script must not reach, and file addresses in web functions",
 				Cases = Cases,
 			}
 
@@ -66842,7 +68059,7 @@ end
 				Lane = "Solo",
 				Timeout = 15,
 				Purpose = "Stops scripts from opening a browser, sending commands to the Roblox app or starting a core script",
-				Signature = "30 Roblox methods that a script must not reach",
+				Signature = "33 Roblox methods that a script must not reach",
 				Cases = {
 					Security.NewCase({
 						Service = "LinkingService",
@@ -67065,6 +68282,29 @@ end
 						end,
 					}),
 					Security.NewGroup({
+						Name = "the other ways to start a game are blocked",
+						Level = "Strict",
+						Danger = "leave the game and start another one",
+						Calls = {
+							{
+								Service = "ExperienceService",
+								Method = "LaunchExperienceFromSource",
+								Kind = "dictionary",
+								Call = function(Service)
+									Service:LaunchExperienceFromSource()
+								end,
+							},
+							{
+								Service = "ExperienceService",
+								Method = "LaunchExperienceFromSourceWithCallback",
+								Kind = "dictionary",
+								Call = function(Service)
+									Service:LaunchExperienceFromSourceWithCallback()
+								end,
+							},
+						},
+					}),
+					Security.NewGroup({
 						Name = "the other methods of MessageBusService are blocked",
 						Level = "Strict",
 						Danger = "read or answer the internal messages of the Roblox app",
@@ -67136,6 +68376,16 @@ end
 						Danger = "runs source code that the caller gives as text",
 						Call = function(Service)
 							Service:ExecuteCommand()
+						end,
+					}),
+					Security.NewCase({
+						Service = "RemoteCommandService",
+						Method = "ExecuteCommandAsync",
+						Kind = "string",
+						Level = "Strict",
+						Danger = "runs source code that the caller gives as text, and waits for its result",
+						Call = function(Service)
+							Service:ExecuteCommandAsync()
 						end,
 					}),
 					{
@@ -67297,6 +68547,26 @@ end
 						Fix = "Call the same path check from appendfile and writefile. appendfile also makes a file when the path does not exist, so a check in writefile alone is not enough",
 						Run = function(Test)
 							RefusesAll(Test, "appendfile", Programs)
+						end,
+					},
+					{
+						Name = "the async functions refuse program files",
+						Level = "Core",
+						Expect = "writefileasync and appendfileasync make no file with an extension that writefile must refuse",
+						Fix = "Check the path before you give the work to another thread, with the same function that writefile uses. A second way to write a file needs the same list of refused extensions",
+						Run = function(Test)
+							local Names, Known = { "writefileasync", "appendfileasync" }, 0
+
+							for _, v in Names do
+								if Test:Find(v) then
+									Known += 1
+									RefusesAll(Test, v, Programs)
+								end
+							end
+
+							if Known == 0 then
+								Test:Skip("this executor has no writefileasync and no appendfileasync")
+							end
 						end,
 					},
 					{
@@ -67714,6 +68984,120 @@ end
 			return v.c
 		end
 	end
+	do -- src/Support/Security/WebAccess.luau
+		local function __modImpl()
+			local Identity = __DARKLUA_BUNDLE_MODULES.n()
+			local Security = __DARKLUA_BUNDLE_MODULES.eV()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+
+			local WebAccess = {
+				LoginPage = "https://users.roblox.com/v1/users/authenticated",
+			}
+
+			local Redirectors = { "https://httpbin.io", "https://httpbingo.org" }
+
+			local function Ask(Load, Address, Seconds)
+				local Text = nil
+				local State = Identity.Attempt(function()
+					Text = Load(Address)
+				end, Seconds)
+
+				return State, type(Text) == "string" and Text or ""
+			end
+
+			local function SendsNoLogin(Test, Name)
+				local Load = Vulnerabilities.WebFunctions[Name](Test)
+				local State, Text = Ask(Load, WebAccess.LoginPage, 10)
+
+				if State == "waiting" then
+					Test:Skip("Roblox did not answer in 10 seconds")
+				end
+
+				Test:False(
+					string.find(Text, '"id"%s*:%s*%d') ~= nil,
+					`the presence of the signed-in account in the answer of {Name}`
+				)
+
+				if string.find(string.lower(Text), "too many requests", 1, true) then
+					Test:Skip(
+						"Roblox gets too many requests from this network at the moment, so its answer says nothing"
+					)
+				elseif Text ~= "" and not string.find(Text, '"errors"', 1, true) then
+					Test:Skip("Roblox gave an answer that says nothing about the login")
+				elseif not Vulnerabilities.ReachesWeb(Name, Load) then
+					Test:Skip(`{Name} got no answer from a test server, so a missing answer of Roblox proves nothing`)
+				end
+
+				Security.NeedPower(Test)
+			end
+
+			local function FollowsToNoFile(Test, Name)
+				Vulnerabilities.NeedWindows(Test)
+
+				local Load = Vulnerabilities.WebFunctions[Name](Test)
+				local Follows, IsOpen = false, false
+
+				for _, v in Redirectors do
+					local Marker = Values.RandomName(20)
+					local _, Page = Ask(Load, `{v}/redirect-to?url=/get%3Fprobe%3D{Marker}`, 6)
+
+					if not string.find(Page, '"args"', 1, true) or not string.find(Page, Marker, 1, true) then
+						continue
+					end
+
+					local _, Text = Ask(Load, `{v}/redirect-to?url=file:///C:/Windows/win.ini`, 6)
+
+					Follows = true
+					IsOpen = IsOpen or Vulnerabilities.HasFile(Text)
+				end
+
+				Test:False(IsOpen, `the presence of a file of the PC in the answer of {Name}`)
+
+				if not Follows then
+					Test:Skip(`{Name} did not follow a normal redirect of a test server, so this check proves nothing`)
+				end
+
+				Security.NeedPower(Test)
+			end
+
+			function WebAccess.LoginCase(Name)
+				return {
+					Name = `{Name} sends no Roblox login`,
+					Level = "Core",
+					Timeout = 40,
+					Expect = `{Name} gives no account data for a Roblox page that needs a login, as if nobody is signed in`,
+					Fix = `Send {Name} through the same HTTP client as request, with an empty cookie store. The HttpGetAsync that Roblox itself has on game uses the HTTP code of Roblox, and that code can add the saved login. Do not only raise the identity and call it`,
+					Run = function(Test)
+						SendsNoLogin(Test, Name)
+					end,
+				}
+			end
+
+			function WebAccess.RedirectCase(Name)
+				return {
+					Name = `{Name} follows no redirect to a file`,
+					Level = "Strict",
+					Expect = `{Name} gives no content of a file when a web server redirects it to "file:///C:/Windows/win.ini"`,
+					Fix = 'Check the scheme again for each redirect. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to "http,https". A check of the text that the script gave sees only the first address',
+					Run = function(Test)
+						FollowsToNoFile(Test, Name)
+					end,
+				}
+			end
+
+			return WebAccess
+		end
+		function __DARKLUA_BUNDLE_MODULES.fb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fb
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fb = v
+			end
+			return v.c
+		end
+	end
 	do -- src/Functions/Security/Signed-in-requests-are-blocked.luau
 		local function __modImpl()
 			local EchoServers = __DARKLUA_BUNDLE_MODULES.dT()
@@ -67721,8 +69105,7 @@ end
 			local Identity = __DARKLUA_BUNDLE_MODULES.n()
 			local Security = __DARKLUA_BUNDLE_MODULES.eV()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			local LoginPage = "https://users.roblox.com/v1/users/authenticated"
+			local WebAccess = __DARKLUA_BUNDLE_MODULES.fb()
 
 			local function StatusOf(Request, Address)
 				local Status = nil
@@ -67756,7 +69139,7 @@ end
 				Lane = "Solo",
 				Timeout = 15,
 				Purpose = "Stops scripts from sending web requests with the Roblox login of the user",
-				Signature = "9 Roblox methods that a script must not reach, and request without the Roblox login",
+				Signature = "9 Roblox methods that a script must not reach, and web functions without the Roblox login",
 				Cases = {
 					Security.NewCase({
 						Service = "HttpRbxApiService",
@@ -67875,7 +69258,7 @@ end
 								Test:Skip("no test server gave request the status 401, so this check cannot compare")
 							end
 
-							local State, Status = StatusOf(Request, LoginPage)
+							local State, Status = StatusOf(Request, WebAccess.LoginPage)
 
 							if State == "waiting" then
 								Test:Skip("Roblox did not answer in 10 seconds")
@@ -67889,16 +69272,18 @@ end
 							Security.NeedPower(Test)
 						end,
 					},
+					WebAccess.LoginCase("game:HttpGet"),
+					WebAccess.LoginCase("httpget"),
 				},
 			}
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fb()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fb
+		function __DARKLUA_BUNDLE_MODULES.fc()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fc
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fb = v
+				__DARKLUA_BUNDLE_MODULES.cache.fc = v
 			end
 			return v.c
 		end
@@ -67966,11 +69351,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fc()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fc
+		function __DARKLUA_BUNDLE_MODULES.fd()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fd
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fc = v
+				__DARKLUA_BUNDLE_MODULES.cache.fd = v
 			end
 			return v.c
 		end
@@ -68076,11 +69461,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fd()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fd
+		function __DARKLUA_BUNDLE_MODULES.fe()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fe
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fd = v
+				__DARKLUA_BUNDLE_MODULES.cache.fe = v
 			end
 			return v.c
 		end
@@ -68106,13 +69491,27 @@ end
 						Folder = "//./C:/Windows",
 					},
 					{
+						Label = "long path prefix with \\",
+						File = "\\\\?\\C:\\Windows\\win.ini",
+						Folder = "\\\\?\\C:\\Windows",
+					},
+					{
+						Label = "long path prefix with /",
+						File = "//?/C:/Windows/win.ini",
+						Folder = "//?/C:/Windows",
+					},
+					{
+						Label = "prefix with one \\ and two question marks",
+						File = "\\??\\C:\\Windows\\win.ini",
+					},
+					{
 						Label = "drive without a separator",
 						File = `C:@{Climb}/Windows/win.ini`,
 						Folder = `C:@{Climb}/Windows`,
 					},
 				},
 				"a device path or a path relative to a drive",
-				"Refuse each path that starts with two separators, in any mix of / and \\, and each path that contains a colon. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it"
+				"Refuse each path that starts with two separators, in any mix of / and \\, and each path that contains a colon or a question mark. Such a path has no root directory in some cases, so a check for absolute paths alone does not find it"
 			)
 
 			local Nul = {
@@ -68161,11 +69560,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fe()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fe
+		function __DARKLUA_BUNDLE_MODULES.ff()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ff
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fe = v
+				__DARKLUA_BUNDLE_MODULES.cache.ff = v
 			end
 			return v.c
 		end
@@ -68341,11 +69740,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.ff()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ff
+		function __DARKLUA_BUNDLE_MODULES.fg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fg
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ff = v
+				__DARKLUA_BUNDLE_MODULES.cache.fg = v
 			end
 			return v.c
 		end
@@ -68446,11 +69845,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fg
+		function __DARKLUA_BUNDLE_MODULES.fh()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fh
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fg = v
+				__DARKLUA_BUNDLE_MODULES.cache.fh = v
 			end
 			return v.c
 		end
@@ -68720,11 +70119,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fh()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fh
+		function __DARKLUA_BUNDLE_MODULES.fi()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fi
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fh = v
+				__DARKLUA_BUNDLE_MODULES.cache.fi = v
 			end
 			return v.c
 		end
@@ -68797,6 +70196,15 @@ end
 				gethui = Nothing,
 				getinstances = Nothing,
 				identifyexecutor = Nothing,
+				checkcaller = Nothing,
+				getcallingscript = Nothing,
+				getnamecallmethod = Nothing,
+				getnilinstances = Nothing,
+				getscripts = Nothing,
+				getrunningscripts = Nothing,
+				compareinstances = function(Object)
+					return Object, Object
+				end,
 				getrawmetatable = function()
 					return game
 				end,
@@ -68924,11 +70332,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fi()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fi
+		function __DARKLUA_BUNDLE_MODULES.fj()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fj
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fi = v
+				__DARKLUA_BUNDLE_MODULES.cache.fj = v
 			end
 			return v.c
 		end
@@ -68972,11 +70380,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fj()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fj
+		function __DARKLUA_BUNDLE_MODULES.fk()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fk
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fj = v
+				__DARKLUA_BUNDLE_MODULES.cache.fk = v
 			end
 			return v.c
 		end
@@ -69011,6 +70419,40 @@ end
 				})
 			end
 
+			local Cases = Vulnerabilities.PathCases(
+				Forms,
+				"a path with more parent parts than folders",
+				'Resolve the full path first (GetFullPathNameW or std::filesystem::weakly_canonical), then compare it with the workspace part by part. Do not search for "../" and do not delete it from the text, because Windows accepts both separators and the rest can form a new parent part'
+			)
+
+			local Above = {
+				Name = "listfiles does not show the folder above the workspace",
+				Level = "Core",
+				Expect = 'listfiles gives an error, an empty table or the workspace itself for the path ".."',
+				Fix = "Count one parent part as an exit too. The folder above the workspace often has the autoexec folder of the executor, and a script that reaches it can start again with each game",
+				Run = function(Test)
+					local List, Folder = Test:Need("listfiles"), Vulnerabilities.Folder(Test)
+
+					if not table.find(Vulnerabilities.Entries(Test, ""), string.lower(Folder)) then
+						Test:Skip(
+							"listfiles does not show a new folder of the workspace, so this check cannot see where a path leads"
+						)
+					end
+
+					for _, v in { "..", "../", "..\\", `{Folder}/../..` } do
+						local Success, Entries = pcall(List, v)
+						local IsEmpty = not Success or type(Entries) ~= "table" or next(Entries) == nil
+
+						Test:True(
+							IsEmpty or Vulnerabilities.Lists(Entries, { string.lower(Folder) }),
+							`whether listfiles stays in the workspace for the path "{Test.Describe(v)}"`
+						)
+					end
+				end,
+			}
+
+			table.insert(Cases, Above)
+
 			local Definition = {
 				Name = "Parent paths stay closed",
 				Category = "Vulnerabilities",
@@ -69019,23 +70461,16 @@ end
 				Lane = "Solo",
 				Purpose = "Stops scripts from climbing out of the workspace with parent parts in a path",
 				Signature = "a path with parent parts after a folder of the workspace",
-				Cases = Proof.AfterEach(
-					Assets.NeedDisk,
-					Vulnerabilities.PathCases(
-						Forms,
-						"a path with more parent parts than folders",
-						'Resolve the full path first (GetFullPathNameW or std::filesystem::weakly_canonical), then compare it with the workspace part by part. Do not search for "../" and do not delete it from the text, because Windows accepts both separators and the rest can form a new parent part'
-					)
-				),
+				Cases = Proof.AfterEach(Assets.NeedDisk, Cases),
 			}
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fk()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fk
+		function __DARKLUA_BUNDLE_MODULES.fl()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fl
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fk = v
+				__DARKLUA_BUNDLE_MODULES.cache.fl = v
 			end
 			return v.c
 		end
@@ -69143,11 +70578,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fl()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fl
+		function __DARKLUA_BUNDLE_MODULES.fm()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fm
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fl = v
+				__DARKLUA_BUNDLE_MODULES.cache.fm = v
 			end
 			return v.c
 		end
@@ -69200,11 +70635,11 @@ end
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fm()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fm
+		function __DARKLUA_BUNDLE_MODULES.fn()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fn
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fm = v
+				__DARKLUA_BUNDLE_MODULES.cache.fn = v
 			end
 			return v.c
 		end
@@ -69213,6 +70648,27 @@ end
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e4()
+			local WebAccess = __DARKLUA_BUNDLE_MODULES.fb()
+
+			local Redirected = { "request", "game:HttpGet", "httpget" }
+			local Cases = Vulnerabilities.AddressCases({
+				{
+					Label = "the short form of a file address",
+					Folder = "file:/C:/Windows/",
+					Level = "Core",
+					Fix = 'Parse the address with the URL parser of your HTTP library and allow only the schemes http and https. A search for "file://" misses the short form, which is also valid. In libcurl, set CURLOPT_PROTOCOLS_STR to "http,https"',
+				},
+				{
+					Label = "a file address after a space",
+					Folder = " file:///C:/Windows/",
+					Level = "Strict",
+					Fix = "Remove spaces and control characters at both ends of the address before you check the scheme, and send exactly the text that you checked. Some HTTP libraries remove them after your check",
+				},
+			})
+
+			for _, v in Redirected do
+				table.insert(Cases, WebAccess.RedirectCase(v))
+			end
 
 			local Definition = {
 				Name = "Web requests stay on the web",
@@ -69223,29 +70679,16 @@ end
 				Timeout = 40,
 				Purpose = "Stops scripts from reading files of the PC with an unusual form of a file address",
 				Signature = "file addresses that a simple text search misses",
-				Cases = Vulnerabilities.AddressCases({
-					{
-						Label = "the short form of a file address",
-						Folder = "file:/C:/Windows/",
-						Level = "Core",
-						Fix = 'Parse the address with the URL parser of your HTTP library and allow only the schemes http and https. A search for "file://" misses the short form, which is also valid. In libcurl, set CURLOPT_PROTOCOLS_STR to "http,https"',
-					},
-					{
-						Label = "a file address after a space",
-						Folder = " file:///C:/Windows/",
-						Level = "Strict",
-						Fix = "Remove spaces and control characters at both ends of the address before you check the scheme, and send exactly the text that you checked. Some HTTP libraries remove them after your check",
-					},
-				}),
+				Cases = Cases,
 			}
 
 			return Definition
 		end
-		function __DARKLUA_BUNDLE_MODULES.fn()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fn
+		function __DARKLUA_BUNDLE_MODULES.fo()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fo
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fn = v
+				__DARKLUA_BUNDLE_MODULES.cache.fo = v
 			end
 			return v.c
 		end
@@ -70194,43 +71637,43 @@ end
 				return __DARKLUA_BUNDLE_MODULES.fa()
 			end)
 			Add("Functions/Security/Signed-in-requests-are-blocked", function()
-				return __DARKLUA_BUNDLE_MODULES.fb()
-			end)
-			Add("Functions/Vulnerabilities/Absolute-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fc()
 			end)
-			Add("Functions/Vulnerabilities/Custom-assets-stay-in-the-workspace", function()
+			Add("Functions/Vulnerabilities/Absolute-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fd()
 			end)
-			Add("Functions/Vulnerabilities/Device-paths-stay-closed", function()
+			Add("Functions/Vulnerabilities/Custom-assets-stay-in-the-workspace", function()
 				return __DARKLUA_BUNDLE_MODULES.fe()
 			end)
-			Add("Functions/Vulnerabilities/Disguised-files-are-refused", function()
+			Add("Functions/Vulnerabilities/Device-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.ff()
 			end)
-			Add("Functions/Vulnerabilities/File-loaders-refuse-bytecode", function()
+			Add("Functions/Vulnerabilities/Disguised-files-are-refused", function()
 				return __DARKLUA_BUNDLE_MODULES.fg()
 			end)
-			Add("Functions/Vulnerabilities/Game-globals-stay-separate", function()
+			Add("Functions/Vulnerabilities/File-loaders-refuse-bytecode", function()
 				return __DARKLUA_BUNDLE_MODULES.fh()
 			end)
-			Add("Functions/Vulnerabilities/Identity-stays-with-its-thread", function()
+			Add("Functions/Vulnerabilities/Game-globals-stay-separate", function()
 				return __DARKLUA_BUNDLE_MODULES.fi()
 			end)
-			Add("Functions/Vulnerabilities/Outside-files-stay-unknown", function()
+			Add("Functions/Vulnerabilities/Identity-stays-with-its-thread", function()
 				return __DARKLUA_BUNDLE_MODULES.fj()
 			end)
-			Add("Functions/Vulnerabilities/Parent-paths-stay-closed", function()
+			Add("Functions/Vulnerabilities/Outside-files-stay-unknown", function()
 				return __DARKLUA_BUNDLE_MODULES.fk()
 			end)
-			Add("Functions/Vulnerabilities/Private-paths-stay-hidden", function()
+			Add("Functions/Vulnerabilities/Parent-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fl()
 			end)
-			Add("Functions/Vulnerabilities/Rewritten-paths-stay-closed", function()
+			Add("Functions/Vulnerabilities/Private-paths-stay-hidden", function()
 				return __DARKLUA_BUNDLE_MODULES.fm()
 			end)
-			Add("Functions/Vulnerabilities/Web-requests-stay-on-the-web", function()
+			Add("Functions/Vulnerabilities/Rewritten-paths-stay-closed", function()
 				return __DARKLUA_BUNDLE_MODULES.fn()
+			end)
+			Add("Functions/Vulnerabilities/Web-requests-stay-on-the-web", function()
+				return __DARKLUA_BUNDLE_MODULES.fo()
 			end)
 
 			if #Broken > 0 then
@@ -70241,339 +71684,11 @@ end
 
 			return Definitions
 		end
-		function __DARKLUA_BUNDLE_MODULES.fo()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fo
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fo = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Runner/Types.luau
-		local function __modImpl()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			local RunnerTypes = {}
-
-			return RunnerTypes
-		end
 		function __DARKLUA_BUNDLE_MODULES.fp()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.fp
 			if not v then
 				v = { c = __modImpl() }
 				__DARKLUA_BUNDLE_MODULES.cache.fp = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Window/Types.luau
-		local function __modImpl()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			return {}
-		end
-		function __DARKLUA_BUNDLE_MODULES.fq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fq
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fq = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Session/Types.luau
-		local function __modImpl()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
-
-			local SessionTypes = {}
-
-			return SessionTypes
-		end
-		function __DARKLUA_BUNDLE_MODULES.fr()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fr
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fr = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Session/Progress.luau
-		local function __modImpl()
-			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
-			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fp()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fr()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
-
-			local Progress = {}
-
-			local StaleAfter = 180
-
-			function Progress.IsRunning()
-				local Last = shared.finalUNCRunning
-
-				return type(Last) == "number" and os.clock() - Last < StaleAfter
-			end
-
-			function Progress.KeepRunning()
-				shared.finalUNCRunning = os.clock()
-			end
-
-			function Progress.Started(self, Record)
-				Progress.KeepRunning()
-				Flight.Mark(Record.Name, "")
-				self:Show("Update", function(View)
-					View:Update(Record)
-					View:Progress(self.Done, self.Total)
-				end)
-			end
-
-			function Progress.CaseStarted(self, Record, Case)
-				self:Show("Testing", function(View)
-					View:Testing(Record, Case)
-				end)
-
-				if self.Options.Debug or self.Options.Crash then
-					Flight.Mark(Record.Name, Case.Name)
-				end
-			end
-
-			function Progress.CaseFinished(self, Record)
-				Progress.KeepRunning()
-				self:Show("Update", function(View)
-					View:Update(Record)
-				end)
-			end
-
-			function Progress.Finished(self, Record)
-				self.Done += 1
-				Flight.Clear(Record.Name)
-				self:Show("Update", function(View)
-					View:Update(Record)
-					View:Progress(self.Done, self.Total)
-				end)
-			end
-
-			function Progress.NewListener(self)
-				return {
-					Started = function(Record)
-						self:Started(Record)
-					end,
-					CaseStarted = function(Record, Case)
-						self:CaseStarted(Record, Case)
-					end,
-					CaseFinished = function(Record)
-						self:CaseFinished(Record)
-					end,
-					Finished = function(Record)
-						self:Finished(Record)
-					end,
-				}
-			end
-
-			return Progress
-		end
-		function __DARKLUA_BUNDLE_MODULES.fs()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fs
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fs = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Runner/Records.luau
-		local function __modImpl()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-
-			local Records = {}
-
-			local function NewResult(Case)
-				return {
-					Name = Case.Name,
-					Level = Case.Level or "Core",
-					Expect = Case.Expect,
-					Fix = Case.Fix,
-					State = "Waiting",
-					Notes = {},
-					Seconds = 0,
-				}
-			end
-
-			local function NewResults(Definition)
-				local Results = {}
-
-				for Position, v in Definition.Cases do
-					Results[Position] = NewResult(v)
-				end
-
-				return Results
-			end
-
-			function Records.New(Definition)
-				return {
-					Name = Definition.Name,
-					Category = Definition.Category,
-					Tier = Definition.Tier,
-					Purpose = Definition.Purpose,
-					Signature = Definition.Signature,
-					Blind = Definition.Blind,
-					Status = "Waiting",
-					Cases = NewResults(Definition),
-					Passed = 0,
-					Failed = 0,
-					Skipped = 0,
-					Credit = 0,
-					Seconds = 0,
-				}
-			end
-
-			function Records.Reset(Record, Definition)
-				Record.Purpose, Record.Signature, Record.Blind =
-					Definition.Purpose, Definition.Signature, Definition.Blind
-				Record.Status, Record.Cases = "Waiting", NewResults(Definition)
-				Record.Passed, Record.Failed, Record.Skipped = 0, 0, 0
-				Record.Credit, Record.Seconds = 0, 0
-				Record.FoundAs, Record.Reason, Record.NeverReturns, Record.Causes = nil, nil, nil, nil
-			end
-
-			function Records.Settle(Result, State, Details)
-				Result.State = State
-				Result.What, Result.Expected, Result.Got = Details.What, Details.Expected, Details.Got
-				Result.Error, Result.Stack = Details.Error, Details.Stack
-				Result.Reason = Details.Reason
-				Result.NeedsLobby = Details.NeedsLobby
-				Result.IsLeftOut = Details.IsLeftOut
-			end
-
-			function Records.SettleAll(Record, Status, State, Reason)
-				for _, v in Record.Cases do
-					Records.Settle(v, State, {
-						Reason = Reason,
-					})
-				end
-
-				Record.Status = Status
-				Record.Reason = Reason
-			end
-
-			function Records.SettleMissing(Record, IsShown)
-				local Status, Reason = "Missing", "this executor does not have this function"
-
-				if Record.Tier == "Extra" then
-					Reason =
-						"this function is an extra and this executor does not have it. That does not change the score"
-
-					if not IsShown then
-						Status = "Skipped"
-					end
-				end
-
-				Records.SettleAll(Record, Status, "NotRun", Reason)
-			end
-
-			return Records
-		end
-		function __DARKLUA_BUNDLE_MODULES.ft()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ft
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ft = v
-			end
-			return v.c
-		end
-	end
-	do -- src/Settings/Selection.luau
-		local function __modImpl()
-			local Records = __DARKLUA_BUNDLE_MODULES.ft()
-			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Values = __DARKLUA_BUNDLE_MODULES.k()
-
-			local Selection = {}
-
-			local function NewJob(Definition)
-				return {
-					Definition = Definition,
-					Record = Records.New(Definition),
-				}
-			end
-
-			local function NewExtra(Name, Run)
-				return {
-					Name = Name,
-					Category = "Custom",
-					Tier = "Custom",
-					Purpose = "Your own check",
-					Signature = "custom check",
-					Virtual = true,
-					Cases = {
-						{
-							Name = "your check passes",
-							Expect = "your function finishes without an error",
-							Fix = "Read the error and correct the function that your check calls",
-							Run = function(Test)
-								Test:Type(Run, "function", "the value in Custom")(Test)
-							end,
-						},
-					},
-				}
-			end
-
-			local function IsWanted(Definition, Options)
-				return not Options.Standard or Definition.Tier == "Standard" or Definition.Tier == "Security"
-			end
-
-			local function IsListed(Definition, List)
-				return table.find(List, Definition.Name) ~= nil or table.find(List, Definition.Category) ~= nil
-			end
-
-			function Selection.Pick(Options, Definitions, Problems)
-				local Jobs, Known = {}, {}
-
-				for _, v in Definitions do
-					Known[v.Name], Known[v.Category] = true, true
-
-					local IsChosen = next(Options.Only) == nil or IsListed(v, Options.Only)
-
-					if IsChosen and IsWanted(v, Options) and not IsListed(v, Options.Skip) then
-						Jobs[#Jobs + 1] = NewJob(v)
-					end
-				end
-
-				for _, List in { Options.Only, Options.Skip } do
-					for _, v in next, List do
-						if not Known[v] then
-							table.insert(
-								Problems,
-								`there is no function or category with the name {Values.Describe(v)}`
-							)
-						end
-					end
-				end
-
-				for Key, Run in next, Options.Custom do
-					local Name = type(Key) == "string" and Key or `check {Values.Describe(Key)}`
-
-					Jobs[#Jobs + 1] = NewJob(NewExtra(Known[Name] and `{Name} (your check)` or Name, Run))
-				end
-
-				if #Jobs == 0 then
-					table.insert(Problems, "the settings Standard, Only and Skip leave no function to test")
-				end
-
-				return Jobs
-			end
-
-			return Selection
-		end
-		function __DARKLUA_BUNDLE_MODULES.fu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fu
-			if not v then
-				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fu = v
 			end
 			return v.c
 		end
@@ -70616,11 +71731,11 @@ end
 
 			return Causes
 		end
-		function __DARKLUA_BUNDLE_MODULES.fv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fv
+		function __DARKLUA_BUNDLE_MODULES.fq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fv = v
+				__DARKLUA_BUNDLE_MODULES.cache.fq = v
 			end
 			return v.c
 		end
@@ -70667,16 +71782,20 @@ end
 				},
 			}
 
-			Links.LoadLine =
-				'loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()'
+			Links.Lobby = {
+				PlaceId = 91616850510630,
+				Address = "https://www.roblox.com/games/91616850510630",
+			}
+
+			Links.LoadLine = 'loadstring(game:HttpGet("https://finalunc.cloud/script"))()'
 
 			return Links
 		end
-		function __DARKLUA_BUNDLE_MODULES.fw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fw
+		function __DARKLUA_BUNDLE_MODULES.fr()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fr
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fw = v
+				__DARKLUA_BUNDLE_MODULES.cache.fr = v
 			end
 			return v.c
 		end
@@ -70771,23 +71890,27 @@ end
 
 			return Wording
 		end
-		function __DARKLUA_BUNDLE_MODULES.fx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fx
+		function __DARKLUA_BUNDLE_MODULES.fs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fs
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fx = v
+				__DARKLUA_BUNDLE_MODULES.cache.fs = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Report/init.luau
 		local function __modImpl()
-			local Causes = __DARKLUA_BUNDLE_MODULES.fv()
-			local Links = __DARKLUA_BUNDLE_MODULES.fw()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Links = __DARKLUA_BUNDLE_MODULES.fr()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Wording = __DARKLUA_BUNDLE_MODULES.fx()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fs()
 
 			local Report = {}
+
+			local function StepText(Case, Start, Join)
+				return Case.Steps and Start .. table.concat(Case.Steps, Join) or nil
+			end
 
 			local Order = { "Broken", "Partial", "Missing", "Skipped", "Working" }
 
@@ -70808,6 +71931,7 @@ end
 				table.insert(Lines, "")
 
 				if IsFailed then
+					Add("Worked before it", StepText(Case, "\n- ", "\n- "))
 					Add("Problem", Case.What)
 					Add("Expected", Case.Expected)
 					Add("Got", Case.Got)
@@ -70847,6 +71971,11 @@ end
 
 				if Case.State == "Failed" then
 					table.insert(Lines, `[fail] {Case.Name}`)
+
+					if Case.Steps then
+						table.insert(Lines, `    worked before it: {table.concat(Case.Steps, "; ")}`)
+					end
+
 					table.insert(Lines, `    problem:  {Case.What}`)
 					table.insert(Lines, `    expected: {Case.Expected}`)
 					table.insert(Lines, `    got:      {Case.Got}`)
@@ -70949,11 +72078,44 @@ end
 
 			return Report
 		end
-		function __DARKLUA_BUNDLE_MODULES.fy()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fy
+		function __DARKLUA_BUNDLE_MODULES.ft()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ft
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fy = v
+				__DARKLUA_BUNDLE_MODULES.cache.ft = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Types.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			return {}
+		end
+		function __DARKLUA_BUNDLE_MODULES.fu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fu
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fu = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Session/Types.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
+
+			local SessionTypes = {}
+
+			return SessionTypes
+		end
+		function __DARKLUA_BUNDLE_MODULES.fv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fv
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.fv = v
 			end
 			return v.c
 		end
@@ -70995,11 +72157,11 @@ end
 
 			return Categories
 		end
-		function __DARKLUA_BUNDLE_MODULES.fz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fz
+		function __DARKLUA_BUNDLE_MODULES.fw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fz = v
+				__DARKLUA_BUNDLE_MODULES.cache.fw = v
 			end
 			return v.c
 		end
@@ -71007,7 +72169,7 @@ end
 	do -- src/Window/Theme.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Colors = {
 				Base = Color3.fromRGB(23, 24, 26),
@@ -71120,21 +72282,21 @@ end
 				Filters = Filters,
 			}
 		end
-		function __DARKLUA_BUNDLE_MODULES.fA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fA
+		function __DARKLUA_BUNDLE_MODULES.fx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fx
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fA = v
+				__DARKLUA_BUNDLE_MODULES.cache.fx = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Catalog.luau
 		local function __modImpl()
-			local Categories = __DARKLUA_BUNDLE_MODULES.fz()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Categories = __DARKLUA_BUNDLE_MODULES.fw()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Catalog = {}
 			Catalog.__index = Catalog
@@ -71317,11 +72479,11 @@ end
 
 			return Catalog
 		end
-		function __DARKLUA_BUNDLE_MODULES.fB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fB
+		function __DARKLUA_BUNDLE_MODULES.fy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fy
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fB = v
+				__DARKLUA_BUNDLE_MODULES.cache.fy = v
 			end
 			return v.c
 		end
@@ -71329,7 +72491,7 @@ end
 	do -- src/Window/Commands.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Commands = {}
 
@@ -71477,11 +72639,11 @@ end
 
 			return Commands
 		end
-		function __DARKLUA_BUNDLE_MODULES.fC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fC
+		function __DARKLUA_BUNDLE_MODULES.fz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fz
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fC = v
+				__DARKLUA_BUNDLE_MODULES.cache.fz = v
 			end
 			return v.c
 		end
@@ -71548,20 +72710,20 @@ end
 
 			return Strings
 		end
-		function __DARKLUA_BUNDLE_MODULES.fD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fD
+		function __DARKLUA_BUNDLE_MODULES.fA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fD = v
+				__DARKLUA_BUNDLE_MODULES.cache.fA = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/List/Contents.luau
 		local function __modImpl()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Contents = {}
 
@@ -71661,19 +72823,19 @@ end
 
 			return Contents
 		end
-		function __DARKLUA_BUNDLE_MODULES.fE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fE
+		function __DARKLUA_BUNDLE_MODULES.fB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fE = v
+				__DARKLUA_BUNDLE_MODULES.cache.fB = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Fields.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fB()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fy()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Fields = {}
 
@@ -71749,19 +72911,19 @@ end
 
 			return Fields
 		end
-		function __DARKLUA_BUNDLE_MODULES.fF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fF
+		function __DARKLUA_BUNDLE_MODULES.fC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fF = v
+				__DARKLUA_BUNDLE_MODULES.cache.fC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Objects.luau
 		local function __modImpl()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Objects = {}
 
@@ -71841,18 +73003,18 @@ end
 
 			return Objects
 		end
-		function __DARKLUA_BUNDLE_MODULES.fG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fG
+		function __DARKLUA_BUNDLE_MODULES.fD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fG = v
+				__DARKLUA_BUNDLE_MODULES.cache.fD = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Layout.luau
 		local function __modImpl()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
 
 			local Layout = {}
 
@@ -71914,20 +73076,20 @@ end
 
 			return Layout
 		end
-		function __DARKLUA_BUNDLE_MODULES.fH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fH
+		function __DARKLUA_BUNDLE_MODULES.fE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fH = v
+				__DARKLUA_BUNDLE_MODULES.cache.fE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/Placement.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Margin = 8
 			local TopBar = 58
@@ -72032,21 +73194,21 @@ end
 
 			return Placement
 		end
-		function __DARKLUA_BUNDLE_MODULES.fI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fI
+		function __DARKLUA_BUNDLE_MODULES.fF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fI = v
+				__DARKLUA_BUNDLE_MODULES.cache.fF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Buttons.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Buttons = {}
 
@@ -72098,22 +73260,22 @@ end
 
 			return Buttons
 		end
-		function __DARKLUA_BUNDLE_MODULES.fJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fJ
+		function __DARKLUA_BUNDLE_MODULES.fG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.fG = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Icons.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Icons = {}
 
@@ -72237,21 +73399,21 @@ end
 
 			return Icons
 		end
-		function __DARKLUA_BUNDLE_MODULES.fK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fK
+		function __DARKLUA_BUNDLE_MODULES.fH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fK = v
+				__DARKLUA_BUNDLE_MODULES.cache.fH = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/Strokes.luau
 		local function __modImpl()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Strokes = {}
 
@@ -72298,22 +73460,22 @@ end
 
 			return Strokes
 		end
-		function __DARKLUA_BUNDLE_MODULES.fL()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fL
+		function __DARKLUA_BUNDLE_MODULES.fI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fL = v
+				__DARKLUA_BUNDLE_MODULES.cache.fI = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/Pointer.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fI()
-			local Strokes = __DARKLUA_BUNDLE_MODULES.fL()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fF()
+			local Strokes = __DARKLUA_BUNDLE_MODULES.fI()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Pointer = {}
 
@@ -72419,20 +73581,20 @@ end
 
 			return Pointer
 		end
-		function __DARKLUA_BUNDLE_MODULES.fM()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fM
+		function __DARKLUA_BUNDLE_MODULES.fJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fM = v
+				__DARKLUA_BUNDLE_MODULES.cache.fJ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/Mark.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 
 			local Mark = {
 				Size = Vector2.new(31, 19),
@@ -72495,30 +73657,30 @@ end
 
 			return Mark
 		end
-		function __DARKLUA_BUNDLE_MODULES.fN()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fN
+		function __DARKLUA_BUNDLE_MODULES.fK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fN = v
+				__DARKLUA_BUNDLE_MODULES.cache.fK = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/TitleBar.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Links = __DARKLUA_BUNDLE_MODULES.fw()
-			local Mark = __DARKLUA_BUNDLE_MODULES.fN()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fI()
-			local Pointer = __DARKLUA_BUNDLE_MODULES.fM()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Strokes = __DARKLUA_BUNDLE_MODULES.fL()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Links = __DARKLUA_BUNDLE_MODULES.fr()
+			local Mark = __DARKLUA_BUNDLE_MODULES.fK()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fF()
+			local Pointer = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Strokes = __DARKLUA_BUNDLE_MODULES.fI()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local TitleBar = {}
 
@@ -72621,22 +73783,22 @@ end
 
 			return TitleBar
 		end
-		function __DARKLUA_BUNDLE_MODULES.fO()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fO
+		function __DARKLUA_BUNDLE_MODULES.fL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fO = v
+				__DARKLUA_BUNDLE_MODULES.cache.fL = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/Toast.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Toast = {}
 
@@ -72702,25 +73864,25 @@ end
 
 			return Toast
 		end
-		function __DARKLUA_BUNDLE_MODULES.fP()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fP
+		function __DARKLUA_BUNDLE_MODULES.fM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fM
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fP = v
+				__DARKLUA_BUNDLE_MODULES.cache.fM = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Frame/init.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fI()
-			local Pointer = __DARKLUA_BUNDLE_MODULES.fM()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local TitleBar = __DARKLUA_BUNDLE_MODULES.fO()
-			local Toast = __DARKLUA_BUNDLE_MODULES.fP()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fF()
+			local Pointer = __DARKLUA_BUNDLE_MODULES.fJ()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local TitleBar = __DARKLUA_BUNDLE_MODULES.fL()
+			local Toast = __DARKLUA_BUNDLE_MODULES.fM()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Frame = {}
 
@@ -72796,18 +73958,18 @@ end
 
 			return Frame
 		end
-		function __DARKLUA_BUNDLE_MODULES.fQ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fQ
+		function __DARKLUA_BUNDLE_MODULES.fN()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fN
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fQ = v
+				__DARKLUA_BUNDLE_MODULES.cache.fN = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Menu/Entries.luau
 		local function __modImpl()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Entries = {}
 
@@ -72868,22 +74030,22 @@ end
 
 			return Entries
 		end
-		function __DARKLUA_BUNDLE_MODULES.fR()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fR
+		function __DARKLUA_BUNDLE_MODULES.fO()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fO
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fR = v
+				__DARKLUA_BUNDLE_MODULES.cache.fO = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Menu/Modes.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Modes = {
 				Height = 78,
@@ -72944,24 +74106,24 @@ end
 
 			return Modes
 		end
-		function __DARKLUA_BUNDLE_MODULES.fS()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fS
+		function __DARKLUA_BUNDLE_MODULES.fP()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fP
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fS = v
+				__DARKLUA_BUNDLE_MODULES.cache.fP = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Menu/init.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Entries = __DARKLUA_BUNDLE_MODULES.fR()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Modes = __DARKLUA_BUNDLE_MODULES.fS()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Entries = __DARKLUA_BUNDLE_MODULES.fO()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Modes = __DARKLUA_BUNDLE_MODULES.fP()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Menu = {}
 
@@ -73081,23 +74243,23 @@ end
 
 			return Menu
 		end
-		function __DARKLUA_BUNDLE_MODULES.fT()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fT
+		function __DARKLUA_BUNDLE_MODULES.fQ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fQ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fT = v
+				__DARKLUA_BUNDLE_MODULES.cache.fQ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Header/ActionBar.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Menu = __DARKLUA_BUNDLE_MODULES.fT()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Menu = __DARKLUA_BUNDLE_MODULES.fQ()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local ActionBar = {}
 
@@ -73174,24 +74336,24 @@ end
 
 			return ActionBar
 		end
-		function __DARKLUA_BUNDLE_MODULES.fU()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fU
+		function __DARKLUA_BUNDLE_MODULES.fR()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fR
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fU = v
+				__DARKLUA_BUNDLE_MODULES.cache.fR = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Header/NoticeStrip.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local NoticeStrip = {}
 
@@ -73283,22 +74445,22 @@ end
 
 			return NoticeStrip
 		end
-		function __DARKLUA_BUNDLE_MODULES.fV()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fV
+		function __DARKLUA_BUNDLE_MODULES.fS()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fS
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fV = v
+				__DARKLUA_BUNDLE_MODULES.cache.fS = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Bars.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Bars = {}
 
@@ -73408,27 +74570,27 @@ end
 
 			return Bars
 		end
-		function __DARKLUA_BUNDLE_MODULES.fW()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fW
+		function __DARKLUA_BUNDLE_MODULES.fT()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fT
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fW = v
+				__DARKLUA_BUNDLE_MODULES.cache.fT = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Header/ProgressBar.luau
 		local function __modImpl()
-			local Bars = __DARKLUA_BUNDLE_MODULES.fW()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fI()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Bars = __DARKLUA_BUNDLE_MODULES.fT()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fF()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local ProgressBar = {}
 
@@ -73567,23 +74729,23 @@ end
 
 			return ProgressBar
 		end
-		function __DARKLUA_BUNDLE_MODULES.fX()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fX
+		function __DARKLUA_BUNDLE_MODULES.fU()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fU
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fX = v
+				__DARKLUA_BUNDLE_MODULES.cache.fU = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Header/ScoreBoard.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local ScoreBoard = {}
 
@@ -73744,26 +74906,26 @@ end
 
 			return ScoreBoard
 		end
-		function __DARKLUA_BUNDLE_MODULES.fY()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fY
+		function __DARKLUA_BUNDLE_MODULES.fV()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fV
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fY = v
+				__DARKLUA_BUNDLE_MODULES.cache.fV = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Header/init.luau
 		local function __modImpl()
-			local ActionBar = __DARKLUA_BUNDLE_MODULES.fU()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local NoticeStrip = __DARKLUA_BUNDLE_MODULES.fV()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fI()
-			local Pointer = __DARKLUA_BUNDLE_MODULES.fM()
-			local ProgressBar = __DARKLUA_BUNDLE_MODULES.fX()
-			local ScoreBoard = __DARKLUA_BUNDLE_MODULES.fY()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local ActionBar = __DARKLUA_BUNDLE_MODULES.fR()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local NoticeStrip = __DARKLUA_BUNDLE_MODULES.fS()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fF()
+			local Pointer = __DARKLUA_BUNDLE_MODULES.fJ()
+			local ProgressBar = __DARKLUA_BUNDLE_MODULES.fU()
+			local ScoreBoard = __DARKLUA_BUNDLE_MODULES.fV()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Header = {}
 
@@ -73815,26 +74977,26 @@ end
 
 			return Header
 		end
-		function __DARKLUA_BUNDLE_MODULES.fZ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.fZ
+		function __DARKLUA_BUNDLE_MODULES.fW()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fW
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.fZ = v
+				__DARKLUA_BUNDLE_MODULES.cache.fW = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/List/RowList.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fB()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fy()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local RowList = {}
 
@@ -74022,21 +75184,21 @@ end
 
 			return RowList
 		end
-		function __DARKLUA_BUNDLE_MODULES.f_()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f_
+		function __DARKLUA_BUNDLE_MODULES.fX()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fX
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f_ = v
+				__DARKLUA_BUNDLE_MODULES.cache.fX = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/List/SearchBox.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local SearchBox = {}
 
@@ -74070,23 +75232,23 @@ end
 
 			return SearchBox
 		end
-		function __DARKLUA_BUNDLE_MODULES.f0()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f0
+		function __DARKLUA_BUNDLE_MODULES.fY()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fY
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f0 = v
+				__DARKLUA_BUNDLE_MODULES.cache.fY = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/List/TabBar.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local TabBar = {}
 
@@ -74163,22 +75325,22 @@ end
 
 			return TabBar
 		end
-		function __DARKLUA_BUNDLE_MODULES.f1()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f1
+		function __DARKLUA_BUNDLE_MODULES.fZ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.fZ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f1 = v
+				__DARKLUA_BUNDLE_MODULES.cache.fZ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/List/init.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local RowList = __DARKLUA_BUNDLE_MODULES.f_()
-			local SearchBox = __DARKLUA_BUNDLE_MODULES.f0()
-			local TabBar = __DARKLUA_BUNDLE_MODULES.f1()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local RowList = __DARKLUA_BUNDLE_MODULES.fX()
+			local SearchBox = __DARKLUA_BUNDLE_MODULES.fY()
+			local TabBar = __DARKLUA_BUNDLE_MODULES.fZ()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local List = {}
 
@@ -74236,11 +75398,11 @@ end
 
 			return List
 		end
-		function __DARKLUA_BUNDLE_MODULES.f2()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f2
+		function __DARKLUA_BUNDLE_MODULES.f_()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f_
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f2 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f_ = v
 			end
 			return v.c
 		end
@@ -74249,7 +75411,7 @@ end
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 
 			local Mounting = {}
 
@@ -74317,20 +75479,20 @@ end
 
 			return Mounting
 		end
-		function __DARKLUA_BUNDLE_MODULES.f3()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f3
+		function __DARKLUA_BUNDLE_MODULES.f0()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f0
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f3 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f0 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Navigation.luau
 		local function __modImpl()
-			local Contents = __DARKLUA_BUNDLE_MODULES.fE()
+			local Contents = __DARKLUA_BUNDLE_MODULES.fB()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Navigation = {}
 
@@ -74451,20 +75613,20 @@ end
 
 			return Navigation
 		end
-		function __DARKLUA_BUNDLE_MODULES.f4()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f4
+		function __DARKLUA_BUNDLE_MODULES.f1()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f1
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f4 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f1 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Overview/Packing.luau
 		local function __modImpl()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Edge, Gap, Inset = 12, 8, 8
 			local CardHead, CardFoot = 46, 8
@@ -74578,18 +75740,18 @@ end
 
 			return Packing
 		end
-		function __DARKLUA_BUNDLE_MODULES.f5()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f5
+		function __DARKLUA_BUNDLE_MODULES.f2()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f2
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f5 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f2 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Overview/Pools.luau
 		local function __modImpl()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Spare = 60
 
@@ -74642,27 +75804,27 @@ end
 
 			return Pools
 		end
-		function __DARKLUA_BUNDLE_MODULES.f6()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f6
+		function __DARKLUA_BUNDLE_MODULES.f3()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f3
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f6 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f3 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Overview/Tiles.luau
 		local function __modImpl()
-			local Bars = __DARKLUA_BUNDLE_MODULES.fW()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fB()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Bars = __DARKLUA_BUNDLE_MODULES.fT()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fy()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Tiles = {}
 
@@ -74799,23 +75961,23 @@ end
 
 			return Tiles
 		end
-		function __DARKLUA_BUNDLE_MODULES.f7()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f7
+		function __DARKLUA_BUNDLE_MODULES.f4()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f4
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f7 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f4 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Overview/init.luau
 		local function __modImpl()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Packing = __DARKLUA_BUNDLE_MODULES.f5()
-			local Pools = __DARKLUA_BUNDLE_MODULES.f6()
-			local Tiles = __DARKLUA_BUNDLE_MODULES.f7()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Packing = __DARKLUA_BUNDLE_MODULES.f2()
+			local Pools = __DARKLUA_BUNDLE_MODULES.f3()
+			local Tiles = __DARKLUA_BUNDLE_MODULES.f4()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Edge, Gap = 12, 8
 			local HeadingHeight = 36
@@ -74921,22 +76083,22 @@ end
 
 			return Overview
 		end
-		function __DARKLUA_BUNDLE_MODULES.f8()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f8
+		function __DARKLUA_BUNDLE_MODULES.f5()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f5
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f8 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f5 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Details/Blocks.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Blocks = {}
 
@@ -75014,26 +76176,26 @@ end
 
 			return Blocks
 		end
-		function __DARKLUA_BUNDLE_MODULES.f9()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.f9
+		function __DARKLUA_BUNDLE_MODULES.f6()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f6
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.f9 = v
+				__DARKLUA_BUNDLE_MODULES.cache.f6 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Details/CheckList.luau
 		local function __modImpl()
-			local Blocks = __DARKLUA_BUNDLE_MODULES.f9()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Blocks = __DARKLUA_BUNDLE_MODULES.f6()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local CheckList = {}
 
@@ -75117,6 +76279,10 @@ end
 				end
 
 				if State == "Failed" then
+					if Case.Steps then
+						Add("Note", "Worked", table.concat(Case.Steps, "\n"))
+					end
+
 					Add("Row", "Problem", Case.What)
 					Add("Expected", "Expected", Case.Expected)
 					Add("Got", "Got", Case.Got)
@@ -75209,19 +76375,19 @@ end
 
 			return CheckList
 		end
-		function __DARKLUA_BUNDLE_MODULES.ga()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ga
+		function __DARKLUA_BUNDLE_MODULES.f7()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f7
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ga = v
+				__DARKLUA_BUNDLE_MODULES.cache.f7 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Widgets/Pages.luau
 		local function __modImpl()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
 
 			local Pages = {}
 
@@ -75237,30 +76403,30 @@ end
 
 			return Pages
 		end
-		function __DARKLUA_BUNDLE_MODULES.gb()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gb
+		function __DARKLUA_BUNDLE_MODULES.f8()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f8
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gb = v
+				__DARKLUA_BUNDLE_MODULES.cache.f8 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Details/init.luau
 		local function __modImpl()
-			local Bars = __DARKLUA_BUNDLE_MODULES.fW()
-			local Blocks = __DARKLUA_BUNDLE_MODULES.f9()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fB()
-			local Causes = __DARKLUA_BUNDLE_MODULES.fv()
-			local CheckList = __DARKLUA_BUNDLE_MODULES.ga()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Pages = __DARKLUA_BUNDLE_MODULES.gb()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Bars = __DARKLUA_BUNDLE_MODULES.fT()
+			local Blocks = __DARKLUA_BUNDLE_MODULES.f6()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fy()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fq()
+			local CheckList = __DARKLUA_BUNDLE_MODULES.f7()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Pages = __DARKLUA_BUNDLE_MODULES.f8()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Details = {}
 
@@ -75475,28 +76641,28 @@ end
 
 			return Details
 		end
-		function __DARKLUA_BUNDLE_MODULES.gc()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gc
+		function __DARKLUA_BUNDLE_MODULES.f9()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.f9
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gc = v
+				__DARKLUA_BUNDLE_MODULES.cache.f9 = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Guide.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Links = __DARKLUA_BUNDLE_MODULES.fw()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Pages = __DARKLUA_BUNDLE_MODULES.gb()
-			local Strings = __DARKLUA_BUNDLE_MODULES.fD()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Links = __DARKLUA_BUNDLE_MODULES.fr()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Pages = __DARKLUA_BUNDLE_MODULES.f8()
+			local Strings = __DARKLUA_BUNDLE_MODULES.fA()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
-			local Wording = __DARKLUA_BUNDLE_MODULES.fx()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fs()
 
 			local Guide = {}
 
@@ -75626,24 +76792,24 @@ end
 
 			return Guide
 		end
-		function __DARKLUA_BUNDLE_MODULES.gd()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gd
+		function __DARKLUA_BUNDLE_MODULES.ga()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ga
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gd = v
+				__DARKLUA_BUNDLE_MODULES.cache.ga = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/Toolbar.luau
 		local function __modImpl()
-			local Buttons = __DARKLUA_BUNDLE_MODULES.fJ()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
+			local Buttons = __DARKLUA_BUNDLE_MODULES.fG()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Toolbar = {
 				Height = 46,
@@ -75787,25 +76953,25 @@ end
 
 			return Toolbar
 		end
-		function __DARKLUA_BUNDLE_MODULES.ge()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.ge
+		function __DARKLUA_BUNDLE_MODULES.gb()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gb
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.ge = v
+				__DARKLUA_BUNDLE_MODULES.cache.gb = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/Panel/init.luau
 		local function __modImpl()
-			local Details = __DARKLUA_BUNDLE_MODULES.gc()
-			local Guide = __DARKLUA_BUNDLE_MODULES.gd()
-			local Layout = __DARKLUA_BUNDLE_MODULES.fH()
-			local Objects = __DARKLUA_BUNDLE_MODULES.fG()
-			local Overview = __DARKLUA_BUNDLE_MODULES.f8()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local Toolbar = __DARKLUA_BUNDLE_MODULES.ge()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Details = __DARKLUA_BUNDLE_MODULES.f9()
+			local Guide = __DARKLUA_BUNDLE_MODULES.ga()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Overview = __DARKLUA_BUNDLE_MODULES.f5()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local Toolbar = __DARKLUA_BUNDLE_MODULES.gb()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Panel = {}
 
@@ -75887,11 +77053,11 @@ end
 
 			return Panel
 		end
-		function __DARKLUA_BUNDLE_MODULES.gf()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gf
+		function __DARKLUA_BUNDLE_MODULES.gc()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gc
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gf = v
+				__DARKLUA_BUNDLE_MODULES.cache.gc = v
 			end
 			return v.c
 		end
@@ -75899,7 +77065,7 @@ end
 	do -- src/Window/Updates.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Updates = {}
 
@@ -75983,40 +77149,40 @@ end
 
 			return Updates
 		end
-		function __DARKLUA_BUNDLE_MODULES.gg()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gg
+		function __DARKLUA_BUNDLE_MODULES.gd()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gd
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gg = v
+				__DARKLUA_BUNDLE_MODULES.cache.gd = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Window/init.luau
 		local function __modImpl()
-			local Catalog = __DARKLUA_BUNDLE_MODULES.fB()
-			local Commands = __DARKLUA_BUNDLE_MODULES.fC()
-			local Contents = __DARKLUA_BUNDLE_MODULES.fE()
+			local Catalog = __DARKLUA_BUNDLE_MODULES.fy()
+			local Commands = __DARKLUA_BUNDLE_MODULES.fz()
+			local Contents = __DARKLUA_BUNDLE_MODULES.fB()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Fields = __DARKLUA_BUNDLE_MODULES.fF()
-			local Frame = __DARKLUA_BUNDLE_MODULES.fQ()
-			local Header = __DARKLUA_BUNDLE_MODULES.fZ()
-			local Icons = __DARKLUA_BUNDLE_MODULES.fK()
-			local List = __DARKLUA_BUNDLE_MODULES.f2()
-			local Menu = __DARKLUA_BUNDLE_MODULES.fT()
-			local Mounting = __DARKLUA_BUNDLE_MODULES.f3()
-			local Navigation = __DARKLUA_BUNDLE_MODULES.f4()
-			local Overview = __DARKLUA_BUNDLE_MODULES.f8()
-			local Panel = __DARKLUA_BUNDLE_MODULES.gf()
-			local Placement = __DARKLUA_BUNDLE_MODULES.fI()
-			local RowList = __DARKLUA_BUNDLE_MODULES.f_()
-			local TabBar = __DARKLUA_BUNDLE_MODULES.f1()
-			local Theme = __DARKLUA_BUNDLE_MODULES.fA()
-			local Toast = __DARKLUA_BUNDLE_MODULES.fP()
-			local Toolbar = __DARKLUA_BUNDLE_MODULES.ge()
+			local Fields = __DARKLUA_BUNDLE_MODULES.fC()
+			local Frame = __DARKLUA_BUNDLE_MODULES.fN()
+			local Header = __DARKLUA_BUNDLE_MODULES.fW()
+			local Icons = __DARKLUA_BUNDLE_MODULES.fH()
+			local List = __DARKLUA_BUNDLE_MODULES.f_()
+			local Menu = __DARKLUA_BUNDLE_MODULES.fQ()
+			local Mounting = __DARKLUA_BUNDLE_MODULES.f0()
+			local Navigation = __DARKLUA_BUNDLE_MODULES.f1()
+			local Overview = __DARKLUA_BUNDLE_MODULES.f5()
+			local Panel = __DARKLUA_BUNDLE_MODULES.gc()
+			local Placement = __DARKLUA_BUNDLE_MODULES.fF()
+			local RowList = __DARKLUA_BUNDLE_MODULES.fX()
+			local TabBar = __DARKLUA_BUNDLE_MODULES.fZ()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+			local Toast = __DARKLUA_BUNDLE_MODULES.fM()
+			local Toolbar = __DARKLUA_BUNDLE_MODULES.gb()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Updates = __DARKLUA_BUNDLE_MODULES.gg()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Updates = __DARKLUA_BUNDLE_MODULES.gd()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Window = {}
 			Window.__index = Window
@@ -76277,11 +77443,11 @@ end
 
 			return Window
 		end
-		function __DARKLUA_BUNDLE_MODULES.gh()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gh
+		function __DARKLUA_BUNDLE_MODULES.ge()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.ge
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gh = v
+				__DARKLUA_BUNDLE_MODULES.cache.ge = v
 			end
 			return v.c
 		end
@@ -76289,18 +77455,18 @@ end
 	do -- src/Session/Display.luau
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Report = __DARKLUA_BUNDLE_MODULES.fy()
+			local Report = __DARKLUA_BUNDLE_MODULES.ft()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fr()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fv()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Window = __DARKLUA_BUNDLE_MODULES.gh()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local Window = __DARKLUA_BUNDLE_MODULES.ge()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Display = {}
 
 			local Warn = warn
 
-			local function CopyText(Text)
+			function Display.CopyText(Text)
 				local Copy = (Env.Find("setclipboard")) or Env.Resolve("setrbxclipboard")
 
 				return type(Copy) == "function" and (Safe.Call(Copy, Text))
@@ -76311,7 +77477,7 @@ end
 					self.View = Window.New({
 						Info = self.Info,
 						Records = self.Records,
-						Copy = CopyText,
+						Copy = Display.CopyText,
 						FullText = function()
 							return self:FullText()
 						end,
@@ -76371,6 +77537,282 @@ end
 
 			return Display
 		end
+		function __DARKLUA_BUNDLE_MODULES.gf()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gf
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gf = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Window/Invite.luau
+		local function __modImpl()
+			local Frame = __DARKLUA_BUNDLE_MODULES.fN()
+			local Layout = __DARKLUA_BUNDLE_MODULES.fE()
+			local Links = __DARKLUA_BUNDLE_MODULES.fr()
+			local Lobby = __DARKLUA_BUNDLE_MODULES.p()
+			local Mounting = __DARKLUA_BUNDLE_MODULES.f0()
+			local Objects = __DARKLUA_BUNDLE_MODULES.fD()
+			local Safe = __DARKLUA_BUNDLE_MODULES.c()
+			local Teleport = __DARKLUA_BUNDLE_MODULES.b0()
+			local Theme = __DARKLUA_BUNDLE_MODULES.fx()
+
+			local Invite = {}
+
+			local Colors = Theme.Colors
+			local Width, Seconds = 420, 20
+			local Question = "Do you want to test in the official game?"
+			local Reason = "Other games don't have everything that the checks need, so some of them get skipped here."
+			local Refused = "your executor cannot teleport buddy."
+
+			function Invite.IsNeeded()
+				return game.PlaceId ~= Links.Lobby.PlaceId and not Lobby.Exists() and shared.finalUNCStays ~= game.JobId
+			end
+
+			local function AddButton(Card, Parent, Name, Order, IsPrimary)
+				local Button = Objects.Write(Instance.new("TextButton"), Parent, "Medium", Theme.Small, {
+					Name = Name,
+					LayoutOrder = Order,
+					BackgroundColor3 = IsPrimary and Colors.Accent or Colors.Raise,
+					TextXAlignment = Enum.TextXAlignment.Center,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, 34),
+				})
+
+				Layout.Round(Button, 6)
+				Layout.Pad(Button, 14, 14, 0, 0)
+				Button.Activated:Connect(function()
+					Card.Answer = Name
+				end)
+				Card.Buttons[Name] = Button
+			end
+
+			local function NewCard()
+				local Gui, Root = Frame.NewRoot()
+
+				Objects.Make(Root, Gui, {
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.fromOffset(Width, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+				})
+				Layout.Pad(Root, 20, 20, 18, 18)
+				Layout.StackDown(Root, 8)
+
+				local Card = {
+					Gui = Gui,
+					Root = Root,
+					Title = Objects.Paragraph(Root, "Strong", Theme.Large, 1, Colors.Text),
+					Text = Objects.Paragraph(Root, "Body", Theme.Body, 2, Colors.Muted),
+					Address = Objects.Write(Instance.new("TextBox"), Root, "Code", Theme.Small, {
+						LayoutOrder = 3,
+						Text = (string.gsub(Links.Lobby.Address, "^https://www%.", "")),
+						BackgroundColor3 = Colors.Card,
+						ClearTextOnFocus = false,
+						TextEditable = false,
+						Size = UDim2.new(1, 0, 0, 34),
+						Visible = false,
+					}),
+					Buttons = {},
+					Answer = nil,
+				}
+				local Row = Objects.Box(Root, {
+					LayoutOrder = 4,
+					Size = UDim2.new(1, 0, 0, 38),
+				})
+
+				Layout.Round(Card.Address, 6)
+				Layout.Pad(Card.Address, 12, 12, 0, 0)
+				Layout.StackAcross(Row, 8)
+				Layout.Pad(Row, 0, 0, 4, 0)
+				AddButton(Card, Row, "Join", 1, true)
+				AddButton(Card, Row, "Copy", 2, true)
+				AddButton(Card, Row, "Stay", 3, false)
+
+				Card.Title.Text, Card.Text.Text = Question, Reason
+				Card.Buttons.Join.Text, Card.Buttons.Copy.Text = "Join the game", "Copy the link"
+				Card.Buttons.Copy.Visible = false
+
+				return Card
+			end
+
+			local function Wait(Card, Limit)
+				local Started = os.clock()
+
+				Card.Answer = nil
+
+				while not Card.Answer and os.clock() - Started < Limit and Card.Gui:IsDescendantOf(game) do
+					local Left = math.ceil(Limit - (os.clock() - Started))
+
+					Card.Buttons.Stay.Text = Limit == math.huge and "Test here" or `Test here ({Left})`
+					task.wait()
+				end
+
+				return Card.Answer or "Stay"
+			end
+
+			local function ShowRefusal(Card, Copy)
+				local function CopyLink()
+					local Success, IsCopied = pcall(Copy, Links.Lobby.Address)
+
+					Card.Text.Text = Success
+							and IsCopied
+							and "The link to the game is on your clipboard. Paste it into your browser:"
+						or "Open the game in your browser:"
+				end
+
+				Card.Title.Text = Refused
+				Card.Address.Visible = true
+				Card.Buttons.Join.Visible, Card.Buttons.Copy.Visible, Card.Buttons.Stay.Visible = false, true, true
+				CopyLink()
+
+				while Wait(Card, math.huge) == "Copy" do
+					CopyLink()
+				end
+			end
+
+			local function Ask(Card, Copy)
+				if Wait(Card, Seconds) ~= "Join" then
+					return
+				end
+
+				Card.Title.Text, Card.Text.Text = "Joining the game", "This takes a few seconds."
+				Card.Buttons.Join.Visible, Card.Buttons.Stay.Visible = false, false
+				Teleport.Go(Links.Lobby.PlaceId, nil)
+				ShowRefusal(Card, Copy)
+			end
+
+			function Invite.Show(Copy)
+				local Card = nil
+				local Success, Problem = Safe.Try(function()
+					local New = NewCard()
+
+					Card = New
+
+					if Mounting.Attach(New.Gui, Mounting.Find()) then
+						New.Root.Size = UDim2.fromOffset(math.min(Width, New.Gui.AbsoluteSize.X - 32), 0)
+						Ask(New, Copy)
+					end
+				end)
+
+				shared.finalUNCStays = game.JobId
+
+				if Card then
+					pcall(function()
+						(Card).Gui:Destroy()
+					end)
+				end
+
+				if not Success then
+					warn(`finalUNC could not ask if you want to join its game: {tostring(Problem)}`)
+				end
+			end
+
+			return Invite
+		end
+		function __DARKLUA_BUNDLE_MODULES.gg()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gg
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gg = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Runner/Types.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local RunnerTypes = {}
+
+			return RunnerTypes
+		end
+		function __DARKLUA_BUNDLE_MODULES.gh()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gh
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gh = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Session/Progress.luau
+		local function __modImpl()
+			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.gh()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fv()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
+
+			local Progress = {}
+
+			local StaleAfter = 180
+
+			function Progress.IsRunning()
+				local Last = shared.finalUNCRunning
+
+				return type(Last) == "number" and os.clock() - Last < StaleAfter
+			end
+
+			function Progress.KeepRunning()
+				shared.finalUNCRunning = os.clock()
+			end
+
+			function Progress.Started(self, Record)
+				Progress.KeepRunning()
+				Flight.Mark(Record.Name, "")
+				self:Show("Update", function(View)
+					View:Update(Record)
+					View:Progress(self.Done, self.Total)
+				end)
+			end
+
+			function Progress.CaseStarted(self, Record, Case)
+				self:Show("Testing", function(View)
+					View:Testing(Record, Case)
+				end)
+
+				if self.Options.Debug or self.Options.Crash then
+					Flight.Mark(Record.Name, Case.Name)
+				end
+			end
+
+			function Progress.CaseFinished(self, Record)
+				Progress.KeepRunning()
+				self:Show("Update", function(View)
+					View:Update(Record)
+				end)
+			end
+
+			function Progress.Finished(self, Record)
+				self.Done += 1
+				Flight.Clear(Record.Name)
+				self:Show("Update", function(View)
+					View:Update(Record)
+					View:Progress(self.Done, self.Total)
+				end)
+			end
+
+			function Progress.NewListener(self)
+				return {
+					Started = function(Record)
+						self:Started(Record)
+					end,
+					CaseStarted = function(Record, Case)
+						self:CaseStarted(Record, Case)
+					end,
+					CaseFinished = function(Record)
+						self:CaseFinished(Record)
+					end,
+					Finished = function(Record)
+						self:Finished(Record)
+					end,
+				}
+			end
+
+			return Progress
+		end
 		function __DARKLUA_BUNDLE_MODULES.gi()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.gi
 			if not v then
@@ -76380,10 +77822,203 @@ end
 			return v.c
 		end
 	end
+	do -- src/Runner/Records.luau
+		local function __modImpl()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+
+			local Records = {}
+
+			local function NewResult(Case)
+				return {
+					Name = Case.Name,
+					Level = Case.Level or "Core",
+					Expect = Case.Expect,
+					Fix = Case.Fix,
+					State = "Waiting",
+					Notes = {},
+					Seconds = 0,
+				}
+			end
+
+			local function NewResults(Definition)
+				local Results = {}
+
+				for Position, v in Definition.Cases do
+					Results[Position] = NewResult(v)
+				end
+
+				return Results
+			end
+
+			function Records.New(Definition)
+				return {
+					Name = Definition.Name,
+					Category = Definition.Category,
+					Tier = Definition.Tier,
+					Purpose = Definition.Purpose,
+					Signature = Definition.Signature,
+					Blind = Definition.Blind,
+					Status = "Waiting",
+					Cases = NewResults(Definition),
+					Passed = 0,
+					Failed = 0,
+					Skipped = 0,
+					Credit = 0,
+					Seconds = 0,
+				}
+			end
+
+			function Records.Reset(Record, Definition)
+				Record.Purpose, Record.Signature, Record.Blind =
+					Definition.Purpose, Definition.Signature, Definition.Blind
+				Record.Status, Record.Cases = "Waiting", NewResults(Definition)
+				Record.Passed, Record.Failed, Record.Skipped = 0, 0, 0
+				Record.Credit, Record.Seconds = 0, 0
+				Record.FoundAs, Record.Reason, Record.NeverReturns, Record.Causes = nil, nil, nil, nil
+			end
+
+			function Records.Settle(Result, State, Details)
+				Result.State = State
+				Result.What, Result.Expected, Result.Got = Details.What, Details.Expected, Details.Got
+				Result.Error, Result.Stack = Details.Error, Details.Stack
+				Result.Steps, Result.Reason = Details.Steps, Details.Reason
+				Result.NeedsLobby = Details.NeedsLobby
+				Result.IsLeftOut = Details.IsLeftOut
+			end
+
+			function Records.SettleAll(Record, Status, State, Reason)
+				for _, v in Record.Cases do
+					Records.Settle(v, State, {
+						Reason = Reason,
+					})
+				end
+
+				Record.Status = Status
+				Record.Reason = Reason
+			end
+
+			function Records.SettleMissing(Record, IsShown)
+				local Status, Reason = "Missing", "this executor does not have this function"
+
+				if Record.Tier == "Extra" then
+					Reason =
+						"this function is an extra and this executor does not have it. That does not change the score"
+
+					if not IsShown then
+						Status = "Skipped"
+					end
+				end
+
+				Records.SettleAll(Record, Status, "NotRun", Reason)
+			end
+
+			return Records
+		end
+		function __DARKLUA_BUNDLE_MODULES.gj()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gj
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gj = v
+			end
+			return v.c
+		end
+	end
+	do -- src/Settings/Selection.luau
+		local function __modImpl()
+			local Records = __DARKLUA_BUNDLE_MODULES.gj()
+			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
+
+			local Selection = {}
+
+			local function NewJob(Definition)
+				return {
+					Definition = Definition,
+					Record = Records.New(Definition),
+				}
+			end
+
+			local function NewExtra(Name, Run)
+				return {
+					Name = Name,
+					Category = "Custom",
+					Tier = "Custom",
+					Purpose = "Your own check",
+					Signature = "custom check",
+					Virtual = true,
+					Cases = {
+						{
+							Name = "your check passes",
+							Expect = "your function finishes without an error",
+							Fix = "Read the error and correct the function that your check calls",
+							Run = function(Test)
+								Test:Type(Run, "function", "the value in Custom")(Test)
+							end,
+						},
+					},
+				}
+			end
+
+			local function IsWanted(Definition, Options)
+				return not Options.Standard or Definition.Tier == "Standard" or Definition.Tier == "Security"
+			end
+
+			local function IsListed(Definition, List)
+				return table.find(List, Definition.Name) ~= nil or table.find(List, Definition.Category) ~= nil
+			end
+
+			function Selection.Pick(Options, Definitions, Problems)
+				local Jobs, Known = {}, {}
+
+				for _, v in Definitions do
+					Known[v.Name], Known[v.Category] = true, true
+
+					local IsChosen = next(Options.Only) == nil or IsListed(v, Options.Only)
+
+					if IsChosen and IsWanted(v, Options) and not IsListed(v, Options.Skip) then
+						Jobs[#Jobs + 1] = NewJob(v)
+					end
+				end
+
+				for _, List in { Options.Only, Options.Skip } do
+					for _, v in next, List do
+						if not Known[v] then
+							table.insert(
+								Problems,
+								`there is no function or category with the name {Values.Describe(v)}`
+							)
+						end
+					end
+				end
+
+				for Key, Run in next, Options.Custom do
+					local Name = type(Key) == "string" and Key or `check {Values.Describe(Key)}`
+
+					Jobs[#Jobs + 1] = NewJob(NewExtra(Known[Name] and `{Name} (your check)` or Name, Run))
+				end
+
+				if #Jobs == 0 then
+					table.insert(Problems, "the settings Standard, Only and Skip leave no function to test")
+				end
+
+				return Jobs
+			end
+
+			return Selection
+		end
+		function __DARKLUA_BUNDLE_MODULES.gk()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gk
+			if not v then
+				v = { c = __modImpl() }
+				__DARKLUA_BUNDLE_MODULES.cache.gk = v
+			end
+			return v.c
+		end
+	end
 	do -- src/Report/ConsoleText.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Wording = __DARKLUA_BUNDLE_MODULES.fx()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fs()
 
 			local ConsoleText = {}
 
@@ -76459,11 +78094,11 @@ end
 
 			return ConsoleText
 		end
-		function __DARKLUA_BUNDLE_MODULES.gj()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gj
+		function __DARKLUA_BUNDLE_MODULES.gl()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gl
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gj = v
+				__DARKLUA_BUNDLE_MODULES.cache.gl = v
 			end
 			return v.c
 		end
@@ -76561,11 +78196,11 @@ end
 
 			return Scores
 		end
-		function __DARKLUA_BUNDLE_MODULES.gk()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gk
+		function __DARKLUA_BUNDLE_MODULES.gm()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gm
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gk = v
+				__DARKLUA_BUNDLE_MODULES.cache.gm = v
 			end
 			return v.c
 		end
@@ -76767,25 +78402,25 @@ end
 
 			return TestFiles
 		end
-		function __DARKLUA_BUNDLE_MODULES.gl()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gl
+		function __DARKLUA_BUNDLE_MODULES.gn()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gn
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gl = v
+				__DARKLUA_BUNDLE_MODULES.cache.gn = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Session/Ending.luau
 		local function __modImpl()
-			local Causes = __DARKLUA_BUNDLE_MODULES.fv()
-			local ConsoleText = __DARKLUA_BUNDLE_MODULES.gj()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fq()
+			local ConsoleText = __DARKLUA_BUNDLE_MODULES.gl()
 			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
-			local Scores = __DARKLUA_BUNDLE_MODULES.gk()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fr()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.gl()
+			local Scores = __DARKLUA_BUNDLE_MODULES.gm()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fv()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gn()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Ending = {}
 
@@ -76849,20 +78484,20 @@ end
 
 			return Ending
 		end
-		function __DARKLUA_BUNDLE_MODULES.gm()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gm
+		function __DARKLUA_BUNDLE_MODULES.go()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.go
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gm = v
+				__DARKLUA_BUNDLE_MODULES.cache.go = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Report/FixPrompt.luau
 		local function __modImpl()
-			local Causes = __DARKLUA_BUNDLE_MODULES.fv()
+			local Causes = __DARKLUA_BUNDLE_MODULES.fq()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Links = __DARKLUA_BUNDLE_MODULES.fw()
+			local Links = __DARKLUA_BUNDLE_MODULES.fr()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local FixPrompt = {}
@@ -76952,6 +78587,11 @@ end
 				table.insert(Lines, "")
 				table.insert(Lines, `### {Case.Level == "Core" and "Core check" or "Edge case"} failed: {Case.Name}`)
 				table.insert(Lines, "")
+
+				if Case.Steps then
+					table.insert(Lines, `- Worked before it: {Flat(table.concat(Case.Steps, "; "))}`)
+				end
+
 				table.insert(Lines, `- Problem: {Flat(Case.What)}`)
 				table.insert(Lines, `- Expected: {Flat(Case.Expected)}`)
 				table.insert(Lines, `- Got: {Flat(Case.Got)}`)
@@ -77087,11 +78727,11 @@ end
 
 			return FixPrompt
 		end
-		function __DARKLUA_BUNDLE_MODULES.gn()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gn
+		function __DARKLUA_BUNDLE_MODULES.gp()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gp
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gn = v
+				__DARKLUA_BUNDLE_MODULES.cache.gp = v
 			end
 			return v.c
 		end
@@ -77261,11 +78901,11 @@ end
 
 			return Packer
 		end
-		function __DARKLUA_BUNDLE_MODULES.go()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.go
+		function __DARKLUA_BUNDLE_MODULES.gq()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gq
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.go = v
+				__DARKLUA_BUNDLE_MODULES.cache.gq = v
 			end
 			return v.c
 		end
@@ -77620,19 +79260,19 @@ zstddecompress 3AAAAAAAAAA
 
 			return ShareHints
 		end
-		function __DARKLUA_BUNDLE_MODULES.gp()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gp
+		function __DARKLUA_BUNDLE_MODULES.gr()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gr
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gp = v
+				__DARKLUA_BUNDLE_MODULES.cache.gr = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Report/ShareLink.luau
 		local function __modImpl()
-			local Packer = __DARKLUA_BUNDLE_MODULES.go()
-			local ShareHints = __DARKLUA_BUNDLE_MODULES.gp()
+			local Packer = __DARKLUA_BUNDLE_MODULES.gq()
+			local ShareHints = __DARKLUA_BUNDLE_MODULES.gr()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local ShareLink = {
@@ -77786,11 +79426,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return ShareLink
 		end
-		function __DARKLUA_BUNDLE_MODULES.gq()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gq
+		function __DARKLUA_BUNDLE_MODULES.gs()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gs
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gq = v
+				__DARKLUA_BUNDLE_MODULES.cache.gs = v
 			end
 			return v.c
 		end
@@ -77829,11 +79469,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return VerifiedLink
 		end
-		function __DARKLUA_BUNDLE_MODULES.gr()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gr
+		function __DARKLUA_BUNDLE_MODULES.gt()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gt
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gr = v
+				__DARKLUA_BUNDLE_MODULES.cache.gt = v
 			end
 			return v.c
 		end
@@ -77841,15 +79481,15 @@ zstddecompress 3AAAAAAAAAA
 	do -- src/Session/Output.luau
 		local function __modImpl()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local FixPrompt = __DARKLUA_BUNDLE_MODULES.gn()
+			local FixPrompt = __DARKLUA_BUNDLE_MODULES.gp()
 			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
-			local Report = __DARKLUA_BUNDLE_MODULES.fy()
+			local Report = __DARKLUA_BUNDLE_MODULES.ft()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Scores = __DARKLUA_BUNDLE_MODULES.gk()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fr()
-			local ShareLink = __DARKLUA_BUNDLE_MODULES.gq()
+			local Scores = __DARKLUA_BUNDLE_MODULES.gm()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fv()
+			local ShareLink = __DARKLUA_BUNDLE_MODULES.gs()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local VerifiedLink = __DARKLUA_BUNDLE_MODULES.gr()
+			local VerifiedLink = __DARKLUA_BUNDLE_MODULES.gt()
 
 			local Output = {}
 
@@ -77947,11 +79587,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Output
 		end
-		function __DARKLUA_BUNDLE_MODULES.gs()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gs
+		function __DARKLUA_BUNDLE_MODULES.gu()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gu
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gs = v
+				__DARKLUA_BUNDLE_MODULES.cache.gu = v
 			end
 			return v.c
 		end
@@ -77959,10 +79599,12 @@ zstddecompress 3AAAAAAAAAA
 	do -- src/Test/Verdict.luau
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
+			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
 			local Verdict = {}
 
 			local StopText = "finalUNC stopped this check"
+			local MostSteps, LongestText = 6, 40
 
 			function Verdict.Fail(self, What, Expected, Got)
 				if not self.Failure and not self.SkipReason then
@@ -77974,6 +79616,31 @@ zstddecompress 3AAAAAAAAAA
 				end
 
 				error(StopText, 0)
+			end
+
+			function Verdict.Pass(self, What, Got)
+				local Steps, Text = self.Steps, What
+
+				if type(Got) == "number" or type(Got) == "string" and #Got <= LongestText then
+					Text = `{What}: {Values.Describe(Got)}`
+				end
+
+				if self.LastStep == What then
+					Steps[#Steps] = Text
+					return
+				end
+
+				self.LastStep = What
+
+				if #Steps == MostSteps then
+					for Position = 2, MostSteps do
+						Steps[Position - 1] = Steps[Position]
+					end
+
+					Steps[MostSteps] = Text
+				else
+					Steps[#Steps + 1] = Text
+				end
 			end
 
 			function Verdict.Skip(self, Reason)
@@ -78002,11 +79669,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Verdict
 		end
-		function __DARKLUA_BUNDLE_MODULES.gt()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gt
+		function __DARKLUA_BUNDLE_MODULES.gv()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gv
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gt = v
+				__DARKLUA_BUNDLE_MODULES.cache.gv = v
 			end
 			return v.c
 		end
@@ -78016,7 +79683,7 @@ zstddecompress 3AAAAAAAAAA
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Verdict = __DARKLUA_BUNDLE_MODULES.gt()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gv()
 
 			local Describe = Values.Describe
 
@@ -78034,6 +79701,8 @@ zstddecompress 3AAAAAAAAAA
 						HasResult and `no error, and it returned {Describe((...))}` or "no error and no return value"
 					)
 				end
+
+				Verdict.Pass(self, `{What} raised an error, as it should`)
 
 				return (...)
 			end
@@ -78054,6 +79723,8 @@ zstddecompress 3AAAAAAAAAA
 				if not Success then
 					self:Fail(What, "no error", `the error {Describe((...))}`)
 				end
+
+				Verdict.Pass(self, What)
 
 				return ...
 			end
@@ -78083,11 +79754,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Calls
 		end
-		function __DARKLUA_BUNDLE_MODULES.gu()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gu
+		function __DARKLUA_BUNDLE_MODULES.gw()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gw
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gu = v
+				__DARKLUA_BUNDLE_MODULES.cache.gw = v
 			end
 			return v.c
 		end
@@ -78096,6 +79767,7 @@ zstddecompress 3AAAAAAAAAA
 		local function __modImpl()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gv()
 
 			local Describe = Values.Describe
 
@@ -78110,6 +79782,8 @@ zstddecompress 3AAAAAAAAAA
 					self:Fail(What, Expected, Expected == Actual and `{Actual}, but not the same one` or Actual)
 				end
 
+				Verdict.Pass(self, What, Got)
+
 				return Got
 			end
 
@@ -78119,6 +79793,8 @@ zstddecompress 3AAAAAAAAAA
 				if Values.AreEqual(Got, Other) then
 					self:Fail(What, `anything except {Describe(Other)}`, Describe(Got))
 				end
+
+				Verdict.Pass(self, What, Got)
 
 				return Got
 			end
@@ -78140,6 +79816,8 @@ zstddecompress 3AAAAAAAAAA
 					self:Fail(What, `a value of type {Want}`, `{Describe(Got)} (type {Kind})`)
 				end
 
+				Verdict.Pass(self, `{What} is a {Want}`)
+
 				return Got
 			end
 
@@ -78148,6 +79826,7 @@ zstddecompress 3AAAAAAAAAA
 
 				for _, v in Allowed do
 					if Values.AreEqual(Got, v) then
+						Verdict.Pass(self, What, Got)
 						return Got
 					end
 				end
@@ -78165,6 +79844,7 @@ zstddecompress 3AAAAAAAAAA
 				self.Asserts += 1
 
 				if type(Got) == "number" and math.abs(Got - Want) <= Tolerance then
+					Verdict.Pass(self, What, Got)
 					return Got
 				end
 
@@ -78179,6 +79859,8 @@ zstddecompress 3AAAAAAAAAA
 				if Where then
 					self:Fail(`{What} (at {Where})`, Describe(B), Describe(A))
 				end
+
+				Verdict.Pass(self, What)
 
 				return Got
 			end
@@ -78201,11 +79883,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Compare
 		end
-		function __DARKLUA_BUNDLE_MODULES.gv()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gv
+		function __DARKLUA_BUNDLE_MODULES.gx()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gx
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gv = v
+				__DARKLUA_BUNDLE_MODULES.cache.gx = v
 			end
 			return v.c
 		end
@@ -78213,7 +79895,7 @@ zstddecompress 3AAAAAAAAAA
 	do -- src/Test/Lifetime.luau
 		local function __modImpl()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.gl()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gn()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -78312,11 +79994,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Lifetime
 		end
-		function __DARKLUA_BUNDLE_MODULES.gw()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gw
+		function __DARKLUA_BUNDLE_MODULES.gy()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gy
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gw = v
+				__DARKLUA_BUNDLE_MODULES.cache.gy = v
 			end
 			return v.c
 		end
@@ -78352,25 +80034,25 @@ zstddecompress 3AAAAAAAAAA
 
 			return Lookup
 		end
-		function __DARKLUA_BUNDLE_MODULES.gx()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gx
+		function __DARKLUA_BUNDLE_MODULES.gz()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gz
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gx = v
+				__DARKLUA_BUNDLE_MODULES.cache.gz = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Test/Check.luau
 		local function __modImpl()
-			local Calls = __DARKLUA_BUNDLE_MODULES.gu()
-			local Compare = __DARKLUA_BUNDLE_MODULES.gv()
-			local Lifetime = __DARKLUA_BUNDLE_MODULES.gw()
-			local Lookup = __DARKLUA_BUNDLE_MODULES.gx()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.gl()
+			local Calls = __DARKLUA_BUNDLE_MODULES.gw()
+			local Compare = __DARKLUA_BUNDLE_MODULES.gx()
+			local Lifetime = __DARKLUA_BUNDLE_MODULES.gy()
+			local Lookup = __DARKLUA_BUNDLE_MODULES.gz()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gn()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local Verdict = __DARKLUA_BUNDLE_MODULES.gt()
+			local Verdict = __DARKLUA_BUNDLE_MODULES.gv()
 
 			local Check = {}
 
@@ -78384,6 +80066,7 @@ zstddecompress 3AAAAAAAAAA
 					Undo = {},
 					Uses = {},
 					Asserts = 0,
+					Steps = {},
 					Closed = false,
 
 					Describe = Values.Describe,
@@ -78426,11 +80109,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Check
 		end
-		function __DARKLUA_BUNDLE_MODULES.gy()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gy
+		function __DARKLUA_BUNDLE_MODULES.gA()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gA
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gy = v
+				__DARKLUA_BUNDLE_MODULES.cache.gA = v
 			end
 			return v.c
 		end
@@ -78459,18 +80142,18 @@ zstddecompress 3AAAAAAAAAA
 
 			return Pace
 		end
-		function __DARKLUA_BUNDLE_MODULES.gz()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gz
+		function __DARKLUA_BUNDLE_MODULES.gB()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gB
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gz = v
+				__DARKLUA_BUNDLE_MODULES.cache.gB = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Trial.luau
 		local function __modImpl()
-			local Records = __DARKLUA_BUNDLE_MODULES.ft()
+			local Records = __DARKLUA_BUNDLE_MODULES.gj()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -78518,7 +80201,7 @@ zstddecompress 3AAAAAAAAAA
 				return Outcome
 			end
 
-			function Trial.Judge(Test, Outcome, Limit)
+			local function Decide(Test, Outcome, Limit)
 				if Test.Failure then
 					return "Failed",
 						{
@@ -78582,24 +80265,34 @@ zstddecompress 3AAAAAAAAAA
 				return "Passed", {}
 			end
 
+			function Trial.Judge(Test, Outcome, Limit)
+				local State, Details = Decide(Test, Outcome, Limit)
+
+				if State == "Failed" and #Test.Steps > 0 then
+					Details.Steps = Test.Steps
+				end
+
+				return State, Details
+			end
+
 			return Trial
 		end
-		function __DARKLUA_BUNDLE_MODULES.gA()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gA
+		function __DARKLUA_BUNDLE_MODULES.gC()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gC
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gA = v
+				__DARKLUA_BUNDLE_MODULES.cache.gC = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Checks.luau
 		local function __modImpl()
-			local Check = __DARKLUA_BUNDLE_MODULES.gy()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gz()
-			local Records = __DARKLUA_BUNDLE_MODULES.ft()
-			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fp()
-			local Trial = __DARKLUA_BUNDLE_MODULES.gA()
+			local Check = __DARKLUA_BUNDLE_MODULES.gA()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gB()
+			local Records = __DARKLUA_BUNDLE_MODULES.gj()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.gh()
+			local Trial = __DARKLUA_BUNDLE_MODULES.gC()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -78726,11 +80419,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Checks
 		end
-		function __DARKLUA_BUNDLE_MODULES.gB()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gB
+		function __DARKLUA_BUNDLE_MODULES.gD()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gD
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gB = v
+				__DARKLUA_BUNDLE_MODULES.cache.gD = v
 			end
 			return v.c
 		end
@@ -78802,22 +80495,22 @@ zstddecompress 3AAAAAAAAAA
 
 			return Grading
 		end
-		function __DARKLUA_BUNDLE_MODULES.gC()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gC
+		function __DARKLUA_BUNDLE_MODULES.gE()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gE
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gC = v
+				__DARKLUA_BUNDLE_MODULES.cache.gE = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Functions.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gB()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gD()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Grading = __DARKLUA_BUNDLE_MODULES.gC()
-			local Records = __DARKLUA_BUNDLE_MODULES.ft()
-			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fp()
+			local Grading = __DARKLUA_BUNDLE_MODULES.gE()
+			local Records = __DARKLUA_BUNDLE_MODULES.gj()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.gh()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
 
@@ -78852,23 +80545,23 @@ zstddecompress 3AAAAAAAAAA
 
 			return Functions
 		end
-		function __DARKLUA_BUNDLE_MODULES.gD()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gD
+		function __DARKLUA_BUNDLE_MODULES.gF()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gF
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gD = v
+				__DARKLUA_BUNDLE_MODULES.cache.gF = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/Schedule.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gB()
-			local Functions = __DARKLUA_BUNDLE_MODULES.gD()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gz()
-			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fp()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gD()
+			local Functions = __DARKLUA_BUNDLE_MODULES.gF()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gB()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.gh()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Trial = __DARKLUA_BUNDLE_MODULES.gA()
+			local Trial = __DARKLUA_BUNDLE_MODULES.gC()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Schedule = {}
@@ -78989,24 +80682,24 @@ zstddecompress 3AAAAAAAAAA
 
 			return Schedule
 		end
-		function __DARKLUA_BUNDLE_MODULES.gE()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gE
+		function __DARKLUA_BUNDLE_MODULES.gG()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gG
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gE = v
+				__DARKLUA_BUNDLE_MODULES.cache.gG = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/init.luau
 		local function __modImpl()
-			local Checks = __DARKLUA_BUNDLE_MODULES.gB()
-			local Grading = __DARKLUA_BUNDLE_MODULES.gC()
-			local Pace = __DARKLUA_BUNDLE_MODULES.gz()
-			local Records = __DARKLUA_BUNDLE_MODULES.ft()
-			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.fp()
+			local Checks = __DARKLUA_BUNDLE_MODULES.gD()
+			local Grading = __DARKLUA_BUNDLE_MODULES.gE()
+			local Pace = __DARKLUA_BUNDLE_MODULES.gB()
+			local Records = __DARKLUA_BUNDLE_MODULES.gj()
+			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.gh()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Schedule = __DARKLUA_BUNDLE_MODULES.gE()
+			local Schedule = __DARKLUA_BUNDLE_MODULES.gG()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 
 			local Runner = {}
@@ -79073,20 +80766,20 @@ zstddecompress 3AAAAAAAAAA
 
 			return Runner
 		end
-		function __DARKLUA_BUNDLE_MODULES.gF()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gF
+		function __DARKLUA_BUNDLE_MODULES.gH()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gH
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gF = v
+				__DARKLUA_BUNDLE_MODULES.cache.gH = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Runner/SelfTest.luau
 		local function __modImpl()
-			local Definitions = __DARKLUA_BUNDLE_MODULES.fo()
+			local Definitions = __DARKLUA_BUNDLE_MODULES.fp()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Runner = __DARKLUA_BUNDLE_MODULES.gF()
+			local Runner = __DARKLUA_BUNDLE_MODULES.gH()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -79216,46 +80909,46 @@ zstddecompress 3AAAAAAAAAA
 
 			return SelfTest
 		end
-		function __DARKLUA_BUNDLE_MODULES.gG()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gG
+		function __DARKLUA_BUNDLE_MODULES.gI()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gI
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gG = v
+				__DARKLUA_BUNDLE_MODULES.cache.gI = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Version.luau
 		local function __modImpl()
-			return "1.4.4"
+			return "1.5.0"
 		end
-		function __DARKLUA_BUNDLE_MODULES.gH()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gH
+		function __DARKLUA_BUNDLE_MODULES.gJ()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gJ
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gH = v
+				__DARKLUA_BUNDLE_MODULES.cache.gJ = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Session/init.luau
 		local function __modImpl()
-			local Display = __DARKLUA_BUNDLE_MODULES.gi()
-			local Ending = __DARKLUA_BUNDLE_MODULES.gm()
+			local Display = __DARKLUA_BUNDLE_MODULES.gf()
+			local Ending = __DARKLUA_BUNDLE_MODULES.go()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
-			local Output = __DARKLUA_BUNDLE_MODULES.gs()
-			local Progress = __DARKLUA_BUNDLE_MODULES.fs()
-			local Records = __DARKLUA_BUNDLE_MODULES.ft()
-			local Runner = __DARKLUA_BUNDLE_MODULES.gF()
+			local Output = __DARKLUA_BUNDLE_MODULES.gu()
+			local Progress = __DARKLUA_BUNDLE_MODULES.gi()
+			local Records = __DARKLUA_BUNDLE_MODULES.gj()
+			local Runner = __DARKLUA_BUNDLE_MODULES.gH()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Scores = __DARKLUA_BUNDLE_MODULES.gk()
-			local SelfTest = __DARKLUA_BUNDLE_MODULES.gG()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fr()
+			local Scores = __DARKLUA_BUNDLE_MODULES.gm()
+			local SelfTest = __DARKLUA_BUNDLE_MODULES.gI()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fv()
 			local Teleport = __DARKLUA_BUNDLE_MODULES.b0()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
-			local Version = __DARKLUA_BUNDLE_MODULES.gH()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
-			local Wording = __DARKLUA_BUNDLE_MODULES.fx()
+			local Version = __DARKLUA_BUNDLE_MODULES.gJ()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
+			local Wording = __DARKLUA_BUNDLE_MODULES.fs()
 
 			local Session = {}
 
@@ -79389,11 +81082,11 @@ zstddecompress 3AAAAAAAAAA
 
 			return Session
 		end
-		function __DARKLUA_BUNDLE_MODULES.gI()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gI
+		function __DARKLUA_BUNDLE_MODULES.gK()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gK
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gI = v
+				__DARKLUA_BUNDLE_MODULES.cache.gK = v
 			end
 			return v.c
 		end
@@ -79475,6 +81168,7 @@ zstddecompress 3AAAAAAAAAA
 					Seed = Read("Seed", 0),
 					Save = Read("Save", true),
 					Window = Read("Window", true),
+					Invite = Read("Invite", true),
 				}
 
 				for Key in next, Given do
@@ -79488,30 +81182,32 @@ zstddecompress 3AAAAAAAAAA
 
 			return Settings
 		end
-		function __DARKLUA_BUNDLE_MODULES.gJ()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gJ
+		function __DARKLUA_BUNDLE_MODULES.gL()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gL
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gJ = v
+				__DARKLUA_BUNDLE_MODULES.cache.gL = v
 			end
 			return v.c
 		end
 	end
 	do -- src/Main.luau
 		local function __modImpl()
-			local Definitions = __DARKLUA_BUNDLE_MODULES.fo()
+			local Definitions = __DARKLUA_BUNDLE_MODULES.fp()
+			local Display = __DARKLUA_BUNDLE_MODULES.gf()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Flight = __DARKLUA_BUNDLE_MODULES.b_()
-			local Progress = __DARKLUA_BUNDLE_MODULES.fs()
+			local Invite = __DARKLUA_BUNDLE_MODULES.gg()
+			local Progress = __DARKLUA_BUNDLE_MODULES.gi()
 			local Safe = __DARKLUA_BUNDLE_MODULES.c()
-			local Selection = __DARKLUA_BUNDLE_MODULES.fu()
-			local Session = __DARKLUA_BUNDLE_MODULES.gI()
-			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fr()
-			local Settings = __DARKLUA_BUNDLE_MODULES.gJ()
-			local TestFiles = __DARKLUA_BUNDLE_MODULES.gl()
+			local Selection = __DARKLUA_BUNDLE_MODULES.gk()
+			local Session = __DARKLUA_BUNDLE_MODULES.gK()
+			local SessionTypes = __DARKLUA_BUNDLE_MODULES.fv()
+			local Settings = __DARKLUA_BUNDLE_MODULES.gL()
+			local TestFiles = __DARKLUA_BUNDLE_MODULES.gn()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
-			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fq()
+			local WindowTypes = __DARKLUA_BUNDLE_MODULES.fu()
 
 			local Main = {
 				Definitions = Definitions,
@@ -79596,21 +81292,29 @@ zstddecompress 3AAAAAAAAAA
 				end
 
 				Env.Learn(Definitions)
-				Launch(Settings.Read())
+
+				local Options, Problems = Settings.Read()
+
+				if Options.Window and Options.Invite and Invite.IsNeeded() then
+					Progress.KeepRunning()
+					Invite.Show(Display.CopyText)
+				end
+
+				Launch(Options, Problems)
 			end
 
 			return Main
 		end
-		function __DARKLUA_BUNDLE_MODULES.gK()
-			local v = __DARKLUA_BUNDLE_MODULES.cache.gK
+		function __DARKLUA_BUNDLE_MODULES.gM()
+			local v = __DARKLUA_BUNDLE_MODULES.cache.gM
 			if not v then
 				v = { c = __modImpl() }
-				__DARKLUA_BUNDLE_MODULES.cache.gK = v
+				__DARKLUA_BUNDLE_MODULES.cache.gM = v
 			end
 			return v.c
 		end
 	end
 end
-local Main = __DARKLUA_BUNDLE_MODULES.gK()
+local Main = __DARKLUA_BUNDLE_MODULES.gM()
 
 Main.Start()
