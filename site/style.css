@@ -102,7 +102,6 @@ h2 span { color: var(--muted); font-size: 14px; font-weight: 500; }
 .function > summary:hover { background: var(--raise); }
 .function .name { font-weight: 600; overflow-wrap: anywhere; }
 .function .tier { color: var(--muted); font-size: 14px; }
-.function .proven { padding: 0 8px; border-radius: 99px; background: #1d3a26; color: #7ee08f; font-size: 13px; font-weight: 600; }
 .function .count { margin-left: auto; color: var(--muted); font-size: 15px; white-space: nowrap; }
 .body { padding: 4px 14px 16px; }
 .body > * + * { margin-top: 12px; }

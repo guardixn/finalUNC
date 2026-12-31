@@ -501,7 +501,9 @@ def write_site(folder, metas):
         sys.exit(f"{target} belongs to another version with the same number. Raise the version in src/Version.luau")
     write(target, text)
     write(folder / f"data/{number}.json", text)
-    write(folder / "_headers", "/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Cache-Control: public, max-age=300, no-transform\n")
+    write(folder / "_headers", "/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Cache-Control: public, max-age=300, no-transform\n"
+                               "/script\n  ! Cache-Control\n  Cache-Control: public, max-age=60\n  Content-Type: text/plain; charset=utf-8\n")
+    shutil.copyfile(OUT, folder / "script")
     write(folder / "data/texts.json", json.dumps(texts, separators=(",", ":")))
 
 

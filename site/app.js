@@ -93,7 +93,7 @@ function functionRow(f) {
   const row = make("details", "function");
   const head = make("summary");
   const ran = f.passed + f.failed;
-  head.append(icon(shownStatus(f)), make("span", "name", f.name), make("span", "tier", f.tier), ...(f.isProven ? [make("span", "proven", "Proven")] : []), make("span", "count", ran ? `${f.passed}/${ran}` : shownStatus(f)));
+  head.append(icon(shownStatus(f)), make("span", "name", f.name), make("span", "tier", f.tier), make("span", "count", ran ? `${f.passed}/${ran}` : shownStatus(f)));
   row.append(head);
   row.addEventListener("toggle", () => {
     if (!row.open || row.children.length > 1) return;
@@ -122,14 +122,12 @@ function drawBar(bar, list, counts) {
   }));
 }
 
-// A saved result. The server puts it into the page, together with what the lobby saw
-function showVerified({ seen, saved }, functions) {
-  const proven = new Set(JSON.parse(seen));
-  for (const f of functions) f.isProven = proven.has(f.name);
+// A saved result. The server puts it into the page
+function showVerified({ saved }) {
   const day = new Date(saved * 1000).toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" });
   $("verified").hidden = false;
   $("verified").replaceChildren(icon("Working"), `Verified in the lobby on ${day}`);
-  $("note").textContent = `The lobby server saved this, not the player, so nobody can edit it. It watched ${proven.size} of these functions work, and they are marked Proven. The rest and the name of the executor are what the script reported.`;
+  $("note").textContent = "This one is verified: it was made in the finalUNC lobby, and the server checked and saved it. So it is a lot harder to fake than a normal link. Your account and your IP address are not saved.";
 }
 
 function show(names, result) {
@@ -216,7 +214,7 @@ async function open() {
   try {
     if (hasLink) {
       const { names, result } = await readLink(isSaved ? saved.result : location.hash);
-      if (isSaved) showVerified(saved, result.functions);
+      if (isSaved) showVerified(saved);
       show(names, result);
       $("result").hidden = false;
       scrollTo(0, 0);
