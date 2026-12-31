@@ -464,10 +464,16 @@ local function Exchange(Test: Types.Test, Host: string, Queries: { Query }): ({ 
     return Replies, nil
 end
 
-function EchoServers.Fetch(Test: Types.Test, First: string?, What: string, Queries: { Query }): ({ Reply }, string)
+function EchoServers.Fetch(
+    Test: Types.Test,
+    First: string?,
+    What: string,
+    Queries: { Query },
+    Hosts: { string }?
+): ({ Reply }, string)
     local Order: { string }, Problems: { Problem } = {}, {}
 
-    for _, v: string in EchoServers.Hosts do
+    for _, v: string in Hosts or EchoServers.Hosts do
         table.insert(Order, v == First and 1 or #Order + 1, v)
     end
 

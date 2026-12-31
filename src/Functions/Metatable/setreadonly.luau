@@ -1,5 +1,6 @@
 local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Metatable = require("@finalUNC/Support/Closures/Metatable")
 local Reflection = require("@finalUNC/Support/Instances/Reflection")
 local Types = require("@finalUNC/Types")
@@ -250,6 +251,17 @@ local Definition: Types.Definition = {
                 Test:Runs("setreadonly(Table, true)", Test.Target, Table, true)
                 Test:True(table.isfrozen(Table), "whether the outer table is frozen")
                 Test:False(table.isfrozen(Inner), "whether the inner table is frozen")
+            end,
+        },
+        {
+            Name = "the game reads a value that was written after the unlock",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, a table that a game script froze before the executor started gets a random text, and the game script reads this text",
+            Fix = "Clear the read-only state of the LuaTable with lua_setreadonly. A clone, or a list of the tables that your own table.freeze got, leaves the table of the game locked",
+            Run = function(Test: Test)
+                Judge.CheckFrozen(Test, function(Table: Table): ()
+                    Test.Target(Table, false)
+                end)
             end,
         },
     },

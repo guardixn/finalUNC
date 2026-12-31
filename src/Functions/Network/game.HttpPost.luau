@@ -3,6 +3,7 @@ local EchoServers = require("@finalUNC/Support/Network/EchoServers")
 local Network = require("@finalUNC/Support/Network/Network")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
+local WebProof = require("@finalUNC/Support/Network/WebProof")
 
 type Test = Types.TestOf<"game.HttpPost">
 
@@ -95,6 +96,7 @@ local Definition: Types.Definition = {
                 Network.MustRaise(Test, "game:HttpPost(nil, Data)", game, nil, Test:Random(), "text/plain")
             end,
         },
+        WebProof.Case("WebPost"),
     }),
 }
 

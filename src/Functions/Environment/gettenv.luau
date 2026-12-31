@@ -1,4 +1,7 @@
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Judge = require("@finalUNC/Support/Proof/Judge")
+local Lobby = require("@finalUNC/Support/Proof/Lobby")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 local Witness = require("@finalUNC/Support/Proof/Witness")
@@ -156,6 +159,29 @@ local Definition: Types.Definition = {
                 end
 
                 Test:GivesNone("a thread of an Actor", Test.Target, Threads[1])
+            end,
+        },
+        {
+            Name = "has a secret global of a game script",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, the globals of the waiting thread of a game script have a random text that only this script and the server know",
+            Fix = "Read gt from the thread in argument 1. For a thread of the game this is the global table of its script, and not the table of the executor",
+            Run = function(Test: Test)
+                local Vault = Lobby.NeedFixture(Test, "Scripts", "Vault", "a script with a secret global")
+                local Thread: unknown = Test:Need("getscriptthread")(Vault)
+
+                if type(Thread) ~= "thread" then
+                    Test:Skip("getscriptthread gives no thread for the script Vault. See its own result")
+                end
+
+                local Globals = Test:Type(Test.Target(Thread :: thread), "table", "the globals of the thread")
+
+                Judge.CheckAnswer(
+                    Test,
+                    "Environment",
+                    Env.Read(Globals, "TestbedSecret"),
+                    "the text of the global TestbedSecret"
+                )
             end,
         },
     },

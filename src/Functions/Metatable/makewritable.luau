@@ -13,6 +13,7 @@ local Definition: Types.Definition = {
     Name = "makewritable",
     Category = "Metatable",
     Tier = "Standard",
+    Lane = "Hooks",
     Aliases = { "makewriteable" },
     Purpose = "Makes a read-only table writable again",
     Signature = "makewritable(Table: {[any]: any}): ()",
@@ -52,17 +53,7 @@ local Definition: Types.Definition = {
             Expect = "in the finalUNC lobby, a table that a game script froze before the executor started gets a random text, and the game script reads this text",
             Fix = "Clear the read-only state of the LuaTable with lua_setreadonly. A clone, or a list of the tables that your own table.freeze got, leaves the table of the game locked",
             Run = function(Test: Test)
-                local Frozen = Test:Type(Judge.Sealed(Test).Frozen, "table", "the frozen table of the script Vault")
-
-                Judge.CheckEffect(Test, "WriteFrozen", function(Mark: string): ()
-                    Test:Runs("the call with a frozen table of the game", Test.Target, Frozen)
-                    Test:Runs("a write to the table", Env.NewIndex, Frozen, "Value", Mark)
-                end, function(): ()
-                    if not table.isfrozen(Frozen) then
-                        Frozen.Value = "plain"
-                        table.freeze(Frozen)
-                    end
-                end)
+                Judge.CheckFrozen(Test, Test.Target)
             end,
         },
         {

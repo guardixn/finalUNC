@@ -1,5 +1,6 @@
 local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 local Witness = require("@finalUNC/Support/Proof/Witness")
@@ -11,6 +12,7 @@ local Definition: Types.Definition = {
     Name = "setrawmetatable",
     Category = "Metatable",
     Tier = "Standard",
+    Lane = "Hooks",
     Aliases = { "debug.setmetatable" },
     Purpose = "Replaces the metatable of a value, even when a __metatable field locks it",
     Signature = "setrawmetatable<T>(Object: T, Metatable: {[any]: any}): T",
@@ -172,6 +174,29 @@ local Definition: Types.Definition = {
                     "whether the call that restores the metatable finished without an error"
                 )
                 Test:Equal(After, nil, "the same field after the old metatable is back")
+            end,
+        },
+        {
+            Name = "the game reads a value from the new metatable",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, a table of a game script with a locked metatable gets a new one with a random text, and the game script reads this text",
+            Fix = "Write the metatable pointer of the object in argument 1 with lua_setmetatable. Do not look at __metatable, which only setmetatable respects",
+            Run = function(Test: Test)
+                local Locked = Test:Type(Judge.Sealed(Test).Locked, "table", "the locked table of the script Vault")
+
+                Judge.CheckEffect(Test, "ChangeMetatable", function(Mark: string): ()
+                    Test:Runs("the call with a table of the game", Test.Target, Locked, {
+                        __index = { Value = Mark },
+                        __metatable = "locked",
+                    })
+                end, function(): ()
+                    Test.Target(Locked, {
+                        __index = function(): string
+                            return "plain"
+                        end,
+                        __metatable = "locked",
+                    })
+                end)
             end,
         },
     },

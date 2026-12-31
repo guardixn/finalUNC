@@ -2,6 +2,7 @@ local Bytes = require("@finalUNC/Support/Files/Bytes")
 local Network = require("@finalUNC/Support/Network/Network")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
+local WebProof = require("@finalUNC/Support/Network/WebProof")
 local WebSockets = require("@finalUNC/Support/Network/WebSockets")
 
 type Test = Types.TestOf<"WebSocket.connect">
@@ -310,6 +311,7 @@ local Definition: Types.Definition = {
                 end)
             end,
         },
+        WebProof.Case("WebSocket"),
     }),
 }
 

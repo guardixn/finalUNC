@@ -4,6 +4,7 @@ local Network = require("@finalUNC/Support/Network/Network")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
+local WebProof = require("@finalUNC/Support/Network/WebProof")
 
 type Test = Types.TestOf<"request">
 
@@ -460,6 +461,7 @@ local Definition: Types.Definition = {
                 Test:Equal(Reply.Success, false, "Success for a server that does not exist")
             end,
         },
+        WebProof.Case("WebRequest"),
     }),
 }
 

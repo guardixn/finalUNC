@@ -1,4 +1,6 @@
+local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Judge = require("@finalUNC/Support/Proof/Judge")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 local Witness = require("@finalUNC/Support/Proof/Witness")
@@ -197,6 +199,25 @@ local Definition: Types.Definition = {
                 if type(First.__index) == "table" then
                     Test:Equal(First.__index.rep, ("").rep, "the rep function in __index")
                 end
+            end,
+        },
+        {
+            Name = "the game reads a value from the changed metatable",
+            Level = "Core",
+            Expect = "in the finalUNC lobby, a new __index in the locked metatable of a game table gives a random text, and the game script reads this text",
+            Fix = "Return the metatable of the object itself. A change of a copy, or of a table that you made, never reaches the script of the game",
+            Run = function(Test: Test)
+                local Locked: any =
+                    Test:Type(Judge.Sealed(Test).Locked, "table", "the locked table of the script Vault")
+                local Meta: any =
+                    Test:Type(Test:Runs("the call with the table", Test.Target, Locked), "table", "the return value")
+                local Old: unknown = rawget(Meta, "__index")
+
+                Judge.CheckEffect(Test, "ChangeMetatable", function(Mark: string): ()
+                    Test:Runs("a write to the metatable", Env.NewIndex, Meta, "__index", { Value = Mark })
+                end, function(): ()
+                    Meta.__index = Old
+                end)
             end,
         },
     },

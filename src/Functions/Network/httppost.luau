@@ -2,6 +2,7 @@ local Bytes = require("@finalUNC/Support/Files/Bytes")
 local Network = require("@finalUNC/Support/Network/Network")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
+local WebProof = require("@finalUNC/Support/Network/WebProof")
 
 type Test = Types.TestOf<"httppost">
 
@@ -56,6 +57,7 @@ local Definition: Types.Definition = {
                 Network.MustRaise(Test, "httppost(nil)", nil)
             end,
         },
+        WebProof.Case("WebPost"),
     }),
 }
 

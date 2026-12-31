@@ -31,6 +31,11 @@ local Servers: { Server } = {
     { Url = "wss://httpbingo.org/websocket/echo", Page = "https://httpbingo.org/get" },
 }
 
+local Home: Server = {
+    Url = "wss://finalunc.cloud/web/socket",
+    Page = "https://finalunc.cloud/web/get",
+}
+
 local PlainServers: { Server } = {
     { Url = "ws://httpbin.io/websocket/echo", Page = "http://httpbin.io/get" },
     { Url = "ws://httpbingo.org/websocket/echo", Page = "http://httpbingo.org/get" },
@@ -202,6 +207,10 @@ function WebSockets.Talk(Test: Test, What: string, Talk: Talk): ()
     end
 
     TalkTo(Test, List, What, "", 1, Talk)
+end
+
+function WebSockets.TalkHome(Test: Test, What: string, Talk: Talk): ()
+    TalkTo(Test, { Home }, What, "", 1, Talk)
 end
 
 function WebSockets.TalkLimited(Test: Test, What: string, Talk: Talk): ()

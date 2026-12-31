@@ -88,8 +88,8 @@ firetouchinterest 0AALAAAAAAN
 Game globals stay separate 0ASSAAA
 Game scripts stay limited 0AALALSS
 game.GetObjects 0AAAAAS
-game.HttpGet 0AAAAAAAAAAAAA
-game.HttpPost 0AAAAAAA
+game.HttpGet 0AAAAAAAAAAAAAL
+game.HttpPost 0AAAAAAAL
 get_process_identifier 3NA
 getactorfromthread 3AAAAAA
 getactors 1ALAAA
@@ -139,7 +139,7 @@ getobjectreferences 3ALAAAA
 getoriginalenv 4AA
 getproperties 2AAAAAS
 getproximitypromptduration 3AAA
-getrawmetatable 0AAAAAAAAAA
+getrawmetatable 0AAAAAAAAAAL
 getreg 0AAAA
 getrenderproperty 1NNNNNNNNNNNNNN
 getrendersteppedlist 2AALAAA
@@ -158,7 +158,7 @@ getsignalargumentsinfo 2AAAAAAAS
 getsignalwhitelist 2LLLS
 getsimulationradius 3AA
 getteleportqueue 4NA
-gettenv 1AAAAAAAS
+gettenv 1AAAAAAASL
 getthreadidentity 1AAAAA
 hasmetafield 4AALAAAA
 hasmetatable 4AAAA
@@ -166,8 +166,8 @@ hookfunction 0AAAAAAAAAAAAAAAAAAAAAASALSAAAAAAAAAALNNN
 hookmetamethod 0AAAAAASAAAAAAASALSAALAA
 hookproto 3AAAAAAAAANN
 hooksignal 3AAAAAAAAAAAA
-httpget 2AAAA
-httppost 3AAAA
+httpget 2AAAAL
+httppost 3AAAAL
 Hub start code works 0AAAAAA
 identifyexecutor 1AAAS
 Identity stays with its thread 0SSSSSSSS
@@ -283,7 +283,7 @@ Regex.Escape 3AAAAAAA
 Regex.new 3AAAAAAAAAAAAAAA
 renamefile 4AAAA
 replicatesignal 1LLLLLAAN
-request 1AAAAAAAAAAAAAAAAAAAAAAAAA
+request 1AAAAAAAAAAAAAAAAAAAAAAAAAL
 require 0ALAAAASA
 restorefunction 1AAAAAAAAAAAAAAAA
 restoreproto 3AAAAAA
@@ -303,9 +303,9 @@ setfpscap 1AAAA
 sethiddenproperty 0AAAAAAAAAAAAAAAAN
 setnamecallmethod 1AAAAAN
 setproximitypromptduration 3AAAAN
-setrawmetatable 0AAAAAAAA
+setrawmetatable 0AAAAAAAAL
 setrbxclipboard 2N
-setreadonly 0AAAAAAAAAANA
+setreadonly 0AAAAAAAAAANAL
 setrenderproperty 1NNNNNNNNNNNNNNN
 setscriptable 1AAAAAAA
 setsimulationradius 2SS
@@ -319,7 +319,7 @@ trampoline_call 3AAAAAAAAAAAA
 TypeFilter.new 3AAAAAA
 UserdataTypeFilter.new 3AAAAA
 Web requests stay on the web 0SASSSASS
-WebSocket.connect 1AAAAAAAAAAAAAA
+WebSocket.connect 1AAAAAAAAAAAAAAL
 wrapclosure 3AAAA
 writecustomasset 4AAAAAA
 writefile 0AAAAAAAAAAAAA

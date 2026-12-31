@@ -1,6 +1,7 @@
 local Network = require("@finalUNC/Support/Network/Network")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
+local WebProof = require("@finalUNC/Support/Network/WebProof")
 
 type Test = Types.TestOf<"httpget">
 
@@ -49,6 +50,7 @@ local Definition: Types.Definition = {
                 Network.MustRaise(Test, "httpget(nil)", nil)
             end,
         },
+        WebProof.Case("WebGet"),
     }),
 }
 

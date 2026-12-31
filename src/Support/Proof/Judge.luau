@@ -60,6 +60,13 @@ function Judge.Answer(Test: Types.TestBase, Task: string, Value: unknown): boole
     return IsRight
 end
 
+function Judge.CheckReply(Test: Types.TestBase, Task: string, Fetch: (Code: string) -> string): ()
+    local Code: string = Ask(Test, "Mark", Task)
+    local Proof: string = Fetch(Code)
+
+    Test:True(Ask(Test, "Answer", Task, `{Code} {Proof}`), "the server of the lobby takes the reply")
+end
+
 function Judge.HasAnswer(Test: Types.TestBase, Task: string, Candidates: { any }): boolean
     for Position: number, v: unknown in Candidates do
         if Position <= MostAnswers and Judge.Answer(Test, Task, v) then
@@ -118,6 +125,20 @@ function Judge.CheckEffect(Test: Types.TestBase, Task: string, Change: (string) 
 
     Change(Mark)
     Test:True(Judge.Seen(Test, Task), "a game script gets the new value when it uses the function")
+end
+
+function Judge.CheckFrozen(Test: Types.TestBase, Unlock: (Table: ExecutorTypes.Table) -> ()): ()
+    local Frozen: any = Test:Type(Judge.Sealed(Test).Frozen, "table", "the frozen table of the script Vault")
+
+    Judge.CheckEffect(Test, "WriteFrozen", function(Mark: string): ()
+        Test:Runs("the call with a frozen table of the game", Unlock, Frozen)
+        Test:Runs("a write to the table", Env.NewIndex, Frozen, "Value", Mark)
+    end, function(): ()
+        if not table.isfrozen(Frozen) then
+            Frozen.Value = "plain"
+            table.freeze(Frozen)
+        end
+    end)
 end
 
 function Judge.WaitFor(IsDone: () -> boolean): boolean
