@@ -49,7 +49,7 @@ Only the standard functions count: the ones that sUNC, UNC, ThoroughTest and Myr
 
 **Share** > **Result link** gives you a link to a page with your whole result. Nothing gets uploaded for that, the result is packed into the link.
 
-In the lobby you can also get a **verified link**, like `finalunc.cloud/7f3kQ2a`. The game server checks and saves that one, so it is a lot harder to fake. It doesn't save your account or your IP address. [Here is what it saves](SERVER.md).
+In the lobby you can also get a **verified link**, like `finalunc.cloud/7f3kQ2a`. The game server checks and saves that one, so it is a lot harder to fake. [Here is what it saves](SERVER.md).
 
 ## Is it safe?
 

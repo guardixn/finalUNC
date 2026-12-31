@@ -67,7 +67,7 @@ Run finalUNC in the [lobby](https://www.roblox.com/games/91616850510630) and pre
 
 The server of the lobby checks the result before it saves it, so a verified link is a lot harder to fake than a normal one. It is not impossible, because the test itself runs on the computer of the player.
 
-There is a limit for how many you can save, and very new accounts have to wait a few days. Your account and your IP address are not saved with the result. [What the server saves](../SERVER.md) is a short list.
+There is a limit for how many you can save, and very new accounts have to wait a few days. [What the server saves](../SERVER.md) is a short list.
 
 ## Standard or all, strict or lenient
 
