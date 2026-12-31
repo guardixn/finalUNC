@@ -91,7 +91,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"crypt.hash"}}
 ```
 
-**Core checks (4)**
+**Core checks (5)**
 
 <details>
 <summary>matches the digests of abc in NIST FIPS 180-4</summary>
@@ -123,6 +123,14 @@ shared.finalUNC = {Only = {"crypt.hash"}}
 **Expected:** sha256 of random bytes, of other random bytes and of the first bytes again gives the digests of EncodingService:ComputeBufferHash
 
 **How to fix:** Calculate each digest from the data of this call, and reset the hash state first. A shared context that keeps the last data gives a new digest each time, and a cached result gives an old one
+
+</details>
+<details>
+<summary>gives the right result for new random data</summary>
+
+**Expected:** the sha256 digest of data that nobody has seen before is right
+
+**How to fix:** Hash the bytes of this call. A table of known digests does not have new data
 
 </details>
 

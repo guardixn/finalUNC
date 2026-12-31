@@ -58,7 +58,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"getrunningscripts"}}
 ```
 
-**Core checks (5)**
+**Core checks (6)**
 
 <details>
 <summary>lists a script that waits</summary>
@@ -98,6 +98,14 @@ shared.finalUNC = {Only = {"getrunningscripts"}}
 **Expected:** each entry is an Instance of a script class
 
 **How to fix:** Return the script instances, not their threads, environments or closures
+
+</details>
+<details>
+<summary>knows which scripts of the game still run</summary>
+
+**Expected:** of twelve scripts of the finalUNC lobby, the list has exactly those that still wait, and none that has finished
+
+**How to fix:** Look at the threads of the VM and collect their scripts. The property Enabled is true for all twelve
 
 </details>
 

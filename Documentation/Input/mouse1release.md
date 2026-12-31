@@ -74,7 +74,7 @@ shared.finalUNC = {Only = {"mouse1release"}}
 <details>
 <summary>a game script gets the clicks</summary>
 
-**Expected:** the server of the lobby gives a random order of clicks, and a game script gets exactly this order
+**Expected:** a script of the lobby gets a random order of clicks exactly like it was sent
 
 **How to fix:** Send real input to the Roblox window with SendInput or with the input functions of the engine. If only the connections of the script are called, the game sees nothing
 

@@ -100,7 +100,7 @@ In the finalUNC lobby, the checks use an active Actor of the lobby. In other gam
 The checks of this page and of all other Actor functions count only with a proof that the source runs in the Actor. finalUNC accepts one of two:
 
 - The source binds a new topic with `Actor:BindToMessage`, and finalUNC sends a random text there with `Actor:SendMessage`. Roblox lets only a script of this Actor bind a topic, and gives the text to nobody else. The source must return it.
-- In the finalUNC lobby, the source reads a random value that a script of the game stored in `shared` in this Actor. The server says if it is right.
+- In the finalUNC lobby, the source reads a random value that a script of the game stored in `shared` in this Actor.
 
 Without a proof, the checks are skipped.
 
@@ -140,7 +140,7 @@ shared.finalUNC = {Only = {"runonactor"}}
 <details>
 <summary>reaches the scripts of the game</summary>
 
-**Expected:** in the finalUNC lobby, the source reads the value that a script of the same Actor put in shared, and the server confirms it
+**Expected:** in the finalUNC lobby, the source reads the value that a script of the same Actor put in shared
 
 **How to fix:** Run the source in the global\_State where the scripts of this Actor run. A new state of your own has none of their values, so a script cannot hook or read anything there
 

@@ -96,11 +96,11 @@ shared.finalUNC = {Only = {"httpget"}}
 
 </details>
 <details>
-<summary>the finalUNC server gets the call</summary>
+<summary>the call really leaves the game</summary>
 
-**Expected:** in the finalUNC lobby, the web server of finalUNC gets a random code from this function and signs it
+**Expected:** a request with a random text reaches the web, and the result is the real reply to this text
 
-**How to fix:** Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. A cache or a reply that you make up has no signature
+**How to fix:** Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. Do not answer from a cache, and do not make up a reply
 
 </details>
 

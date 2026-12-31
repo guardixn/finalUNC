@@ -113,7 +113,7 @@ shared.finalUNC = {Only = {"gettenv"}}
 <details>
 <summary>has a secret global of a game script</summary>
 
-**Expected:** in the finalUNC lobby, the globals of the waiting thread of a game script have a random text that only this script and the server know
+**Expected:** in the finalUNC lobby, the globals of the waiting thread of a game script have a random text
 
 **How to fix:** Read gt from the thread in argument 1. For a thread of the game this is the global table of its script, and not the table of the executor
 

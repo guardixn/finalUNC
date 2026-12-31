@@ -67,7 +67,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"base64encode"}}
 ```
 
-**Core checks (5)**
+**Core checks (6)**
 
 <details>
 <summary>matches the examples of RFC 4648 section 10</summary>
@@ -107,6 +107,14 @@ shared.finalUNC = {Only = {"base64encode"}}
 **Expected:** 100 bytes give one line of 136 characters
 
 **How to fix:** Turn line breaks off: Base64Encoder(sink, false) in Crypto++, BIO\_FLAGS\_BASE64\_NO\_NL in OpenSSL, CRYPT\_STRING\_NOCRLF in CryptBinaryToStringA
+
+</details>
+<details>
+<summary>gives the right result for new random data</summary>
+
+**Expected:** the base64 text of data that nobody has seen before is right
+
+**How to fix:** Encode the bytes of this call. A table of known results does not have new data
 
 </details>
 

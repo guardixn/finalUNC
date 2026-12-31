@@ -71,7 +71,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"require"}}
 ```
 
-**Core checks (4)**
+**Core checks (5)**
 
 <details>
 <summary>loads a game module</summary>
@@ -103,6 +103,14 @@ shared.finalUNC = {Only = {"require"}}
 **Expected:** two copies of one module give two tables with the same fields
 
 **How to fix:** Use the ModuleScript instance as the key of the cache, not its name, its path or its bytecode
+
+</details>
+<details>
+<summary>reads a module that only the game has</summary>
+
+**Expected:** a module of the finalUNC lobby without a parent gives the same table that the game script filled
+
+**How to fix:** Take the cached result of the module when the game has already loaded it. A second run of the code gives an empty table
 
 </details>
 

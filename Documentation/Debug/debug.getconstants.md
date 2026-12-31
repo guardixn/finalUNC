@@ -70,7 +70,7 @@ print((pcall(debug.getconstants, math.abs))) --> false
 
 ## What finalUNC checks
 
-In the finalUNC lobby, the server puts ten game functions with ten words in a random order, and only the server knows the order. So a function that knows only your own scripts cannot pass there. In other games, the check looks for the text of a function in the default camera scripts of Roblox.
+In the finalUNC lobby, the check reads functions of the game with random words, so a function that knows only your own scripts cannot pass. In other games, the check looks for the text of a function in the default camera scripts of Roblox.
 
 <!-- checks:start -->
 Run only these checks:
@@ -92,7 +92,7 @@ shared.finalUNC = {Only = {"debug.getconstants"}}
 <details>
 <summary>reads the text of a game function</summary>
 
-**Expected:** in the finalUNC lobby, the constants of ten game functions give the ten words that the server put there. In other games, a default function of Roblox gives its text
+**Expected:** in the finalUNC lobby, the constants of ten game functions give the ten words that are in them. In other games, a default function of Roblox gives its text
 
 **How to fix:** Decode the k array of a Proto that Roblox loaded. If your own scripts work and this check fails, the executor loads its scripts with another encoding or leaves lazy protos of the game unbuilt
 

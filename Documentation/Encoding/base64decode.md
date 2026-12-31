@@ -66,7 +66,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"base64decode"}}
 ```
 
-**Core checks (4)**
+**Core checks (5)**
 
 <details>
 <summary>matches the examples of RFC 4648 section 10</summary>
@@ -98,6 +98,14 @@ shared.finalUNC = {Only = {"base64decode"}}
 **Expected:** random bytes of each length from 1 to 64 come back without a change
 
 **How to fix:** Handle the three cases at the end of the text: no =, one =, and two =. Use the same alphabet as base64encode
+
+</details>
+<details>
+<summary>gives the right result for new random data</summary>
+
+**Expected:** a base64 text that nobody has seen before gives its data
+
+**How to fix:** Decode the text of this call. A table of known results does not have new data
 
 </details>
 

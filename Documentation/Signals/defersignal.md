@@ -61,7 +61,7 @@ Common mistakes:
 
 The first check defers `Sound.DidLoop` of a new `Sound` with a random text and a random number. Nothing in Luau can cause this event with these values, so the function must really call what is connected.
 
-In the finalUNC lobby, a private function of a game script counts its calls. The server picks how often finalUNC calls `defersignal` and compares the count.
+In the finalUNC lobby, a private function of a game script counts its calls.
 
 <!-- checks:start -->
 Run only these checks:
@@ -83,7 +83,7 @@ shared.finalUNC = {Only = {"defersignal"}}
 <details>
 <summary>runs the function of a game script</summary>
 
-**Expected:** in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls defersignal, and compares the count
+**Expected:** in the lobby, a private function of the script Vault runs one time for each call. The check calls defersignal a random number of times
 
 **How to fix:** Defer each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game
 

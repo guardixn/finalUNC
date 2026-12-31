@@ -67,7 +67,6 @@ On Windows:
 > [!NOTE]
 > The checks are off by default, because they need your clicks. Set `Prompt = true` in `shared.finalUNC` to run them. finalUNC never reads, changes or shows what you choose.
 
-
 ## What finalUNC checks
 
 A check counts only if the Roblox window lost the focus during the call, because only a real window takes it. Click into the game before you start.

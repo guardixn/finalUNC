@@ -136,7 +136,7 @@ shared.finalUNC = {Only = {"listfiles"}}
 
 </details>
 
-**Edge cases (6)**
+**Edge cases (7)**
 
 <details>
 <summary>entries start at the workspace</summary>
@@ -184,6 +184,14 @@ shared.finalUNC = {Only = {"listfiles"}}
 **Expected:** 300 files give 300 different entries
 
 **How to fix:** Continue until FindNextFileW gives ERROR\_NO\_MORE\_FILES or readdir gives null. One NtQueryDirectoryFile call fills only one buffer
+
+</details>
+<details>
+<summary>accepts a separator at the end</summary>
+
+**Expected:** listfiles(Folder/) gives the same entries as listfiles(Folder), and each entry works in readfile
+
+**How to fix:** Remove separators at the end before you join the path and the name. Else each entry has two of them in a row
 
 </details>
 <!-- checks:end -->

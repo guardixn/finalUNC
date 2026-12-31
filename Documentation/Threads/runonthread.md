@@ -93,7 +93,7 @@ shared.finalUNC = {Only = {"runonthread"}}
 <details>
 <summary>reaches the Luau state of an Actor</summary>
 
-**Expected:** with the thread of an Actor, the source can enter a parallel phase. In the finalUNC lobby it also reads the value that the script of the Actor put into shared, and the server knows this value
+**Expected:** with the thread of an Actor, the source can enter a parallel phase. In the finalUNC lobby it also reads the value that the script of the Actor put into shared
 
 **How to fix:** Load the bytecode into a new thread of the given state with luau\_load. A loadstring in the state of the caller sees another shared table
 

@@ -93,7 +93,7 @@ shared.finalUNC = {Only = {"gethui"}}
 
 </details>
 
-**Edge cases (1)**
+**Edge cases (2)**
 
 <details>
 <summary>each call gives the same container</summary>
@@ -101,6 +101,14 @@ shared.finalUNC = {Only = {"gethui"}}
 **Expected:** a ScreenGui that you add through the first result is found through the second result
 
 **How to fix:** Make the container one time and keep it with lua\_ref. Do not make a new Folder on each call
+
+</details>
+<details>
+<summary>holds more than a ScreenGui</summary>
+
+**Expected:** a Folder and a Highlight can live in the container, and they are still there in the next frame
+
+**How to fix:** Give back a container that only holds objects, such as a Folder in CoreGui. Do not remove children of another class
 
 </details>
 <!-- checks:end -->

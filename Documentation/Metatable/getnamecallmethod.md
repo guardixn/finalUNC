@@ -73,7 +73,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"getnamecallmethod"}}
 ```
 
-**Core checks (2)**
+**Core checks (3)**
 
 <details>
 <summary>returns the method name</summary>
@@ -91,8 +91,16 @@ shared.finalUNC = {Only = {"getnamecallmethod"}}
 **How to fix:** Read L-\>namecall at each call. Do not save the first name
 
 </details>
+<details>
+<summary>names the method that a game script calls</summary>
 
-**Edge cases (5)**
+**Expected:** in a \_\_namecall hook, the name is GetAttribute while a game script calls this method, and the game script gets the text of the hook
+
+**How to fix:** Read the method name of the thread that runs the hook. In a call of the game, this is the thread of the game script
+
+</details>
+
+**Edge cases (6)**
 
 <details>
 <summary>leaves the arguments alone</summary>
@@ -132,6 +140,14 @@ shared.finalUNC = {Only = {"getnamecallmethod"}}
 **Expected:** a \_\_namecall metamethod that newcclosure wrapped gets the method name
 
 **How to fix:** If the wrapper runs the Luau function in another lua\_State, copy the field first with Inner-\>namecall = L-\>namecall. Hooks are usually wrapped in this way
+
+</details>
+<details>
+<summary>keeps the casing of the script</summary>
+
+**Expected:** for findFirstChild and FindFirstChild, the result has exactly the letters that the script wrote
+
+**How to fix:** Push the text of L-\>namecall as it is. A lookup in the list of the real methods gives the official casing, and a hook that compares names then works in another way
 
 </details>
 <!-- checks:end -->

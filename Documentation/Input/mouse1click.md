@@ -34,7 +34,6 @@ end
 2. A small movement proves that the cursor is over the Roblox window.
 3. An invisible button covers the screen and takes the click, so the game never gets it.
 4. If you move or click the mouse, finalUNC waits and tries again. If you do not stop, it skips the check, because your own click could look like one from the executor.
-5. In the lobby, the server picks a random order of left and right clicks, and a script of the game must get exactly this order.
 
 ## How to build it
 
@@ -78,7 +77,7 @@ shared.finalUNC = {Only = {"mouse1click"}}
 <details>
 <summary>a game script gets the clicks</summary>
 
-**Expected:** the server of the lobby gives a random order of clicks, and a game script gets exactly this order
+**Expected:** a script of the lobby gets a random order of clicks exactly like it was sent
 
 **How to fix:** Send real input to the Roblox window with SendInput or with the input functions of the engine. If only the connections of the script are called, the game sees nothing
 

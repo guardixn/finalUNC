@@ -69,7 +69,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"lz4compress"}}
 ```
 
-**Core checks (3)**
+**Core checks (4)**
 
 <details>
 <summary>writes a raw block (LZ4 block format, literals only)</summary>
@@ -93,6 +93,14 @@ shared.finalUNC = {Only = {"lz4compress"}}
 **Expected:** 1600 bytes of repeated text give less than 400 bytes
 
 **How to fix:** Search for matches with a hash table of 4-byte sequences. Return the written size, not the size of the buffer from LZ4\_compressBound
+
+</details>
+<details>
+<summary>gives the right result for new random data</summary>
+
+**Expected:** another decoder gets data that nobody has seen before from the result
+
+**How to fix:** Write a raw LZ4 block of the bytes of this call, without a frame and without the size in front
 
 </details>
 

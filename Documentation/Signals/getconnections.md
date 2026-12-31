@@ -75,8 +75,6 @@ Common mistakes:
 
 ## What finalUNC checks
 
-In the finalUNC lobby, the function of one connection writes a secret into a table, and only the server knows if the secret is right. Another signal has two private functions. finalUNC stops one of them for some events, and the server compares how often each one ran.
-
 <!-- checks:start -->
 Run only these checks:
 
@@ -105,7 +103,7 @@ shared.finalUNC = {Only = {"getconnections"}}
 <details>
 <summary>reads the connections of a game script</summary>
 
-**Expected:** in the lobby, one entry whose Function belongs to the script Vault. It writes a secret into a table, and the server knows the secret. Three has 3 entries, Disconnected and None have none
+**Expected:** in the lobby, one entry whose Function belongs to the script Vault. It writes a random text into a table. Three has 3 entries, Disconnected and None have none
 
 **How to fix:** Push the function of each slot that belongs to the Luau state of the caller. Do not list only the connections that your own scripts made
 
@@ -113,7 +111,7 @@ shared.finalUNC = {Only = {"getconnections"}}
 <details>
 <summary>stops one connection of a game script</summary>
 
-**Expected:** in the lobby, the signal Pair has two private functions of the script Vault. Disable on one entry stops only that function, and Enable starts it again. The server compares both counts
+**Expected:** in the lobby, the signal Pair has two private functions of the script Vault. Disable on one entry stops only that function, and Enable starts it again.
 
 **How to fix:** Change the slot itself, whoever made the connection. A flag in your own object does not stop the function of another script
 

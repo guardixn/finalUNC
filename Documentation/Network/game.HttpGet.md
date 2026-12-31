@@ -116,15 +116,15 @@ shared.finalUNC = {Only = {"game.HttpGet"}}
 
 </details>
 <details>
-<summary>the finalUNC server gets the call</summary>
+<summary>the call really leaves the game</summary>
 
-**Expected:** in the finalUNC lobby, the web server of finalUNC gets a random code from this function and signs it
+**Expected:** a request with a random text reaches the web, and the result is the real reply to this text
 
-**How to fix:** Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. A cache or a reply that you make up has no signature
+**How to fix:** Send the call to the address, the method, the headers and the body that the script gives, and hand back the real reply. Do not answer from a cache, and do not make up a reply
 
 </details>
 
-**Edge cases (9)**
+**Edge cases (10)**
 
 <details>
 <summary>a waiting thread can be cancelled</summary>
@@ -196,6 +196,14 @@ shared.finalUNC = {Only = {"game.HttpGet"}}
 **Expected:** game:HttpGet(nil) raises an error
 
 **How to fix:** Check the URL with luaL\_checkstring(L, 2) before you start the request. Without the check, the script waits for a request that never starts
+
+</details>
+<details>
+<summary>leaves an encoded URL as it is</summary>
+
+**Expected:** a query with %2F, %20, %26 and %3D reaches the server with exactly these signs
+
+**How to fix:** Pass the URL to the HTTP library without a change. If you encode it again, %20 becomes %2520, and the server gets another value
 
 </details>
 <!-- checks:end -->

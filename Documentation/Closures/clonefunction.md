@@ -142,7 +142,7 @@ shared.finalUNC = {Only = {"clonefunction"}}
 
 </details>
 
-**Edge cases (11)**
+**Edge cases (12)**
 
 <details>
 <summary>a hook on the copy does not reach the original</summary>
@@ -230,6 +230,14 @@ shared.finalUNC = {Only = {"clonefunction"}}
 **Expected:** a number, a string, a table and nil raise an error
 
 **How to fix:** Check the argument with luaL\_checktype(L, 1, LUA\_TFUNCTION)
+
+</details>
+<details>
+<summary>the copy passes 1000 values</summary>
+
+**Expected:** 1000 arguments reach the copy of each kind of function, and all of them come back
+
+**How to fix:** Copy maxstacksize of the proto, or use the same proto. For a copy of a C function, call lua\_checkstack before you push the arguments
 
 </details>
 <!-- checks:end -->

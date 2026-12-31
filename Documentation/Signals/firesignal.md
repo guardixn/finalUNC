@@ -68,7 +68,7 @@ Common mistakes:
 
 The first check fires `Sound.DidLoop` of a new `Sound` with a random text and a random number. Nothing in Luau can cause this event with these values, so the function must really call what is connected.
 
-In the finalUNC lobby, a private function of a game script counts its calls. The server picks how often finalUNC calls `firesignal` and compares the count.
+In the finalUNC lobby, a private function of a game script counts its calls.
 
 <!-- checks:start -->
 Run only these checks:
@@ -90,13 +90,13 @@ shared.finalUNC = {Only = {"firesignal"}}
 <details>
 <summary>runs the function of a game script</summary>
 
-**Expected:** in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls firesignal, and compares the count
+**Expected:** in the lobby, a private function of the script Vault runs one time for each call. The check calls firesignal a random number of times
 
 **How to fix:** Call each function that belongs to the Luau state of the caller, whoever connected it. Do not skip the connections of the game
 
 </details>
 
-**Edge cases (15)**
+**Edge cases (16)**
 
 <details>
 <summary>runs a function in an Actor</summary>
@@ -216,6 +216,14 @@ shared.finalUNC = {Only = {"firesignal"}}
 **Expected:** a string and an Instance raise an error
 
 **How to fix:** Check that the first argument is an RBXScriptSignal userdata before you read its pointer. Without this check, a wrong value can crash the client
+
+</details>
+<details>
+<summary>runs 200 functions</summary>
+
+**Expected:** a signal with 200 connected functions runs each of them one time
+
+**How to fix:** Walk the whole list. An array with a fixed size, or a stack that you never clean up between the calls, stops or crashes after some functions
 
 </details>
 <!-- checks:end -->

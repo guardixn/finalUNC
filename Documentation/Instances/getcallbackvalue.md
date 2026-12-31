@@ -79,7 +79,7 @@ Common mistakes:
 
 Eight objects get their callbacks in a random order, and each one must give its own function.
 
-In the finalUNC lobby, the callback of a game script writes a secret into a table, and only the server knows if the secret is right. So the result must be the real function. The check with a callback from an Actor runs only with `Crash = true`.
+The result must be the real function of the game. The check with a callback from an Actor runs only with `Crash = true`.
 
 <!-- checks:start -->
 Run only these checks:
@@ -117,7 +117,7 @@ shared.finalUNC = {Only = {"getcallbackvalue"}}
 <details>
 <summary>reads the callback of a game script</summary>
 
-**Expected:** in the lobby, the function that the script Vault gave to OnInvoke. It writes a secret into a table, and the server knows the secret. nil for Unset
+**Expected:** in the lobby, the function that the script Vault gave to OnInvoke. It writes a random text into a table. nil for Unset
 
 **How to fix:** Read the function reference in the object, whoever assigned it. Do not hook \_\_newindex to keep a list, because the game assigns callbacks before your executor starts
 

@@ -86,7 +86,7 @@ shared.finalUNC = {Only = {"debug.getupvalues"}}
 <details>
 <summary>reads a function of the game</summary>
 
-**Expected:** in the finalUNC lobby, the two upvalues of a game function are the number and the text that the server knows. In other games, the default function BaseOcclusion.new gives only the table BaseOcclusion
+**Expected:** in the finalUNC lobby, the two upvalues of a game function are a random number and a random text. In other games, the default function BaseOcclusion.new gives only the table BaseOcclusion
 
 **How to fix:** Read the uprefs of closures that Roblox loaded in the same way as those of the executor. The count is nupvalues of the closure
 

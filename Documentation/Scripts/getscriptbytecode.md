@@ -64,7 +64,7 @@ print(Bytecode == getscriptbytecode(Animate:Clone())) -- true
 
 ## What finalUNC checks
 
-In the finalUNC lobby, ten modules differ only in one word of an inner function, and only the server knows their order. The words must be in the bytecode. In other games, finalUNC clones the default scripts `PlayerScriptsLoader` and `RbxCharacterSounds`, gives the clones random names, and looks for the text that only the code of each one has. finalUNC unpacks the compressed form of Roblox before it looks.
+In the finalUNC lobby, the bytecode must have the random words of ten modules. In other games, finalUNC clones the default scripts `PlayerScriptsLoader` and `RbxCharacterSounds`, gives the clones random names, and looks for the text that only the code of each one has. finalUNC unpacks the compressed form of Roblox before it looks.
 
 <!-- checks:start -->
 Run only these checks:
@@ -110,7 +110,7 @@ shared.finalUNC = {Only = {"getscriptbytecode"}}
 <details>
 <summary>has the texts of the code</summary>
 
-**Expected:** copies of the default LocalScripts, all without a parent and with random names, give bytecode with the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows. The check also unpacks the wrapped form that Roblox sends
+**Expected:** copies of the default LocalScripts, all without a parent and with random names, give bytecode with the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in a random order. The check also unpacks the wrapped form that Roblox sends
 
 **How to fix:** Return the bytes that the engine stores for this script. Do not make new bytecode from the value of the module, because that has the fields but not the code
 

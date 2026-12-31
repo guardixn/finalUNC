@@ -82,7 +82,7 @@ Executors differ here. finalUNC accepts each of these forms:
 
 ## What finalUNC checks
 
-In the finalUNC lobby, a game script hides one function and one table. Each of them holds a random text that only this script and the server know, and the server says if the text from the list is right. In other games, the checks look for a function of a default module and for a table that a function of the game made.
+In the finalUNC lobby, a game script hides one function and one table. In other games, the checks look for a function of a default module and for a table that a function of the game made.
 
 <!-- checks:start -->
 Run only these checks:

@@ -58,7 +58,7 @@ Common mistakes:
 
 ## What finalUNC checks
 
-The first check fires `Sound.DidLoop` of a new `Sound` with a random text and a random number. Nothing in Luau can cause this event with these values. In the finalUNC lobby, a private function of a game script also counts its calls, and the server compares the count.
+The first check fires `Sound.DidLoop` of a new `Sound` with a random text and a random number. Nothing in Luau can cause this event with these values.
 
 On a new instance, no safe check can see if engine connections run. finalUNC finds a renamed [firesignal](firesignal.md) in another way: it passes a table through `BindableEvent.Event`. The engine gives the function a copy, and `firesignal` gives it the same table.
 
@@ -82,7 +82,7 @@ shared.finalUNC = {Only = {"cfiresignal"}}
 <details>
 <summary>runs the function of a game script</summary>
 
-**Expected:** in the lobby, a private function of the script Vault runs one time for each call. The server picks how often this check calls cfiresignal, and compares the count
+**Expected:** in the lobby, a private function of the script Vault runs one time for each call. The check calls cfiresignal a random number of times
 
 **How to fix:** Fire the event descriptor of the engine. It calls each slot of the signal, whoever connected it
 

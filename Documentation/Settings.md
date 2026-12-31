@@ -8,7 +8,7 @@ shared.finalUNC = {
     Crash = true
 }
 
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()
+loadstring(game:HttpGet("https://finalunc.cloud/script"))()
 ```
 
 If you mistype a name, you get a message and the run goes on.
@@ -52,6 +52,7 @@ If you mistype a name, you get a message and the run goes on.
 | `Seed` | `0` | The number behind all random names, values and orders. 0 takes a new one |
 | `Save` | `true` | Saves the report and the AI prompt in `workspace/finalUNC/` |
 | `Window` | `true` | Shows the window |
+| `Invite` | `true` | Outside of the official game, asks one time if you want to join it. Without an answer the test starts after 20 seconds |
 
 ## Your own checks
 

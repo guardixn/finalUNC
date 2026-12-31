@@ -61,7 +61,7 @@ Walk the threads of the global state and compare the script reference behind `lu
 
 ## What finalUNC checks
 
-The check looks at the functions on the stack of the thread. In the finalUNC lobby, one of them must have a global with a random text that only this script and the server know. In other games, a new thread with a false `script` global looks the same, so a passed check does not count there.
+The check looks at the functions on the stack of the thread. In other games, a new thread with a false `script` global looks the same, so a passed check does not count there.
 
 <!-- checks:start -->
 Run only these checks:
@@ -83,7 +83,7 @@ shared.finalUNC = {Only = {"getscriptthread"}}
 <details>
 <summary>the thread runs the code of the script</summary>
 
-**Expected:** a function on the stack of the thread has the script as its script global. In the finalUNC lobby it also has a global that only this script and the server know
+**Expected:** a function on the stack of the thread has the script as its script global. In the finalUNC lobby it also has a global with a random text
 
 **How to fix:** Push the lua\_State that the engine made for the script. A new thread that you make has the right type and status, but it runs other code
 

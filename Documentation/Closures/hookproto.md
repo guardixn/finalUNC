@@ -77,7 +77,7 @@ Each Luau closure points to a `Proto`. All closures of one function share it, so
 > [!NOTE]
 > The two checks for a larger hook and for garbage collection can crash the client if this is wrong. They run only with `Crash = true`. The second one also needs `loadstring`, because the proto of a function in the script itself is never collected.
 
-In the finalUNC lobby, the hook goes into a function of the game. A script of the game calls it, and the server says if the script got the text of the hook. In other games, the hook goes into the inner function of `FlagUtil.getUserFlag`, a default script of Roblox.
+In the finalUNC lobby, the hook goes into a function of the game. In other games, the hook goes into the inner function of `FlagUtil.getUserFlag`, a default script of Roblox.
 
 ## What finalUNC checks
 
@@ -101,7 +101,7 @@ shared.finalUNC = {Only = {"hookproto"}}
 <details>
 <summary>changes a function of the game</summary>
 
-**Expected:** a script of the lobby calls its own nested function and tells the server which text it got: the text of the hook, and the old text after restoreproto. In other games, a default function of Roblox gives the text of the hook
+**Expected:** a script of the lobby calls its own nested function and gets the text of the hook, and the old text after restoreproto. In other games, a default function of Roblox gives the text of the hook
 
 **How to fix:** Read and write the Proto object that all closures share. A copy of the proto, or code that you add when a script is compiled, does not reach the scripts of the game
 

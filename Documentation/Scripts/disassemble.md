@@ -61,7 +61,7 @@ print(pcall(disassemble, math.max) == false) -- true
 
 ## What finalUNC checks
 
-In the finalUNC lobby, ten game functions differ only in one word, and only the server knows their order. The words must be in the text. In other games, only one function of the default module `BaseOcclusion` may show a certain warning. finalUNC tries the function first. If this raises an error, it tries the bytecode from `getfunctionbytecode`, so both forms pass.
+In the finalUNC lobby, the text must have the random words of ten functions. In other games, only one function of the default module `BaseOcclusion` may show a certain warning. finalUNC tries the function first. If this raises an error, it tries the bytecode from `getfunctionbytecode`, so both forms pass.
 
 <!-- checks:start -->
 Run only these checks:
@@ -75,7 +75,7 @@ shared.finalUNC = {Only = {"disassemble"}}
 <details>
 <summary>shows the constants of the function</summary>
 
-**Expected:** of the functions of the default module BaseOcclusion, only GetOcclusionMode gives a text with its warning. In the finalUNC lobby these are ten functions, whose words are in an order that only the server knows
+**Expected:** of the functions of the default module BaseOcclusion, only GetOcclusionMode gives a text with its warning. In the finalUNC lobby these are ten functions, whose words are in a random order
 
 **How to fix:** Decode the constant table of the Proto and print the value next to each LOADK instruction. If the text is empty, the decoder stopped at an opcode that it does not know
 

@@ -76,7 +76,7 @@ print(debug.info(Real, "n")) --> Inner
 
 ## What finalUNC checks
 
-In the finalUNC lobby, the server puts ten game functions with ten words in a random order, and only the server knows the order. So a function that knows only your own scripts cannot pass there. The words are in the inner functions, and the check reads them with `debug.info` and `getconstants`. The active mode needs no second function: each game function returns its word only when it gets its own inner function back. In other games, the check reads the inner function of `FlagUtil.getUserFlag`, a default script of Roblox.
+In the finalUNC lobby, the check reads functions of the game with random words. The words are in the inner functions, and the check reads them with `debug.info` and `getconstants`. The active mode needs no second function: each game function returns its word only when it gets its own inner function back. In other games, the check reads the inner function of `FlagUtil.getUserFlag`, a default script of Roblox.
 
 <!-- checks:start -->
 Run only these checks:
@@ -98,7 +98,7 @@ shared.finalUNC = {Only = {"debug.getproto"}}
 <details>
 <summary>reads an inner function of the game</summary>
 
-**Expected:** in the finalUNC lobby, the names or the constants of proto 1 of ten game functions have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text
+**Expected:** in the finalUNC lobby, the names or the constants of proto 1 of ten game functions have the ten words that are in them. In other games, the inner function of a default function of Roblox has its text
 
 **How to fix:** Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let debug.info and getconstants accept the value that you return
 
@@ -106,7 +106,7 @@ shared.finalUNC = {Only = {"debug.getproto"}}
 <details>
 <summary>active mode finds the closures of the game</summary>
 
-**Expected:** in the finalUNC lobby, ten game functions each give their word when they get their own inner function, and the server knows the ten words
+**Expected:** in the finalUNC lobby, ten game functions each give their word when they get their own inner function
 
 **How to fix:** Walk the whole heap, not only the closures of your scripts. Luau keeps the closure of an inner function that captures nothing in the constants of the outer Proto, and each call uses it again
 

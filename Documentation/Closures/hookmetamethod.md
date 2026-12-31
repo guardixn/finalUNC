@@ -153,7 +153,7 @@ shared.finalUNC = {Only = {"hookmetamethod"}}
 <details>
 <summary>a game script runs the hook</summary>
 
-**Expected:** a property that a game script reads enters the hook. In the lobby, the script tells the server which value it got: the one of the hook, and the real one after the restore
+**Expected:** a property that a game script reads enters the hook. In the lobby, a game script gets the value of the hook, and the real one after the restore
 
 **How to fix:** Hook the closure in the metatable that the game uses. If your scripts have their own copy of the metatable, the game never runs the hook
 
@@ -228,7 +228,7 @@ shared.finalUNC = {Only = {"hookmetamethod"}}
 <details>
 <summary>a game script runs hooks for writes and methods</summary>
 
-**Expected:** a script of the lobby writes a property and calls GetAttribute, and the server confirms that both went through the hook
+**Expected:** a script of the lobby writes a property and calls GetAttribute, and both go through the hook
 
 **How to fix:** Treat \_\_newindex and \_\_namecall like \_\_index. All three are C closures in the one metatable of all Instances
 

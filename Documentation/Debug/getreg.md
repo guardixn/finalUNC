@@ -84,7 +84,7 @@ shared.finalUNC = {Only = {"getreg"}}
 
 </details>
 
-**Edge cases (2)**
+**Edge cases (3)**
 
 <details>
 <summary>each call shows the current content</summary>
@@ -100,6 +100,14 @@ shared.finalUNC = {Only = {"getreg"}}
 **Expected:** the result is not getgenv() and not shared
 
 **How to fix:** LUA\_REGISTRYINDEX and LUA\_GLOBALSINDEX are two different pseudo indexes. Use the first one
+
+</details>
+<details>
+<summary>has the waiting thread of a game script</summary>
+
+**Expected:** one of the threads is the main thread of a script of the finalUNC lobby, with a random text in a local variable
+
+**How to fix:** Give back the threads of the whole VM. The threads of the game are in the same registry as yours
 
 </details>
 <!-- checks:end -->

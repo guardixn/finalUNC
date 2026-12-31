@@ -73,7 +73,7 @@ print(#debug.getprotos(Outer())) --> 0
 
 ## What finalUNC checks
 
-In the finalUNC lobby, the server puts ten game functions with ten words in a random order, and only the server knows the order. So a function that knows only your own scripts cannot pass there. The words are in the inner functions, and the check reads them with `debug.info` and `getconstants`. In other games, the check reads the inner function of `FlagUtil.getUserFlag`, a default script of Roblox.
+In the finalUNC lobby, the check reads functions of the game with random words. The words are in the inner functions, and the check reads them with `debug.info` and `getconstants`. In other games, the check reads the inner function of `FlagUtil.getUserFlag`, a default script of Roblox.
 
 <!-- checks:start -->
 Run only these checks:
@@ -95,7 +95,7 @@ shared.finalUNC = {Only = {"debug.getprotos"}}
 <details>
 <summary>reads the inner functions of the game</summary>
 
-**Expected:** in the finalUNC lobby, ten game functions give one proto each, and their names or their constants have the ten words that the server put there. In other games, the inner function of a default function of Roblox has its text
+**Expected:** in the finalUNC lobby, ten game functions give one proto each, and their names or their constants have the ten words that are in them. In other games, the inner function of a default function of Roblox has its text
 
 **How to fix:** Read p and sizep of a Proto that Roblox loaded. If the function has a lazy proto, build it first. Let debug.info and getconstants accept the value that you return
 

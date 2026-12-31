@@ -3,7 +3,7 @@
 ## Your first run
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()
+loadstring(game:HttpGet("https://finalunc.cloud/script"))()
 ```
 
 It works in every game and usually takes less than a minute. Each function ends up in one of these states:
@@ -19,7 +19,7 @@ It works in every game and usually takes less than a minute. Each function ends 
 Click a function to see its checks. The arrows at the top jump from one failure to the next, and the full report is saved in `workspace/finalUNC/`.
 
 > [!TIP]
-> Use the [lobby](https://www.roblox.com/games/91616850510630) for the most exact result. It has a known script, Actor, signal and remote for each check. Other games often don't, and then some checks get skipped.
+> Use the [lobby](https://www.roblox.com/games/91616850510630) for the most exact result. It has a known script, Actor, signal and remote for each check. Other games often don't, and then some checks get skipped. In another game, finalUNC asks if you want to join it.
 
 ## Fix a failed function
 
@@ -27,6 +27,7 @@ A failed check tells you:
 
 | Line | Meaning |
 | --- | --- |
+| Worked | The last steps that were still fine, so you see how far the check came |
 | Problem | The value or the action that was wrong |
 | Expected and Got | The correct result, and what your executor did |
 | Error | The Luau error, if the check stopped with one |
@@ -64,11 +65,9 @@ The result itself is packed into the link: the executor and its version, the Rob
 
 Run finalUNC in the [lobby](https://www.roblox.com/games/91616850510630) and press **Share** > **Verified link**. You get a short link such as `https://finalunc.cloud/7f3kQ2a`.
 
-During the run, the lobby server hides random values that only a working function can find. It also looks if hooks, clicks and changes really reach the game, and the web server signs a random code when `request` and its friends really call it. That way the server itself knows for 59 functions if they work. When a result claims more than the server saw, it gets refused.
+The server of the lobby checks the result before it saves it, so a verified link is a lot harder to fake than a normal one. It is not impossible, because the test itself runs on the computer of the player.
 
-On the page, those functions have the mark **Proven**. The others are what the script reported, because no server can see if `writefile` or `setclipboard` did something. So a fake is a lot harder, but somebody with enough patience can still lie about the functions without the mark, and about the name of the executor.
-
-You can save 1 result in a minute, 6 in an hour and 20 in a day, and your account must be at least 3 days old. [What the server saves](../SERVER.md) is a short list.
+There is a limit for how many you can save, and very new accounts have to wait a few days. Your account and your IP address are not saved with the result. [What the server saves](../SERVER.md) is a short list.
 
 ## Standard or all, strict or lenient
 
@@ -193,6 +192,7 @@ end
 | `State` | `"Passed"`, `"Failed"`, `"Skipped"` or `"NotRun"` |
 | `Level` | `"Core"` or `"Strict"` |
 | `What`, `Expected`, `Got`, `Error`, `Stack` | Why it failed |
+| `Steps` | The last steps that worked before the failure |
 | `Fix` | How to fix it |
 | `Reason` | Why it was skipped |
 | `IsLeftOut` | True for an edge case in a lenient run |
@@ -220,5 +220,5 @@ The section **How to build it** on each page tells you which structures to touch
 - It deletes only its own test files. Before that it proves, in a folder that it made, that the executor deletes exactly the path that it gets. Without the proof the files stay, and the report lists them.
 - It puts back what it changes: hooks, clipboard, FPS cap, fast flags and the mouse position.
 - Your hardware id, clipboard text, cookies, tokens and IP address are never in the report or in the AI prompt.
-- Web checks send only test data to public echo servers, and in the lobby also to `finalunc.cloud`. One check asks Roblox if a web request carries your login, and reads only the status code.
+- Web checks send only test data to public echo servers and to `finalunc.cloud`. Three checks ask Roblox if a web request carries your login. They only look if the answer belongs to an account, and never show or save it.
 - Security checks call protected methods without the values that they need, so nothing happens even when there is no protection.

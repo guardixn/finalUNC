@@ -53,7 +53,7 @@ Common mistakes:
 - The argument is read as a scan code, which presses another key.
 
 > [!NOTE]
-> finalUNC reads the events and the state of the key from the engine. In the lobby, the server also picks a random order of keys, and a script of the game must get exactly this order.
+> finalUNC reads the events and the state of the key from the engine.
 >
 > The keys are F13 (`0x7C`) and, only in the lobby, F14 and F15, because no normal keyboard and no game uses them. A macro program can have a hotkey on them. The checks never save the names of other keys that you press.
 
@@ -87,7 +87,7 @@ shared.finalUNC = {Only = {"keypress"}}
 <details>
 <summary>a game script gets the keys</summary>
 
-**Expected:** the server of the lobby gives a random order of keys, and a game script gets exactly this order
+**Expected:** a script of the lobby gets a random order of keys exactly like it was sent
 
 **How to fix:** Send real input to the Roblox window with SendInput or with the input functions of the engine. If only the connections of the script are called, the game sees nothing
 

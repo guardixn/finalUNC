@@ -80,7 +80,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"loadstring"}}
 ```
 
-**Core checks (5)**
+**Core checks (6)**
 
 <details>
 <summary>makes a function that runs the source</summary>
@@ -120,6 +120,14 @@ shared.finalUNC = {Only = {"loadstring"}}
 **Expected:** +=, //, continue, if expressions, string interpolation and loops over tables compile and give the correct value
 
 **How to fix:** Update the Luau compiler library in the executor. A Lua 5.1 compiler does not know this syntax
+
+</details>
+<details>
+<summary>new code gives the right number</summary>
+
+**Expected:** a chunk with a loop, a function and random numbers returns the number that the same steps give anywhere else
+
+**How to fix:** Compile the text of this call and run it. A result that you keep from an earlier call is wrong for new numbers
 
 </details>
 

@@ -158,7 +158,7 @@ shared.finalUNC = {Only = {"getrawmetatable"}}
 
 </details>
 
-**Edge cases (3)**
+**Edge cases (4)**
 
 <details>
 <summary>ignores a lock with the value false</summary>
@@ -182,6 +182,14 @@ shared.finalUNC = {Only = {"getrawmetatable"}}
 **Expected:** two different strings give the same table with the string functions, or the call raises an error
 
 **How to fix:** Strings have no metatable pointer. lua\_getmetatable reads L-\>global-\>mt\[LUA\_TSTRING\] for them. If you accept only a table and a userdata, raise an error for a string and do not return nil
+
+</details>
+<details>
+<summary>opens the metatables of other Roblox types</summary>
+
+**Expected:** a signal and an Enum give a table with the field \_\_index or \_\_namecall, and all Instances share one metatable
+
+**How to fix:** Read the metatable pointer of each userdata. Do not check if the argument is an Instance
 
 </details>
 <!-- checks:end -->

@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-A test for Roblox script executors. It calls every function your executor adds, checks what comes back, and tells you what is wrong and how to fix it. **321 functions and protections, 2434 checks**, and you can read all of the code.
+A test for Roblox script executors. It calls every function your executor adds, checks what comes back, and tells you what is wrong and how to fix it. **321 functions and protections, 2506 checks**, and you can read all of the code.
 
 [Website](https://finalunc.cloud) | [Docs](https://docs.finalunc.cloud) | [Play the lobby](https://www.roblox.com/games/91616850510630) | [Discord](https://discord.gg/nvvkcE4dfQ)
 
@@ -14,12 +14,12 @@ A test for Roblox script executors. It calls every function your executor adds, 
 ## Run it
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sevenv1/finalUNC/main/finalUNC.luau"))()
+loadstring(game:HttpGet("https://finalunc.cloud/script"))()
 ```
 
 It works in every game and usually takes less than a minute. If you want the most exact result, run it in the [lobby](https://www.roblox.com/games/91616850510630), because other games don't have everything that the checks need.
 
-If your executor can't load scripts from the web yet, put [`finalUNC.luau`](finalUNC.luau) in its workspace folder and run `loadstring(readfile("finalUNC.luau"))()`.
+The address always has the newest version, the same file as [`finalUNC.luau`](finalUNC.luau) here. If your executor can't load scripts from the web yet, put that file in its workspace folder and run `loadstring(readfile("finalUNC.luau"))()`.
 
 ## When something fails
 
@@ -49,7 +49,7 @@ Only the standard functions count: the ones that sUNC, UNC, ThoroughTest and Myr
 
 **Share** > **Result link** gives you a link to a page with your whole result. Nothing gets uploaded for that, the result is packed into the link.
 
-In the lobby you can also get a **verified link**, like `finalunc.cloud/7f3kQ2a`. There the game server watches 59 of the functions work, then checks and saves your result, so it is a lot harder to fake. [Here is what it saves](SERVER.md).
+In the lobby you can also get a **verified link**, like `finalunc.cloud/7f3kQ2a`. The game server checks and saves that one, so it is a lot harder to fake. It doesn't save your account or your IP address. [Here is what it saves](SERVER.md).
 
 ## Is it safe?
 

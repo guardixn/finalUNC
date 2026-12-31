@@ -112,7 +112,7 @@ shared.finalUNC = {Only = {"isfolder"}}
 
 </details>
 
-**Edge cases (2)**
+**Edge cases (3)**
 
 <details>
 <summary>accepts two separators in a path</summary>
@@ -128,6 +128,14 @@ shared.finalUNC = {Only = {"isfolder"}}
 **Expected:** false for a file with an extension that is not usual
 
 **How to fix:** Ask the file system for the type. Do not treat a name with an unknown extension as a folder
+
+</details>
+<details>
+<summary>accepts a separator at the end</summary>
+
+**Expected:** true for Folder/ if Folder exists
+
+**How to fix:** Remove separators at the end before you ask the system, because some functions of Windows refuse them. Many scripts build their folder names in this way
 
 </details>
 <!-- checks:end -->

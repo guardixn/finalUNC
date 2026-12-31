@@ -64,7 +64,7 @@ Luau does not keep the bytecode after the load. Write the `Proto` back into the 
 - **Direct userdata access.** `luau_load` can replace `GETTABLEKS`, `SETTABLEKS` and `NAMECALL` with `GETUDATAKS`, `SETUDATAKS` and `NAMECALLUDATA`. These keep their cache slot in the upper 16 bits of the AUX word. Write the first instruction again and clear these bits, or `luau_load` cannot read the constant index.
 - **Errors.** Data that starts with byte 0 is an error message of the compiler. Raise it as an error.
 
-In the finalUNC lobby, ten functions of the game each contain one word, and the server picks their order for each player. finalUNC reads the words from your bytecode, and the server says if they are right. In other games, the check looks for the text of a function in the default camera scripts of Roblox.
+In other games, the check looks for the text of a function in the default camera scripts of Roblox.
 
 ## What finalUNC checks
 
@@ -104,7 +104,7 @@ shared.finalUNC = {Only = {"getfunctionbytecode"}}
 <details>
 <summary>reads functions of the game</summary>
 
-**Expected:** the bytecode of ten functions of the lobby has the ten words that the server put into them. In other games, the bytecode of a default function of Roblox has its text
+**Expected:** the bytecode of ten functions of the lobby has the ten words that are in them. In other games, the bytecode of a default function of Roblox has its text
 
 **How to fix:** Serialize the Proto of the function that you get. Saved source or saved bytecode of the scripts that you compiled has nothing about a function of the game
 

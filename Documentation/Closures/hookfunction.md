@@ -105,7 +105,7 @@ For a C target or a `newcclosure` target:
 
 One check hooks `game.IsLoaded`, which other scripts can use too. It keeps a hook that another script made before.
 
-A script cannot imitate this function. finalUNC hooks `string.reverse` and then calls `Text:reverse()`: the VM takes the function from the metatable of strings, so only a change of the `Closure` reaches the call. In the finalUNC lobby, a script of the game also calls its own hooked function, and the server says if that script got the text of the hook.
+A script cannot imitate this function. finalUNC hooks `string.reverse` and then calls `Text:reverse()`: the VM takes the function from the metatable of strings, so only a change of the `Closure` reaches the call.
 
 ## What finalUNC checks
 
@@ -217,7 +217,7 @@ shared.finalUNC = {Only = {"hookfunction"}}
 <details>
 <summary>changes a function of the game</summary>
 
-**Expected:** a script of the lobby calls its own hooked function and tells the server which text it got: the text of the hook, and the old text after hookfunction with the original
+**Expected:** a script of the lobby calls its own hooked function and gets the text of the hook, and the old text after hookfunction with the original
 
 **How to fix:** A function of the game is not different from a function of your script. Look it up by its Closure pointer, and do not depend on code that you add when a script is compiled
 

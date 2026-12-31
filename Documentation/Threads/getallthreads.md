@@ -100,7 +100,7 @@ shared.finalUNC = {Only = {"getallthreads"}}
 
 </details>
 
-**Edge cases (4)**
+**Edge cases (5)**
 
 <details>
 <summary>contains a coroutine that never ran</summary>
@@ -132,6 +132,14 @@ shared.finalUNC = {Only = {"getallthreads"}}
 **Expected:** a change to one result does not change the next result
 
 **How to fix:** Make a new table for each call. Do not return a table that the executor uses itself
+
+</details>
+<details>
+<summary>has the waiting thread of a game script</summary>
+
+**Expected:** one of the threads is the main thread of a script of the finalUNC lobby, with a random text in a local variable
+
+**How to fix:** Give back the threads of the whole VM. The threads of the game are in the same registry as yours
 
 </details>
 <!-- checks:end -->

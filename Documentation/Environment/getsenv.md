@@ -73,7 +73,7 @@ print(Environment.getgenv) --> nil
 
 ## What finalUNC checks
 
-In the finalUNC lobby, one check reads a global of the game script `Vault`. Its text is new for each player, and only this script and the server know it. In other games they use the default `Animate` script or another LocalScript of the player, and a module that the game already loaded. The checks for "no environment" are skipped if `getsenv` gives no environment for any script.
+In the finalUNC lobby, one check reads a global of the game script `Vault`. In other games they use the default `Animate` script or another LocalScript of the player, and a module that the game already loaded. The checks for "no environment" are skipped if `getsenv` gives no environment for any script.
 
 <!-- checks:start -->
 Run only these checks:
@@ -95,7 +95,7 @@ shared.finalUNC = {Only = {"getsenv"}}
 <details>
 <summary>has the globals that the script made</summary>
 
-**Expected:** in the finalUNC lobby, the global TestbedSecret of the script Vault has the text that only this script and the server know
+**Expected:** in the finalUNC lobby, the global TestbedSecret of the script Vault has a random text
 
 **How to fix:** Return the table that the code of the script writes to. A new table with only a script field, or the game globals that it inherits from, does not have this global
 

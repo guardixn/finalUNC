@@ -68,7 +68,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"getscripthash"}}
 ```
 
-**Core checks (6)**
+**Core checks (7)**
 
 <details>
 <summary>returns 96 hexadecimal characters</summary>
@@ -116,6 +116,14 @@ shared.finalUNC = {Only = {"getscripthash"}}
 **Expected:** two copies of a module with different names give equal hashes
 
 **How to fix:** Hash the bytecode and nothing else. Do not add the name, the path or the pointer of the instance
+
+</details>
+<details>
+<summary>finds the scripts with the same code</summary>
+
+**Expected:** for twelve scripts of the finalUNC lobby, the hash is the same exactly when the code is the same
+
+**How to fix:** Hash the bytecode of the script. The name, the position and the Instance itself must not change the hash
 
 </details>
 

@@ -50,7 +50,7 @@ Common mistakes:
 
 ## What finalUNC checks
 
-The Instance that finalUNC looks for comes from `Instance:Clone()`. A script that only writes down what `Instance.new` returns does not know it. In the finalUNC lobby, a game script holds a Folder without a parent, and only the server knows its name.
+The Instance that finalUNC looks for comes from `Instance:Clone()`. A script that only writes down what `Instance.new` returns does not know it.
 
 <!-- checks:start -->
 Run only these checks:
@@ -80,7 +80,7 @@ shared.finalUNC = {Only = {"getnilinstances"}}
 <details>
 <summary>finds what a game script hid</summary>
 
-**Expected:** in the lobby, the list has a Folder that only the script Vault holds and that never had a parent. The server knows its name
+**Expected:** in the lobby, the list has a Folder that only the script Vault holds and that never had a parent.
 
 **How to fix:** Read the instance cache of the Luau state that runs the game scripts, and keep each entry whose Parent is null
 

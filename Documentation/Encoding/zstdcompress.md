@@ -73,7 +73,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"zstdcompress"}}
 ```
 
-**Core checks (3)**
+**Core checks (4)**
 
 <details>
 <summary>writes a frame with the magic number of RFC 8878</summary>
@@ -97,6 +97,14 @@ shared.finalUNC = {Only = {"zstdcompress"}}
 **Expected:** 1300 bytes of repeated text give less than 325 bytes
 
 **How to fix:** Return the size that ZSTD\_compress gives, not the size of the buffer from ZSTD\_compressBound
+
+</details>
+<details>
+<summary>gives the right result for new random data</summary>
+
+**Expected:** Roblox can decompress the result, and gets data that nobody has seen before
+
+**How to fix:** Write a real Zstandard frame of the bytes of this call
 
 </details>
 

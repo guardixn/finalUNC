@@ -127,7 +127,7 @@ shared.finalUNC = {Only = {"checkcaller"}}
 
 </details>
 
-**Edge cases (3)**
+**Edge cases (4)**
 
 <details>
 <summary>true in other new threads</summary>
@@ -151,6 +151,14 @@ shared.finalUNC = {Only = {"checkcaller"}}
 **Expected:** getthreadidentity gives the same number before and after the call
 
 **How to fix:** Only read the thread data. Do not change the identity to find out who calls
+
+</details>
+<details>
+<summary>true again after the game called your function</summary>
+
+**Expected:** false while a game script runs your function, and true in your own thread directly after that
+
+**How to fix:** Ask about the thread of each call. One flag for all threads keeps the answer of the last call, and then your own calls look like calls of the game
 
 </details>
 <!-- checks:end -->

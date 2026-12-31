@@ -53,7 +53,7 @@ end
 
 ## What finalUNC checks
 
-One check clones a script and gives the clone no parent. In the finalUNC lobby, the list must also have a module that only a variable of a game script holds, and the server knows what is in it.
+One check clones a script and gives the clone no parent.
 
 <!-- checks:start -->
 Run only these checks:

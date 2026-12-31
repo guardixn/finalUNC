@@ -70,7 +70,7 @@ Common mistakes:
 
 One check fires a far prompt with a hold time of 60 seconds and watches its properties. A function that lowers the limits of the prompt first fails it.
 
-In the finalUNC lobby, the server counts the triggers of its own prompts and tells finalUNC the number. A note says if it also accepted a prompt with a hold time and one that is out of range.
+In the finalUNC lobby, the trigger must reach the game server. A note says if it also accepted a prompt with a hold time and one that is out of range.
 
 <!-- checks:start -->
 Run only these checks:
@@ -116,13 +116,13 @@ shared.finalUNC = {Only = {"fireproximityprompt"}}
 <details>
 <summary>reaches the server</summary>
 
-**Expected:** in the lobby, the server counts a trigger of its own prompt that needs no hold
+**Expected:** in the lobby, the trigger of a prompt that needs no hold reaches the game server
 
 **How to fix:** Use the trigger function of the engine, which also sends TriggeredActionReplicated. firesignal and a loop over getconnections run only the functions of the client
 
 </details>
 
-**Edge cases (7)**
+**Edge cases (8)**
 
 <details>
 <summary>one call fires one Triggered</summary>
@@ -178,6 +178,14 @@ shared.finalUNC = {Only = {"fireproximityprompt"}}
 **Expected:** a Part in place of the ProximityPrompt raises an error
 
 **How to fix:** Check IsA("ProximityPrompt") before you cast the pointer. The native function reads and calls members that a Part does not have, and that can crash the client
+
+</details>
+<details>
+<summary>fires ten prompts in one frame</summary>
+
+**Expected:** ten calls for ten prompts in a row give each prompt exactly one Triggered
+
+**How to fix:** Finish each call on its own. If you keep one current prompt until the next frame, only the last prompt fires
 
 </details>
 <!-- checks:end -->

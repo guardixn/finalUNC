@@ -67,7 +67,7 @@ Common mistakes:
 
 ## What finalUNC checks
 
-In the finalUNC lobby, the server has its own detector, counts each click and tells finalUNC the number. This proves that your click arrived.
+In the finalUNC lobby, the click must reach the game server.
 
 <!-- checks:start -->
 Run only these checks:
@@ -97,7 +97,7 @@ shared.finalUNC = {Only = {"fireclickdetector"}}
 <details>
 <summary>reaches the server</summary>
 
-**Expected:** in the lobby, the server counts a MouseClick of its own ClickDetector
+**Expected:** in the lobby, the click reaches the game server
 
 **How to fix:** Use the click function of the engine, which also sends MouseActionReplicated. firesignal and a loop over getconnections run only the functions of the client
 

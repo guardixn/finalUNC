@@ -63,7 +63,7 @@ These fields are optional:
 
 ### Lanes
 
-finalUNC tests many functions at the same time. Two checks must not touch the same thing at the same time: the same hook target, the same effect of [the judge](../place/TESTBED.md#the-judge), the same object of the lobby, the same setting of the game. Put them in one lane. A new lane also needs its name in `src/Types.luau`.
+finalUNC tests many functions at the same time. Two checks must not touch the same thing at the same time: the same hook target, the same script of the lobby, the same object of the lobby, the same setting of the game. Put them in one lane. A new lane also needs its name in `src/Types.luau`.
 
 | Lane | What its functions share |
 | --- | --- |
@@ -153,20 +153,9 @@ The rule: **a Core check must fail for a wrapper in plain Luau.** So do not ask 
 | `Witness.Index(Test, Object, Key)` | A game script reads a member. Only the lobby has it. |
 | `Witness.Listen(Test)` | Returns `Mark` and `WasHeard`. Call `Mark()` in a hook. `WasHeard(Seconds?)` is true if the hook ran for a game script. Use it where the lobby is missing. |
 
-`require("@finalUNC/Support/Proof/Judge")` asks the server of the lobby. It knows secrets that the game hides where only a real function can find them, and it sees the effect of a change.
-
-| Function | Use |
-| --- | --- |
-| `Judge.CheckAnswer(Test, Task, Value, What)` | The server says if the value is right |
-| `Judge.CheckEffect(Test, Task, Change, Undo?)` | `Change` gets a random mark and puts it into the game. A game script must see it. |
-| `Judge.Reaches(Test, Counter, Action)` | True if the server gets the event after `Action` |
-| `Judge.Sealed(Test)` | The game functions that hold the secrets |
-| `Judge.CheckGameText(Test, Read)`, `Judge.CheckInnerText(Test, Read)` | `Read` gets a function of the game and gives its constants or its bytecode. They must have a text that only the game knows. Works in most games. |
-| `Judge.NeedDefault(Test, Module, Parent, Name)` | A function of a default Roblox module, such as `BaseOcclusion.new`. Use it for the proof outside of the lobby. |
+`require("@finalUNC/Support/Proof/Judge")` works together with the lobby. Look at a check of a similar function to see how it is used, for example `getgc` or `setreadonly`.
 
 If a proof is not possible in this game, these functions skip the check with `Test:Unproven`. In the lobby a proof is always possible, so a wrong answer there fails the check. A second function that is missing is no reason to skip a proof there: a fake leaves out the function that would expose it.
-
-The judge also asks the server about a wrong value and about a change that nobody made. The answer must be `false`, so a hook that always says `true` fails.
 
 ### One proof for many checks
 
@@ -233,7 +222,7 @@ A helper that more than one function needs is in `src/Support`, in a folder for 
 | File | What it does |
 | --- | --- |
 | `Proof/Witness` | Asks a game script: its globals, its stack, a call from the game |
-| `Proof/Judge` | Asks the server of the lobby, and gives the game functions with known content |
+| `Proof/Judge` | Works together with the lobby, and gives game functions with known content |
 | `Proof/Lobby` | Finds the objects of the lobby. `Lobby.Need` and `Lobby.NeedFixture` skip the check in other games |
 | `Proof/Proof` | Puts a proof around many checks, and shares a slow try between them |
 | `Closures/Hooks` | A `hookfunction` that is proven to work, for checks that need a hook |
@@ -287,6 +276,7 @@ A helper that more than one function needs is in `src/Support`, in a folder for 
 | | `Scripts/ModelFiles` | Reads and writes Roblox model files, for saveinstance |
 | Security | `Security/Security` | Calls a protected method without its arguments, so nothing can happen, and sees who refused it |
 | | `Security/Vulnerabilities` | Tries paths and addresses that must stay closed |
+| | `Security/WebAccess` | Looks for the Roblox login and for redirects to a file in the web functions |
 | Signals | `Instances/Signals` | Makes connections, and proves that getconnections and hooksignal work |
 | Threads | `Closures/Threads` | Hooks of `oth`, threads for runonthread, and the end of a thread |
 

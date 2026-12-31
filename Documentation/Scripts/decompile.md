@@ -63,7 +63,7 @@ print(string.find(Source, "Humanoid", 1, true) ~= nil) -- true
 
 ## What finalUNC checks
 
-In the finalUNC lobby, ten modules differ only in one word of an inner function, and only the server knows their order. The words must be in the source. The source of another module must compile, and its values and functions must do the same as before. In other games, finalUNC clones the default scripts `PlayerScriptsLoader` and `RbxCharacterSounds`, gives the clones random names, and looks for the text that only the code of each one has.
+In the finalUNC lobby, the source must have the random words of ten modules. The source of another module must compile, and its values and functions must do the same as before. In other games, finalUNC clones the default scripts `PlayerScriptsLoader` and `RbxCharacterSounds`, gives the clones random names, and looks for the text that only the code of each one has.
 
 <!-- checks:start -->
 Run only these checks:
@@ -93,7 +93,7 @@ shared.finalUNC = {Only = {"decompile"}}
 <details>
 <summary>shows a text that only the code has</summary>
 
-**Expected:** copies of the default LocalScripts, all without a parent and with random names, give the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows
+**Expected:** copies of the default LocalScripts, all without a parent and with random names, give the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in a random order
 
 **How to fix:** Decode the constants of the main function and of each inner function. A text that you write from the result of require, or from the name of the script, has nothing from the code
 

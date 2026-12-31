@@ -78,7 +78,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"zstddecompress"}}
 ```
 
-**Core checks (3)**
+**Core checks (4)**
 
 <details>
 <summary>reads a raw block and an RLE block (RFC 8878 section 3.1.1.2)</summary>
@@ -102,6 +102,14 @@ shared.finalUNC = {Only = {"zstddecompress"}}
 **Expected:** random bytes, repeated text and all 256 byte values come back without a change
 
 **How to fix:** Read the output size with ZSTD\_getFrameContentSize, and push the result with lua\_pushlstring and the size that ZSTD\_decompress returns
+
+</details>
+<details>
+<summary>gives the right result for new random data</summary>
+
+**Expected:** a frame of data that nobody has seen before gives this data
+
+**How to fix:** Decompress the frame of this call with ZSTD\_decompress
 
 </details>
 

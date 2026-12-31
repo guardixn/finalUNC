@@ -90,7 +90,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"getfunctionhash"}}
 ```
 
-**Core checks (8)**
+**Core checks (9)**
 
 <details>
 <summary>returns 96 hex characters</summary>
@@ -154,6 +154,14 @@ shared.finalUNC = {Only = {"getfunctionhash"}}
 **Expected:** an empty function with () and an empty function with (...) have different hashes
 
 **How to fix:** Add is\_vararg and numparams to the hash, and use every instruction. A (...) function starts with PREPVARARGS
+
+</details>
+<details>
+<summary>finds the functions with the same code</summary>
+
+**Expected:** for twelve functions of a game script, the hash is the same exactly when the code is the same
+
+**How to fix:** Hash the instructions and the constants of the Proto. The address of the closure and the line must not change the hash
 
 </details>
 

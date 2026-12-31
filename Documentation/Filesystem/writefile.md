@@ -107,7 +107,7 @@ shared.finalUNC = {Only = {"writefile"}}
 
 </details>
 
-**Edge cases (10)**
+**Edge cases (11)**
 
 <details>
 <summary>writes 4 MiB</summary>
@@ -187,6 +187,14 @@ shared.finalUNC = {Only = {"writefile"}}
 **Expected:** a table or no data raises an error, and the old content stays
 
 **How to fix:** Check all arguments with luaL\_checklstring before you open the file. An open with truncation before the check empties the file
+
+</details>
+<details>
+<summary>keeps spaces, dots and brackets in a name</summary>
+
+**Expected:** a file with the name my config (1).v2 \[test\].json is there under exactly this name
+
+**How to fix:** Refuse only the signs that Windows does not allow in a name, and look only at the last extension. A filter for letters and digits changes the names of real settings files
 
 </details>
 <!-- checks:end -->

@@ -45,7 +45,7 @@ Use the walk of `getscripts` and keep only the class `ModuleScript`.
 
 ## What finalUNC checks
 
-One check clones a module and gives the clone no parent. In the finalUNC lobby, the list must also have a module that only a variable of a game script holds, and the server knows what is in it.
+One check clones a module and gives the clone no parent.
 
 <!-- checks:start -->
 Run only these checks:

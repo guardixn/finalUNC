@@ -99,7 +99,7 @@ Common mistakes:
 
 ## What finalUNC checks
 
-finalUNC tests with two new parts first. If they give no event, it uses the head or the root part of your character. It measures the gap between the two parts in each physics step and after each write, so a function that moves a part or changes its size fails. In the finalUNC lobby, the server counts the touches of its own part and tells finalUNC the number.
+finalUNC tests with two new parts first. If they give no event, it uses the head or the root part of your character. It measures the gap between the two parts in each physics step and after each write, so a function that moves a part or changes its size fails.
 
 <!-- checks:start -->
 Run only these checks:
@@ -129,7 +129,7 @@ shared.finalUNC = {Only = {"firetouchinterest"}}
 <details>
 <summary>reaches the server</summary>
 
-**Expected:** in the lobby, the server counts a touch of its own part by your character, and the character does not go there and does not grow
+**Expected:** in the lobby, a touch of your character with a part reaches the game server, and the character does not go there and does not grow
 
 **How to fix:** Report the touch to the physics world of the engine, which sends it to the server. firesignal and a loop over getconnections run only the functions of the client
 

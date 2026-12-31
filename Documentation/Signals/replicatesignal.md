@@ -64,7 +64,7 @@ Common mistakes:
 
 ## What finalUNC checks
 
-In the finalUNC lobby, the server picks two numbers and says if they arrive with an event of its own Frame. It also counts the clicks of its ClickDetector. In other games no script can see if something arrives, so the main checks look for wrong answers and are skipped if there is none.
+In the finalUNC lobby, an event with two random numbers and a click must reach the game server. In other games no script can see if something arrives, so the main checks look for wrong answers and are skipped if there is none.
 
 <!-- checks:start -->
 Run only these checks:
@@ -86,7 +86,7 @@ shared.finalUNC = {Only = {"replicatesignal"}}
 <details>
 <summary>values reach the server</summary>
 
-**Expected:** in the lobby, the server gets MouseWheelForward of its own Frame with the two numbers that it picked
+**Expected:** in the lobby, MouseWheelForward of a Frame reaches the game server with two random numbers
 
 **How to fix:** Send the event with the replicator of the client, as the engine does for real input. A local call of the event stays on the client
 

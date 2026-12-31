@@ -112,7 +112,7 @@ Options for `"table"`:
 
 ## What finalUNC checks
 
-In the finalUNC lobby, a game script hides one function and one table. Each of them holds a random text that only this script and the server know, and the server says if the found text is right.
+In the finalUNC lobby, a game script hides one function and one table.
 
 A search by name needs function names in the bytecode. If the executor loads scripts without them, the checks that use a name are skipped.
 

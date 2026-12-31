@@ -83,7 +83,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"restorefunction"}}
 ```
 
-**Core checks (6)**
+**Core checks (7)**
 
 <details>
 <summary>the VM runs the original again</summary>
@@ -131,6 +131,14 @@ shared.finalUNC = {Only = {"restorefunction"}}
 **Expected:** a second function with the same hook stays hooked
 
 **How to fix:** Use the Closure pointer of the target as the key of the hook map. A key that comes from the hook, the proto or the C function removes other hooks too
+
+</details>
+<details>
+<summary>a game script gets the old result back</summary>
+
+**Expected:** a game script calls its own function and gets the text of the hook, and after restorefunction the old text
+
+**How to fix:** Undo the change in the Closure object itself. Then every script that holds the function runs the original again
 
 </details>
 

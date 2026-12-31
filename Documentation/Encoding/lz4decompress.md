@@ -86,7 +86,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"lz4decompress"}}
 ```
 
-**Core checks (5)**
+**Core checks (6)**
 
 <details>
 <summary>reads a block with only literals (LZ4 block format)</summary>
@@ -126,6 +126,14 @@ shared.finalUNC = {Only = {"lz4decompress"}}
 **Expected:** random bytes, repeated text and all 256 byte values come back without a change
 
 **How to fix:** Use the same format in both functions: one raw block, with no frame and no size in front
+
+</details>
+<details>
+<summary>gives the right result for new random data</summary>
+
+**Expected:** a block of data that nobody has seen before, with a copy of 40 bytes in it, gives this data
+
+**How to fix:** Decompress the block of this call with LZ4\_decompress\_safe
 
 </details>
 

@@ -53,7 +53,7 @@ The engine keeps a load state and a result for each `ModuleScript` in each globa
 
 ## What finalUNC checks
 
-For one check, a game script requires a new copy of a module, so a list of the calls of the executor is not enough. In the finalUNC lobby, another module has no parent and holds a random text that only the server knows.
+For one check, a game script requires a new copy of a module, so a list of the calls of the executor is not enough.
 
 One check needs a module that fails. It loads a copy of a default control module without its parent, so the console shows one error from this copy.
 

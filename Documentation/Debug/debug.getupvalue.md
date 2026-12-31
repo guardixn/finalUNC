@@ -85,7 +85,7 @@ shared.finalUNC = {Only = {"debug.getupvalue"}}
 <details>
 <summary>reads a function of the game</summary>
 
-**Expected:** in the finalUNC lobby, upvalue 1 of a game function is the number that the server knows. In other games, upvalue 1 of the default function BaseOcclusion.new is the table BaseOcclusion
+**Expected:** in the finalUNC lobby, upvalue 1 of a game function is a random number. In other games, upvalue 1 of the default function BaseOcclusion.new is the table BaseOcclusion
 
 **How to fix:** Read the uprefs of closures that Roblox loaded in the same way as those of the executor. If only this check fails, the offsets of your own closures are different, for example because of another compiler option
 

@@ -65,7 +65,7 @@ print(getfenv(Main).script == Animate) -- true
 
 ## What finalUNC checks
 
-In the finalUNC lobby, ten modules differ only in one word of an inner function, and only the server knows their order. `debug.getconstants` must show the words in the functions that come from `getscriptclosure`. In other games, finalUNC clones the default scripts `PlayerScriptsLoader` and `RbxCharacterSounds`, gives the clones random names, and looks for the text that only the code of each one has.
+In the finalUNC lobby, `debug.getconstants` must show the random words of ten modules in the functions that come from `getscriptclosure`. In other games, finalUNC clones the default scripts `PlayerScriptsLoader` and `RbxCharacterSounds`, gives the clones random names, and looks for the text that only the code of each one has.
 
 Another check needs no second function. It gives the closure a new environment with `setfenv` and calls it. The functions that the code makes must then have this environment.
 
@@ -105,7 +105,7 @@ shared.finalUNC = {Only = {"getscriptclosure"}}
 <details>
 <summary>the function has the constants of the script</summary>
 
-**Expected:** for copies of the default LocalScripts, all without a parent and with random names, debug.getconstants shows the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in an order that only the server knows
+**Expected:** for copies of the default LocalScripts, all without a parent and with random names, debug.getconstants shows the text that only their own code has. In the finalUNC lobby these are ten modules, whose words are in a random order
 
 **How to fix:** Return the main closure of the bytecode, not a wrapper around it. Tools read the constants of scripts through this function
 

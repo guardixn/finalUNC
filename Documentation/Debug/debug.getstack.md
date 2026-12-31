@@ -90,7 +90,7 @@ shared.finalUNC = {Only = {"debug.getstack"}}
 <details>
 <summary>reads a secret text of the game</summary>
 
-**Expected:** in the finalUNC lobby, level 2 is a game function that calls this check, and one of its local values is the text that the server knows
+**Expected:** in the finalUNC lobby, level 2 is a game function that calls this check, and one of its local values is a random text
 
 **How to fix:** Read the CallInfo of the level and copy its registers, whoever compiled the function. A value that you saved when the function was compiled is not on the stack of the game
 

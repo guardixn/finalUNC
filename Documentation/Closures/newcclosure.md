@@ -142,7 +142,7 @@ shared.finalUNC = {Only = {"newcclosure"}}
 
 </details>
 
-**Edge cases (15)**
+**Edge cases (17)**
 
 <details>
 <summary>runs on the thread of the caller</summary>
@@ -262,6 +262,22 @@ shared.finalUNC = {Only = {"newcclosure"}}
 **Expected:** a number, a string, a table and nil raise an error
 
 **How to fix:** Check the argument with luaL\_checktype(L, 1, LUA\_TFUNCTION) when newcclosure runs, not at the first call of the wrapper
+
+</details>
+<details>
+<summary>passes 1000 values</summary>
+
+**Expected:** 1000 arguments reach the function, and all of them come back
+
+**How to fix:** Call lua\_checkstack before you push the arguments and the results. A C function has only 20 free stack slots, and more values write past the end of the stack
+
+</details>
+<details>
+<summary>can be the main function of a coroutine</summary>
+
+**Expected:** coroutine.wrap and coroutine.create start the wrapper, a yield in it gives its values, and the next resume goes on after the yield
+
+**How to fix:** When the wrapper is the first function of a thread, there is no Luau caller below it. Read the arguments from L itself, and finish the call in the continuation
 
 </details>
 <!-- checks:end -->
