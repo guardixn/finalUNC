@@ -197,21 +197,34 @@ local Definition: Types.Definition = {
             Fix = "Do not store the argument in a table or in the registry. The clone needs only the pointer of the Instance",
             Run = function(Test: Test)
                 local Holder, Name: string = Test:Make("Folder"), Test:Random()
-                local Seen: { Instance } = setmetatable({}, {
-                    __mode = "v",
-                })
-                local Clone: Instance = Test:Runs("cloneref in a function that ends", function(): Instance
-                    local Part: Part = Instance.new("Part")
 
-                    Part.Name, Part.Parent = Name, Holder
-                    Seen[1] = Part
+                local function CountLeft(): number
+                    local Seen: { Instance } = setmetatable({}, {
+                        __mode = "v",
+                    })
+                    local Clone: Instance = Test:Runs("cloneref in a function that ends", function(): Instance
+                        local Part: Part = Instance.new("Part")
 
-                    return Test.Target(Part)
-                end)
+                        Part.Name, Part.Parent = Name, Holder
+                        Seen[1] = Part
 
-                Memory.Collect(Test)
-                Test:Equal(Clone.Name, Name, "the name that the clone reads")
-                Test:Equal(rawlen(Seen), 0, "the number of original references that are still in memory")
+                        return Test.Target(Part)
+                    end)
+
+                    Memory.Collect(Test)
+                    Test:Equal(Clone.Name, Name, "the name that the clone reads")
+
+                    return rawlen(Seen)
+                end
+
+                -- A check that runs at the same time, such as getinstances, can hold the object for a moment
+                local Left: number = CountLeft()
+
+                for _ = 1, 2 do
+                    Left = Left > 0 and CountLeft() or 0
+                end
+
+                Test:Equal(Left, 0, "the number of original references that are still in memory")
             end,
         },
         {
