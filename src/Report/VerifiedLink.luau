@@ -6,7 +6,7 @@ local VerifiedLink = {
 
 local LongestReason: number = 300
 
--- The lobby server adds what it saw and saves the result, see place/src/server/Results.luau. Only the id comes back
+-- The lobby server saves the result. Only the id comes back
 function VerifiedLink.Save(Link: string): (string?, string?)
     local Remote: RemoteFunction? = Lobby.Find("Shared", "Remotes.Judge")
 

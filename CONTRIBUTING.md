@@ -138,7 +138,7 @@ Where to look for the rest:
 | The text of the report | `Report/init.luau`, `Report/Wording.luau` |
 | The prompt for an AI | `Report/FixPrompt.luau` |
 | The result link | `Report/ShareLink.luau` and `Report/Packer.luau` pack it, [`site/unpack.js`](site/unpack.js) unpacks it. Both must do the same steps |
-| The verified link | `Report/VerifiedLink.luau` asks the lobby, and [`place/src/server/Results.luau`](place/src/server/Results.luau) sends the result to the [server](SERVER.md) |
+| The verified link | `Report/VerifiedLink.luau` asks the lobby, and its server saves the result, see [SERVER.md](SERVER.md) |
 | The proof that a web call left the game | `Support/Network/WebProof.luau` |
 | The docs website | [`tools/docs.py`](tools/docs.py) makes it from the pages in `Documentation`, with the files in [`site/docs`](site/docs) |
 | The web page for a result | [`site/app.js`](site/app.js), [`site/style.css`](site/style.css), and [`site/score.js`](site/score.js) for the scores |

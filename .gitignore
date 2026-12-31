@@ -24,6 +24,11 @@ __pycache__/
 
 # The server for verified links is not part of this repository, see SERVER.md
 /server/
+
+# The server scripts of the lobby are not public. The place file has them inside
+/place/src/server/
+/place/finalUNC.rbxl
+/place/SECURITY.md
 .wrangler/
 .dev.vars*
 

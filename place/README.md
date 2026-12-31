@@ -2,7 +2,7 @@
 
 **[Join it on Roblox](https://www.roblox.com/games/91616850510630)**
 
-`finalUNC.rbxl` is the Roblox place where people run the test. Players stand in a warm wooden cabin in a snowy forest at dusk, with a fire, a Christmas tree, a television with silly news, a radio, a cocoa bar and a loft. They cannot go outside. It is made for up to 20 players; the limit itself is a setting of the place (12 now).
+This is the Roblox place where people run the test. Players stand in a warm wooden cabin in a snowy forest at dusk, with a fire, a Christmas tree, a television with silly news, a radio, a cocoa bar and a loft. They cannot go outside. It is made for up to 20 players; the limit itself is a setting of the place (12 now).
 
 Every 4 to 7 minutes something happens outside of the window or in the cabin, and the television reports it live.
 
@@ -10,7 +10,9 @@ The place also holds the testbed: objects with known values that the test checks
 
 ## Build it
 
-Open `finalUNC.rbxl` in Roblox Studio, turn on the Studio MCP server, stop any playtest, then run:
+This folder has the scenery, the client scripts and the testbed. The server scripts and the place file are not public.
+
+With the place open in Roblox Studio and the Studio MCP server on, stop any playtest, then run:
 
 ```
 python place/build.py
@@ -29,15 +31,6 @@ This pushes the scripts, builds every area, checks the scene and saves the place
 
 A builder clears only its own folder, and the same code always gives the same result. When you build single areas, push and save yourself.
 
-## Verified links
-
-`src/server/Results.luau` sends results to the [web server](../SERVER.md). Set this one time on the Roblox website and in Studio:
-
-1. Creator Dashboard, the experience, **Secrets**, **Create Secret**: name `finalunc_key`, the same key as `LOBBY_KEY` of the web server, domain `finalunc.sevenv1.workers.dev`.
-2. Studio, **File**, **Experience Settings**, **Security**: turn on **Allow HTTP Requests**.
-
-Secrets work only in a published server, so in Studio the lobby says that it could not reach the result server.
-
 ## How it is made
 
 | Folder | What it holds |
@@ -52,7 +45,7 @@ Secrets work only in a published server, so in Studio the lobby says that it cou
 | `src/client/Television` | `Director` picks the camera, `Sets` has the studio of each show, `Live` has the pictures of the events, `Graphics` has the bars and openings |
 | `src/loading` | The loading screen. It loads what the first view needs, then the rest in the background |
 | `src/shared` | `Schedule` says what runs on the television and the radio at a time. `Program` mixes the shows. `News` and `Stations` have the texts |
-| `src/server`, `src/testbed` | Server code, test fixtures |
+| `src/testbed` | Test fixtures |
 
 Coordinates are in studs with Y up. The cabin floor is at Y 4, the loft floor at Y 16, and the inside goes from X -40 to 40 and Z -26 to 26. The front window faces -Z.
 
@@ -69,7 +62,7 @@ The server sets only the start time (`StartedAt`), the seed of the program and t
 
 The radio is quiet background music. Each player can change the station for themselves, and there is no volume control. The level is `Loudness` in `src/client/Radio/Speaker.luau`.
 
-All code in `src/client`, `src/server`, `src/shared` and `src/loading` is `--!strict` and has no errors in luau-lsp. The fixtures in `src/testbed` and `src/server/Pages` stay as they are, because the test knows their lines, constants and globals.
+All code in `src/client`, `src/shared` and `src/loading` is `--!strict` and has no errors in luau-lsp. The fixtures in `src/testbed` stay as they are, because the test knows their lines, constants and globals.
 
 Some names are used by the scripts, so keep them: `Screen` of the monitor and the television, all parts of the radio, `Mug`, `CocoaMug`, `Kettle`, `Cat`, `Pendulum`, `Bulb`, `Flame`, and `Hook` of the lanterns. `Kit.Finish` fuses the solids of a whole area, so give a solid the tag `Kit.Single` when a script needs it by name.
 
@@ -85,7 +78,7 @@ Some names are used by the scripts, so keep them: `Screen` of the monitor and th
 
 ## Live events
 
-`src/server/Broadcast.luau` chooses an event every 4 to 7 minutes. It starts between two stories, all twelve run before one comes again, and about a minute later the news has a story about it. The server publishes only three attributes of Workspace:
+The server chooses an event every 4 to 7 minutes. It starts between two stories, all twelve run before one comes again, and about a minute later the news has a story about it. The server publishes only three attributes of Workspace:
 
 | Attribute | What it holds |
 | --- | --- |
