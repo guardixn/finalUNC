@@ -4,6 +4,9 @@
 /tools/oracle.py
 /tools/parity.py
 /tools/holes.py
+/tools/hints.py
+/tools/links.js
+/tools/links.luau
 
 # Window preview for development
 /tools/preview/

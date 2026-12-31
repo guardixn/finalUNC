@@ -32,6 +32,7 @@ TYPES_URL = "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scrip
 STORES = (Path.home() / ".rokit/tool-storage", Path.home() / ".aftman/tool-storage")
 PINS = {tool: (owner, name, version) for tool, owner, name, version in
         re.findall(r'^([\w-]+) = "([^/]+)/([^@]+)@([^"]+)"', (ROOT / "rokit.toml").read_text(encoding="utf-8"), re.M)}
+VERSION = re.search(r'"([^"]+)"', (SRC / "Version.luau").read_text(encoding="utf-8"))[1]
 GROUPS = [(name, re.findall(r'"([^"]+)"', categories)) for name, categories in
           re.findall(r'Name = "([^"]+)",\s+Categories = \{([^}]+)\}', (SRC / "Shared/Categories.luau").read_text(encoding="utf-8"))]
 CATEGORIES = [category for _, categories in GROUPS for category in categories]
@@ -451,28 +452,47 @@ def write_counts(metas):
 # The page for result links
 
 def number_of(metas):
-    """The same number as NumberOf in src/Report/ShareLink.luau. A link has it, so the page finds the names for its bits."""
-    number = 0
-    for text in [text for meta in metas for text in (meta["Name"], *(case["Name"] for case in meta["Cases"]))]:
+    """The same number as NumberOf in src/Report/ShareLink.luau. A link starts with it, so the page finds the names for the rest."""
+    number, known, texts = 0, hints(), [VERSION]
+    for meta in metas:
+        popularity, letters = known.get(meta["Name"], ("2", ""))
+        texts += [f"{meta['Name']} {meta['Tier']} {popularity}",
+                  *(f"{case['Name']} {letter}{case.get('Level', 'Core')[0]}" for case, letter in zip(meta["Cases"], classes(meta, letters)))]
+    for text in texts:
         for byte in [*text.encode(), 10]:
             number = (number * 31 + byte) % 4294967291
-    return f"{number:08x}"
+    return number % 2 ** 18
+
+
+def hints():
+    return {name: (popularity, letters) for name, popularity, letters in
+            re.findall(r"^(.+) (\d)([A-Z]*)$", read(SRC / "Report/ShareHints.luau"), re.M)}
+
+
+def classes(meta, letters):
+    """One letter for each check, as ClassOf in src/Report/ShareLink.luau makes it."""
+    return "".join((case.get("OptIn") or meta.get("OptIn") or letters[i:i + 1] or "S")[0] for i, case in enumerate(meta["Cases"]))
 
 
 def write_site(folder, metas):
-    """Old files in data stay, so old links keep working."""
+    """Old files in data stay, so old links keep working. A link of version 1.0 or 1.1 needs the ones with letters in the name."""
     (folder / "data").mkdir(parents=True, exist_ok=True)
-    logos = {"favicon/favicon.svg": "favicon.svg", "wordmark/wordmark-transparent-for-dark.svg": "logo.svg"}
+    logos = {"favicon/favicon.svg": "favicon.svg", "wordmark/wordmark-transparent-for-dark.svg": "logo.svg", "icon-round/icon-round-blue.svg": "avatar.svg"}
     for source, name in [*((path, path.name) for path in (ROOT / "site").iterdir()),
                          *((ROOT / "logo-assets/svg" / path, name) for path, name in logos.items()),
                          (ROOT / "logo-assets/banners/github-social-preview.png", "preview.png")]:
         shutil.copyfile(source, folder / name)
-    names = {"categories": CATEGORIES, "functions": [
+    known, number = hints(), number_of(metas)
+    names = {"version": VERSION, "categories": CATEGORIES, "functions": [
         [meta["Name"], meta["Category"], meta["Tier"], "".join(case.get("Level", "Core")[0] for case in meta["Cases"]),
-         [case["Name"] for case in meta["Cases"]]] for meta in metas]}
+         [case["Name"] for case in meta["Cases"]], classes(meta, known.get(meta["Name"], ("2", ""))[1]), known.get(meta["Name"], ("2", ""))[0]]
+        for meta in metas]}
     texts = {meta["Name"]: {"p": meta["Purpose"], "s": meta["Signature"], "f": page_of(meta).relative_to(DOCS).as_posix(),
                             "c": {case["Name"]: [case["Expect"], case["Fix"]] for case in meta["Cases"]}} for meta in metas}
-    write(folder / f"data/{number_of(metas)}.json", json.dumps(names, separators=(",", ":")))
+    target, text = folder / f"data/{number}.json", json.dumps(names, separators=(",", ":"))
+    if target.exists() and [[*row[:1], *row[2:]] for row in json.loads(read(target))["functions"]] != [[*row[:1], *row[2:]] for row in names["functions"]]:
+        sys.exit(f"{target} belongs to another version with the same number. Raise the version in src/Version.luau")
+    write(target, text)
     write(folder / "data/texts.json", json.dumps(texts, separators=(",", ":")))
     write(folder / ".nojekyll", "")
 

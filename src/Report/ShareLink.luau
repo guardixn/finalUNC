@@ -1,78 +1,20 @@
+local Packer = require("@finalUNC/Report/Packer")
+local ShareHints = require("@finalUNC/Report/ShareHints")
 local Types = require("@finalUNC/Types")
 
-type Writer = {
-    Letters: { string },
-    Value: number,
-    Bits: number,
+type Memory = {
+    WasAbsent: { [boolean]: boolean },
 }
 
 local ShareLink = {
     Site = "https://sevenv1.github.io/finalUNC/",
 }
 
--- The page in site/ reads this format. Give it a new number when you change something here
-local Format: string = "1"
-local Alphabet: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+-- site/unpack.js reads this format. Change both together. Old links keep working, because each build has its own names file
 local HashLimit: number = 4294967291
 local LongestText: number = 40
-
-local States: { [Types.State]: number } = {
-    NotRun = 0,
-    Passed = 1,
-    Failed = 2,
-    Skipped = 3,
-}
-
-local OneState: { [Types.State]: number } = {
-    Passed = 1,
-    Skipped = 2,
-    NotRun = 3,
-}
-
-local ManyStates: { [Types.Status]: number } = {
-    Working = 4,
-    Partial = 5,
-    Broken = 6,
-    Skipped = 7,
-}
-
-local function Write(Writer: Writer, Value: number, Bits: number): ()
-    for Bit: number = Bits - 1, 0, -1 do
-        Writer.Value = Writer.Value * 2 + bit32.extract(Value, Bit)
-        Writer.Bits += 1
-
-        if Writer.Bits == 6 then
-            Writer.Letters[#Writer.Letters + 1] = string.sub(Alphabet, Writer.Value + 1, Writer.Value + 1)
-            Writer.Value, Writer.Bits = 0, 0
-        end
-    end
-end
-
-local function Finish(Writer: Writer): string
-    while Writer.Bits > 0 do
-        Write(Writer, 0, 1)
-    end
-
-    return table.concat(Writer.Letters)
-end
-
-local function NewWriter(): Writer
-    return {
-        Letters = {},
-        Value = 0,
-        Bits = 0,
-    }
-end
-
-local function Encode(Text: string): string
-    local Writer: Writer = NewWriter()
-
-    for Position: number = 1, #Text do
-        Write(Writer, string.byte(Text, Position), 8)
-    end
-
-    return Finish(Writer)
-end
+local FirstYear: number = 2026
+local Order: { string } = { "Working", "Missing", "Skipped", "Absent", "Partial", "Broken" }
 
 local function Shorten(Text: string): string
     local Clean: string = string.gsub(Text, "%c", " ")
@@ -80,8 +22,16 @@ local function Shorten(Text: string): string
     return string.sub(Clean, 1, LongestText)
 end
 
--- Two builds with the same functions and checks have the same number, so the page knows which names belong to the bits
-local function NumberOf(Definitions: { Types.Definition }): string
+-- C, P and T: the check needs a setting. The other letters are from ShareHints: A always runs, L needs the lobby, N hardly ever runs
+local function ClassOf(Definition: Types.Definition, Case: Types.Case, Hints: string, Position: number): string
+    local Switch: Types.Switch? = Case.OptIn or Definition.OptIn
+    local Hint: string = string.sub(Hints, Position, Position)
+
+    return Switch and string.sub(Switch, 1, 1) or Hint ~= "" and Hint or "S"
+end
+
+-- Everything that the page must know to read a link changes this number, so each number has its own names file
+local function NumberOf(Version: string, Definitions: { Types.Definition }): number
     local Number: number = 0
 
     local function Add(Text: string): ()
@@ -92,47 +42,103 @@ local function NumberOf(Definitions: { Types.Definition }): string
         Number = (Number * 31 + 10) % HashLimit
     end
 
-    for _, v: Types.Definition in Definitions do
-        Add(v.Name)
+    Add(Version)
 
-        for _, Case: Types.Case in v.Cases do
-            Add(Case.Name)
+    for _, v: Types.Definition in Definitions do
+        local Popularity: string, Hints: string = ShareHints.Of(v.Name)
+
+        Add(`{v.Name} {v.Tier} {Popularity}`)
+
+        for Position: number, Case: Types.Case in v.Cases do
+            Add(`{Case.Name} {ClassOf(v, Case, Hints, Position)}{string.sub(Case.Level or "Core", 1, 1)}`)
         end
     end
 
-    return string.format("%08x", Number)
+    return Number % 2 ^ 18
 end
 
-local function CommonState(Record: Types.Record): Types.State?
-    local First: Types.CaseResult? = Record.Cases[1]
+local function AddFacts(Self: Packer.Packer, Info: Types.Info, Summary: Types.Summary): ()
+    local Release: string? = string.match(Info.Roblox, "^0%.(%d+)%.")
+    local Year: string?, Month: string?, Day: string? = string.match(Info.Date, "^(%d+)%-(%d+)%-(%d+)")
+    local Age: number = (tonumber(Year) or 0) - FirstYear
+
+    Packer.Text(Self, Shorten(Info.Executor))
+    Packer.Text(Self, Shorten(Info.ExecutorVersion))
+    Packer.Number(Self, (tonumber(Release) or 0) % 4096, 4096)
+    Packer.Number(Self, math.clamp(Age, 0, 63), 64)
+    Packer.Number(Self, (tonumber(Month) or 1) - 1, 12)
+    Packer.Number(Self, (tonumber(Day) or 1) - 1, 31)
+    Packer.Number(Self, math.clamp(math.ceil(Summary.Seconds), 0, 1023), 1024)
+    Packer.Number(Self, Summary.IsLenient and 1 or 0, 2)
+end
+
+local function CodeOf(Record: Types.Record?): string
+    if not Record then
+        return "Absent"
+    end
 
     for _, v: Types.CaseResult in Record.Cases do
-        if not First or v.State ~= First.State then
-            return nil
+        if v.State ~= "NotRun" then
+            return table.find(Order, Record.Status) and Record.Status or "Broken"
         end
     end
 
-    return First and First.State
+    return Record.Status == "Broken" and "Broken" or "Missing"
 end
 
-local function AddRecord(Writer: Writer, Record: Types.Record?): ()
-    if not Record then
-        Write(Writer, 0, 3)
-        return
+local function AddChecks(
+    Self: Packer.Packer,
+    Definition: Types.Definition,
+    Record: Types.Record,
+    Status: string,
+    Hints: string,
+    IsLenient: boolean
+): ()
+    local WasSkipped: boolean = false
+
+    for Position: number, v: Types.CaseResult in Record.Cases do
+        if IsLenient and v.Level == "Strict" then
+            continue
+        end
+
+        local Class: string = ClassOf(Definition, Definition.Cases[Position], Hints, Position)
+        local Follows: boolean = Class == "A" or Class == "S"
+        local HasRun: boolean = v.State == "Passed" or v.State == "Failed"
+
+        Packer.Bit(
+            Self,
+            `Skip{Status == "Skipped" and 1 or 0}{Class}{Follows and WasSkipped and 1 or 0}`,
+            not HasRun,
+            2
+        )
+
+        if Follows then
+            WasSkipped = not HasRun
+        end
+
+        if HasRun and Status ~= "Working" then
+            Packer.Bit(Self, `Fail{Status}{v.Level}`, v.State == "Failed", 3)
+        elseif not HasRun and Status ~= "Working" and Status ~= "Partial" then
+            Packer.Bit(Self, "NotRun", v.State ~= "Skipped", 1)
+        end
     end
+end
 
-    local Common: Types.State? = Record.Status ~= "Broken" and CommonState(Record) or nil
-    local Short: number? = Common and OneState[Common]
+local function AddFunction(
+    Self: Packer.Packer,
+    Memory: Memory,
+    Definition: Types.Definition,
+    Record: Types.Record?,
+    IsLenient: boolean
+): ()
+    local IsExtra: boolean, Code: string = Definition.Tier == "Extra", CodeOf(Record)
+    local Popularity: string, Hints: string = ShareHints.Of(Definition.Name)
 
-    if Short then
-        Write(Writer, Short, 3)
-        return
-    end
+    Packer.Choice(Self, `Status{Popularity}{IsExtra and 1 or 0}{Memory.WasAbsent[IsExtra] and 1 or 0}`, Code, Order, 4)
+    Memory.WasAbsent[IsExtra] = Code == "Absent"
 
-    Write(Writer, ManyStates[Record.Status] or 0, 3)
-
-    for _, v: Types.CaseResult in ManyStates[Record.Status] and Record.Cases or {} do
-        Write(Writer, States[v.State] or 0, 2)
+    if Record and Code ~= "Missing" then
+        AddChecks(Self, Definition, Record, Code, Hints, IsLenient)
     end
 end
 
@@ -146,27 +152,22 @@ function ShareLink.Write(
         return nil
     end
 
-    local ByName: { [string]: Types.Record }, Writer: Writer = {}, NewWriter()
+    local ByName: { [string]: Types.Record }, Self: Packer.Packer = {}, Packer.New()
+    local Memory: Memory = {
+        WasAbsent = {},
+    }
 
     for _, v: Types.Record in Records do
         ByName[v.Name] = v.Category ~= "Custom" and v or nil
     end
 
+    AddFacts(Self, Info, Summary)
+
     for _, v: Types.Definition in Definitions do
-        AddRecord(Writer, ByName[v.Name])
+        AddFunction(Self, Memory, v, ByName[v.Name], Summary.IsLenient)
     end
 
-    local Facts: string = table.concat({
-        Shorten(Info.Executor),
-        Shorten(Info.ExecutorVersion),
-        Shorten(Info.Version),
-        Shorten(Info.Roblox),
-        Shorten(Info.Date),
-        string.format("%.1f", Summary.Seconds),
-        Summary.IsLenient and "lenient" or "strict",
-    }, "\n")
-
-    return `{ShareLink.Site}#{Format}.{NumberOf(Definitions)}.{Encode(Facts)}.{Finish(Writer)}`
+    return `{ShareLink.Site}#{Packer.Letters(NumberOf(Info.Version, Definitions), 3)}{Packer.Close(Self)}`
 end
 
 return ShareLink
