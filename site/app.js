@@ -17,8 +17,6 @@ Object.assign(SHAPES, { Passed: SHAPES.Working, Failed: SHAPES.Broken, NotRun: S
 const $ = (id) => document.getElementById(id);
 const HOME_TITLE = document.title;
 const NOTE = $("note").textContent;
-$("unverified").prepend(icon("Partial"));
-$("unverified").firstChild.setAttribute("aria-label", "Warning");
 
 function make(tag, className, text) {
   const element = document.createElement(tag);
@@ -124,6 +122,14 @@ function drawBar(bar, list, counts) {
   }));
 }
 
+// Made here and not in index.html: a browser can still have the page of an older version
+const banner = make("p", "Partial"), warning = make("span");
+banner.id = "unverified";
+warning.append(make("b", "", "Not verified."), " Anyone can make a link like this by hand, so this score could be fake.");
+banner.append(icon("Partial"), warning);
+banner.firstChild.setAttribute("aria-label", "Warning");
+$("result").prepend(banner);
+
 // A saved result. The server puts it into the page
 function showVerified({ saved }) {
   const day = new Date(saved * 1000).toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" });
@@ -147,7 +153,7 @@ function show(names, result, isSaved) {
     result.date.toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })].filter(Boolean).join(", ");
   $("score").textContent = score;
   $("mode").textContent = (result.lenient ? "lenient" : "strict") + (isSaved ? "" : ", not verified");
-  $("unverified").hidden = isSaved;
+  banner.hidden = isSaved;
   drawBar($("bar"), $("counts"), counts);
   $("facts").replaceChildren(...[
     ["Lenient", lenientScoreOf(functions)],
