@@ -17,6 +17,8 @@ Object.assign(SHAPES, { Passed: SHAPES.Working, Failed: SHAPES.Broken, NotRun: S
 const $ = (id) => document.getElementById(id);
 const HOME_TITLE = document.title;
 const NOTE = $("note").textContent;
+$("unverified").prepend(icon("Partial"));
+$("unverified").firstChild.setAttribute("aria-label", "Warning");
 
 function make(tag, className, text) {
   const element = document.createElement(tag);
@@ -130,7 +132,7 @@ function showVerified({ saved }) {
   $("note").textContent = "This one is verified: it was made in the finalUNC lobby, and the server checked and saved it. So it is a lot harder to fake than a normal link. Your account and your IP address are not saved.";
 }
 
-function show(names, result) {
+function show(names, result, isSaved) {
   const { functions } = result;
   const counts = countStatuses(functions);
   const sum = (key) => functions.reduce((total, f) => total + f[key], 0);
@@ -144,7 +146,8 @@ function show(names, result) {
   $("about").textContent = [result.version && `Version ${result.version}`, result.roblox && `Roblox ${result.roblox}`, `finalUNC ${result.test}`,
     result.date.toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })].filter(Boolean).join(", ");
   $("score").textContent = score;
-  $("mode").textContent = result.lenient ? "lenient" : "strict";
+  $("mode").textContent = (result.lenient ? "lenient" : "strict") + (isSaved ? "" : ", not verified");
+  $("unverified").hidden = isSaved;
   drawBar($("bar"), $("counts"), counts);
   $("facts").replaceChildren(...[
     ["Lenient", lenientScoreOf(functions)],
@@ -215,7 +218,7 @@ async function open() {
     if (hasLink) {
       const { names, result } = await readLink(isSaved ? saved.result : location.hash);
       if (isSaved) showVerified(saved);
-      show(names, result);
+      show(names, result, isSaved);
       $("result").hidden = false;
       scrollTo(0, 0);
       return;
