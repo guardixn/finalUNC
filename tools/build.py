@@ -489,6 +489,7 @@ def write_site(folder, metas):
                          *((ROOT / "logo-assets/svg" / path, name) for path, name in logos.items()),
                          (ROOT / "logo-assets/banners/github-social-preview.png", "preview.png")]:
         shutil.copyfile(source, folder / name)
+    write(folder / "index.html", read(folder / "index.html").replace('<html lang="en">', f'<html lang="en" data-version="{VERSION}">', 1))
     known, number = hints(), number_of(metas)
     names = {"version": VERSION, "categories": CATEGORIES, "functions": [
         [meta["Name"], meta["Category"], meta["Tier"], "".join(case.get("Level", "Core")[0] for case in meta["Cases"]),

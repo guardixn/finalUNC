@@ -123,12 +123,28 @@ function drawBar(bar, list, counts) {
 }
 
 // Made here and not in index.html: a browser can still have the page of an older version
-const banner = make("p", "Partial"), warning = make("span");
-banner.id = "unverified";
-warning.append(make("b", "", "Not verified."), " Anyone can make a link like this by hand, so this score could be fake.");
-banner.append(icon("Partial"), warning);
-banner.firstChild.setAttribute("aria-label", "Warning");
-$("result").prepend(banner);
+function addBanner(state, heading, text) {
+  const banner = make("p", `banner ${state}`), words = make("span");
+  words.append(make("b", "", heading), ` ${text}`);
+  banner.append(icon(state), words);
+  banner.firstChild.setAttribute("aria-label", "Warning");
+  $("result").prepend(banner);
+  return banner;
+}
+
+const outdated = addBanner("Skipped", "This test is outdated,", "could be a little off, not by much.");
+const unverified = addBanner("Partial", "Not verified.", "Anyone can make a link like this by hand, so this score could be fake.");
+
+// The name must be exactly the one in the result
+const DANGERS = { P9: "This executor is a trojan, do not run or trust this test at all, by any means." };
+const danger = addBanner("Broken", "", "");
+danger.classList.add("danger");
+
+function isOlder(version, newest) {
+  const [a, b] = [version, newest].map((text) => text.split(".").map(Number));
+  const at = b.findIndex((number, i) => number !== (a[i] ?? 0));
+  return at >= 0 && (a[at] ?? 0) < b[at];
+}
 
 // A saved result. The server puts it into the page
 function showVerified({ saved }) {
@@ -153,7 +169,10 @@ function show(names, result, isSaved) {
     result.date.toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })].filter(Boolean).join(", ");
   $("score").textContent = score;
   $("mode").textContent = (result.lenient ? "lenient" : "strict") + (isSaved ? "" : ", not verified");
-  banner.hidden = isSaved;
+  unverified.hidden = isSaved;
+  danger.hidden = !Object.hasOwn(DANGERS, result.executor.trim());
+  danger.lastChild.textContent = DANGERS[result.executor.trim()] ?? "";
+  outdated.hidden = !isOlder(result.test, document.documentElement.dataset.version ?? "0");
   drawBar($("bar"), $("counts"), counts);
   $("facts").replaceChildren(...[
     ["Lenient", lenientScoreOf(functions)],
