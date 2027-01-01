@@ -691,9 +691,9 @@ return {
             Id = "ClickNear",
             Path = "Workspace.Testbed.Objects.ClickNear.Detector",
             Class = "ClickDetector",
-            Purpose = "A detector of the server that covers the whole cabin",
+            Purpose = "A detector of the server that covers the whole map",
             Properties = {
-                MaxActivationDistance = 200
+                MaxActivationDistance = 1000
             },
             Values = {
                 Counter = "ClickNearClicks"
@@ -718,7 +718,7 @@ return {
             Purpose = "A prompt without a hold time",
             Properties = {
                 HoldDuration = 0,
-                MaxActivationDistance = 200,
+                MaxActivationDistance = 1000,
                 Enabled = true,
                 Style = Enum.ProximityPromptStyle.Custom
             },
@@ -733,7 +733,7 @@ return {
             Purpose = "A prompt with a hold time of 3.5 seconds",
             Properties = {
                 HoldDuration = 3.5,
-                MaxActivationDistance = 200,
+                MaxActivationDistance = 1000,
                 Enabled = true,
                 Style = Enum.ProximityPromptStyle.Custom
             },
@@ -748,7 +748,7 @@ return {
             Purpose = "A prompt that is disabled",
             Properties = {
                 HoldDuration = 0,
-                MaxActivationDistance = 200,
+                MaxActivationDistance = 1000,
                 Enabled = false,
                 Style = Enum.ProximityPromptStyle.Custom
             },

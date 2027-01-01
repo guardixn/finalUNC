@@ -7,7 +7,7 @@ local StarterPlayer: StarterPlayer = game:GetService("StarterPlayer")
 
 local Origin: Vector3 = Vector3.new(0, -60, 0)
 local Spacing: number = 8
-local NearDistance: number = 200
+local NearDistance: number = 1000
 
 local Placed: number = 0
 

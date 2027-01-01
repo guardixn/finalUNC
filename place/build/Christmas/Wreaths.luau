@@ -46,9 +46,17 @@ return function(Kit: any): string
 
     local Wreaths: Folder = Kit.Start("Wreaths")
     Wreath(Wreaths, "Chimney", CFrame.new(-34.6, 18, 0) * CFrame.Angles(0, -math.pi / 2, 0), 2.1)
-    for _, X: number in {-28, -24} do
-        Wreath(Wreaths, "Door", CFrame.new(X, 9.8, -26.3) * CFrame.Angles(0, math.pi, 0), 1.15)
+    local Report: string = Kit.Finish(Wreaths)
+
+    for _, Side: number in {-1, 1} do
+        local Leaf: Folder = Kit.Start(`DoorWreath{Side == 1 and "Right" or "Left"}`)
+        Leaf:SetAttribute("Door", "Cabin")
+        Leaf:SetAttribute("Hinge", CFrame.new(-26 + Side * 4, 4, -27))
+        Leaf:SetAttribute("Swing", math.rad(Side * -100))
+        Leaf:AddTag("DoorLeaf")
+        Wreath(Leaf, "Door", CFrame.new(-26 + Side * 2, 9.8, -26.3) * CFrame.Angles(0, math.pi, 0), 1.15)
+        Report ..= `, {Kit.Finish(Leaf)}`
     end
 
-    return Kit.Finish(Wreaths)
+    return Report
 end

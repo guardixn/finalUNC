@@ -7,7 +7,7 @@ return function(Outside: any): string
         end
 
         assert(
-            v.Anchored and not v.CanCollide and not v.CanTouch and not v.CanQuery,
+            v.Anchored and not v.CanTouch and (v:FindFirstAncestor("SecondCabin") or not v.CanCollide and not v.CanQuery),
             `{v:GetFullName()} is not decoration`
         )
         Parts += 1

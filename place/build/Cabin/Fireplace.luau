@@ -129,5 +129,20 @@ return function(Cabin: any): string
     AddCore("Timber", Vector3.new(-40, 12.1, -9.6), Vector3.new(-32.5, 12.9, 9.6))
     Cabin.Timber(Folder, "Timber", Vector3.new(-36, 12.47, -9.8), Vector3.new(-36, 12.47, 9.8), 8, 1.06)
 
+    -- A low iron fence on the hearth. The invisible part behind it closes the whole opening
+    for Index: number = -7, 7 do
+        local Z: number, Tall: boolean = Index * 0.62, Index % 7 == 0
+        Cabin.Rod(Folder, "Iron", Vector3.new(-32.9, 5, Z), Vector3.new(-32.9, Tall and 7.1 or 6.75, Z), Tall and 0.2 or 0.09)
+        if Tall then
+            Cabin.Part(Folder, "Brass", Vector3.new(0.3, 0.3, 0.3), CFrame.new(-32.9, 7.2, Z) * CFrame.Angles(math.pi / 4, 0, math.pi / 4))
+        end
+    end
+
+    for _, Y: number in {5.3, 6.5} do
+        Cabin.Rod(Folder, "Iron", Vector3.new(-32.9, Y, -4.4), Vector3.new(-32.9, Y, 4.4), 0.13)
+    end
+
+    Cabin.Solid(Cabin.Box(Folder, "Hidden", Vector3.new(-34.2, 4, -4.6), Vector3.new(-32.7, 11.8, 4.6)))
+
     return Cabin.Finish(Folder)
 end

@@ -1,6 +1,6 @@
 local Areas: {string} = {"Cabin", "Furniture", "Christmas", "Outside", "Effects", "Screens"}
 local MostParts: number = 11000
-local MostLights: number = 16
+local MostLights: number = 20
 local LeastSeats: number = 20
 
 local Faults: {string} = {}

@@ -80,17 +80,29 @@ return function(Cabin: any): string
         return Cabin.Join(Parts)
     end)
 
-    Cabin.Solid(Cabin.Box(Folder, "Gap", Vector3.new(-30, 4, -27.1), Vector3.new(-22, 13, -26.95)))
+    local Blocker: BasePart =
+        Cabin.Solid(Cabin.Box(Folder, "Hidden", Vector3.new(-30.2, 4, -27.4), Vector3.new(-21.8, 13.2, -26.6)))
+    Blocker.Name = "Blocker"
+    Blocker:SetAttribute("Door", "Cabin")
+    Blocker:AddTag("Door")
 
     for _, Side: number in {-1, 1} do
         local Hinge: number = -26 + Side * 4
         local Lean: number = -Side
+        local Leaf: Folder = Instance.new("Folder")
+        Leaf.Name = "Leaf"
+        Leaf:SetAttribute("Door", "Cabin")
+        Leaf:SetAttribute("Hinge", CFrame.new(Hinge, 4, -27))
+        Leaf:SetAttribute("Swing", math.rad(Side * -100))
+        Leaf:AddTag("DoorLeaf")
+        Leaf.Parent = Folder
+        Cabin.Box(Leaf, "Gap", Vector3.new(-26 + math.min(Side, 0) * 4, 4.14, -27.1), Vector3.new(-26 + math.max(Side, 0) * 4, 13, -26.95))
 
         for Index: number = 0, 4 do
             local X: number = -26 + Side * (0.42 + Index * 0.79)
             local Deep: number = Rng:NextNumber(0.3, 0.36)
             Cabin.Timber(
-                Folder,
+                Leaf,
                 "Board",
                 Vector3.new(X, 4.16, -26.98 + Deep / 2),
                 Vector3.new(X, 13, -26.98 + Deep / 2),
@@ -98,12 +110,12 @@ return function(Cabin: any): string
                 Deep,
                 Vector3.zAxis
             )
-            Cabin.Box(Folder, "Board", Vector3.new(X - 0.38, 4.16, -27.35), Vector3.new(X + 0.38, 13, -27.1))
+            Cabin.Box(Leaf, "Board", Vector3.new(X - 0.38, 4.16, -27.35), Vector3.new(X + 0.38, 13, -27.1))
         end
 
         for _, Y: number in {5.4, 8.7, 12} do
             Cabin.Timber(
-                Folder,
+                Leaf,
                 "Timber",
                 Vector3.new(Hinge + Lean * 0.05, Y, -26.52),
                 Vector3.new(Hinge + Lean * 3.9, Y, -26.52),
@@ -111,7 +123,7 @@ return function(Cabin: any): string
                 0.8
             )
             Cabin.Stamp(
-                Folder,
+                Leaf,
                 "Iron",
                 Strap,
                 CFrame.new(Hinge, Y, -26.33) * CFrame.Angles(0, 0, Side == 1 and math.pi or 0)
@@ -120,7 +132,7 @@ return function(Cabin: any): string
 
         for _, Y: number in {5.8, 9.1} do
             Cabin.Timber(
-                Folder,
+                Leaf,
                 "Timber",
                 Vector3.new(Hinge + Lean * 0.4, Y, -26.55),
                 Vector3.new(Hinge + Lean * 3.5, Y + 2.5, -26.55),
@@ -130,29 +142,20 @@ return function(Cabin: any): string
         end
 
         Cabin.Mesh(
-            Folder,
+            Leaf,
             "Iron",
             "Ring",
             Vector3.new(0.86, 1.04, 0.4),
             CFrame.new(-26 + Side * 0.52, 8.55, -26.16) * CFrame.Angles(0, math.pi, 0)
         )
-
-        for _, X: number in {0.95, 3.2} do
-            local Center: number = -26 + Side * X
-            Cabin.Box(Folder, "Iron", Vector3.new(Center - 0.16, 7.1, -26.45), Vector3.new(Center + 0.16, 8.05, -26.3))
-            Cabin.Box(Folder, "Iron", Vector3.new(Center - 0.16, 7, -26.45), Vector3.new(Center + 0.16, 7.15, -25.7))
-            Cabin.Box(Folder, "Iron", Vector3.new(Center - 0.16, 7, -25.82), Vector3.new(Center + 0.16, 7.9, -25.7))
-        end
     end
 
-    Cabin.Timber(Folder, "Log", Vector3.new(-29.7, 7.46, -26.07), Vector3.new(-22.3, 7.46, -26.07), 0.42, 0.62)
-
     local Board: BasePart =
-        Cabin.Timber(Folder, "Pine", Vector3.new(-27.7, 5.75, -25.72), Vector3.new(-24.3, 5.75, -25.72), 0.16, 1.3)
+        Cabin.Timber(Folder, "Pine", Vector3.new(-36.2, 9.2, -25.42), Vector3.new(-33, 9.2, -25.42), 0.16, 1.3)
     Board.Name = "Sign"
 
-    for _, X: number in {-27.3, -24.7} do
-        Cabin.Rod(Folder, "Iron", Vector3.new(X, 6.35, -25.74), Vector3.new(X, 7.2, -25.8), 0.05)
+    for _, X: number in {-35.8, -33.4} do
+        Cabin.Rod(Folder, "Iron", Vector3.new(X, 9.8, -25.44), Vector3.new(X, 11, -25.5), 0.05)
     end
 
     local Face: SurfaceGui = Instance.new("SurfaceGui")
@@ -166,8 +169,8 @@ return function(Cabin: any): string
     local Plaque: BasePart = Cabin.Part(
         Folder,
         "Hidden",
-        Vector3.new(3.2, 1.2, 0.02),
-        CFrame.new(-26, 5.75, -25.62) * CFrame.Angles(0, math.pi, 0)
+        Vector3.new(3, 1.2, 0.02),
+        CFrame.new(-34.6, 9.2, -25.32) * CFrame.Angles(0, math.pi, 0)
     )
     Plaque.Name = "SignText"
     Face.Parent = Plaque
@@ -176,7 +179,7 @@ return function(Cabin: any): string
     Text.BackgroundTransparency = 1
     Text.Size = UDim2.fromScale(1, 1)
     Text.Font = Enum.Font.Antique
-    Text.Text = "SNOWED IN\nplease stay for cocoa"
+    Text.Text = "IT IS COLD OUTSIDE\nplease close the door"
     Text.TextColor3 = Color3.fromRGB(46, 28, 16)
     Text.TextScaled = true
     Text.Parent = Face

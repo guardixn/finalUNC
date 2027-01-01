@@ -28,6 +28,10 @@ function View.Distance(Position: Vector3): number
     return (Position - Eye).Magnitude
 end
 
+function View.Position(): Vector3
+    return Eye
+end
+
 function View.Direction(): Vector3
     return Look
 end

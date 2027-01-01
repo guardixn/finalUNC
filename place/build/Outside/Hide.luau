@@ -1,12 +1,17 @@
 local AssetService: AssetService = game:GetService("AssetService")
+local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Area = require(ReplicatedStorage.Shared.Area)
 
 type Eye = Vector3
+type Eyes = {List: {Eye}, Last: number}
 
 local Cell: number = 16
 local Size: number = 704
 local Bottom: number = -16
 local Top: number = 400
 local Margin: number = 1
+local WalkStep: number = 26
 local Core: Vector3 = Vector3.new(0.75, 0.92, 0.75)
 local Shell: {string} = {"Walls", "Roof", "Floor", "Loft", "Fireplace"}
 
@@ -31,9 +36,25 @@ local function GetEyes(): {Eye}
     return Eyes
 end
 
+-- Where the camera can be outside: at the head of a player, and up in the air when the player zooms out
+local function GetWalkEyes(Outside: any): {Eye}
+    local Eyes: {Eye} = {}
+    for X = -90, 104, WalkStep do
+        for Z = -320, -34, WalkStep do
+            if Area.GetGap(X, Z) < 0 then
+                local Ground: Vector3 = Outside.GetGround(X, Z)
+                table.insert(Eyes, Vector3.new(X, math.max(Ground.Y, -1) + 6, Z))
+                table.insert(Eyes, Vector3.new(X, math.max(Ground.Y, -1) + 24, Z))
+            end
+        end
+    end
+
+    return Eyes
+end
+
 return function(Outside: any): string
     local Terrain: Terrain = Outside.Terrain
-    local Eyes: {Eye}, Last: number = GetEyes(), 1
+    local Inside: Eyes, Walk: Eyes = {List = GetEyes(), Last = 1}, {List = GetWalkEyes(Outside), Last = 1}
     local Params: RaycastParams = RaycastParams.new()
     Params.FilterType = Enum.RaycastFilterType.Include
     Params:AddToFilter(Terrain)
@@ -41,13 +62,14 @@ return function(Outside: any): string
         Params:AddToFilter(workspace.Cabin:WaitForChild(Name))
     end
 
-    local function IsSeen(Points: {Vector3}, Own: Instance?): boolean
-        for Index = 0, #Eyes - 1 do
-            local Slot: number = (Last + Index - 1) % #Eyes + 1
+    local function IsSeen(Eyes: Eyes, Points: {Vector3}, Own: Instance?): boolean
+        local List: {Eye} = Eyes.List
+        for Index = 0, #List - 1 do
+            local Slot: number = (Eyes.Last + Index - 1) % #List + 1
             for _, v: Vector3 in Points do
-                local Hit: RaycastResult? = workspace:Raycast(Eyes[Slot], v - Eyes[Slot], Params)
+                local Hit: RaycastResult? = workspace:Raycast(List[Slot], v - List[Slot], Params)
                 if not Hit or Hit.Instance == Own then
-                    Last = Slot
+                    Eyes.Last = Slot
                     return true
                 end
             end
@@ -92,7 +114,8 @@ return function(Outside: any): string
                 table.insert(Points, v.CFrame * (v.Size * (Side * 0.45 - Vector3.new(0, 0.2, 0))))
             end
 
-            if not IsSeen(Points, Cores and Cores[Index]) then
+            local Own: Instance? = Cores and Cores[Index]
+            if not IsSeen(Inside, Points, Own) and not IsSeen(Walk, Points, Own) then
                 v:Destroy()
                 Hidden += 1
             end
@@ -114,7 +137,7 @@ return function(Outside: any): string
                     table.insert(Points, Ground + Vector3.new(0, 1.5, 0))
                 end
 
-                if IsSeen(Points) then
+                if IsSeen(Inside, Points) or IsSeen(Walk, Points) then
                     for StepX = -Margin, Margin do
                         for StepZ = -Margin, Margin do
                             Seen[`{X + StepX * Cell} {Z + StepZ * Cell}`] = true
@@ -156,5 +179,5 @@ return function(Outside: any): string
     local Bushes: number = HideParts(workspace.Outside.Details.Wild:GetChildren())
     Cores:Destroy()
 
-    return `{#Eyes} eyes, hidden: {Hidden} of {#Trees} trees, {Bushes} rocks and bushes, {HideGround()} of {(Size * 2 / Cell) ^ 2} cells of the ground`
+    return `{#Inside.List} eyes inside, {#Walk.List} outside, hidden: {Hidden} of {#Trees} trees, {Bushes} rocks and bushes, {HideGround()} of {(Size * 2 / Cell) ^ 2} cells of the ground`
 end
