@@ -27,7 +27,8 @@ local VoiceRate: number = 5
 local SettleTime: number = 1.5
 local FarDistance: number = 75
 local HalfDistance: number = 34
-local HearDistance: number = 42
+local HearLow: Vector3 = Vector3.new(-6, 3, 2)
+local HearHigh: Vector3 = Vector3.new(14, 13, 26)
 local ScreenRadius: number = 10.5
 local LongestStep: number = 0.2
 local GlowSpeed: number = 3.8
@@ -103,7 +104,18 @@ local function Prepare(Show: Show, Shot: News.Shot): ()
     end
 end
 
-local function StartVoice(Context: Types.Context, Speaker: Voice.Voice, Show: Show, Place: Vector3): ()
+-- The news is only for the couch in front of the television, not for the room or the stairs
+local function IsOnCouch(): boolean
+    local Character: Model? = Players.LocalPlayer.Character
+    local Root: Instance? = Character and Character:FindFirstChild("HumanoidRootPart")
+    if not Root or not Root:IsA("BasePart") then
+        return false
+    end
+
+    return Root.Position:Max(HearLow) == Root.Position and Root.Position:Min(HearHigh) == Root.Position
+end
+
+local function StartVoice(Context: Types.Context, Speaker: Voice.Voice, Show: Show): ()
     Context.Every("Television voice", VoiceRate, function()
         local Time: number = Schedule.Now()
         local Shot: News.Shot, Elapsed: number = Schedule.Shot(Time)
@@ -116,7 +128,7 @@ local function StartVoice(Context: Types.Context, Speaker: Voice.Voice, Show: Sh
             end
         end
 
-        Voice.Update(Speaker, Shot, Next, Elapsed, View.Distance(Place) < HearDistance)
+        Voice.Update(Speaker, Shot, Next, Elapsed, IsOnCouch())
     end)
 end
 
@@ -154,7 +166,7 @@ function Television.Start(Context: Types.Context): ()
     end, function()
         return View.Near(Place, ScreenRadius, FarDistance) and View.Faces(Place, Front)
     end)
-    StartVoice(Context, Speaker, Show, Place)
+    StartVoice(Context, Speaker, Show)
 end
 
 return Television

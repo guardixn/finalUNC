@@ -1,7 +1,6 @@
 --!strict
 local News = require(script.Parent.News)
 local Program = require(script.Parent.Program)
-local Stations = require(script.Parent.Stations)
 
 type Insert = {
     Kind: string,
@@ -155,10 +154,6 @@ function Schedule.Log(): {Past}
     end
 
     return Events
-end
-
-function Schedule.Song(Station: number, Time: number): (Stations.Item, number, Stations.Item)
-    return Stations.Find(Station, Time)
 end
 
 return Schedule

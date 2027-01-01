@@ -18,7 +18,7 @@ local Ticker: {string} = {
     "Reindeer union wants longer runways and more carrots",
     "Library now lends blankets, too",
     "Two pine trees found standing very close together",
-    "Old radio in the big cabin still knows all the words",
+    "Old music box in the big cabin still knows all the songs",
     "Expert: a nap is a meeting with yourself",
     "Curling stone seen at Pine Crossing, still in a good mood",
     "Knitting club looks for a model with a head size of three meters",

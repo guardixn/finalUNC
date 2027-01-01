@@ -1,4 +1,6 @@
 --!strict
+local TweenService: TweenService = game:GetService("TweenService")
+
 local News = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("News"))
 
 type Channel = {
@@ -9,6 +11,8 @@ type Channel = {
 }
 export type Voice = {
     Channels: {Channel},
+    Level: AudioFader,
+    Left: number,
     Theme: AudioPlayer,
     Alert: AudioPlayer,
     Sting: AudioPlayer,
@@ -21,6 +25,7 @@ local Ahead: number = 8
 local Shortest: number = 3
 local RetryTime: number = 45
 local JingleTime: number = 1.5
+local FadeTime: number = 0.8
 local ThemeId: number = 1835869724
 local AlertId: number = 9046701002
 local StingVolume: number = 0.2
@@ -45,37 +50,44 @@ local function Connect(Source: Instance, Target: Instance): ()
     Wire.Parent = Source
 end
 
-local function AddJingle(Parent: Instance, Emitter: AudioEmitter, Id: number, Volume: number): AudioPlayer
+local function AddJingle(Parent: Instance, Level: AudioFader, Id: number, Volume: number): AudioPlayer
     local Player: AudioPlayer = Instance.new("AudioPlayer")
     Player.Asset = `rbxassetid://{Id}`
     Player.Volume = Volume
     Player.Parent = Parent
-    Connect(Player, Emitter)
+    Connect(Player, Level)
 
     return Player
 end
 
-local function AddChannel(Parent: Instance, Emitter: AudioEmitter, Name: string): Channel
+local function AddChannel(Parent: Instance, Level: AudioFader, Name: string): Channel
     local Speech: AudioTextToSpeech = Instance.new("AudioTextToSpeech")
     Speech.Name = Name
     Speech.AutoLocalize = false
     Speech.Volume = 0.6
     Speech.Parent = Parent
-    Connect(Speech, Emitter)
+    Connect(Speech, Level)
 
     return {Speech = Speech, Line = nil, Ready = false, Started = false}
 end
 
 function Voice.New(Speaker: BasePart): Voice
     local Emitter: AudioEmitter = Instance.new("AudioEmitter")
-    Emitter:SetDistanceAttenuation({[0] = 1, [9] = 0.85, [20] = 0.42, [32] = 0.1, [42] = 0})
+    Emitter:SetDistanceAttenuation({[0] = 1, [12] = 0.8, [24] = 0.5, [34] = 0})
     Emitter.Parent = Speaker
 
+    local Level: AudioFader = Instance.new("AudioFader")
+    Level.Volume = 0
+    Level.Parent = Speaker
+    Connect(Level, Emitter)
+
     return {
-        Channels = {AddChannel(Speaker, Emitter, "Voice1"), AddChannel(Speaker, Emitter, "Voice2")},
-        Theme = AddJingle(Speaker, Emitter, ThemeId, 0.22),
-        Alert = AddJingle(Speaker, Emitter, AlertId, 0.2),
-        Sting = AddJingle(Speaker, Emitter, Stings.Facts, StingVolume),
+        Channels = {AddChannel(Speaker, Level, "Voice1"), AddChannel(Speaker, Level, "Voice2")},
+        Theme = AddJingle(Speaker, Level, ThemeId, 0.22),
+        Alert = AddJingle(Speaker, Level, AlertId, 0.2),
+        Sting = AddJingle(Speaker, Level, Stings.Facts, StingVolume),
+        Level = Level,
+        Left = 0,
         Blocked = 0,
         LastShot = nil,
         Silent = true
@@ -142,6 +154,10 @@ local function Silence(Self: Voice): ()
     end
 end
 
+local function Fade(Self: Voice, Volume: number): ()
+    TweenService:Create(Self.Level, TweenInfo.new(FadeTime), {Volume = Volume}):Play()
+end
+
 local function GetLines(Shot: News.Shot, Following: News.Shot, Elapsed: number): (News.Line?, News.Line?, number)
     local Current: News.Line?, Next: News.Line?, Wait: number = nil, nil, math.huge
     for _, v: News.Line in Shot.Lines do
@@ -187,8 +203,19 @@ end
 
 function Voice.Update(Self: Voice, Shot: News.Shot, Following: News.Shot, Elapsed: number, Heard: boolean): ()
     if not Heard then
-        Silence(Self)
+        if Self.Left == 0 then
+            Self.Left = os.clock()
+            Fade(Self, 0)
+        elseif os.clock() - Self.Left > FadeTime then
+            Silence(Self)
+        end
+
         return
+    end
+
+    if Self.Left > 0 or Self.Silent then
+        Self.Left = 0
+        Fade(Self, 1)
     end
 
     Self.Silent = false

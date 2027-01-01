@@ -448,7 +448,7 @@ local Events: {[string]: Types.Event} = {
         Tag = "THE BIG CABIN",
         Anchor = "Juniper",
         Tint = Color3.fromRGB(150, 116, 44),
-        Announcement = "We have breaking news from the radio. It plays a song that the lamps really like. In a few seconds, all lights and clocks in the big cabin will dance. They have practiced.",
+        Announcement = "We have breaking news from the music box. It plays a song that the lamps really like. In a few seconds, all lights and clocks in the big cabin will dance. They have practiced.",
         Reports = {
             {
                 At = 1.5,
@@ -477,7 +477,7 @@ local Events: {[string]: Types.Event} = {
                 Tint = Color3.fromRGB(150, 116, 44),
                 Lines = {
                     "One of the lamps from the dance tonight wants to be a professional. It has the light for it. It only needs a longer cable.",
-                    "The radio is proud. It says that it knew it from the first song. It says this about every lamp."
+                    "The music box is proud. It says that it knew it from the first song. It says this about every lamp."
                 }
             }
         },

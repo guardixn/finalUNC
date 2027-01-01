@@ -1,14 +1,9 @@
 --!strict
-local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local Bulbs = require(script.Parent.Parent.Christmas:WaitForChild("Bulbs"))
 local Kit = require(script.Parent.Kit)
 local Lamps = require(script.Parent.Lamps)
 local Pendulum = require(script.Parent.Parent.Details:WaitForChild("Pendulum"))
-local Radio = require(script.Parent.Parent.Radio)
-local Schedule = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Schedule"))
 local Snowmen = require(script.Parent.Parent.Surprises:WaitForChild("Snowmen"))
-local Stations = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Stations"))
 local Types = require(script.Parent.Types)
 
 type Swinger = {
@@ -32,6 +27,10 @@ type Hopper = {
 
 local SongId: number = 9039449649
 local SongStart: number = 4
+local SongVolume: number = 0.13
+local SongPlace: CFrame = CFrame.new(4, 12, -18)
+local SongFade: {[number]: number} = {[0] = 1, [12] = 0.42, [20] = 0.2, [35] = 0.09, [60] = 0}
+local MostDrift: number = 1.5
 local BeatsPerSecond: number = 76 / 60
 local FirstBeat: number = 0.679
 local StockingTop: number = 12.8
@@ -47,16 +46,31 @@ local SpotColors: {Color3} = {
 
 local Dance = {}
 
-local function FindSong(): Stations.Song?
-    for _, Station: Stations.Station in Stations.List do
-        for _, v: Stations.Song in Station.Songs do
-            if v.Id == SongId then
-                return v
-            end
-        end
+local function NewMusic(Stage: Types.Stage): AudioPlayer
+    local Box: Part = Kit.Dot(Stage.Folder)
+    local Emitter: AudioEmitter = Kit.Make(Instance.new("AudioEmitter"), Box, {})
+    local Music: AudioPlayer =
+        Kit.Make(Instance.new("AudioPlayer"), Box, {Asset = `rbxassetid://{SongId}`, Volume = 0})
+    Emitter:SetDistanceAttenuation(SongFade)
+    Kit.Make(Instance.new("Wire"), Box, {SourceInstance = Music, TargetInstance = Emitter})
+    Box.CFrame = SongPlace
+
+    return Music
+end
+
+local function Follow(Music: AudioPlayer, Position: number, Power: number): number
+    if not Music.IsReady then
+        return Position
     end
 
-    return nil
+    if not Music.IsPlaying or math.abs(Music.TimePosition - Position) > MostDrift then
+        Music.TimePosition = Position
+        Music:Play()
+    end
+
+    Music.Volume = SongVolume * Power
+
+    return Music.TimePosition
 end
 
 local function GetStockings(): Swinger
@@ -139,7 +153,7 @@ end
 
 function Dance.New(Stage: Types.Stage): Types.Act
     local Socks: Swinger, Hoppers: {Hopper}, Turn: number = GetStockings(), {}, 0
-    local Song: Stations.Song?, Spots: {Spot} = FindSong(), NewSpots(Stage)
+    local Music: AudioPlayer, Spots: {Spot} = NewMusic(Stage), NewSpots(Stage)
     for Index: number, v: BasePart in Snowmen.Take() do
         Hoppers[Index] = {Part = v, Home = v.CFrame}
     end
@@ -148,12 +162,8 @@ function Dance.New(Stage: Types.Stage): Types.Act
 
     return {
         Draw = function(Elapsed: number)
-            if Song and Turn == 0 then
-                Radio.Invite(Song, Schedule.Now() - Elapsed - SongStart)
-            end
-
             local Power: number = Kit.Swell(Elapsed, 0.5, Stage.Length - 0.5, 4)
-            local Position: number = Radio.GetPosition() or Elapsed + SongStart
+            local Position: number = Follow(Music, Elapsed + SongStart, Power)
             local Beat: number = (Position - FirstBeat) * BeatsPerSecond
             Turn = Turn % 2 + 1
             Bulbs.Dance(Power, Beat)
@@ -169,7 +179,7 @@ function Dance.New(Stage: Types.Stage): Types.Act
             Lamps.Swing(Power * 0.05, Power * 0.05, Beat * math.pi / 1.5)
         end,
         Stop = function()
-            Radio.Dismiss()
+            Music:Stop()
             Bulbs.Dance(0, 0)
             Pendulum.Dance(0, 0)
             Lamps.Restore()
