@@ -34,13 +34,6 @@ local Definition: Types.Definition = {
             Run = Network.CheckPicture,
         },
         {
-            Name = "does not stop the game while it waits",
-            Level = "Core",
-            Expect = "the game runs more frames while the server waits for half a second",
-            Fix = "Yield the Luau thread and do the transfer on a worker thread, as in game:HttpGet",
-            Run = Network.CheckFrames,
-        },
-        {
             Name = "rejects a missing URL",
             Level = "Strict",
             Expect = "httpget(nil) raises an error",

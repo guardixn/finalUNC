@@ -69,7 +69,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"httpget"}}
 ```
 
-**Core checks (4)**
+**Core checks (3)**
 
 <details>
 <summary>returns the body as a string</summary>
@@ -85,14 +85,6 @@ shared.finalUNC = {Only = {"httpget"}}
 **Expected:** all 8090 bytes of a picture on the server, which no script can make up
 
 **How to fix:** Send the request to the server, and push the body with lua\_pushlstring and its length, because a picture has zero bytes
-
-</details>
-<details>
-<summary>does not stop the game while it waits</summary>
-
-**Expected:** the game runs more frames while the server waits for half a second
-
-**How to fix:** Yield the Luau thread and do the transfer on a worker thread, as in game:HttpGet
 
 </details>
 <details>

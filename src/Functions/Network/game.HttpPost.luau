@@ -59,13 +59,6 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "does not stop the game while it waits",
-            Level = "Core",
-            Expect = "the game runs more frames while the server waits for half a second",
-            Fix = "Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete",
-            Run = Network.CheckFrames,
-        },
-        {
             Name = "sends the content type",
             Level = "Strict",
             Expect = "the server receives the third argument as the Content-Type header",

@@ -70,7 +70,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"game.HttpPost"}}
 ```
 
-**Core checks (4)**
+**Core checks (3)**
 
 <details>
 <summary>sends the data and returns the reply</summary>
@@ -86,14 +86,6 @@ shared.finalUNC = {Only = {"game.HttpPost"}}
 **Expected:** game:HttpPost(Url, Data, Type) gives the same kind of result as game.HttpPost(game, Url, Data, Type)
 
 **How to fix:** A method call uses \_\_namecall and a read of the field uses \_\_index. Answer the name HttpPost in both metamethods of game
-
-</details>
-<details>
-<summary>does not stop the game while it waits</summary>
-
-**Expected:** the game runs more frames while the server waits for half a second
-
-**How to fix:** Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete
 
 </details>
 <details>

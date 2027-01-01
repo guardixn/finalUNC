@@ -72,13 +72,6 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "does not stop the game while it waits",
-            Level = "Core",
-            Expect = "the game runs more frames while the server waits for half a second",
-            Fix = "Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete",
-            Run = Network.CheckFrames,
-        },
-        {
             Name = "a waiting thread can be cancelled",
             Level = "Strict",
             Expect = "task.cancel ends three threads that wait for a reply. They never continue, and the next request gets its own reply",

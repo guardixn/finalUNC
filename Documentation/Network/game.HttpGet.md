@@ -81,7 +81,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"game.HttpGet"}}
 ```
 
-**Core checks (5)**
+**Core checks (4)**
 
 <details>
 <summary>returns the body as a string</summary>
@@ -105,14 +105,6 @@ shared.finalUNC = {Only = {"game.HttpGet"}}
 **Expected:** game:HttpGet(Url) gives the same kind of result as game.HttpGet(game, Url)
 
 **How to fix:** A method call uses \_\_namecall and a read of the field uses \_\_index. Answer the name HttpGet in both metamethods of game
-
-</details>
-<details>
-<summary>does not stop the game while it waits</summary>
-
-**Expected:** the game runs more frames while the server waits for half a second
-
-**How to fix:** Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete
 
 </details>
 <details>

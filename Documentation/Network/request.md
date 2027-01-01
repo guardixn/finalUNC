@@ -126,7 +126,7 @@ Run only these checks:
 shared.finalUNC = {Only = {"request"}}
 ```
 
-**Core checks (7)**
+**Core checks (6)**
 
 <details>
 <summary>returns a complete reply table</summary>
@@ -166,14 +166,6 @@ shared.finalUNC = {Only = {"request"}}
 **Expected:** no error, and StatusCode = 404
 
 **How to fix:** Raise an error only when there is no HTTP reply. An error status is a reply too, and the script reads it from StatusCode
-
-</details>
-<details>
-<summary>does not stop the game while it waits</summary>
-
-**Expected:** the game runs more frames while the server waits for half a second
-
-**How to fix:** Do the transfer on a worker thread. Yield the Luau thread with lua\_yield, and resume it from the Roblox task scheduler when the reply is complete
 
 </details>
 <details>

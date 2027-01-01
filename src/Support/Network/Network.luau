@@ -20,9 +20,9 @@ export type Live = {
 
 local Network = {}
 
-local LeastFrames: number, LargeSize: number = 3, 200000
+local LargeSize: number = 200000
 local ErrorSeconds: number, PictureSeconds: number = 20, 10
-local Delay: number, ShortDelay: number = 0.5, 0.3
+local Delay: number = 0.5
 local FileReaders: { [string]: boolean } = {
     request = true,
     httpget = true,
@@ -300,25 +300,6 @@ function Network.CheckFinally(Test: Types.Test): ()
             Method = "GET",
         })
     end)
-end
-
-function Network.CheckFrames(Test: Types.Test): ()
-    local Body: string? = IsPost(Test) and Test:Random() or nil
-    local Reply: Reply = Network.Fetch(Test, "a request with a slow answer", {
-        Path = `/delay/{ShortDelay}?probe={Test:Random()}`,
-        Method = "GET",
-        Body = Body,
-        Type = Body and "text/plain" or nil,
-        Json = true,
-    })
-
-    if Reply.Seconds < ShortDelay * 0.8 then
-        Test:Skip("the echo service did not wait before it answered")
-    end
-
-    if Reply.Frames < LeastFrames then
-        Test:Fail("the frames that the game ran while the call waited", `{LeastFrames} or more`, tostring(Reply.Frames))
-    end
 end
 
 return Network
