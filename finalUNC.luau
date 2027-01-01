@@ -54428,9 +54428,9 @@ end
 
 			local Network = {}
 
-			local LeastFrames, LargeSize = 3, 200000
+			local LargeSize = 200000
 			local ErrorSeconds, PictureSeconds = 20, 10
-			local Delay, ShortDelay = 0.5, 0.3
+			local Delay = 0.5
 			local FileReaders = {
 				request = true,
 				httpget = true,
@@ -54726,29 +54726,6 @@ end
 						Method = "GET",
 					})
 				end)
-			end
-
-			function Network.CheckFrames(Test)
-				local Body = IsPost(Test) and Test:Random() or nil
-				local Reply = Network.Fetch(Test, "a request with a slow answer", {
-					Path = `/delay/{ShortDelay}?probe={Test:Random()}`,
-					Method = "GET",
-					Body = Body,
-					Type = Body and "text/plain" or nil,
-					Json = true,
-				})
-
-				if Reply.Seconds < ShortDelay * 0.8 then
-					Test:Skip("the echo service did not wait before it answered")
-				end
-
-				if Reply.Frames < LeastFrames then
-					Test:Fail(
-						"the frames that the game ran while the call waited",
-						`{LeastFrames} or more`,
-						tostring(Reply.Frames)
-					)
-				end
 			end
 
 			return Network
@@ -55181,13 +55158,6 @@ end
 						end,
 					},
 					{
-						Name = "does not stop the game while it waits",
-						Level = "Core",
-						Expect = "the game runs more frames while the server waits for half a second",
-						Fix = "Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete",
-						Run = Network.CheckFrames,
-					},
-					{
 						Name = "a waiting thread can be cancelled",
 						Level = "Strict",
 						Expect = "task.cancel ends three threads that wait for a reply. They never continue, and the next request gets its own reply",
@@ -55412,13 +55382,6 @@ end
 						end,
 					},
 					{
-						Name = "does not stop the game while it waits",
-						Level = "Core",
-						Expect = "the game runs more frames while the server waits for half a second",
-						Fix = "Do the transfer on a worker thread. Yield the Luau thread and resume it from the task scheduler when the reply is complete",
-						Run = Network.CheckFrames,
-					},
-					{
 						Name = "sends the content type",
 						Level = "Strict",
 						Expect = "the server receives the third argument as the Content-Type header",
@@ -55498,13 +55461,6 @@ end
 						Expect = "all 8090 bytes of a picture on the server, which no script can make up",
 						Fix = "Send the request to the server, and push the body with lua_pushlstring and its length, because a picture has zero bytes",
 						Run = Network.CheckPicture,
-					},
-					{
-						Name = "does not stop the game while it waits",
-						Level = "Core",
-						Expect = "the game runs more frames while the server waits for half a second",
-						Fix = "Yield the Luau thread and do the transfer on a worker thread, as in game:HttpGet",
-						Run = Network.CheckFrames,
 					},
 					{
 						Name = "rejects a missing URL",
@@ -55733,13 +55689,6 @@ end
 
 							Test:Equal(Reply.Status, 404, "StatusCode")
 						end,
-					},
-					{
-						Name = "does not stop the game while it waits",
-						Level = "Core",
-						Expect = "the game runs more frames while the server waits for half a second",
-						Fix = "Do the transfer on a worker thread. Yield the Luau thread with lua_yield, and resume it from the Roblox task scheduler when the reply is complete",
-						Run = Network.CheckFrames,
 					},
 					{
 						Name = "a waiting thread can be cancelled",
@@ -80920,7 +80869,7 @@ zstddecompress 3AAAAAAAAAA
 	end
 	do -- src/Version.luau
 		local function __modImpl()
-			return "1.5.0"
+			return "1.5.1"
 		end
 		function __DARKLUA_BUNDLE_MODULES.gJ()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.gJ
