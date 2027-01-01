@@ -207,6 +207,7 @@ local Assets: {[string]: Asset} = {
 local Kit: {[string]: any} = {
     Root = Workspace:WaitForChild("Furniture"),
     Single = Solids.Single,
+    Solids = Solids,
     Floor = 4,
     Loft = 16
 }
@@ -878,6 +879,69 @@ function Kit.Bookcase(Parent: Instance, Seed: number, CF: CFrame, Width: number,
     end
 
     Kit.Solid(Group, Vector3.new(Width, Height, 1.7), CF * CFrame.new(0, Height / 2, 0))
+end
+
+-- A wooden chair that looks to -Z. The front edge is where the knees of a player bend
+function Kit.Chair(Parent: Instance, CF: CFrame, Tint: Color3?): Seat
+    local Group: Model = Kit.Group(Parent, "Chair")
+    local Slats: {Shape} = {}
+    for Index = -2, 2 do
+        table.insert(Slats, {Size = Vector3.new(0.2, 2.3, 0.12), Frame = CFrame.new(Index * 0.42, 4.1, 0.98)})
+    end
+
+    Kit.Rounded(Group, "Seat", "Oak", Vector3.new(2.5, 0.26, 2), CF * CFrame.new(0, 1.98, 0.1), 0.09)
+    Kit.Rounded(Group, "Cushion", "Forest", Vector3.new(2.2, 0.26, 1.7), CF * CFrame.new(0, 2.18, 0.05), 0.12, Tint)
+    Kit.Merge(Group, "Slats", "Oak", Slats, CF, "ChairSlats")
+    Kit.Rounded(Group, "Top", "Oak", Vector3.new(2.6, 0.5, 0.26), CF * CFrame.new(0, 5.3, 1), 0.1)
+    for _, X: number in {-1.08, 1.08} do
+        Kit.Rounded(Group, "Post", "Oak", Vector3.new(0.26, 5.2, 0.26), CF * CFrame.new(X, 2.6, 0.98), 0.06)
+        Kit.Turned(Group, "Leg", "Oak", {{0.2, 0}, {0.3, 0.3}, {0.24, 0.5}, {0.34, 1.5}, {0.28, 1.88}}, CF * CFrame.new(X, 0, -0.68))
+        Kit.Rounded(Group, "Rung", "Oak", Vector3.new(0.14, 0.14, 1.6), CF * CFrame.new(X, 0.8, 0.15), 0.04)
+    end
+
+    Kit.Solid(Group, Vector3.new(2.4, 5.4, 0.3), CF * CFrame.new(0, 2.7, 0.98))
+    Kit.Solid(Group, Vector3.new(2.4, 1.9, 1.7), CF * CFrame.new(0, 0.95, 0.15))
+
+    return Kit.Seat(Group, CF * CFrame.new(0, 2.32, -0.27))
+end
+
+-- A table for two players. White sits at +Z. The server plays with everything that has the tag ChessTable
+function Kit.ChessTable(Parent: Instance, CF: CFrame): ()
+    local Group: Model = Kit.Group(Parent, "ChessTable")
+    local Cell: number, High: number = 0.5, 3.3
+    local Squares: {Shape} = {}
+    for Index = 0, 63 do
+        if (Index + Index // 8) % 2 == 0 then
+            table.insert(Squares, {
+                Size = Vector3.new(Cell, 0.02, Cell),
+                Frame = CFrame.new((Index % 8 - 3.5) * Cell, 0, (3.5 - Index // 8) * Cell)
+            })
+        end
+    end
+
+    Kit.Rounded(Group, "Top", "Walnut", Vector3.new(5.3, 0.3, 5.3), CF * CFrame.new(0, High - 0.15, 0), 0.1)
+    Kit.Rounded(Group, "Frame", "Oak", Vector3.new(4.5, 0.12, 4.5), CF * CFrame.new(0, High + 0.02, 0), 0.05)
+    Kit.Block(Group, "Field", "Pine", Vector3.new(Cell * 8, 0.08, Cell * 8), CF * CFrame.new(0, High + 0.06, 0), Color3.fromRGB(214, 178, 128))
+    Kit.Merge(Group, "Squares", "Walnut", Squares, CF * CFrame.new(0, High + 0.096, 0), "ChessField", Color3.fromRGB(112, 70, 44))
+    Kit.Turned(
+        Group,
+        "Stem",
+        "Walnut",
+        {{2, 0}, {1.9, 0.16}, {0.9, 0.36}, {0.6, 0.9}, {0.9, 1.5}, {0.6, 2.1}, {1.8, 2.9}, {1.8, High - 0.3}},
+        CF
+    )
+    Kit.Solid(Group, Vector3.new(5.2, 0.5, 5.2), CF * CFrame.new(0, High - 0.2, 0))
+    Kit.Solid(Group, Vector3.new(1.4, High, 1.4), CF * CFrame.new(0, High / 2, 0))
+
+    for _, White: boolean in {true, false} do
+        local Place: CFrame = CF * CFrame.Angles(0, White and 0 or math.pi, 0) * CFrame.new(0, 0, 3.75)
+        local Seat: Seat = Kit.Chair(Group, Place, White and Color3.fromRGB(206, 190, 160) or Color3.fromRGB(70, 42, 34))
+        Seat.Name = White and "White" or "Black"
+        Seat:SetAttribute("Action", White and "Play white" or "Play black")
+        Seat.Parent = Group
+    end
+
+    Group:AddTag("ChessTable")
 end
 
 return Kit

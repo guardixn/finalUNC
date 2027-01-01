@@ -158,11 +158,11 @@ class Studio:
             time.sleep(1)
         raise SystemExit("No Studio has the lobby open")
 
-    def call(self, tool, image_path=None, **arguments):
+    def call(self, tool, image_path=None, wait=120, **arguments):
         """Call one tool of Studio and return its text. An image goes to image_path."""
         if hasattr(self, "id"):
             arguments["studio_id"] = self.id
-        result = self._ask("tools/call", {"name": tool, "arguments": arguments})
+        result = self._ask("tools/call", {"name": tool, "arguments": arguments}, wait)
         texts = []
         for item in result.get("content", []):
             if item["type"] == "image" and image_path:
@@ -174,8 +174,8 @@ class Studio:
             raise SystemExit(f"Studio: {text}")
         return text
 
-    def run(self, code, timeout=110):
-        return self.call("execute_luau", code=code, datamodel_type="Edit", timeout=timeout)
+    def run(self, code, timeout=600):
+        return self.call("execute_luau", wait=timeout + 10, code=code, datamodel_type="Edit", timeout=timeout)
 
     def push(self):
         return self.run(PUSH % json.dumps(read_scripts()))

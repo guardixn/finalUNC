@@ -20,8 +20,8 @@ from studio import Studio
 BUILD = HERE / "build"
 AREAS = {
     "Cabin": ["Bounds", "Walls", "Floor", "Fireplace", "Roof", "Windows", "Door", "Loft", "Stairs", "Porch"],
-    "Outside": ["Terrain", "Lake", "Forest", "House", "Details", "Hide", "Check"],
-    "Furniture": ["Living", "Media", "Shelves", "Pictures", "Entry", "Bar", "Desk", "Loft"],
+    "Outside": ["Terrain", "Lake", "Forest", "House", "Details", "Walk", "Hide", "Check"],
+    "Furniture": ["Living", "Media", "Shelves", "Pictures", "Entry", "Bar", "Chess", "Loft", "Cottage"],
     "Christmas": ["Tree", "Presents", "Train", "Garlands", "Wreaths", "Stockings", "Candles", "Village"],
     "Effects": [],
     "Screens": ["Props", "Television", "Board"],

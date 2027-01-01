@@ -8,7 +8,7 @@ return function(Kit: any): ()
     local function Bed(CF: CFrame, Tint: Color3?): ()
         local Group: Model = Kit.Group(Root, "Bed")
         Kit.Mesh(Group, "Body", "Bed", 1.12, CF, nil, Tint)
-        Kit.Seat(Group, CF * CFrame.new(0, 2.5, -2.6))
+        Kit.Seat(Group, CF * CFrame.new(0, 2.5, -3.4))
         Kit.Solid(Group, Vector3.new(5.4, 2.2, 8), CF * CFrame.new(0, 1.1, 0))
     end
 
@@ -74,7 +74,7 @@ return function(Kit: any): ()
     local function Pouf(CF: CFrame, Tint: Color3?): ()
         local Group: Model = Kit.Group(Root, "FloorCushion")
         Kit.Mesh(Group, "Body", "Pouf", Vector3.new(3, 1.1, 3), CF, nil, Tint)
-        Kit.Seat(Group, CF * CFrame.new(0, 1.05, 0))
+        Kit.Seat(Group, CF * CFrame.new(0, 1.05, -0.75))
         Kit.Solid(Group, Vector3.new(2.4, 0.7, 2.4), CF * CFrame.new(0, 0.35, 0))
     end
 
@@ -128,7 +128,7 @@ return function(Kit: any): ()
     Pouf(At(34.6, -17.4, 160) * CFrame.new(0, 0.18, 0), Color3.fromRGB(196, 110, 100))
     Kit.Bookcase(Root, 91, At(39.1, -14.4, 90), 7, 2)
     Kit.Mesh(Root, "Fern", "Fern", 1, At(38.4, -20.6, 0))
-    Kit.Mesh(Root, "Guitar", "Guitar", 1.1, At(36.2, -25.2, 180) * CFrame.Angles(math.rad(9), 0, 0))
+    Kit.Mesh(Root, "Guitar", "Guitar", 1.1, At(36.2, -25.2, 180) * CFrame.Angles(math.rad(9), 0, 0)):AddTag("Guitar")
 
     Kit.Finish(Root)
 end

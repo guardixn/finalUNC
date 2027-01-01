@@ -3,22 +3,24 @@ return function(Kit: any): ()
     local Shuffle: Random = Random.new(12)
     local Wine: Color3, Green: Color3 = Color3.fromRGB(120, 38, 38), Color3.fromRGB(50, 78, 58)
     local Cream: Color3 = Color3.fromRGB(228, 214, 188)
+    local Low: CFrame = CFrame.new(0, -0.3, 0)
 
     local function At(X: number, Z: number, Yaw: number): CFrame
         return CFrame.new(X, Kit.Floor, Z) * CFrame.Angles(0, math.rad(Yaw), 0)
     end
 
-    local function Sofa(Name: string, LookName: string, Seam: Color3, CF: CFrame, Taken: number?): Model
-        local Group: Model = Kit.Group(Root, Name)
-        local Width: number, Depth: number = 14.4, 5.8
+    -- Not deep and a bit low, so that the knees of a player bend at the front edge
+    local function Sofa(Name: string, LookName: string, Seam: Color3, Place: CFrame, Taken: number?): Model
+        local Group: Model, CF: CFrame = Kit.Group(Root, Name), Place * Low
+        local Width: number, Depth: number = 14.4, 4
 
         for _, X: number in {-6.5, 0, 6.5} do
-            for _, Z: number in {-2.4, 2.4} do
+            for _, Z: number in {-1.5, 1.5} do
                 Kit.Turned(
                     Group,
                     "Foot",
                     "Dark",
-                    {{0.4, 0}, {0.44, 0.08}, {0.66, 0.42}},
+                    {{0.4, 0.3}, {0.66, 0.42}},
                     CF * CFrame.new(X, 0, Z)
                 )
             end
@@ -45,7 +47,7 @@ return function(Kit: any): ()
             "Back",
             LookName,
             Vector3.new(Width - 1, 3.5, 1.1),
-            CF * CFrame.new(0, 2.75, 2.2) * CFrame.Angles(math.rad(7), 0, 0),
+            CF * CFrame.new(0, 2.75, 1.3) * CFrame.Angles(math.rad(7), 0, 0),
             0.45
         )
 
@@ -56,18 +58,18 @@ return function(Kit: any): ()
                 Group,
                 "ArmRoll",
                 LookName,
-                {{1.3, 0}, {1.55, 0.14}, {1.55, 5.56}, {1.3, 5.7}},
-                CF * CFrame.new(X + Side * 0.1, 2.95, 2.85) * CFrame.Angles(-math.pi / 2, 0, 0)
+                {{1.3, 0}, {1.55, 0.14}, {1.55, Depth - 0.24}, {1.3, Depth - 0.1}},
+                CF * CFrame.new(X + Side * 0.1, 2.95, Depth / 2 - 0.05) * CFrame.Angles(-math.pi / 2, 0, 0)
             )
             Kit.Turned(
                 Group,
                 "ArmTrim",
                 LookName,
                 {{0.95, 0}, {0.86, 0.05}},
-                CF * CFrame.new(X + Side * 0.1, 2.95, -2.84) * CFrame.Angles(-math.pi / 2, 0, 0),
+                CF * CFrame.new(X + Side * 0.1, 2.95, 0.06 - Depth / 2) * CFrame.Angles(-math.pi / 2, 0, 0),
                 Seam
             )
-            Kit.Ball(Group, "ArmStud", "Brass", 0.16, CF * CFrame.new(X + Side * 0.1, 2.95, -2.9))
+            Kit.Ball(Group, "ArmStud", "Brass", 0.16, CF * CFrame.new(X + Side * 0.1, 2.95, -Depth / 2))
             Kit.Solid(Group, Vector3.new(1.4, 3.6, Depth), CF * CFrame.new(X, 1.8, 0))
         end
 
@@ -75,31 +77,31 @@ return function(Kit: any): ()
             local X: number = (Index - 2.5) * 2.98
             local Tilt: number = Shuffle:NextNumber(-1.5, 1.5)
             local Cushion: CFrame = CF
-                * CFrame.new(X, 1.98, -0.85)
+                * CFrame.new(X, 1.98, -0.7)
                 * CFrame.Angles(0, math.rad(Tilt * 0.6), math.rad(Tilt * 0.4))
-            Kit.Rounded(Group, "SeatCushion", LookName, Vector3.new(2.94, 0.92, 4.1), Cushion, 0.34).CastShadow = false
+            Kit.Rounded(Group, "SeatCushion", LookName, Vector3.new(2.94, 0.92, 2.6), Cushion, 0.34).CastShadow = false
             Kit.Rounded(
                 Group,
                 "SeatPiping",
                 LookName,
-                Vector3.new(2.97, 0.1, 4.13),
+                Vector3.new(2.97, 0.1, 2.63),
                 Cushion * CFrame.new(0, 0.14, 0),
                 0.04,
                 Seam
             )
             local Pillow: CFrame = CF
-                * CFrame.new(X + Tilt * 0.03, 3.5, 1.2)
+                * CFrame.new(X + Tilt * 0.03, 3.5, 0.42)
                 * CFrame.Angles(math.rad(15 + Tilt), 0, math.rad(Tilt))
             Kit.Rounded(Group, "BackCushion", LookName, Vector3.new(2.9, 2.3, 0.96), Pillow, 0.42).CastShadow = false
             Kit.Rounded(Group, "BackPiping", LookName, Vector3.new(2.93, 2.33, 0.1), Pillow, 0.04, Seam)
 
             if Index ~= Taken then
-                Kit.Seat(Group, CF * CFrame.new(X, 2.36, -0.7))
+                Kit.Seat(Group, CF * CFrame.new(X, 2.38, -1.38))
             end
         end
 
         Kit.Solid(Group, Vector3.new(Width - 2.4, 2.1, Depth - 1), CF * CFrame.new(0, 1.05, -0.4))
-        Kit.Solid(Group, Vector3.new(Width, 4.4, 1.2), CF * CFrame.new(0, 2.2, 2.3))
+        Kit.Solid(Group, Vector3.new(Width, 4.4, 1.2), CF * CFrame.new(0, 2.2, 1.4))
 
         return Group
     end
@@ -142,69 +144,69 @@ return function(Kit: any): ()
         Kit.Mesh(Parent, "ThrowPillow", "ThrowPillow", Vector3.new(1.9, 1.75, 0.95) * Scale, CF, nil, Tint)
     end
 
-    local SofaA: CFrame, SofaB: CFrame, SofaC: CFrame = At(-20, 13, 0), At(-20, -13, 180), At(4, 9, 180)
+    local SofaA: CFrame, SofaB: CFrame, SofaC: CFrame = At(-20, 13, 0), At(-20, -13, 180), At(4, 8.7, 180)
     local A: Model = Sofa("SofaA", "Boucle", Color3.fromRGB(176, 156, 126), SofaA, 4)
-    ArmBlanket(A, SofaA * CFrame.new(-6.65, 2.95, -0.7) * CFrame.Angles(0, math.pi, 0), Wine, Cream)
-    Pillow(A, SofaA * CFrame.new(-5.1, 2.35, 0.1) * CFrame.Angles(math.rad(20), math.rad(-22), 0), Green, 1)
+    ArmBlanket(A, SofaA * CFrame.new(-6.65, 2.65, -0.4) * CFrame.Angles(0, math.pi, 0), Wine, Cream)
+    Pillow(A, SofaA * CFrame.new(-5.1, 2.05, -0.20) * CFrame.Angles(math.rad(20), math.rad(-22), 0), Green, 1)
     Pillow(
         A,
-        SofaA * CFrame.new(-3.5, 2.35, 0.2) * CFrame.Angles(math.rad(22), math.rad(8), math.rad(5)),
+        SofaA * CFrame.new(-3.5, 2.05, -0.10) * CFrame.Angles(math.rad(22), math.rad(8), math.rad(5)),
         Color3.fromRGB(214, 170, 96),
         0.86
     )
     Pillow(
         A,
-        SofaA * CFrame.new(5.6, 2.35, 0.3) * CFrame.Angles(math.rad(20), math.rad(20), 0),
+        SofaA * CFrame.new(5.6, 2.05, 0.00) * CFrame.Angles(math.rad(20), math.rad(20), 0),
         Color3.fromRGB(170, 62, 56),
         1
     )
 
     local B: Model = Sofa("SofaB", "Cognac", Color3.fromRGB(84, 52, 34), SofaB)
-    BackBlanket(B, SofaB * CFrame.new(-3, 4.4, 2.1) * CFrame.Angles(0, math.pi / 2, 0), Green, Cream)
+    BackBlanket(B, SofaB * CFrame.new(-3, 4.1, 1.2) * CFrame.Angles(0, math.pi / 2, 0), Green, Cream)
     Pillow(
         B,
-        SofaB * CFrame.new(-5.2, 2.35, 0.1) * CFrame.Angles(math.rad(20), math.rad(-22), 0),
+        SofaB * CFrame.new(-5.2, 2.05, -0.20) * CFrame.Angles(math.rad(20), math.rad(-22), 0),
         Color3.fromRGB(170, 62, 56),
         1
     )
     Pillow(
         B,
-        SofaB * CFrame.new(5.2, 2.35, 0.1) * CFrame.Angles(math.rad(20), math.rad(22), 0),
+        SofaB * CFrame.new(5.2, 2.05, -0.20) * CFrame.Angles(math.rad(20), math.rad(22), 0),
         Color3.fromRGB(255, 244, 224),
         1
     )
-    Pillow(B, SofaB * CFrame.new(3.7, 2.35, 0) * CFrame.Angles(math.rad(24), math.rad(-6), math.rad(-6)), Green, 0.86)
+    Pillow(B, SofaB * CFrame.new(3.7, 2.05, -0.30) * CFrame.Angles(math.rad(24), math.rad(-6), math.rad(-6)), Green, 0.86)
 
     local C: Model = Sofa("SofaC", "Velvet", Color3.fromRGB(44, 66, 50), SofaC)
-    BackBlanket(C, SofaC * CFrame.new(3.4, 4.4, 2.1) * CFrame.Angles(0, math.pi / 2, 0), Cream, Wine)
+    BackBlanket(C, SofaC * CFrame.new(3.4, 4.1, 1.2) * CFrame.Angles(0, math.pi / 2, 0), Cream, Wine)
     Pillow(
         C,
-        SofaC * CFrame.new(-5.2, 2.35, 0.1) * CFrame.Angles(math.rad(20), math.rad(-22), 0),
+        SofaC * CFrame.new(-5.2, 2.05, -0.20) * CFrame.Angles(math.rad(20), math.rad(-22), 0),
         Color3.fromRGB(214, 170, 96),
         1
     )
     Pillow(
         C,
-        SofaC * CFrame.new(5.3, 2.35, 0.1) * CFrame.Angles(math.rad(20), math.rad(20), 0),
+        SofaC * CFrame.new(5.3, 2.05, -0.20) * CFrame.Angles(math.rad(20), math.rad(20), 0),
         Color3.fromRGB(170, 62, 56),
         1
     )
 
     local Cat: Model = Kit.Group(Root, "Cat")
-    Kit.Mesh(Cat, "Body", "Cat", 1.35, SofaA * CFrame.new(4.5, 2.4, -0.9) * CFrame.Angles(0, math.rad(25), 0))
+    Kit.Mesh(Cat, "Body", "Cat", 1.35, SofaA * CFrame.new(4.5, 2.10, -1.10) * CFrame.Angles(0, math.rad(25), 0))
 
     for _, Z: number in {5, -5} do
         local Frame: CFrame = At(-8, Z, 90 - Z * 2.4)
         local Chair: Model = Kit.Group(Root, "Armchair")
-        Kit.Mesh(Chair, "Body", "Armchair", 1.06, Frame, nil, Color3.fromRGB(214, 132, 132))
-        Kit.Seat(Chair, Frame * CFrame.new(0, 2.25, -0.5))
-        Kit.Solid(Chair, Vector3.new(4.2, 2, 4), Frame * CFrame.new(0, 1, 0))
-        Kit.Solid(Chair, Vector3.new(4.2, 5.4, 1), Frame * CFrame.new(0, 2.7, 1.9))
-        Kit.Solid(Chair, Vector3.new(0.7, 3.2, 3.6), Frame * CFrame.new(-1.8, 1.6, 0))
-        Kit.Solid(Chair, Vector3.new(0.7, 3.2, 3.6), Frame * CFrame.new(1.8, 1.6, 0))
+        Kit.Mesh(Chair, "Body", "Armchair", Vector3.new(4.3, 5.76, 4.2), Frame, nil, Color3.fromRGB(214, 132, 132))
+        Kit.Seat(Chair, Frame * CFrame.new(0, 2.25, -1.22))
+        Kit.Solid(Chair, Vector3.new(4.2, 2, 3.3), Frame * CFrame.new(0, 1, 0))
+        Kit.Solid(Chair, Vector3.new(4.2, 5.4, 1), Frame * CFrame.new(0, 2.7, 1.5))
+        Kit.Solid(Chair, Vector3.new(0.7, 3.2, 3), Frame * CFrame.new(-1.8, 1.6, 0))
+        Kit.Solid(Chair, Vector3.new(0.7, 3.2, 3), Frame * CFrame.new(1.8, 1.6, 0))
         Pillow(
             Chair,
-            Frame * CFrame.new(0.2, 2.3, 0.7) * CFrame.Angles(math.rad(14), 0, math.rad(3)),
+            Frame * CFrame.new(0.2, 2.3, 0.45) * CFrame.Angles(math.rad(14), 0, math.rad(3)),
             Z > 0 and Color3.fromRGB(170, 62, 56) or Color3.fromRGB(255, 244, 224),
             0.82
         )
@@ -281,104 +283,6 @@ return function(Kit: any): ()
         Kit.Merge(Group, "Fringe", "Cream", Fringe, CF, "RugFringe").CastShadow = false
     end
 
-    local function Chess(Parent: Instance, CF: CFrame): ()
-        local Group: Model = Kit.Group(Parent, "Chess")
-        local Profiles: {[string]: {{number}}} = {
-            P = {
-                {0.17, 0},
-                {0.17, 0.03},
-                {0.07, 0.06},
-                {0.06, 0.14},
-                {0.11, 0.15},
-                {0.05, 0.17},
-                {0.1, 0.2},
-                {0.1, 0.23},
-                {0.05, 0.26}
-            },
-            R = {{0.19, 0}, {0.19, 0.04}, {0.11, 0.08}, {0.1, 0.22}, {0.16, 0.24}, {0.16, 0.31}},
-            B = {
-                {0.18, 0},
-                {0.18, 0.04},
-                {0.08, 0.08},
-                {0.06, 0.22},
-                {0.13, 0.23},
-                {0.06, 0.25},
-                {0.12, 0.3},
-                {0.03, 0.4}
-            },
-            Q = {
-                {0.2, 0},
-                {0.2, 0.04},
-                {0.09, 0.09},
-                {0.07, 0.3},
-                {0.14, 0.31},
-                {0.08, 0.33},
-                {0.17, 0.43},
-                {0.04, 0.46}
-            },
-            K = {
-                {0.2, 0},
-                {0.2, 0.04},
-                {0.1, 0.09},
-                {0.08, 0.32},
-                {0.15, 0.33},
-                {0.09, 0.35},
-                {0.15, 0.45},
-                {0.04, 0.47},
-                {0.04, 0.55}
-            },
-            N = {{0.18, 0}, {0.18, 0.04}, {0.12, 0.08}, {0.1, 0.13}}
-        }
-
-        local Ranks: {string} = {"R1BQK2R", "PPPP1PPP", "5N2", "2B1P3", "2b1p3", "2n5", "pppp1ppp", "r1bqk1nr"}
-        local Squares: {any} = {}
-        local Dark: Color3, Light: Color3 = Color3.fromRGB(62, 34, 24), Color3.fromRGB(222, 194, 148)
-
-        Kit.Rounded(Group, "Board", "Walnut", Vector3.new(2.5, 0.16, 2.5), CF * CFrame.new(0, 0.08, 0), 0.04)
-        Kit.Block(Group, "Field", "Pine", Vector3.new(2.08, 0.04, 2.08), CF * CFrame.new(0, 0.155, 0), Light)
-        for Index = 0, 63 do
-            if (Index + Index // 8) % 2 == 0 then
-                table.insert(Squares, {
-                    Size = Vector3.new(0.255, 0.04, 0.255),
-                    Frame = CFrame.new((Index % 8 - 3.5) * 0.26, 0.165, (3.5 - Index // 8) * 0.26)
-                })
-            end
-        end
-
-        Kit.Merge(Group, "Squares", "Walnut", Squares, CF, "ChessSquares", Dark)
-        for Rank: number, Line: string in Ranks do
-            local File: number = 0
-            for Letter: string in string.gmatch(Line, ".") do
-                local Gap: number? = tonumber(Letter)
-                if Gap then
-                    File += Gap
-                    continue
-                end
-
-                local White: boolean = Letter == string.upper(Letter)
-                local Frame: CFrame = CF
-                    * CFrame.new((File - 3.5) * 0.26, 0.185, (4.5 - Rank) * 0.26)
-                    * CFrame.Angles(0, White and 0 or math.pi, 0)
-                Kit.Turned(Group, "Piece", "Pine", Profiles[string.upper(Letter)], Frame, White and Light or Dark)
-                if string.upper(Letter) == "N" then
-                    Kit.Merge(Group, "Knight", "Pine", {
-                        {
-                            Size = Vector3.new(0.08, 0.2, 0.1),
-                            Frame = CFrame.new(0, 0.2, 0.01) * CFrame.Angles(-0.25, 0, 0)
-                        },
-                        {
-                            Size = Vector3.new(0.07, 0.08, 0.17),
-                            Frame = CFrame.new(0, 0.28, -0.05) * CFrame.Angles(-0.35, 0, 0)
-                        },
-                        {Size = Vector3.new(0.06, 0.06, 0.04), Frame = CFrame.new(0, 0.34, 0.03)}
-                    }, Frame, "ChessKnight", White and Light or Dark)
-                end
-
-                File += 1
-            end
-        end
-    end
-
     local function CoffeeTable(CF: CFrame): ()
         local Group: Model = Kit.Group(Root, "CoffeeTable")
         local Boards: {any} = {}
@@ -427,7 +331,8 @@ return function(Kit: any): ()
         Kit.Solid(Group, Vector3.new(8.6, 1.84, 5), CF * CFrame.new(0, 0.92, 0))
 
         local Top: CFrame = CF * CFrame.new(0, 1.83, 0)
-        Chess(Group, Top * CFrame.new(-2.2, 0, 0) * CFrame.Angles(0, math.rad(94), 0))
+        Kit.Mesh(Group, "Books", "BookStack", 0.9, Top * CFrame.new(-2.5, 0, 0.3) * CFrame.Angles(0, 0.5, 0))
+        Kit.Mesh(Group, "Lantern", "Lantern", 0.8, Top * CFrame.new(-1.1, 0, 0.5) * CFrame.Angles(0, 0.3, 0))
         Kit.Cookies(Group, Top * CFrame.new(1.1, 0, -0.3))
         for Index: number, Spot: Vector3 in
             {
@@ -602,7 +507,7 @@ return function(Kit: any): ()
         local Frame: CFrame = At(-28.6, Z, 90) * CFrame.new(0, 0.18, 0)
         local Pouf: Model = Kit.Group(Root, "Pouf")
         Kit.Mesh(Pouf, "Body", "Pouf", Vector3.new(3, 1.3, 3), Frame)
-        Kit.Seat(Pouf, Frame * CFrame.new(0, 1.25, 0))
+        Kit.Seat(Pouf, Frame * CFrame.new(0, 1.25, -0.75))
         Kit.Solid(Pouf, Vector3.new(2.4, 0.9, 2.4), Frame * CFrame.new(0, 0.45, 0))
     end
 

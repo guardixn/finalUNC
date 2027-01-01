@@ -3,36 +3,20 @@ local Players: Players = game:GetService("Players")
 
 local Types = require(script.Parent.Core.Types)
 
-local Reach: number = 6
-
-local Prompts: {[Seat]: ProximityPrompt} = {}
+-- The server makes the prompts and seats the player. Here they only hide while nobody could use them
+local Seats: {Seat} = {}
 
 local function Refresh(): ()
     local Character: Model? = Players.LocalPlayer.Character
     local Humanoid: Humanoid? = Character and Character:FindFirstChildOfClass("Humanoid")
     local Standing: boolean = Humanoid ~= nil and Humanoid.SeatPart == nil
 
-    for Seat: Seat, Prompt: ProximityPrompt in Prompts do
-        Prompt.Enabled = Standing and Seat.Occupant == nil
-    end
-end
-
-local function AddPrompt(Seat: Seat): ()
-    local Prompt: ProximityPrompt = Instance.new("ProximityPrompt")
-    Prompt.Name = "SitPrompt"
-    Prompt.ActionText = "Sit"
-    Prompt.MaxActivationDistance = Reach
-    Prompt.RequiresLineOfSight = false
-    Prompt.Parent = Seat
-    Prompts[Seat] = Prompt
-
-    Seat:GetPropertyChangedSignal("Occupant"):Connect(Refresh)
-    Prompt.Triggered:Connect(function(Player: Player)
-        local Humanoid: Humanoid? = Player.Character and Player.Character:FindFirstChildOfClass("Humanoid")
-        if Humanoid and Humanoid.Health > 0 then
-            Seat:Sit(Humanoid)
+    for _, v: Seat in Seats do
+        local Prompt: Instance? = v:FindFirstChild("SitPrompt")
+        if Prompt and Prompt:IsA("ProximityPrompt") then
+            Prompt.Enabled = Standing and v.Occupant == nil
         end
-    end)
+    end
 end
 
 local function CharacterAdded(Character: Model): ()
@@ -45,7 +29,9 @@ end
 local function Start(Context: Types.Context): ()
     for _, v: Instance in Context.Folder("Furniture"):GetDescendants() do
         if v:IsA("Seat") then
-            AddPrompt(v)
+            table.insert(Seats, v)
+            v:GetPropertyChangedSignal("Occupant"):Connect(Refresh)
+            v.ChildAdded:Connect(Refresh)
         end
     end
 

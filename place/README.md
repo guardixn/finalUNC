@@ -2,7 +2,7 @@
 
 **[Join it on Roblox](https://www.roblox.com/games/91616850510630)**
 
-This is the Roblox place where people run the test. Players stand in a warm wooden cabin in a snowy forest at dusk, with a fire, a Christmas tree, a television with silly news, a radio, a cocoa bar and a loft. They cannot go outside. It is made for up to 20 players; the limit itself is a setting of the place (12 now).
+This is the Roblox place where people run the test. Players stand in a warm wooden cabin in a snowy forest at dusk, with a fire, a Christmas tree, a television with silly news, a cocoa bar and a loft. They can play chess, pick up a guitar, open the door, and walk over the frozen lake to a second cabin. It is made for up to 20 players; the limit itself is a setting of the place (12 now).
 
 Every 4 to 7 minutes something happens outside of the window or in the cabin, and the television reports it live.
 
@@ -44,7 +44,7 @@ A builder clears only its own folder, and the same code always gives the same re
 | `src/client/Events` | One file for each live event. `Events.luau` is the small runner, `Kit` has the tools |
 | `src/client/Television` | `Director` picks the camera, `Sets` has the studio of each show, `Live` has the pictures of the events, `Graphics` has the bars and openings |
 | `src/loading` | The loading screen. It loads what the first view needs, then the rest in the background |
-| `src/shared` | `Schedule` says what runs on the television and the radio at a time. `Program` mixes the shows. `News` and `Stations` have the texts |
+| `src/shared` | `Schedule` says what runs on the television at a time. `Program` mixes the shows. `News` has the texts. `Chess` has the rules of chess, `Area` the line that players cannot cross |
 | `src/testbed` | Test fixtures |
 
 Coordinates are in studs with Y up. The cabin floor is at Y 4, the loft floor at Y 16, and the inside goes from X -40 to 40 and Z -26 to 26. The front window faces -Z.
@@ -58,13 +58,26 @@ Coordinates are in studs with Y up. The cabin floor is at Y 4, the loft floor at
 
 For an animation, add a module to `src/client` that returns `{Start = function(Context)}` and use `Context.Every(Name, Rate, Function, IsSeen)`. `Rate` is in calls per second, and 0 means each frame. `IsSeen` stops the work when nobody can see it, for example with `View.Near`. The name shows in the MicroProfiler. Do not add a second frame loop.
 
-The server sets only the start time (`StartedAt`), the seed of the program and the next live event. Each client gets the program from `Schedule`, so all players see and hear the same thing.
-
-The radio is quiet background music. Each player can change the station for themselves, and there is no volume control. The level is `Loudness` in `src/client/Radio/Speaker.luau`.
+The server sets only the start time (`StartedAt`), the seed of the program and the next live event. Each client gets the program from `Schedule`, so all players see the same thing. Only players on the couch in front of the television hear it, see `HearLow` and `HearHigh` in `src/client/Television.luau`.
 
 All code in `src/client`, `src/shared` and `src/loading` is `--!strict` and has no errors in luau-lsp. The fixtures in `src/testbed` stay as they are, because the test knows their lines, constants and globals.
 
-Some names are used by the scripts, so keep them: `Screen` of the monitor and the television, all parts of the radio, `Mug`, `CocoaMug`, `Kettle`, `Cat`, `Pendulum`, `Bulb`, `Flame`, and `Hook` of the lanterns. `Kit.Finish` fuses the solids of a whole area, so give a solid the tag `Kit.Single` when a script needs it by name.
+Some names are used by the scripts, so keep them: `Screen` of the television, `Mug`, `CocoaMug`, `Kettle`, `Cat`, `Pendulum`, `Bulb`, `Flame`, and `Hook` of the lanterns. `Kit.Finish` fuses the solids of a whole area, so give a solid the tag `Kit.Single` when a script needs it by name.
+
+## Things that players can do
+
+The server decides all of this, with a limit for each player. A client only shows it.
+
+| What | Server | Client | Built in |
+| --- | --- | --- | --- |
+| Chess for two | The rules, whose turn it is, 2 minutes for a move, 15 seconds to come back to the chair | `Chess.luau`: pieces, legal moves, view from above | `Kit.ChessTable` makes a table. Each one with the tag `ChessTable` is playable |
+| Guitars | Who holds it. It goes back after 5 minutes, or after 90 seconds without music | `Guitars.luau`: click to play, moving hands | The tag `Guitar` |
+| Doors | Open or closed. A door closes after 12 seconds when nobody stands in it | `Doors.luau`: the swing | The tags `Door` and `DoorLeaf` |
+| Seats | Who sits | `Seats.luau`: hides the prompts that nobody can use | `Kit.Seat`. The front edge of a cushion belongs 0.6 studs in front of the middle of the seat, then the legs hang down |
+
+`Area.Border` is the line around the yard, the lake and the second cabin. `Bounds` builds the invisible wall from it, and the server brings back everybody who is outside of it.
+
+`Rooms.luau` hides the furniture of the second cabin while the camera is far away from it. Roblox itself already leaves out what is beside or behind the camera: from one spot, the room takes 337 draw calls, and the wall behind takes 23. We also tried to hide trees that the windows do not show. It saved 3% and could miss a tree, so it is gone.
 
 ## The television program
 
@@ -100,7 +113,7 @@ The announcement on the television takes about 15 seconds. The clients use this 
 | `Deer` | 46 | A deer walks along the porch and looks through the window |
 | `Whale` | 58 | A whale of light swims over the forest |
 | `Train` | 42 | The toy train gets six wagons with passengers and drives five extra laps |
-| `Dance` | 54 | Lamps, stockings, clock and snowmen dance to Jingle Bells from the radio |
+| `Dance` | 54 | Lamps, stockings, clock and snowmen dance to Jingle Bells |
 | `Snowballs` | 50 | The two snowmen of the yard have a snowball fight. One ball hits the window |
 
 For a new event, add the texts to `News/Events.luau`, a file with the same name to `src/client/Events` that returns `{New = function(Stage)}`, and a picture to `Television/Live`. `New` returns `Draw(Elapsed, DeltaTime)` and, if it changes something outside of its folder, `Stop()`. Nothing may flash more than two times in a second.
@@ -157,4 +170,4 @@ Budget from every place inside: at most 900,000 triangles and 450 draw calls, wi
 
 `StreamingEnabled` is off. With it, all parts still reached the client, and the loading screen found nothing to load.
 
-`Outside/Hide.luau` removes trees and ground that nobody can see from inside. The gaps show when you fly outside in Studio. Leave out `Hide` if you want to take pictures from there.
+`Outside/Hide.luau` removes trees and ground that nobody can see from inside or from a place where players can walk. The gaps show when you fly higher in Studio. Leave out `Hide` if you want to take pictures from there.

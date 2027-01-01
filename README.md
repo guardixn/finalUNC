@@ -59,7 +59,7 @@ Yes. It only writes in the workspace folder, only deletes its own test files, an
 
 [![The finalUNC lobby](assets/lobby.png)](https://www.roblox.com/games/91616850510630)
 
-A warm cabin in the snow, with a TV, a radio and way too much cocoa. It also has a known script, signal and remote for each check, so nothing gets skipped. On Roblox it is called "snow cold simulator", and its source is in [`place`](place/README.md).
+A warm cabin in the snow, with a TV, a chess table, guitars and way too much cocoa. It also has a known script, signal and remote for each check, so nothing gets skipped. On Roblox it is called "snow cold simulator", and its source is in [`place`](place/README.md).
 
 ## Help out
 

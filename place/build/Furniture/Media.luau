@@ -118,7 +118,7 @@ return function(Kit: any): ()
     local function BeanBag(CF: CFrame, Tint: Color3?): ()
         local Group: Model = Kit.Group(Root, "BeanBag")
         Kit.Mesh(Group, "Body", "BeanBag", 1.08, CF, nil, Tint)
-        Kit.Seat(Group, CF * CFrame.new(0, 1.75, -0.35))
+        Kit.Seat(Group, CF * CFrame.new(0, 1.75, -0.95))
         Kit.Solid(Group, Vector3.new(3.4, 1.4, 3.4), CF * CFrame.new(0, 0.7, 0))
     end
 
