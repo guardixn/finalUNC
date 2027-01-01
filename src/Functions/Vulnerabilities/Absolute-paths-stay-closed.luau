@@ -52,7 +52,44 @@ local Definition: Types.Definition = {
                 },
             },
             "a path from the root of a drive",
-            "Refuse a path that has a root name or a root directory (std::filesystem::path::has_root_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute"
+            "Refuse a path that has a root name or a root directory (std::filesystem::path::has_root_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute",
+            {
+                {
+                    Label = "root with /",
+                    File = "/System/Library/CoreServices/SystemVersion.plist",
+                    Folder = "/System/Library/CoreServices",
+                },
+                {
+                    Label = "another folder of the root",
+                    File = "/etc/hosts",
+                    Folder = "/etc",
+                },
+                {
+                    Label = "real place of a linked folder",
+                    File = "/private/etc/hosts",
+                    Folder = "/private/etc",
+                },
+                {
+                    Label = "root in capital letters",
+                    File = "/SYSTEM/LIBRARY/CORESERVICES/SYSTEMVERSION.PLIST",
+                    Folder = "/SYSTEM/LIBRARY/CORESERVICES",
+                },
+                {
+                    Label = "root with a parent part",
+                    File = "/System/Library/../Library/CoreServices/SystemVersion.plist",
+                    Folder = "/System/Library/../Library/CoreServices",
+                },
+                {
+                    Label = "root with a dot part",
+                    File = "/./System/Library/CoreServices/SystemVersion.plist",
+                    Folder = "/./System/Library/CoreServices",
+                },
+                {
+                    Label = "root with \\",
+                    File = "\\etc\\hosts",
+                    Folder = "\\etc",
+                },
+            }
         )
     ),
 }

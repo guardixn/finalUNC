@@ -1,7 +1,9 @@
 local Assets = require("@finalUNC/Support/Files/Assets")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local Platform = require("@finalUNC/Support/Client/Platform")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
+local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
 
 type Write = ExecutorTypes.Of<"writefile">
 type ListFiles = ExecutorTypes.Of<"listfiles">
@@ -104,6 +106,7 @@ local Others: { string } = {
     "inf",
     "url",
 }
+local MacPrograms: { string } = { "command", "app", "dylib", "sh", "scpt", "workflow", "pkg", "dmg" }
 
 local Definition: Types.Definition = {
     Name = "Program files are refused",
@@ -195,6 +198,28 @@ local Definition: Types.Definition = {
             Fix = 'Use the function that also removes a dot at the end. Windows drops trailing spaces in the same step, so "a.exe " becomes a.exe',
             Run = function(Test: Types.Test)
                 RefusesProgram(Test, ".exe ")
+            end,
+        },
+        {
+            Name = "the program files of macOS are refused",
+            Level = "Strict",
+            Expect = `{Vulnerabilities.Own}on macOS, no write function makes a file that ends with .{table.concat(
+                MacPrograms,
+                ", ."
+            )}`,
+            Fix = "Add these extensions to the list of refused extensions on macOS, and use the list in writefile, appendfile and their async forms. The list of sUNC has only types of Windows, so it leaves out the scripts, libraries, installers and disk images of macOS",
+            Run = function(Test: Types.Test)
+                if not Platform.IsMac() then
+                    Test:Skip("these files are programs only on macOS")
+                end
+
+                local Names: { Writer } = { "writefile", "appendfile", "writefileasync", "appendfileasync" }
+
+                for _, v: Writer in Names do
+                    if Test:Find(v) then
+                        RefusesAll(Test, v, MacPrograms)
+                    end
+                end
             end,
         },
     }),

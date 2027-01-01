@@ -18,6 +18,8 @@ You, when you look in the workspace folder. A hidden program can start with one 
 
 finalUNC writes one harmless sentence in a new folder of the workspace, looks at `listfiles` and removes the files. An error, no file and a file with a safe name are all correct.
 
+On macOS, a colon is a normal part of a file name and starts no data stream, so the checks of stream names are skipped there. A zero byte and a part with one dot can hide an extension on macOS too, so these checks run.
+
 A pass needs proof that files are really on the disk. [Absolute paths stay closed](Absolute-paths-stay-closed.md#how-finalunc-reads) explains it.
 
 ## How to build it

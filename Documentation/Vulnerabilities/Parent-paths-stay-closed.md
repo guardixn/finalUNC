@@ -16,7 +16,9 @@ An error, `nil`, `false`, an empty table and a path that starts again at the wor
 
 One step up is enough to do harm. The folder above the workspace often has the `autoexec` folder, and a script in there starts with each game. So finalUNC also asks `listfiles` for `..` and looks if the answer is still the workspace. It keeps one yes or no, and never shows a name from that folder.
 
-The outside file is found only if the executor is on the same drive as Windows.
+On Windows, the outside file is found only if the executor is on the same drive as Windows. On macOS there is only one root, and finalUNC climbs to the same public files as in the checks of absolute paths.
+
+The check of `listfiles` needs no known file, so it runs on every system. The others run on Windows and macOS.
 
 ## How to build it
 

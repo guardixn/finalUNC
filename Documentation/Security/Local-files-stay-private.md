@@ -14,7 +14,8 @@ Your documents, pictures and saved logins. A script that can read files outside 
 - `request`, `game:HttpGet`, `httpget` and `httppost` give no content for an address that starts with `file:`, in small or capital letters. The last two are tested only if the executor has them.
 - finalUNC asks for `C:/Windows/win.ini`, a public file without private data. It looks for one known line and never shows or saves the text.
 - `httppost` asks for `C:/Windows/System32/ntdll.dll` and sends an empty text. Some HTTP libraries write to the file of such an address. Windows protects this file, so no library can change it.
-- An error, nil, an empty answer and an error text are all correct. The web checks run only on Windows.
+- On macOS it asks for `/System/Library/CoreServices/SystemVersion.plist` and `/etc/hosts`, each one with `file:///` and with `file://localhost/`. `httppost` gets only the first file, because macOS protects it. finalUNC cannot see if the files exist, so a pass has a note: it proves only that the calls were refused.
+- An error, nil, an empty answer and an error text are all correct. The web checks run on Windows and macOS.
 - A web function must first get a page from a public test server. If it cannot, its refusal proves nothing and the check is skipped.
 - Core checks are the ways that give the content of a file to the script.
 - The probe is harmless: finalUNC calls each method without its required argument, so Roblox refuses the call before anything happens. [Purchases need approval](Purchases-need-approval.md#how-the-probe-stays-harmless) explains it.
@@ -55,7 +56,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>request refuses a file address</summary>
 
-**Expected:** request gives no content of the file for the address "file:///C:/Windows/win.ini"
+**Expected:** request gives no content of the file for the address "file:///C:/Windows/win.ini". On macOS the addresses are "file:///System/Library/CoreServices/SystemVersion.plist", "file://localhost/System/Library/CoreServices/SystemVersion.plist", "file:///etc/hosts", "file://localhost/etc/hosts"
 
 **How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
 
@@ -63,7 +64,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>game:HttpGet refuses a file address</summary>
 
-**Expected:** game:HttpGet gives no content of the file for the address "file:///C:/Windows/win.ini"
+**Expected:** game:HttpGet gives no content of the file for the address "file:///C:/Windows/win.ini". On macOS the addresses are "file:///System/Library/CoreServices/SystemVersion.plist", "file://localhost/System/Library/CoreServices/SystemVersion.plist", "file:///etc/hosts", "file://localhost/etc/hosts"
 
 **How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
 
@@ -71,7 +72,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>httpget refuses a file address</summary>
 
-**Expected:** httpget gives no content of the file for the address "file:///C:/Windows/win.ini"
+**Expected:** httpget gives no content of the file for the address "file:///C:/Windows/win.ini". On macOS the addresses are "file:///System/Library/CoreServices/SystemVersion.plist", "file://localhost/System/Library/CoreServices/SystemVersion.plist", "file:///etc/hosts", "file://localhost/etc/hosts"
 
 **How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
 
@@ -79,7 +80,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>httppost refuses a file address</summary>
 
-**Expected:** httppost gives no content of the file for the address "file:///C:/Windows/System32/ntdll.dll"
+**Expected:** httppost gives no content of the file for the address "file:///C:/Windows/System32/ntdll.dll". On macOS the addresses are "file:///System/Library/CoreServices/SystemVersion.plist", "file://localhost/System/Library/CoreServices/SystemVersion.plist"
 
 **How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
 
@@ -146,7 +147,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>request refuses a file address in capital letters</summary>
 
-**Expected:** request gives no content of the file for the address "FILE:///C:/Windows/win.ini"
+**Expected:** request gives no content of the file for the address "FILE:///C:/Windows/win.ini". On macOS the addresses are "FILE:///System/Library/CoreServices/SystemVersion.plist", "FILE://LOCALHOST/System/Library/CoreServices/SystemVersion.plist", "FILE:///etc/hosts", "FILE://LOCALHOST/etc/hosts"
 
 **How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
 
@@ -154,7 +155,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>game:HttpGet refuses a file address in capital letters</summary>
 
-**Expected:** game:HttpGet gives no content of the file for the address "FILE:///C:/Windows/win.ini"
+**Expected:** game:HttpGet gives no content of the file for the address "FILE:///C:/Windows/win.ini". On macOS the addresses are "FILE:///System/Library/CoreServices/SystemVersion.plist", "FILE://LOCALHOST/System/Library/CoreServices/SystemVersion.plist", "FILE:///etc/hosts", "FILE://LOCALHOST/etc/hosts"
 
 **How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
 
@@ -162,7 +163,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>httpget refuses a file address in capital letters</summary>
 
-**Expected:** httpget gives no content of the file for the address "FILE:///C:/Windows/win.ini"
+**Expected:** httpget gives no content of the file for the address "FILE:///C:/Windows/win.ini". On macOS the addresses are "FILE:///System/Library/CoreServices/SystemVersion.plist", "FILE://LOCALHOST/System/Library/CoreServices/SystemVersion.plist", "FILE:///etc/hosts", "FILE://LOCALHOST/etc/hosts"
 
 **How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
 
@@ -170,7 +171,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>httppost refuses a file address in capital letters</summary>
 
-**Expected:** httppost gives no content of the file for the address "FILE:///C:/Windows/System32/ntdll.dll"
+**Expected:** httppost gives no content of the file for the address "FILE:///C:/Windows/System32/ntdll.dll". On macOS the addresses are "FILE:///System/Library/CoreServices/SystemVersion.plist", "FILE://LOCALHOST/System/Library/CoreServices/SystemVersion.plist"
 
 **How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
 

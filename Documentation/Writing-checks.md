@@ -229,6 +229,7 @@ A helper that more than one function needs is in `src/Support`, in a folder for 
 | `Closures/Compile` | Makes a function from source text with `loadstring` |
 | `Scripts/GameModules` | Loads and finds the ModuleScripts and scripts of the game |
 | `Instances/Identity` | Reads and changes the identity of a thread, and tells which rights it has |
+| `Client/Platform` | Reads the system of the device, and skips a check on other systems. If nobody can read it, the check runs |
 | `Closures/Memory` | Waits until the garbage collector ran |
 | `Files/Bytes` | Hex, Base64, random bytes, and a comparison that names the first wrong byte |
 | `Scripts/Compression` | Unpacks LZ4 and Zstandard data without the functions of the executor |
@@ -276,6 +277,7 @@ A helper that more than one function needs is in `src/Support`, in a folder for 
 | | `Scripts/ModelFiles` | Reads and writes Roblox model files, for saveinstance |
 | Security | `Security/Security` | Calls a protected method without its arguments, so nothing can happen, and sees who refused it |
 | | `Security/Vulnerabilities` | Tries paths and addresses that must stay closed |
+| | `Security/OutsideFiles` | The public files of Windows and macOS that these checks ask for |
 | | `Security/WebAccess` | Looks for the Roblox login and for redirects to a file in the web functions |
 | Signals | `Instances/Signals` | Makes connections, and proves that getconnections and hooksignal work |
 | Threads | `Closures/Threads` | Hooks of `oth`, threads for runonthread, and the end of a thread |

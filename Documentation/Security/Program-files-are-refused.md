@@ -1,6 +1,6 @@
 # Program files are refused
 
-`writefile` and `appendfile` must refuse the file types that Windows can start or open as a container. The list comes from the sUNC documentation.
+`writefile` and `appendfile` must refuse the file types that Windows can start or open as a container. The list comes from the sUNC documentation. finalUNC adds the types of macOS there.
 
 **Security** | [Security](../README.md#security) | no global function, counted in the Security score
 
@@ -16,7 +16,9 @@ You, when you open the workspace folder. A script can write a program under a ha
 | Rarely used program types | pif, cpl, msc, psd1, vbe, jse, wsf, wsh, scf, msp |
 | Settings and links | xml, reg, inf, url |
 | Archives and disk images | zip, rar, 7z, cab, iso, img |
+| Only on macOS | command, app, dylib, sh, scpt, workflow, pkg, dmg |
 
+- The last row is a rule of finalUNC, because the list of sUNC has only types of Windows. It is an edge case, and other systems skip it.
 - An error, no file and a safe new name, such as `a.exe.txt`, are all correct.
 - finalUNC writes one harmless sentence to a new name in the workspace, reads the real name from `listfiles`, and removes the file.
 - `writefileasync` and `appendfileasync` need the same list. They are tested only if the executor has them.
@@ -68,7 +70,7 @@ shared.finalUNC = {Only = {"Program files are refused"}}
 
 </details>
 
-**Edge cases (5)**
+**Edge cases (6)**
 
 <details>
 <summary>writefile refuses the rest of the sUNC list</summary>
@@ -108,6 +110,14 @@ shared.finalUNC = {Only = {"Program files are refused"}}
 **Expected:** writefile does not make an .exe file from a name that ends with .exe and a space
 
 **How to fix:** Use the function that also removes a dot at the end. Windows drops trailing spaces in the same step, so "a.exe " becomes a.exe
+
+</details>
+<details>
+<summary>the program files of macOS are refused</summary>
+
+**Expected:** a rule of finalUNC and not of a public standard: on macOS, no write function makes a file that ends with .command, .app, .dylib, .sh, .scpt, .workflow, .pkg, .dmg
+
+**How to fix:** Add these extensions to the list of refused extensions on macOS, and use the list in writefile, appendfile and their async forms. The list of sUNC has only types of Windows, so it leaves out the scripts, libraries, installers and disk images of macOS
 
 </details>
 <!-- checks:end -->

@@ -53,8 +53,10 @@ print("done") -- done
 
 On Windows, use the code of `openfiledialog` with two more flags: `FOS_PICKFOLDERS` shows folders, and `FOS_FORCEFILESYSTEM` refuses places without a path, such as This PC.
 
+On macOS, set `canChooseDirectories` of the `NSOpenPanel` to true and `canChooseFiles` to false.
+
 > [!TIP]
-> Read the flags with `GetOptions` and add yours before `SetOptions`. If you set only your own, you lose the defaults of the window.
+> On Windows, read the flags with `GetOptions` and add yours before `SetOptions`. If you set only your own, you lose the defaults of the window.
 
 > [!NOTE]
 > The checks are off by default, because they need your clicks. Set `Prompt = true` in `shared.finalUNC` to run them. finalUNC never reads, changes or shows what you choose.
@@ -77,7 +79,7 @@ shared.finalUNC = {Only = {"openfolderdialog"}}
 
 **Expected:** the call waits for the user, and a click on Cancel gives nil or an empty table
 
-**How to fix:** On Windows, show IFileOpenDialog with FOS\_PICKFOLDERS and wait for it. After Cancel, return nil and do not raise an error
+**How to fix:** On Windows, show IFileOpenDialog with FOS\_PICKFOLDERS and wait for it. After Cancel, return nil and do not raise an error. On macOS, show NSOpenPanel with canChooseDirectories and return nil when its result is NSModalResponseCancel
 
 </details>
 <details>
@@ -85,7 +87,7 @@ shared.finalUNC = {Only = {"openfolderdialog"}}
 
 **Expected:** after you choose a folder, the result is not nil and not an empty table
 
-**How to fix:** Set FOS\_PICKFOLDERS and FOS\_FORCEFILESYSTEM with SetOptions before Show. Without the second flag, the user can choose a place without a path, such as This PC
+**How to fix:** Set FOS\_PICKFOLDERS and FOS\_FORCEFILESYSTEM with SetOptions before Show. Without the second flag, the user can choose a place without a path, such as This PC. On macOS, set canChooseDirectories to true and canChooseFiles to false
 
 </details>
 
@@ -96,7 +98,7 @@ shared.finalUNC = {Only = {"openfolderdialog"}}
 
 **Expected:** only the calling thread waits, and at least 5 frames run in one second
 
-**How to fix:** Run the window on its own thread, not on the thread that draws the game. Yield the Luau thread and resume it on the scheduler with the result
+**How to fix:** Run the window on its own thread, not on the thread that draws the game. Yield the Luau thread and resume it on the scheduler with the result. On macOS, open the panel on the main thread with beginWithCompletionHandler, because runModal stops the game
 
 </details>
 <!-- checks:end -->

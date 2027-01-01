@@ -1,3 +1,4 @@
+local Platform = require("@finalUNC/Support/Client/Platform")
 local Types = require("@finalUNC/Types")
 
 type Try = {
@@ -10,18 +11,12 @@ local FileDialogs = {}
 
 local ShortestCall: number = 0.2
 
-local function NeedSystem(Test: Types.TestBase, Names: { string }): ()
-    local Success: boolean, Name: string = pcall(function(): string
-        return game:GetService("UserInputService"):GetPlatform().Name
-    end)
-
-    if Success and not table.find(Names, Name) then
-        Test:Skip(`this check needs the file window of {table.concat(Names, " or ")}`)
-    end
-end
-
 local function Open(Test: Types.Test, Title: string): Try
-    NeedSystem(Test, { "Windows", "Android" })
+    Platform.Need(
+        Test,
+        { "Windows", "Android", "OSX" },
+        "this check needs the file window of Windows, macOS or Android"
+    )
 
     local Try: Try = {
         HasWindow = false,
@@ -100,8 +95,12 @@ function FileDialogs.Choose(Test: Types.Test, Title: string): unknown
     return Result
 end
 
+function FileDialogs.SelectKey(): string
+    return Platform.IsMac() and "Command" or "Ctrl"
+end
+
 function FileDialogs.CheckFrames(Test: Types.Test): ()
-    NeedSystem(Test, { "Windows" })
+    Platform.Need(Test, { "Windows", "OSX" }, "this check needs the file window of Windows or macOS")
 
     local Try: Try = Open(Test, "finalUNC: wait two seconds, then click Cancel")
     local Started: number, Frames: number = os.clock(), 0

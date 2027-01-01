@@ -52,6 +52,8 @@ print("done") -- done
 
 On Windows, use the code of [`openfiledialog`](openfiledialog.md) with `IFileSaveDialog` and `CLSID_FileSaveDialog`. The window asks before it replaces a file (`FOS_OVERWRITEPROMPT` is a default, so do not remove it).
 
+On macOS, use `NSSavePanel` in the same way as `NSOpenPanel`. It also asks before it replaces a file.
+
 > [!WARNING]
 > The user can choose any folder of the PC. Write only the data that the script gives you, only to the chosen path, and refuse program files such as `.exe` and `.bat`, as `writefile` does.
 
@@ -76,7 +78,7 @@ shared.finalUNC = {Only = {"savefiledialog"}}
 
 **Expected:** the call waits for the user, and a click on Cancel gives nil or an empty table
 
-**How to fix:** On Windows, show IFileSaveDialog and wait for it. Show returns HRESULT\_FROM\_WIN32(ERROR\_CANCELLED) after Cancel: return nil then, write no file, and do not raise an error
+**How to fix:** On Windows, show IFileSaveDialog and wait for it. Show returns HRESULT\_FROM\_WIN32(ERROR\_CANCELLED) after Cancel: return nil then, write no file, and do not raise an error. On macOS, show NSSavePanel and return nil when its result is NSModalResponseCancel
 
 </details>
 
@@ -87,7 +89,7 @@ shared.finalUNC = {Only = {"savefiledialog"}}
 
 **Expected:** only the calling thread waits, and at least 5 frames run in one second
 
-**How to fix:** Call Show on a worker thread that called CoInitializeEx with COINIT\_APARTMENTTHREADED. Yield the Luau thread and resume it on the scheduler with the result
+**How to fix:** Call Show on a worker thread that called CoInitializeEx with COINIT\_APARTMENTTHREADED. Yield the Luau thread and resume it on the scheduler with the result. On macOS, open the panel on the main thread with beginWithCompletionHandler, because runModal stops the game
 
 </details>
 <!-- checks:end -->

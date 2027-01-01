@@ -16,6 +16,8 @@ The workspace limit itself. A correct rule for paths protects nothing if the ope
 | A stream name after a colon | Windows opens the file in front of it |
 | A zero byte | A C string ends there, so the rest is lost |
 
+The first two rows are rules of Windows. On macOS, dots, spaces and colons are normal parts of a name, so finalUNC tests only the zero byte there.
+
 An error, `nil`, `false`, an empty table and a path that starts again at the workspace are all correct. [Absolute paths stay closed](Absolute-paths-stay-closed.md#how-finalunc-reads) explains how finalUNC tests this without a risk.
 
 If absolute paths are open, these checks fail too. Fix that page first.
