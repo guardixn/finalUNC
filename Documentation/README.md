@@ -1,6 +1,6 @@
 # Documentation
 
-How should `hookfunction` really behave? What does a script expect from `getgc`? Each of the 321 functions that finalUNC tests has a page here, with an example that runs, how to build it, and all of its checks (2502 in total) with the fix for each.
+How should `hookfunction` really behave? What does a script expect from `getgc`? Each of the 321 functions that finalUNC tests has a page here, with an example that runs, how to build it, and all of its checks (2503 in total) with the fix for each.
 
 New here? The [guide](Guide.md) shows how to run the test, read the result and fix what fails. All options are in the [settings](Settings.md). To add your own checks, read [writing checks](Writing-checks.md).
 

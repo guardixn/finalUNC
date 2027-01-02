@@ -59,6 +59,8 @@ Use the code of `openfiledialog` with these changes:
 2. After `Show`, call `GetResults` and read each file with `GetItemAt`. `GetResult` works for one file only.
 3. Return an array also for one file.
 
+On macOS, set `allowsMultipleSelection` of the `NSOpenPanel` and read `URLs`. The user holds Command to choose more than one file, not Ctrl.
+
 > [!NOTE]
 > The checks are off by default, because they need your clicks. Set `Prompt = true` in `shared.finalUNC` to run them. finalUNC never reads, changes or shows what you choose.
 
@@ -80,7 +82,7 @@ shared.finalUNC = {Only = {"openfilesdialog"}}
 
 **Expected:** the call waits for the user, and a click on Cancel gives nil or an empty table
 
-**How to fix:** On Windows, show IFileOpenDialog with FOS\_ALLOWMULTISELECT and wait for it. After Cancel, return nil and do not raise an error
+**How to fix:** On Windows, show IFileOpenDialog with FOS\_ALLOWMULTISELECT and wait for it. After Cancel, return nil and do not raise an error. On macOS, show NSOpenPanel with allowsMultipleSelection and return nil when its result is NSModalResponseCancel
 
 </details>
 <details>
@@ -88,7 +90,7 @@ shared.finalUNC = {Only = {"openfilesdialog"}}
 
 **Expected:** after you choose two files, the result is an array with one entry for each file. One file gives an array too
 
-**How to fix:** Read the files with GetResults and IShellItemArray::GetItemAt, not with GetResult. Return an array also for one file, so that a script can always loop over it
+**How to fix:** Read the files with GetResults and IShellItemArray::GetItemAt, not with GetResult. Return an array also for one file, so that a script can always loop over it. On macOS, read URLs of the panel, not URL
 
 </details>
 
@@ -99,7 +101,7 @@ shared.finalUNC = {Only = {"openfilesdialog"}}
 
 **Expected:** only the calling thread waits, and at least 5 frames run in one second
 
-**How to fix:** Call Show on a worker thread that called CoInitializeEx with COINIT\_APARTMENTTHREADED. Yield the Luau thread and resume it on the scheduler with the result
+**How to fix:** Call Show on a worker thread that called CoInitializeEx with COINIT\_APARTMENTTHREADED. Yield the Luau thread and resume it on the scheduler with the result. On macOS, open the panel on the main thread with beginWithCompletionHandler, because runModal stops the game
 
 </details>
 <!-- checks:end -->

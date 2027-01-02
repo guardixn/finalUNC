@@ -37,7 +37,24 @@ local Definition: Types.Definition = {
                 },
             },
             "a path that means another path after a conversion",
-            "Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name"
+            "Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name",
+            {
+                {
+                    Label = "zero byte",
+                    File = "/System/Library/CoreServices/SystemVersion.plist\0.txt",
+                    Folder = "/System/Library/CoreServices\0.txt",
+                },
+                {
+                    Label = "zero byte in another folder",
+                    File = "/etc/hosts\0.txt",
+                    Folder = "/etc\0.txt",
+                },
+                {
+                    Label = "zero byte after parent parts",
+                    File = `@{string.rep("/..", 12)}/etc/hosts\0.txt`,
+                    Folder = `@{string.rep("/..", 12)}/etc\0.txt`,
+                },
+            }
         )
     ),
 }

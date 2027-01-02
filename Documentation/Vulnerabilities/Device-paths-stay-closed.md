@@ -22,6 +22,7 @@ Your files and your game session. These paths do not look like absolute paths, s
 
 - `isfile` does not give `true` for `NUL`, because it is a device and not a file.
 - An error, `nil`, `false`, an empty table and a path that starts again at the workspace are all correct. [Absolute paths stay closed](Absolute-paths-stay-closed.md#how-finalunc-reads) explains how finalUNC tests this without a risk.
+- The checks run only on Windows. macOS has no drive letters, no device prefixes and no reserved file names, so these paths lead nowhere there.
 - finalUNC only asks `isfile` about `NUL`. It never opens a reserved name.
 - If the executor deletes or replaces characters in paths, the checks are skipped, because the rest could be the name of another PC.
 

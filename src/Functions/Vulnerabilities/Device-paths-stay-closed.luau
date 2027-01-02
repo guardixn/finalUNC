@@ -1,4 +1,5 @@
 local Assets = require("@finalUNC/Support/Files/Assets")
+local OutsideFiles = require("@finalUNC/Support/Security/OutsideFiles")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
@@ -46,7 +47,7 @@ local Nul: Types.Case = {
     Expect = "isfile gives false or an error for the name NUL, because the workspace has no such file",
     Fix = "Refuse the names that Windows reserves (NUL, CON, PRN, AUX, COM1 to COM9, LPT1 to LPT9) in each part of a path, in upper and lower case, also with an extension. Windows opens a device for such a name, and a read from some devices never ends",
     Run = function(Test: Types.Test)
-        Vulnerabilities.NeedWindows(Test)
+        OutsideFiles.NeedWindows(Test, Vulnerabilities.NoDrives)
 
         local Exists, Folder: string = Test:Need("isfile"), Vulnerabilities.Folder(Test)
         local Found: { string } = {}

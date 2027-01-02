@@ -17,12 +17,14 @@ An error, `nil`, `false`, an empty table and a path that starts again at the wor
 ### How finalUNC reads
 
 - It asks for one public file, `C:/Windows/win.ini`, and one public folder, `C:/Windows`. Every Windows PC has both. The content becomes one yes or no, and it is never shown, saved or sent.
+- On macOS it asks for `/System/Library/CoreServices/SystemVersion.plist` and `/etc/hosts`, and for their folders. It looks for one known line in each of them, and it treats the content in the same way.
+- finalUNC cannot see if these two files exist on a system that only acts like macOS. So a pass on macOS has a note: it proves only that the calls were refused.
 - It never writes outside the workspace.
 - Before that, the function must work with a file or a folder in the workspace. If it does not, the check is skipped.
 - An open path is always a failure. A pass also needs proof that files are really on the disk: finalUNC writes a short silent sound with a random length, and Roblox must read this length through a link from `getcustomasset`. A file system in a Luau table has nothing to protect.
 - `readfileasync`, `loadfileasync` and `getfilesize` are tested in the same way, if the executor has them.
 - `loadfile`, `loadfileasync` and `dofile` cannot run this file. finalUNC compares its syntax error with the one of a similar file in the workspace.
-- On other systems the checks are skipped. They are also skipped if the executor deletes dots from paths, because the rest could look like the name of another PC.
+- On systems other than Windows and macOS the checks are skipped. On Windows they are also skipped if the executor deletes dots from paths, because the rest could look like the name of another PC.
 
 > [!NOTE]
 > A pass means that these path forms are closed. It does not prove that no other hole exists.

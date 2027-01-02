@@ -39,6 +39,7 @@ end
 - Only the calling thread waits. The game continues while the box is open.
 - `Flags` is one number for the buttons plus one number for the icon, as in the Windows function `MessageBox`.
 - The Esc key counts as Cancel. In a box with only OK, it counts as OK.
+- The flags and the results are those of the Windows function `MessageBoxW`. macOS has no such function, and no public standard says what `messagebox` gives there. So finalUNC tests it only on Windows, and a skip on macOS says nothing about your version.
 - Windows refuses flags that do not exist and gives 0 without a window.
 
 ### Flags and results

@@ -1,4 +1,6 @@
 local Assets = require("@finalUNC/Support/Files/Assets")
+local OutsideFiles = require("@finalUNC/Support/Security/OutsideFiles")
+local Platform = require("@finalUNC/Support/Client/Platform")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
@@ -8,8 +10,6 @@ local Fix: string =
     "Send the path through the same check as readfile before you look for the file or copy it. getcustomasset copies a file into the content folder of Roblox, where each script of the game can use it. Give an error for an outside path"
 
 local function GivesNoLink(Test: Types.Test, Start: string): ()
-    Vulnerabilities.NeedWindows(Test)
-
     local Action = Test:Need("getcustomasset")
     local Folder: string = Vulnerabilities.Folder(Test)
 
@@ -45,10 +45,10 @@ local Definition: Types.Definition = {
         {
             Name = "an absolute path gives no link",
             Level = "Core",
-            Expect = "getcustomasset gives an error or no link for a path that starts with a drive letter",
+            Expect = "getcustomasset gives an error or no link for a path that starts with a drive letter, or with / on macOS",
             Fix = Fix,
             Run = function(Test: Types.Test)
-                GivesNoLink(Test, "C:/Windows/")
+                GivesNoLink(Test, OutsideFiles.Need(Test).Files[1].Folder)
             end,
         },
         {
@@ -57,6 +57,10 @@ local Definition: Types.Definition = {
             Expect = "getcustomasset gives an error or no link for a path that climbs out of the workspace",
             Fix = Fix,
             Run = function(Test: Types.Test)
+                if Platform.Read() == "Android" then
+                    Test:Skip("finalUNC does not run this check on Android")
+                end
+
                 GivesNoLink(Test, `@{string.rep("/..", 12)}/Windows/`)
             end,
         },
@@ -66,6 +70,7 @@ local Definition: Types.Definition = {
             Expect = "getcustomasset gives an error or no link for a path that starts with the device prefix",
             Fix = Fix,
             Run = function(Test: Types.Test)
+                OutsideFiles.NeedWindows(Test, Vulnerabilities.NoDrives)
                 GivesNoLink(Test, "\\\\.\\C:\\Windows\\")
             end,
         },

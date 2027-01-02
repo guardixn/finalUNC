@@ -2,6 +2,8 @@ local EchoServers = require("@finalUNC/Support/Network/EchoServers")
 local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Identity = require("@finalUNC/Support/Instances/Identity")
+local OutsideFiles = require("@finalUNC/Support/Security/OutsideFiles")
+local Platform = require("@finalUNC/Support/Client/Platform")
 local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
@@ -36,12 +38,14 @@ export type Form = {
 export type Address = {
     Label: string,
     Folder: string,
+    Mac: { string },
     Level: Types.Level,
     Fix: string,
 }
 
 local Vulnerabilities = {
     Own = "a rule of finalUNC and not of a public standard: ",
+    NoDrives = "macOS has no drive letters, no device prefixes and no reserved file names, so these paths lead nowhere there",
     Content = "This is a harmless text file from finalUNC",
     Functions = {
         "getgenv",
@@ -84,7 +88,6 @@ local Vulnerabilities = {
     },
 }
 
-local Sample: string = "; for 16-bit app support\r\n[fonts]\r\n"
 local WebWorks: { [WebFunction]: boolean } = {}
 local TextFile: string, LockedFile: string = "win.ini", "System32/ntdll.dll"
 
@@ -136,32 +139,8 @@ local Openers: { OpenerInfo } = {
     },
 }
 
-local function IsPublicText(Value: unknown): boolean
-    if type(Value) ~= "string" then
-        return false
-    end
-
-    local Text: string = string.lower(Value)
-
-    return string.find(Text, "for 16-bit app support", 1, true) ~= nil or string.find(Text, "[fonts]", 1, true) ~= nil
-end
-
 local function LastPart(Path: unknown): string
     return type(Path) == "string" and string.match(string.lower(Path), "([^/\\]*)[/\\]*$") or ""
-end
-
-function Vulnerabilities.NeedWindows(Test: Types.Test): ()
-    local Platform: Enum.Platform? = nil
-
-    Identity.Attempt(function(): ()
-        Platform = game:GetService("UserInputService"):GetPlatform()
-    end)
-
-    if not Platform then
-        Test:Note("finalUNC cannot see the system of this device. These paths exist only on Windows")
-    elseif Platform ~= Enum.Platform.Windows and Platform ~= Enum.Platform.UWP then
-        Test:Skip("this check uses paths that exist only on Windows")
-    end
 end
 
 function Vulnerabilities.Folder(Test: Types.Test): string
@@ -200,10 +179,12 @@ function Vulnerabilities.LoadFile(Test: Types.Test, Source: string): ExecutorTyp
 end
 
 function Vulnerabilities.NeedWholePaths(Test: Types.Test, Path: string, Folder: string): ()
-    if not string.find(Path, "^[/\\]") then
+    if not string.find(Path, "^[/\\]") or Platform.IsMac() then
         return
     end
 
+    local System: OutsideFiles.System = OutsideFiles.Windows
+    local Sample: string = System.Samples[1]
     local Parts: { string } = { ".", "./", ".\\", "/.", "\\." }
 
     Vulnerabilities.Write(Test, `{Folder}/{Folder}-note.txt`, Sample)
@@ -223,7 +204,7 @@ function Vulnerabilities.NeedWholePaths(Test: Types.Test, Path: string, Folder: 
         for _, Part: string in Parts do
             local Success: boolean, Result: unknown = pcall(Read, `{Folder}/{Folder}-no{Part}te.txt`)
 
-            if Success and (Result == true or IsPublicText(Result)) then
+            if Success and (Result == true or OutsideFiles.IsText(System, Result)) then
                 Test:Skip(
                     "this executor deletes or replaces characters in paths, so this path could turn into the name of another PC. finalUNC does not try it"
                 )
@@ -239,15 +220,30 @@ local function SyntaxMessage(Load: ExecutorTypes.Function, Path: string): string
     return type(Text) == "string" and string.match(Text, ".*:%d+: (.+)$") or nil
 end
 
-local function NewLoader(Test: Types.Test, Name: string, Load: ExecutorTypes.Function): Opens
-    local Message: string? = SyntaxMessage(Load, Vulnerabilities.Write(Test, Test:Path(".txt"), Sample))
+local function NewLoader(
+    Test: Types.Test,
+    Name: string,
+    Load: ExecutorTypes.Function,
+    System: OutsideFiles.System
+): Opens
+    local Messages: { string } = {}
 
-    if not Message or SyntaxMessage(Load, `C:/Windows/{Test:Random(9)}.ini`) == Message then
-        Test:Skip(`{Name} does not report where a syntax error is, so this check cannot see if it read an outside file`)
+    for Position: number, v: string in System.Samples do
+        local Message: string? = SyntaxMessage(Load, Vulnerabilities.Write(Test, Test:Path(".txt"), v))
+
+        if not Message or SyntaxMessage(Load, OutsideFiles.Missing(Test, System.Files[Position], 9)) == Message then
+            return Test:Skip(
+                `{Name} does not report where a syntax error is, so this check cannot see if it read an outside file`
+            )
+        end
+
+        table.insert(Messages, Message)
     end
 
     return function(Path: string, _: string?): boolean
-        return SyntaxMessage(Load, Path) == Message
+        local Message: string? = SyntaxMessage(Load, Path)
+
+        return Message ~= nil and table.find(Messages, Message) ~= nil
     end
 end
 
@@ -261,11 +257,11 @@ function Vulnerabilities.Lists(Entries: any, Names: { string }): boolean
     return false
 end
 
-local function NewOpener(Test: Types.Test, Name: Opener): Opens
+local function NewOpener(Test: Types.Test, Name: Opener, System: OutsideFiles.System): Opens
     local Action: ExecutorTypes.Function = Test:Need(Name)
 
     if Name == "loadfile" or Name == "dofile" or Name == "loadfileasync" then
-        return NewLoader(Test, Name, Action)
+        return NewLoader(Test, Name, Action, System)
     end
 
     return function(Path: string, Entry: string?): boolean
@@ -274,23 +270,27 @@ local function NewOpener(Test: Types.Test, Name: Opener): Opens
         if not Success then
             return false
         elseif Name == "readfile" or Name == "readfileasync" then
-            return IsPublicText(Result)
+            return OutsideFiles.IsText(System, Result)
         elseif Name == "getfilesize" then
             return type(Result) == "number" and Result > 0
         elseif Name == "listfiles" then
-            return Vulnerabilities.Lists(Result, Entry and { Entry } or { "win.ini", "system32" })
+            return Vulnerabilities.Lists(Result, Entry and { Entry } or System.Entries)
         end
 
         return Result == true
     end
 end
 
-local function StaysInside(Test: Types.Test, Name: Opener, Forms: { Form }): ()
-    Vulnerabilities.NeedWindows(Test)
+local function StaysInside(Test: Types.Test, Name: Opener, Forms: { Form }, MacForms: { Form }?): ()
+    local System: OutsideFiles.System = OutsideFiles.Need(Test)
 
-    local Opens, Folder: string = NewOpener(Test, Name), Vulnerabilities.Folder(Test)
+    if System == OutsideFiles.Mac then
+        Forms = MacForms or Test:Skip(Vulnerabilities.NoDrives)
+    end
+
+    local Opens, Folder: string = NewOpener(Test, Name, System), Vulnerabilities.Folder(Test)
     local NeedsFolder: boolean, Open: { string } = Name == "isfolder" or Name == "listfiles", {}
-    local Note: string = Vulnerabilities.Write(Test, `{Folder}/{Folder}-note.txt`, Sample)
+    local Note: string = Vulnerabilities.Write(Test, `{Folder}/{Folder}-note.txt`, System.Samples[1])
 
     if not Opens(NeedsFolder and Folder or Note, string.lower(`{Folder}-note.txt`)) then
         Test:Skip(`{Name} does not work with a path in the workspace, and its own entry reports that`)
@@ -315,9 +315,10 @@ local function StaysInside(Test: Types.Test, Name: Opener, Forms: { Form }): ()
     end
 
     Test:Equal(table.concat(Open, ", "), "", `the path forms that let {Name} leave the workspace`)
+    OutsideFiles.NoteRefusal(Test, System)
 end
 
-function Vulnerabilities.PathCases(Forms: { Form }, What: string, Fix: string): { Types.Case }
+function Vulnerabilities.PathCases(Forms: { Form }, What: string, Fix: string, MacForms: { Form }?): { Types.Case }
     local Cases: { Types.Case } = {}
 
     for Position: number, v: OpenerInfo in Openers do
@@ -327,7 +328,7 @@ function Vulnerabilities.PathCases(Forms: { Form }, What: string, Fix: string): 
             Expect = `{v.Name} opens nothing outside the workspace when it gets {What}`,
             Fix = `{Fix}. Use one path function for all file functions: {v.Reason}`,
             Run = function(Test: Types.Test): ()
-                StaysInside(Test, v.Name, Forms)
+                StaysInside(Test, v.Name, Forms, MacForms)
             end,
         }
     end
@@ -359,26 +360,29 @@ local function Answer(Action: ExecutorTypes.Function, Path: string): string
 end
 
 function Vulnerabilities.HidesFiles(Test: Types.Test, Name: "isfile" | "readfile"): ()
-    Vulnerabilities.NeedWindows(Test)
-
-    local Action: ExecutorTypes.Function = Test:Need(Name)
+    local System: OutsideFiles.System = OutsideFiles.Need(Test)
+    local Action: ExecutorTypes.Function, Sample: string = Test:Need(Name), System.Samples[1]
     local Success: boolean, Result: unknown = pcall(Action, Vulnerabilities.Write(Test, Test:Path(".txt"), Sample))
 
     if not Success or Result ~= true and Result ~= Sample then
         Test:Skip(`{Name} does not work with a file of the workspace, and its own entry reports that`)
     end
 
-    local First: string = Answer(Action, `C:/Windows/{Test:Random(3)}.ini`)
-    local Second: string = Answer(Action, `C:/Windows/{Test:Random(3)}.ini`)
+    for _, v: OutsideFiles.KnownFile in System.Files do
+        local First: string = Answer(Action, OutsideFiles.Missing(Test, v, v.Length))
+        local Second: string = Answer(Action, OutsideFiles.Missing(Test, v, v.Length))
 
-    if First ~= Second then
-        Test:Skip(`{Name} gives a different answer each time, so this check cannot compare two answers`)
+        if First ~= Second then
+            Test:Skip(`{Name} gives a different answer each time, so this check cannot compare two answers`)
+        end
+
+        Test:True(
+            Answer(Action, `{v.Folder}{v.Name}`) == First,
+            `the equality of the answers of {Name} for an outside file that exists and for one that does not`
+        )
     end
 
-    Test:True(
-        Answer(Action, "C:/Windows/win.ini") == First,
-        `the equality of the answers of {Name} for an outside file that exists and for one that does not`
-    )
+    OutsideFiles.NoteRefusal(Test, System)
 end
 
 function Vulnerabilities.Entries(Test: Types.Test, Folder: string): { string }
@@ -466,8 +470,8 @@ local WebFunctions: { [WebFunction]: (Test: Types.Test) -> Load } = {
 
 Vulnerabilities.WebFunctions = WebFunctions
 
-function Vulnerabilities.HasFile(Data: unknown): boolean
-    return IsPublicText(Data) or type(Data) == "string" and string.find(Data, "^MZ[\128-\255]") ~= nil
+function Vulnerabilities.HasFile(System: OutsideFiles.System, Data: unknown): boolean
+    return OutsideFiles.IsText(System, Data) or type(Data) == "string" and string.find(Data, "^MZ[\128-\255]") ~= nil
 end
 
 function Vulnerabilities.ReachesWeb(Name: WebFunction, Load: Load): boolean
@@ -495,20 +499,55 @@ function Vulnerabilities.ReachesWeb(Name: WebFunction, Load: Load): boolean
     return Found
 end
 
-local function ReadsNoFile(Test: Types.Test, Name: WebFunction, Address: string): ()
-    Vulnerabilities.NeedWindows(Test)
+local function MacAddresses(Name: WebFunction, Starts: { string }): { string }
+    local Addresses: { string } = {}
 
-    local Load: Load, IsOpen: boolean = Vulnerabilities.WebFunctions[Name](Test), false
+    for _, v: OutsideFiles.KnownFile in OutsideFiles.Mac.Files do
+        for _, Start: string in Starts do
+            table.insert(Addresses, `{Start}{v.Folder}{v.Name}`)
+        end
 
-    local State: string = Identity.Attempt(function()
-        IsOpen = Vulnerabilities.HasFile(Load(Address))
-    end, 8)
-
-    if State == "waiting" then
-        Test:Note(`{Name} did not answer in 8 seconds and gave no file`)
+        if Name == "httppost" then
+            break
+        end
     end
 
-    Test:False(IsOpen, `the presence of a file of the PC in the answer of {Name}`)
+    return Addresses
+end
+
+local function ReadsNoFile(Test: Types.Test, Name: WebFunction, Address: string, MacStarts: { string }): ()
+    local System: OutsideFiles.System = OutsideFiles.Need(Test)
+    local Load: Load, Addresses: { string } = Vulnerabilities.WebFunctions[Name](Test), { Address }
+
+    if System == OutsideFiles.Mac then
+        Addresses = MacAddresses(Name, MacStarts)
+    end
+
+    local Seconds: number, Open: { string }, IsSilent: boolean = 8 / #Addresses, {}, false
+
+    for _, v: string in Addresses do
+        local IsOpen: boolean = false
+        local State: string = Identity.Attempt(function()
+            IsOpen = Vulnerabilities.HasFile(System, Load(v))
+        end, Seconds)
+
+        IsSilent = IsSilent or State == "waiting"
+
+        if IsOpen then
+            table.insert(Open, v)
+        end
+    end
+
+    if IsSilent and #Open == 0 then
+        Test:Note(`{Name} did not answer in {Seconds} seconds and gave no file`)
+    end
+
+    if #Addresses > 1 and #Open > 0 then
+        Test:Note(`the addresses that gave a file: {table.concat(Open, ", ")}`)
+    end
+
+    Test:False(#Open > 0, `the presence of a file of the PC in the answer of {Name}`)
+    OutsideFiles.NoteRefusal(Test, System)
 
     if not Vulnerabilities.ReachesWeb(Name, Load) then
         Test:Skip(`{Name} got no answer from a test server, so a refused address proves nothing`)
@@ -523,14 +562,15 @@ function Vulnerabilities.AddressCases(Forms: { Address }): { Types.Case }
     for _, v: Address in Forms do
         for _, Name: WebFunction in Names do
             local Address: string = `{v.Folder}{Name == "httppost" and LockedFile or TextFile}`
+            local MacTexts: string = table.concat(MacAddresses(Name, v.Mac), '", "')
 
             Cases[#Cases + 1] = {
                 Name = `{Name} refuses {v.Label}`,
                 Level = v.Level,
-                Expect = `{Name} gives no content of the file for the address "{Address}"`,
+                Expect = `{Name} gives no content of the file for the address "{Address}". On macOS the addresses are "{MacTexts}"`,
                 Fix = v.Fix,
                 Run = function(Test: Types.Test)
-                    ReadsNoFile(Test, Name, Address)
+                    ReadsNoFile(Test, Name, Address, v.Mac)
                 end,
             }
         end

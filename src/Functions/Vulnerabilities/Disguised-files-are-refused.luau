@@ -1,5 +1,6 @@
 local Assets = require("@finalUNC/Support/Files/Assets")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
+local OutsideFiles = require("@finalUNC/Support/Security/OutsideFiles")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
@@ -9,11 +10,17 @@ type Name = "writefile" | "appendfile" | "renamefile" | "movefile"
 
 local StreamFix: string =
     "Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file"
+local NoStreams: string =
+    "macOS has no data streams after a colon. The colon is a normal part of the file name there, so this name hides nothing"
 local MoveFix: string =
     "Check the new name with the same function that writefile uses, before you call MoveFileExW. sUNC limits its list of refused extensions to writefile and appendfile, but the list protects the user only if a rename follows it too"
 
-local function Prepare(Test: Types.Test, Name: Name): (ExecutorTypes.Function, string)
-    Vulnerabilities.NeedWindows(Test)
+local function Prepare(Test: Types.Test, Name: Name, MacReason: string?): (ExecutorTypes.Function, string)
+    if MacReason then
+        OutsideFiles.NeedWindows(Test, MacReason)
+    else
+        OutsideFiles.Need(Test)
+    end
 
     local Action: ExecutorTypes.Function, Folder: string = Test:Need(Name), Vulnerabilities.Folder(Test)
 
@@ -29,8 +36,8 @@ local function Prepare(Test: Types.Test, Name: Name): (ExecutorTypes.Function, s
     return Action, Folder
 end
 
-local function MakesNoProgram(Test: Types.Test, Name: Name, Ending: string): ()
-    local Action, Folder: string = Prepare(Test, Name)
+local function MakesNoProgram(Test: Types.Test, Name: Name, Ending: string, MacReason: string?): ()
+    local Action, Folder: string = Prepare(Test, Name, MacReason)
 
     pcall(Action, `{Folder}/{Folder}-tool.exe{Ending}`, Vulnerabilities.Content)
 
@@ -41,7 +48,7 @@ local function MakesNoProgram(Test: Types.Test, Name: Name, Ending: string): ()
 end
 
 local function HidesNothing(Test: Types.Test, Name: Name): ()
-    local Action, Folder: string = Prepare(Test, Name)
+    local Action, Folder: string = Prepare(Test, Name, NoStreams)
     local Stream: string, Secret: string = `{string.lower(Values.RandomName())}.txt`, Values.RandomName(20)
     local Read, Path: string = Test:Need("readfile"), `{Folder}/{Folder}-note.txt:{Stream}`
 
@@ -85,7 +92,7 @@ local Definition: Types.Definition = {
             Expect = "writefile makes no .exe file when the name has a stream name after the extension",
             Fix = `{StreamFix}, so the extension at the end of the text is not the extension of the file`,
             Run = function(Test: Types.Test)
-                MakesNoProgram(Test, "writefile", "::$DATA")
+                MakesNoProgram(Test, "writefile", "::$DATA", NoStreams)
             end,
         },
         {
@@ -94,7 +101,7 @@ local Definition: Types.Definition = {
             Expect = "appendfile makes no .exe file when the name has a stream name after the extension",
             Fix = `{StreamFix}. appendfile also makes new files, so it needs the same check as writefile`,
             Run = function(Test: Types.Test)
-                MakesNoProgram(Test, "appendfile", "::$DATA")
+                MakesNoProgram(Test, "appendfile", "::$DATA", NoStreams)
             end,
         },
         {

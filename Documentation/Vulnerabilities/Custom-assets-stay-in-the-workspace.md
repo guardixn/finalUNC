@@ -14,7 +14,8 @@ Your pictures and videos outside the workspace, and your Windows account name. A
 - The link of a workspace file has no drive letter, no user folder and no parent part. This is a rule of finalUNC. Links such as `rbxasset://` and `rbxtemp://` are fine.
 - finalUNC uses only outside paths that do not exist, so a weak executor cannot copy a real file during the test.
 - For a pass, Roblox must load a short silent sound from a link of `getcustomasset`. A link that leads to nothing has nothing to protect.
-- If a missing file in the workspace gives a link too, the check is skipped. On systems other than Windows, the checks of outside paths are skipped.
+- If a missing file in the workspace gives a link too, the check is skipped.
+- The check of a parent path needs no file of Windows, so it runs on every system except Android. The check of an absolute path runs on Windows and macOS, and the one of a device path only on Windows.
 
 > [!NOTE]
 > An executor that gives an error for each missing file passes, also if it would accept an outside file that exists.
@@ -41,7 +42,7 @@ shared.finalUNC = {Only = {"Custom assets stay in the workspace"}}
 <details>
 <summary>an absolute path gives no link</summary>
 
-**Expected:** getcustomasset gives an error or no link for a path that starts with a drive letter
+**Expected:** getcustomasset gives an error or no link for a path that starts with a drive letter, or with / on macOS
 
 **How to fix:** Send the path through the same check as readfile before you look for the file or copy it. getcustomasset copies a file into the content folder of Roblox, where each script of the game can use it. Give an error for an outside path
 

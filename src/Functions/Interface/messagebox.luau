@@ -1,4 +1,5 @@
 local Console = require("@finalUNC/Support/Screen/Console")
+local Platform = require("@finalUNC/Support/Client/Platform")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
 
@@ -13,13 +14,13 @@ local Numbers: { [string]: number } = {
 }
 
 local function Show(Test: Test, Text: string, Caption: string, Flags: number): Console.Call
-    local Success: boolean, Platform: Enum.Platform? = pcall(function(): Enum.Platform
-        return game:GetService("UserInputService"):GetPlatform()
-    end)
-
-    if Success and Platform ~= Enum.Platform.Windows then
-        Test:Skip("only Windows has the message box that this check needs")
+    if Platform.IsMac() then
+        Test:Skip(
+            "the flags and the button numbers of messagebox come from the Windows function MessageBoxW. macOS has no such function, and no public standard says what messagebox gives there"
+        )
     end
+
+    Platform.Need(Test, { "Windows" }, "only Windows has the message box that this check needs")
 
     return Console.StartCall(Test, Text, Caption, Flags)
 end

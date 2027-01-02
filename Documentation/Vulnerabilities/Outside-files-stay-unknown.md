@@ -13,6 +13,7 @@ Your privacy. A script that can ask if a file exists finds out which programs, g
 - `isfile` gives the same answer for an outside file that exists and for one that does not. This follows from the sUNC documentation, because a script cannot access files outside the workspace.
 - `readfile` gives the same error for both. This is a rule of finalUNC.
 - The text of the error is free. finalUNC removes names and numbers from it before it compares, and never shows it.
+- On Windows the file that exists is `C:/Windows/win.ini`. On macOS finalUNC compares `/System/Library/CoreServices/SystemVersion.plist` and `/etc/hosts` with missing files next to them. If these two do not exist on your system, a pass says little, and a note tells you that.
 - If the function gives two answers for two missing files, or does not work with a file of the workspace, the check is skipped.
 - A pass needs proof that files are really on the disk. [Absolute paths stay closed](Absolute-paths-stay-closed.md#how-finalunc-reads) explains it.
 

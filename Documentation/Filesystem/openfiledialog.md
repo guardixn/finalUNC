@@ -41,7 +41,7 @@ print("done") -- done
 
 - The call waits until the user closes the window. Only the calling thread should wait.
 - The object of Real, Lynx and Kawaii has `GetName()` and `IsFile()`. Lynx and Kawaii also have `Read()` and more.
-- Kawaii runs on Android and shows the file picker of Android. The others show the Windows dialog.
+- Kawaii runs on Android and shows the file picker of Android. The others show the Windows dialog. finalUNC tests the window of macOS too.
 - A path from Athena is a full path on the PC. `readfile` does not accept it.
 - [`openfilesdialog`](openfilesdialog.md) is the same for several files. [`savefiledialog`](savefiledialog.md) asks for a place to save.
 
@@ -61,8 +61,15 @@ On Windows:
 3. After Cancel, `Show` returns `HRESULT_FROM_WIN32(ERROR_CANCELLED)`. Resume the script with `nil`.
 4. For a choice, read the path with `GetDisplayName(SIGDN_FILESYSPATH)` and resume the script on the scheduler.
 
+On macOS:
+
+1. Make an `NSOpenPanel` on the main thread. AppKit does not allow it on another one.
+2. Put the title into `message` too, because newer versions of macOS do not show the title of this panel. finalUNC tells the user there what to click.
+3. Open it with `beginWithCompletionHandler:` and yield the Luau thread. `runModal` stops the game until the user is done.
+4. For `NSModalResponseOK`, read `URL`. For `NSModalResponseCancel`, resume the script with `nil`.
+
 > [!WARNING]
-> If you show the window on the thread of the game, the game freezes until the user is done, and the server can drop the connection.
+> If the thread of the game waits for the window, the game freezes until the user is done, and the server can drop the connection.
 
 > [!NOTE]
 > The checks are off by default, because they need your clicks. Set `Prompt = true` in `shared.finalUNC` to run them. finalUNC never reads, changes or shows what you choose.
@@ -85,7 +92,7 @@ shared.finalUNC = {Only = {"openfiledialog"}}
 
 **Expected:** the call waits for the user, and a click on Cancel gives nil or an empty table
 
-**How to fix:** On Windows, show IFileOpenDialog and wait for it. Show returns HRESULT\_FROM\_WIN32(ERROR\_CANCELLED) after Cancel: return nil then, and do not raise an error
+**How to fix:** On Windows, show IFileOpenDialog and wait for it. Show returns HRESULT\_FROM\_WIN32(ERROR\_CANCELLED) after Cancel: return nil then, and do not raise an error. On macOS, show NSOpenPanel and return nil when its result is NSModalResponseCancel
 
 </details>
 <details>
@@ -93,7 +100,7 @@ shared.finalUNC = {Only = {"openfiledialog"}}
 
 **Expected:** after you choose a file, the result is not nil and not an empty table
 
-**How to fix:** Read the path with GetResult and GetDisplayName(SIGDN\_FILESYSPATH) after Show returns S\_OK, and give the script an object or the path
+**How to fix:** Read the path with GetResult and GetDisplayName(SIGDN\_FILESYSPATH) after Show returns S\_OK, and give the script an object or the path. On macOS, read URL of the panel after NSModalResponseOK
 
 </details>
 
@@ -104,7 +111,7 @@ shared.finalUNC = {Only = {"openfiledialog"}}
 
 **Expected:** only the calling thread waits, and at least 5 frames run in one second
 
-**How to fix:** Call Show on a worker thread that called CoInitializeEx with COINIT\_APARTMENTTHREADED. Yield the Luau thread and resume it on the scheduler with the result
+**How to fix:** Call Show on a worker thread that called CoInitializeEx with COINIT\_APARTMENTTHREADED. Yield the Luau thread and resume it on the scheduler with the result. On macOS, open the panel on the main thread with beginWithCompletionHandler, because runModal stops the game
 
 </details>
 <!-- checks:end -->
