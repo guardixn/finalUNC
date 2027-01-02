@@ -16,6 +16,7 @@ local Definition: Types.Definition = {
     Name = "setrbxclipboard",
     Category = "Miscellaneous",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "set_rbx_clipboard" },
     Lane = "Input",
     Timeout = 25,

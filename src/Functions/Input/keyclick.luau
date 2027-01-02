@@ -7,6 +7,7 @@ local Definition: Types.Definition = {
     Name = "keyclick",
     Category = "Input",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "keytap" },
     Lane = "Input",
     Timeout = 25,

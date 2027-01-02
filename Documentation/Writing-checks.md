@@ -59,6 +59,7 @@ These fields are optional:
 | `OptIn` | `Crash`, `Teleport` or `Prompt` (needs a click from the user). The checks run only if the user turns that setting on. |
 | `Virtual` | True when there is no global to find, such as a security check. |
 | `IsValue` | True when the global is a table or a value, not a function. |
+| `Device` | `Computer` when a phone cannot have the function, `Windows` when only Windows can. On other devices it does not count when it is missing. |
 | `Blind` | One sentence. Use it only when no script can see if the function works, such as text in an external console. It says what the checks cannot prove. The page says the same. |
 
 ### Lanes
@@ -277,7 +278,7 @@ A helper that more than one function needs is in `src/Support`, in a folder for 
 | | `Scripts/ModelFiles` | Reads and writes Roblox model files, for saveinstance |
 | Security | `Security/Security` | Calls a protected method without its arguments, so nothing can happen, and sees who refused it |
 | | `Security/Vulnerabilities` | Tries paths and addresses that must stay closed |
-| | `Security/OutsideFiles` | The public files of Windows and macOS that these checks ask for |
+| | `Security/OutsideFiles` | The public files of Windows, macOS, Android and iOS that these checks ask for, and their program files |
 | | `Security/WebAccess` | Looks for the Roblox login and for redirects to a file in the web functions |
 | Signals | `Instances/Signals` | Makes connections, and proves that getconnections and hooksignal work |
 | Threads | `Closures/Threads` | Hooks of `oth`, threads for runonthread, and the end of a thread |

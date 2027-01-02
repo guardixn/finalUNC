@@ -42,7 +42,7 @@ TIERS = ("Standard", "Extra", "Security")
 LEVELS = ("Core", "Strict")
 SWITCHES = (None, "Crash", "Teleport", "Prompt")
 FIELDS = {"Name", "Category", "Tier", "Purpose", "Signature", "Aliases", "Lane", "Timeout", "OptIn", "Virtual",
-          "IsValue", "Blind", "Ordered", "Cases"}
+          "IsValue", "Blind", "Ordered", "Device", "Cases"}
 CASE_FIELDS = {"Name", "Level", "Expect", "Fix", "Run", "OptIn", "Timeout"}
 SECURITY_PAGE = ["What this protects", "Behavior", "How to build it", "What finalUNC checks"]
 FUNCTION_PAGE = ["Syntax", "Example", "Behavior", "How to build it", "What finalUNC checks"]
@@ -368,6 +368,9 @@ def write_page(meta):
     """Each check folds, so a page with forty checks is still a short list."""
     path = page_of(meta)
     lines = ["Run only these checks:", "", "```lua", f'shared.finalUNC = {{Only = {{"{meta["Name"]}"}}}}', "```", ""]
+    if meta.get("Device"):
+        lines += [{"Computer": "A phone or tablet cannot have this function, so it does not count there when it is missing.",
+                   "Windows": "Only Windows can have this function, so it does not count on other systems when it is missing."}[meta["Device"]], ""]
     for level, title in (("Core", "Core checks"), ("Strict", "Edge cases")):
         own = [case for case in meta["Cases"] if case.get("Level", "Core") == level]
         lines += [f"**{title} ({len(own)})**", ""] if own else []

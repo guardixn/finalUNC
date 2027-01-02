@@ -7,6 +7,7 @@ local Definition: Types.Definition = {
     Name = "keypress",
     Category = "Input",
     Tier = "Standard",
+    Device = "Computer",
     Lane = "Input",
     Timeout = 25,
     Purpose = "Holds a key down",

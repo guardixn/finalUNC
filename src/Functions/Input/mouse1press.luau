@@ -7,6 +7,7 @@ local Definition: Types.Definition = {
     Name = "mouse1press",
     Category = "Input",
     Tier = "Standard",
+    Device = "Computer",
     Lane = "Input",
     Timeout = 25,
     Purpose = "Holds the left mouse button down",

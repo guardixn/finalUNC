@@ -72,6 +72,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"openfolderdialog"}}
 ```
 
+A phone or tablet cannot have this function, so it does not count there when it is missing.
+
 **Core checks (2)**
 
 <details>

@@ -52,6 +52,7 @@ local Definition: Types.Definition = {
     Name = "messagebox",
     Category = "Interface",
     Tier = "Standard",
+    Device = "Windows",
     Aliases = { "messageboxasync" },
     Purpose = "Shows a Windows message box and returns the number of the button that the user clicked",
     Signature = "messagebox(Text: string, Caption: string, Flags: number): number",

@@ -54,6 +54,7 @@ local Definition: Types.Definition = {
     Name = "mousemoverel",
     Category = "Input",
     Tier = "Standard",
+    Device = "Computer",
     Lane = "Input",
     Timeout = 25,
     Purpose = "Moves the cursor by an offset from its current position",

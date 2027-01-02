@@ -8,6 +8,7 @@ local Definition: Types.Definition = {
     Name = "rconsoleerr",
     Category = "Console",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "rconsoleerror", "consoleerr", "consoleerror" },
     Purpose = "Writes an error message to the console window of the executor",
     Signature = "rconsoleerr(Text: string): ()",

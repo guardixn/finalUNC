@@ -94,6 +94,7 @@ local Definition: Types.Definition = {
     Name = "mousescroll",
     Category = "Input",
     Tier = "Standard",
+    Device = "Computer",
     Lane = "Input",
     Timeout = 25,
     Purpose = "Turns the mouse wheel at the current cursor position",

@@ -129,6 +129,15 @@ The score is the average of all Standard functions.
 | Broken or Missing | 0 |
 | Skipped | Not counted |
 
+### On a phone or a Mac
+
+finalUNC runs on Windows, macOS, Android and iOS, and it looks at the system before it starts:
+
+- A phone has no mouse, no keyboard, no console window and no file windows. So functions such as `mouse1click`, `keypress` and `rconsoleprint` do not count there when your executor does not have them. When it does have them, they get tested as far as the device allows.
+- `messagebox` exists only on Windows, so nobody else loses points for it.
+- The protections ask for files that exist on that system, for example `/system/etc/hosts` on Android and `/System/Library/CoreServices/SystemVersion.plist` on macOS and iOS.
+- Some protections are about things that only Windows has, such as drive letters. They are skipped everywhere else.
+
 In a lenient run, Partial does not exist: a function works, or it doesn't.
 
 Each function is in one of three groups:

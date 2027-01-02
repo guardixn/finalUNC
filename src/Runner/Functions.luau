@@ -1,6 +1,7 @@
 local Checks = require("@finalUNC/Runner/Checks")
 local Env = require("@finalUNC/Shared/Env")
 local Grading = require("@finalUNC/Runner/Grading")
+local Platform = require("@finalUNC/Support/Client/Platform")
 local Records = require("@finalUNC/Runner/Records")
 local RunnerTypes = require("@finalUNC/Runner/Types")
 local Types = require("@finalUNC/Types")
@@ -24,7 +25,7 @@ function Functions.Run(
     end
 
     if not Definition.Virtual and Target == nil then
-        Records.SettleMissing(Record, Options.All)
+        Records.SettleMissing(Record, Options.All, Platform.Excuse(Definition.Device))
     elseif Definition.OptIn and not Checks.IsOn(Options, Definition.OptIn) then
         Records.SettleAll(Record, "Skipped", "Skipped", Checks.DescribeSwitch(Definition.OptIn))
         Record.Skipped = #Record.Cases

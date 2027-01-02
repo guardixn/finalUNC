@@ -66,6 +66,9 @@ export type Case = {
     Timeout: number?,
 }
 
+-- Where an executor can have a function at all. Elsewhere it does not count when it is missing
+export type Device = "Computer" | "Windows"
+
 export type Definition = {
     Name: string,
     Category: Category,
@@ -81,6 +84,7 @@ export type Definition = {
     Virtual: boolean?,
     IsValue: boolean?,
     Blind: string?,
+    Device: Device?,
 }
 
 export type Failure = {

@@ -8,6 +8,7 @@ local Definition: Types.Definition = {
     Name = "rconsolewarn",
     Category = "Console",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "consolewarn" },
     Purpose = "Writes a warning to the console window of the executor",
     Signature = "rconsolewarn(Text: string): ()",

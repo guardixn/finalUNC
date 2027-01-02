@@ -7,6 +7,7 @@ local Definition: Types.Definition = {
     Name = "rconsoleinput",
     Category = "Console",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "consoleinput", "rconsoleinputasync" },
     Purpose = "Waits until the user types a line in the console window, and returns the line",
     Signature = "rconsoleinput(): string",

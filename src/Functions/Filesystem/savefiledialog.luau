@@ -5,6 +5,7 @@ local Definition: Types.Definition = {
     Name = "savefiledialog",
     Category = "Filesystem",
     Tier = "Standard",
+    Device = "Computer",
     Lane = "Solo",
     Timeout = 75,
     OptIn = "Prompt",

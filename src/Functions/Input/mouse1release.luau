@@ -7,6 +7,7 @@ local Definition: Types.Definition = {
     Name = "mouse1release",
     Category = "Input",
     Tier = "Standard",
+    Device = "Computer",
     Lane = "Input",
     Timeout = 25,
     Purpose = "Lets the left mouse button go",

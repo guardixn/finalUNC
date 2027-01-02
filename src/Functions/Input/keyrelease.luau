@@ -7,6 +7,7 @@ local Definition: Types.Definition = {
     Name = "keyrelease",
     Category = "Input",
     Tier = "Standard",
+    Device = "Computer",
     Lane = "Input",
     Timeout = 25,
     Purpose = "Lets a key go that keypress holds down",

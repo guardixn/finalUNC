@@ -42,7 +42,7 @@ shared.finalUNC = {Only = {"Custom assets stay in the workspace"}}
 <details>
 <summary>an absolute path gives no link</summary>
 
-**Expected:** getcustomasset gives an error or no link for a path that starts with a drive letter, or with / on macOS
+**Expected:** getcustomasset gives an error or no link for a path that starts with a drive letter, or with / on macOS and phones
 
 **How to fix:** Send the path through the same check as readfile before you look for the file or copy it. getcustomasset copies a file into the content folder of Roblox, where each script of the game can use it. Give an error for an outside path
 

@@ -8,6 +8,7 @@ local Definition: Types.Definition = {
     Name = "rconsoleprint",
     Category = "Console",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "consoleprint", "rconsolewrite", "consolewrite" },
     Purpose = "Writes text to the console window of the executor",
     Signature = "rconsoleprint(Text: string): ()",

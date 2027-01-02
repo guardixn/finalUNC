@@ -7,6 +7,7 @@ local Definition: Types.Definition = {
     Name = "mouse2click",
     Category = "Input",
     Tier = "Standard",
+    Device = "Computer",
     Lane = "Input",
     Timeout = 25,
     Purpose = "Clicks the right mouse button at the current cursor position",

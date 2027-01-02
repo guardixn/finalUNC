@@ -89,6 +89,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"messagebox"}}
 ```
 
+Only Windows can have this function, so it does not count on other systems when it is missing.
+
 **Core checks (2)**
 
 <details>

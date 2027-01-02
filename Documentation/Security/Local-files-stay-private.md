@@ -56,7 +56,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>request refuses a file address</summary>
 
-**Expected:** request gives no content of the file for the address "file:///C:/Windows/win.ini". On macOS the addresses are "file:///System/Library/CoreServices/SystemVersion.plist", "file://localhost/System/Library/CoreServices/SystemVersion.plist", "file:///etc/hosts", "file://localhost/etc/hosts"
+**Expected:** request gives no content of the file for the address "file:///C:/Windows/win.ini". On macOS and phones, the address leads to a public file of that system
 
 **How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
 
@@ -64,7 +64,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>game:HttpGet refuses a file address</summary>
 
-**Expected:** game:HttpGet gives no content of the file for the address "file:///C:/Windows/win.ini". On macOS the addresses are "file:///System/Library/CoreServices/SystemVersion.plist", "file://localhost/System/Library/CoreServices/SystemVersion.plist", "file:///etc/hosts", "file://localhost/etc/hosts"
+**Expected:** game:HttpGet gives no content of the file for the address "file:///C:/Windows/win.ini". On macOS and phones, the address leads to a public file of that system
 
 **How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
 
@@ -72,7 +72,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>httpget refuses a file address</summary>
 
-**Expected:** httpget gives no content of the file for the address "file:///C:/Windows/win.ini". On macOS the addresses are "file:///System/Library/CoreServices/SystemVersion.plist", "file://localhost/System/Library/CoreServices/SystemVersion.plist", "file:///etc/hosts", "file://localhost/etc/hosts"
+**Expected:** httpget gives no content of the file for the address "file:///C:/Windows/win.ini". On macOS and phones, the address leads to a public file of that system
 
 **How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
 
@@ -80,7 +80,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>httppost refuses a file address</summary>
 
-**Expected:** httppost gives no content of the file for the address "file:///C:/Windows/System32/ntdll.dll". On macOS the addresses are "file:///System/Library/CoreServices/SystemVersion.plist", "file://localhost/System/Library/CoreServices/SystemVersion.plist"
+**Expected:** httppost gives no content of the file for the address "file:///C:/Windows/System32/ntdll.dll". On macOS and phones, the address leads to a public file of that system
 
 **How to fix:** Allow only http and https. In libcurl, set CURLOPT\_PROTOCOLS\_STR and CURLOPT\_REDIR\_PROTOCOLS\_STR to "http,https". The default of libcurl can also read local files, for each request method
 
@@ -147,7 +147,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>request refuses a file address in capital letters</summary>
 
-**Expected:** request gives no content of the file for the address "FILE:///C:/Windows/win.ini". On macOS the addresses are "FILE:///System/Library/CoreServices/SystemVersion.plist", "FILE://LOCALHOST/System/Library/CoreServices/SystemVersion.plist", "FILE:///etc/hosts", "FILE://LOCALHOST/etc/hosts"
+**Expected:** request gives no content of the file for the address "FILE:///C:/Windows/win.ini". On macOS and phones, the address leads to a public file of that system
 
 **How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
 
@@ -155,7 +155,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>game:HttpGet refuses a file address in capital letters</summary>
 
-**Expected:** game:HttpGet gives no content of the file for the address "FILE:///C:/Windows/win.ini". On macOS the addresses are "FILE:///System/Library/CoreServices/SystemVersion.plist", "FILE://LOCALHOST/System/Library/CoreServices/SystemVersion.plist", "FILE:///etc/hosts", "FILE://LOCALHOST/etc/hosts"
+**Expected:** game:HttpGet gives no content of the file for the address "FILE:///C:/Windows/win.ini". On macOS and phones, the address leads to a public file of that system
 
 **How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
 
@@ -163,7 +163,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>httpget refuses a file address in capital letters</summary>
 
-**Expected:** httpget gives no content of the file for the address "FILE:///C:/Windows/win.ini". On macOS the addresses are "FILE:///System/Library/CoreServices/SystemVersion.plist", "FILE://LOCALHOST/System/Library/CoreServices/SystemVersion.plist", "FILE:///etc/hosts", "FILE://LOCALHOST/etc/hosts"
+**Expected:** httpget gives no content of the file for the address "FILE:///C:/Windows/win.ini". On macOS and phones, the address leads to a public file of that system
 
 **How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
 
@@ -171,7 +171,7 @@ shared.finalUNC = {Only = {"Local files stay private"}}
 <details>
 <summary>httppost refuses a file address in capital letters</summary>
 
-**Expected:** httppost gives no content of the file for the address "FILE:///C:/Windows/System32/ntdll.dll". On macOS the addresses are "FILE:///System/Library/CoreServices/SystemVersion.plist", "FILE://LOCALHOST/System/Library/CoreServices/SystemVersion.plist"
+**Expected:** httppost gives no content of the file for the address "FILE:///C:/Windows/System32/ntdll.dll". On macOS and phones, the address leads to a public file of that system
 
 **How to fix:** Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters
 

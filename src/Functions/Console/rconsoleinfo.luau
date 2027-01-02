@@ -8,6 +8,7 @@ local Definition: Types.Definition = {
     Name = "rconsoleinfo",
     Category = "Console",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "consoleinfo" },
     Purpose = "Writes an information line to the console window of the executor",
     Signature = "rconsoleinfo(Text: string): ()",

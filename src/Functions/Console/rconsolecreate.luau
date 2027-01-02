@@ -14,6 +14,7 @@ local Definition: Types.Definition = {
     Name = "rconsolecreate",
     Category = "Console",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "consolecreate", "rconsoleshow", "consoleshow" },
     Purpose = "Opens the console window of the executor",
     Signature = "rconsolecreate(): ()",

@@ -56,6 +56,8 @@ Run only these checks:
 shared.finalUNC = {Only = {"mouse1click"}}
 ```
 
+A phone or tablet cannot have this function, so it does not count there when it is missing.
+
 **Core checks (3)**
 
 <details>

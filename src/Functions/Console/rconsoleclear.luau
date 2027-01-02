@@ -9,6 +9,7 @@ local Definition: Types.Definition = {
     Name = "rconsoleclear",
     Category = "Console",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "consoleclear" },
     Purpose = "Removes all text from the console window of the executor",
     Signature = "rconsoleclear(): ()",

@@ -82,7 +82,7 @@ function Records.SettleAll(Record: Types.Record, Status: Types.Status, State: Ty
     Record.Reason = Reason
 end
 
-function Records.SettleMissing(Record: Types.Record, IsShown: boolean): ()
+function Records.SettleMissing(Record: Types.Record, IsShown: boolean, Excuse: string?): ()
     local Status: Types.Status, Reason: string = "Missing", "this executor does not have this function"
 
     if Record.Tier == "Extra" then
@@ -91,6 +91,10 @@ function Records.SettleMissing(Record: Types.Record, IsShown: boolean): ()
         if not IsShown then
             Status = "Skipped"
         end
+    elseif Excuse then
+        Records.SettleAll(Record, "Skipped", "Skipped", Excuse)
+        Record.Skipped = #Record.Cases
+        return
     end
 
     Records.SettleAll(Record, Status, "NotRun", Reason)

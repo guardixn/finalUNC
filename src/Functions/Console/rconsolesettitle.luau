@@ -9,6 +9,7 @@ local Definition: Types.Definition = {
     Name = "rconsolesettitle",
     Category = "Console",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "rconsolename", "consolesettitle", "consolename" },
     Purpose = "Changes the title of the console window of the executor",
     Signature = "rconsolesettitle(Title: string): ()",

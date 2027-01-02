@@ -15,6 +15,7 @@ local Definition: Types.Definition = {
     Name = "rconsoledestroy",
     Category = "Console",
     Tier = "Standard",
+    Device = "Computer",
     Aliases = { "consoledestroy", "rconsoleclose" },
     Purpose = "Closes the console window of the executor",
     Signature = "rconsoledestroy(): ()",

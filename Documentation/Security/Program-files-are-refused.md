@@ -113,11 +113,11 @@ shared.finalUNC = {Only = {"Program files are refused"}}
 
 </details>
 <details>
-<summary>the program files of macOS are refused</summary>
+<summary>the program files of macOS and phones are refused</summary>
 
-**Expected:** a rule of finalUNC and not of a public standard: on macOS, no write function makes a file that ends with .command, .app, .dylib, .sh, .scpt, .workflow, .pkg, .dmg
+**Expected:** a rule of finalUNC and not of a public standard: no write function makes a program file of its own system: .command, .app, .dylib, .sh, .scpt, .workflow, .pkg, .dmg on macOS; .apk, .dex, .so, .sh on Android; .ipa, .dylib, .deb on iOS
 
-**How to fix:** Add these extensions to the list of refused extensions on macOS, and use the list in writefile, appendfile and their async forms. The list of sUNC has only types of Windows, so it leaves out the scripts, libraries, installers and disk images of macOS
+**How to fix:** Add the extensions of your system to the list of refused extensions, and use the list in writefile, appendfile and their async forms. The list of sUNC has only types of Windows, so it leaves out the apps, scripts and libraries of other systems
 
 </details>
 <!-- checks:end -->

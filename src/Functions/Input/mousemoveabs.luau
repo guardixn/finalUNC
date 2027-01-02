@@ -96,6 +96,7 @@ local Definition: Types.Definition = {
     Name = "mousemoveabs",
     Category = "Input",
     Tier = "Standard",
+    Device = "Computer",
     Lane = "Input",
     Timeout = 25,
     Purpose = "Moves the cursor to a position in pixels",
