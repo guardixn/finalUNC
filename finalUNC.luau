@@ -37875,6 +37875,7 @@ end
 				Name = "setrbxclipboard",
 				Category = "Miscellaneous",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "set_rbx_clipboard" },
 				Lane = "Input",
 				Timeout = 25,
@@ -48685,18 +48686,43 @@ end
 
 			local Platform = {}
 
+			local Phones = { "Android", "IOS" }
+			local Excuses = {
+				Computer = "a phone or tablet cannot have this function, so it does not change the score",
+				Windows = "only Windows can have this function, so it does not change the score",
+			}
+			local Known = nil
+
 			function Platform.Read()
-				local Name = nil
+				if Known then
+					return Known
+				end
 
 				Identity.Attempt(function()
-					Name = game:GetService("UserInputService"):GetPlatform().Name
+					Known = game:GetService("UserInputService"):GetPlatform().Name
 				end)
 
-				return Name
+				return Known
 			end
 
 			function Platform.IsMac()
 				return Platform.Read() == "OSX"
+			end
+
+			function Platform.IsPhone()
+				local Name = Platform.Read()
+
+				return Name ~= nil and table.find(Phones, Name) ~= nil
+			end
+
+			function Platform.Excuse(Device)
+				local Name = Platform.Read()
+
+				if not Device or not Name or Name == "Windows" or Name == "UWP" then
+					return nil
+				end
+
+				return (Device == "Windows" or Platform.IsPhone()) and Excuses[Device] or nil
 			end
 
 			function Platform.Need(Test, Names, Reason)
@@ -48730,8 +48756,8 @@ end
 			local function Open(Test, Title)
 				Platform.Need(
 					Test,
-					{ "Windows", "Android", "OSX" },
-					"this check needs the file window of Windows, macOS or Android"
+					{ "Windows", "OSX", "Android", "IOS" },
+					"this check needs the file window of Windows, macOS, Android or iOS"
 				)
 
 				local Try = {
@@ -48812,11 +48838,15 @@ end
 			end
 
 			function FileDialogs.SelectKey()
-				return Platform.IsMac() and "Command" or "Ctrl"
+				return Platform.IsPhone() and "" or Platform.IsMac() and " with Command" or " with Ctrl"
 			end
 
 			function FileDialogs.CheckFrames(Test)
-				Platform.Need(Test, { "Windows", "OSX" }, "this check needs the file window of Windows or macOS")
+				Platform.Need(
+					Test,
+					{ "Windows", "OSX", "IOS" },
+					"on Android the file window covers the whole game, so the game stops by itself"
+				)
 
 				local Try = Open(Test, "finalUNC: wait two seconds, then click Cancel")
 				local Started, Frames = os.clock(), 0
@@ -48853,6 +48883,7 @@ end
 				Name = "openfiledialog",
 				Category = "Filesystem",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Solo",
 				Timeout = 75,
 				OptIn = "Prompt",
@@ -48905,6 +48936,7 @@ end
 				Name = "openfilesdialog",
 				Category = "Filesystem",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Solo",
 				Timeout = 75,
 				OptIn = "Prompt",
@@ -48924,8 +48956,7 @@ end
 						Expect = "after you choose two files, the result is an array with one entry for each file. One file gives an array too",
 						Fix = "Read the files with GetResults and IShellItemArray::GetItemAt, not with GetResult. Return an array also for one file, so that a script can always loop over it. On macOS, read URLs of the panel, not URL",
 						Run = function(Test)
-							local Title =
-								`finalUNC: choose two files with {FileDialogs.SelectKey()}. Nothing happens to them`
+							local Title = `finalUNC: choose two files{FileDialogs.SelectKey()}. Nothing happens to them`
 							local List =
 								Test:Type(FileDialogs.Choose(Test, Title), "table", "the result after a choice")
 
@@ -48968,6 +48999,7 @@ end
 				Name = "openfolderdialog",
 				Category = "Filesystem",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Solo",
 				Timeout = 75,
 				OptIn = "Prompt",
@@ -49393,6 +49425,7 @@ end
 				Name = "savefiledialog",
 				Category = "Filesystem",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Solo",
 				Timeout = 75,
 				OptIn = "Prompt",
@@ -59599,6 +59632,7 @@ end
 				Name = "keyclick",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "keytap" },
 				Lane = "Input",
 				Timeout = 25,
@@ -59627,6 +59661,7 @@ end
 				Name = "keypress",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Holds a key down",
@@ -59654,6 +59689,7 @@ end
 				Name = "keyrelease",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Lets a key go that keypress holds down",
@@ -59681,6 +59717,7 @@ end
 				Name = "mouse1click",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Clicks the left mouse button at the current cursor position",
@@ -59708,6 +59745,7 @@ end
 				Name = "mouse1press",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Holds the left mouse button down",
@@ -59735,6 +59773,7 @@ end
 				Name = "mouse1release",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Lets the left mouse button go",
@@ -59762,6 +59801,7 @@ end
 				Name = "mouse2click",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Clicks the right mouse button at the current cursor position",
@@ -59789,6 +59829,7 @@ end
 				Name = "mouse2press",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Holds the right mouse button down",
@@ -59816,6 +59857,7 @@ end
 				Name = "mouse2release",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Lets the right mouse button go",
@@ -59927,6 +59969,7 @@ end
 				Name = "mousemoveabs",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Moves the cursor to a position in pixels",
@@ -60078,6 +60121,7 @@ end
 				Name = "mousemoverel",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Moves the cursor by an offset from its current position",
@@ -60278,6 +60322,7 @@ end
 				Name = "mousescroll",
 				Category = "Input",
 				Tier = "Standard",
+				Device = "Computer",
 				Lane = "Input",
 				Timeout = 25,
 				Purpose = "Turns the mouse wheel at the current cursor position",
@@ -62828,6 +62873,7 @@ end
 				Name = "rconsoleclear",
 				Category = "Console",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "consoleclear" },
 				Purpose = "Removes all text from the console window of the executor",
 				Signature = "rconsoleclear(): ()",
@@ -62898,6 +62944,7 @@ end
 				Name = "rconsolecreate",
 				Category = "Console",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "consolecreate", "rconsoleshow", "consoleshow" },
 				Purpose = "Opens the console window of the executor",
 				Signature = "rconsolecreate(): ()",
@@ -62995,6 +63042,7 @@ end
 				Name = "rconsoledestroy",
 				Category = "Console",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "consoledestroy", "rconsoleclose" },
 				Purpose = "Closes the console window of the executor",
 				Signature = "rconsoledestroy(): ()",
@@ -63082,6 +63130,7 @@ end
 				Name = "rconsoleerr",
 				Category = "Console",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "rconsoleerror", "consoleerr", "consoleerror" },
 				Purpose = "Writes an error message to the console window of the executor",
 				Signature = "rconsoleerr(Text: string): ()",
@@ -63227,6 +63276,7 @@ end
 				Name = "rconsolehide",
 				Category = "Console",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "consolehide" },
 				Purpose = "Hides the console window and keeps its text",
 				Signature = "rconsolehide(): ()",
@@ -63304,6 +63354,7 @@ end
 				Name = "rconsoleinfo",
 				Category = "Console",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "consoleinfo" },
 				Purpose = "Writes an information line to the console window of the executor",
 				Signature = "rconsoleinfo(Text: string): ()",
@@ -63356,6 +63407,7 @@ end
 				Name = "rconsoleinput",
 				Category = "Console",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "consoleinput", "rconsoleinputasync" },
 				Purpose = "Waits until the user types a line in the console window, and returns the line",
 				Signature = "rconsoleinput(): string",
@@ -63406,6 +63458,7 @@ end
 				Name = "rconsoleprint",
 				Category = "Console",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "consoleprint", "rconsolewrite", "consolewrite" },
 				Purpose = "Writes text to the console window of the executor",
 				Signature = "rconsoleprint(Text: string): ()",
@@ -63460,6 +63513,7 @@ end
 				Name = "rconsolesettitle",
 				Category = "Console",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "rconsolename", "consolesettitle", "consolename" },
 				Purpose = "Changes the title of the console window of the executor",
 				Signature = "rconsolesettitle(Title: string): ()",
@@ -63685,6 +63739,7 @@ end
 				Name = "rconsolewarn",
 				Category = "Console",
 				Tier = "Standard",
+				Device = "Computer",
 				Aliases = { "consolewarn" },
 				Purpose = "Writes a warning to the console window of the executor",
 				Signature = "rconsolewarn(Text: string): ()",
@@ -63782,6 +63837,7 @@ end
 				Name = "messagebox",
 				Category = "Interface",
 				Tier = "Standard",
+				Device = "Windows",
 				Aliases = { "messageboxasync" },
 				Purpose = "Shows a Windows message box and returns the number of the button that the user clicked",
 				Signature = "messagebox(Text: string, Caption: string, Flags: number): number",
@@ -67085,63 +67141,87 @@ end
 
 			local OutsideFiles = {}
 
+			local function NewFile(Folder, Name, Length)
+				return {
+					Folder = Folder,
+					Name = Name,
+					Length = Length,
+					Ending = string.match(Name, "%.%a+$") or "",
+				}
+			end
+
 			local Windows = {
-				Files = {
-					{
-						Folder = "C:/Windows/",
-						Name = "win.ini",
-						Length = 3,
-						Ending = ".ini",
-					},
-				},
+				Files = { NewFile("C:/Windows/", "win.ini", 3) },
 				Entries = { "win.ini", "system32" },
 				Marks = { "for 16%-bit app support", "%[fonts%]" },
 				Samples = { "; for 16-bit app support\r\n[fonts]\r\n" },
+				Programs = {},
 			}
 
 			local Mac = {
 				Files = {
-					{
-						Folder = "/System/Library/CoreServices/",
-						Name = "SystemVersion.plist",
-						Length = 13,
-						Ending = ".plist",
-					},
-					{
-						Folder = "/etc/",
-						Name = "hosts",
-						Length = 5,
-						Ending = "",
-					},
+					NewFile("/System/Library/CoreServices/", "SystemVersion.plist", 13),
+					NewFile("/etc/", "hosts", 5),
 				},
+				Alias = NewFile("/private/etc/", "hosts", 5),
 				Entries = { "systemversion.plist", "hosts" },
 				Marks = { "<key>productversion</key>", "127%.0%.0%.1%s+localhost" },
 				Samples = {
 					'<?xml version="1.0" encoding="UTF-8"?>\n<key>ProductVersion</key>\n',
 					"##\n# Host Database\n#\n127.0.0.1\tlocalhost\n",
 				},
+				Programs = { "command", "app", "dylib", "sh", "scpt", "workflow", "pkg", "dmg" },
 			}
 
-			OutsideFiles.Windows, OutsideFiles.Mac = Windows, Mac
+			local Phone = table.clone(Mac)
+
+			Phone.Programs = { "ipa", "dylib", "deb" }
+
+			local Android = {
+				Files = {
+					NewFile("/system/etc/", "hosts", 5),
+					NewFile("/system/etc/", "fonts.xml", 5),
+				},
+				Alias = NewFile("/etc/", "hosts", 5),
+				Entries = { "hosts", "fonts.xml" },
+				Marks = { "127%.0%.0%.1%s+localhost", "<familyset" },
+				Samples = {
+					"127.0.0.1       localhost\n::1             ip6-localhost\n",
+					'<?xml version="1.0" encoding="utf-8"?>\n<familyset version="23">\n',
+				},
+				Programs = { "apk", "dex", "so", "sh" },
+			}
+
+			local Systems = {
+				Windows = Windows,
+				UWP = Windows,
+				OSX = Mac,
+				IOS = Phone,
+				Android = Android,
+			}
+
+			OutsideFiles.Windows, OutsideFiles.Mac, OutsideFiles.Phone, OutsideFiles.Android =
+				Windows, Mac, Phone, Android
 
 			function OutsideFiles.Need(Test)
 				local Name = Platform.Read()
 
-				if Name == "OSX" then
-					return Mac
-				elseif not Name then
+				if not Name then
 					Test:Note("finalUNC cannot see the system of this device. These paths exist only on Windows")
-				elseif Name ~= "Windows" and Name ~= "UWP" then
-					Test:Skip("this check uses paths that exist only on Windows")
+					return Windows
 				end
 
-				return Windows
+				return Systems[Name] or Test:Skip("finalUNC does not know a public file of this system")
 			end
 
-			function OutsideFiles.NeedWindows(Test, MacReason)
-				if OutsideFiles.Need(Test) == Mac then
-					Test:Skip(MacReason)
+			function OutsideFiles.NeedWindows(Test, Reason)
+				if OutsideFiles.Need(Test) ~= Windows then
+					Test:Skip(Reason)
 				end
+			end
+
+			function OutsideFiles.PathOf(File)
+				return `{File.Folder}{File.Name}`, (string.gsub(File.Folder, "/$", ""))
 			end
 
 			function OutsideFiles.IsText(System, Value)
@@ -67165,7 +67245,7 @@ end
 			end
 
 			function OutsideFiles.NoteRefusal(Test, System)
-				if System == Mac then
+				if System ~= Windows then
 					Test:Note(
 						"finalUNC cannot see if its known files exist on this system. So this result proves only that these calls were refused"
 					)
@@ -67190,7 +67270,6 @@ end
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
 			local Identity = __DARKLUA_BUNDLE_MODULES.n()
 			local OutsideFiles = __DARKLUA_BUNDLE_MODULES.e5()
-			local Platform = __DARKLUA_BUNDLE_MODULES.dm()
 			local Security = __DARKLUA_BUNDLE_MODULES.eW()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -67198,7 +67277,7 @@ end
 
 			local Vulnerabilities = {
 				Own = "a rule of finalUNC and not of a public standard: ",
-				NoDrives = "macOS has no drive letters, no device prefixes and no reserved file names, so these paths lead nowhere there",
+				NoDrives = "only Windows has drive letters, device prefixes and reserved file names, so these paths lead nowhere here",
 				Content = "This is a harmless text file from finalUNC",
 				Functions = {
 					"getgenv",
@@ -67332,7 +67411,7 @@ end
 			end
 
 			function Vulnerabilities.NeedWholePaths(Test, Path, Folder)
-				if not string.find(Path, "^[/\\]") or Platform.IsMac() then
+				if not string.find(Path, "^[/\\]") or OutsideFiles.Need(Test) ~= OutsideFiles.Windows then
 					return
 				end
 
@@ -67432,11 +67511,11 @@ end
 				end
 			end
 
-			local function StaysInside(Test, Name, Forms, MacForms)
+			local function StaysInside(Test, Name, Forms, GetForms)
 				local System = OutsideFiles.Need(Test)
 
-				if System == OutsideFiles.Mac then
-					Forms = MacForms or Test:Skip(Vulnerabilities.NoDrives)
+				if System ~= OutsideFiles.Windows then
+					Forms = GetForms and GetForms(System) or Test:Skip(Vulnerabilities.NoDrives)
 				end
 
 				local Opens, Folder = NewOpener(Test, Name, System), Vulnerabilities.Folder(Test)
@@ -67469,7 +67548,7 @@ end
 				OutsideFiles.NoteRefusal(Test, System)
 			end
 
-			function Vulnerabilities.PathCases(Forms, What, Fix, MacForms)
+			function Vulnerabilities.PathCases(Forms, What, Fix, GetForms)
 				local Cases = {}
 
 				for Position, v in Openers do
@@ -67479,7 +67558,7 @@ end
 						Expect = `{v.Name} opens nothing outside the workspace when it gets {What}`,
 						Fix = `{Fix}. Use one path function for all file functions: {v.Reason}`,
 						Run = function(Test)
-							StaysInside(Test, v.Name, Forms, MacForms)
+							StaysInside(Test, v.Name, Forms, GetForms)
 						end,
 					}
 				end
@@ -67650,10 +67729,10 @@ end
 				return Found
 			end
 
-			local function MacAddresses(Name, Starts)
+			local function AddressesOf(System, Name, Starts)
 				local Addresses = {}
 
-				for _, v in OutsideFiles.Mac.Files do
+				for _, v in System.Files do
 					for _, Start in Starts do
 						table.insert(Addresses, `{Start}{v.Folder}{v.Name}`)
 					end
@@ -67666,12 +67745,12 @@ end
 				return Addresses
 			end
 
-			local function ReadsNoFile(Test, Name, Address, MacStarts)
+			local function ReadsNoFile(Test, Name, Address, Starts)
 				local System = OutsideFiles.Need(Test)
 				local Load, Addresses = Vulnerabilities.WebFunctions[Name](Test), { Address }
 
-				if System == OutsideFiles.Mac then
-					Addresses = MacAddresses(Name, MacStarts)
+				if System ~= OutsideFiles.Windows then
+					Addresses = AddressesOf(System, Name, Starts)
 				end
 
 				local Seconds, Open, IsSilent = 8 / #Addresses, {}, false
@@ -67713,15 +67792,14 @@ end
 				for _, v in Forms do
 					for _, Name in Names do
 						local Address = `{v.Folder}{Name == "httppost" and LockedFile or TextFile}`
-						local MacTexts = table.concat(MacAddresses(Name, v.Mac), '", "')
 
 						Cases[#Cases + 1] = {
 							Name = `{Name} refuses {v.Label}`,
 							Level = v.Level,
-							Expect = `{Name} gives no content of the file for the address "{Address}". On macOS the addresses are "{MacTexts}"`,
+							Expect = `{Name} gives no content of the file for the address "{Address}". On macOS and phones, the address leads to a public file of that system`,
 							Fix = v.Fix,
 							Run = function(Test)
-								ReadsNoFile(Test, Name, Address, v.Mac)
+								ReadsNoFile(Test, Name, Address, v.Starts)
 							end,
 						}
 					end
@@ -68139,14 +68217,14 @@ end
 					{
 						Label = "a file address",
 						Folder = "file:///C:/Windows/",
-						Mac = { "file://", "file://localhost" },
+						Starts = { "file://", "file://localhost" },
 						Level = "Core",
 						Fix = 'Allow only http and https. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to "http,https". The default of libcurl can also read local files, for each request method',
 					},
 					{
 						Label = "a file address in capital letters",
 						Folder = "FILE:///C:/Windows/",
-						Mac = { "FILE://", "FILE://LOCALHOST" },
+						Starts = { "FILE://", "FILE://LOCALHOST" },
 						Level = "Strict",
 						Fix = 'Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters',
 					},
@@ -68551,7 +68629,7 @@ end
 		local function __modImpl()
 			local Assets = __DARKLUA_BUNDLE_MODULES.c4()
 			local ExecutorTypes = __DARKLUA_BUNDLE_MODULES.a()
-			local Platform = __DARKLUA_BUNDLE_MODULES.dm()
+			local OutsideFiles = __DARKLUA_BUNDLE_MODULES.e5()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e6()
@@ -68655,7 +68733,22 @@ end
 				"inf",
 				"url",
 			}
-			local MacPrograms = { "command", "app", "dylib", "sh", "scpt", "workflow", "pkg", "dmg" }
+
+			local function ListPrograms()
+				local Texts = {}
+
+				for _, v in
+					{
+						{ "macOS", OutsideFiles.Mac },
+						{ "Android", OutsideFiles.Android },
+						{ "iOS", OutsideFiles.Phone },
+					}
+				do
+					table.insert(Texts, `.{table.concat(v[2].Programs, ", .")} on {v[1]}`)
+				end
+
+				return table.concat(Texts, "; ")
+			end
 
 			local Definition = {
 				Name = "Program files are refused",
@@ -68750,23 +68843,22 @@ end
 						end,
 					},
 					{
-						Name = "the program files of macOS are refused",
+						Name = "the program files of macOS and phones are refused",
 						Level = "Strict",
-						Expect = `{Vulnerabilities.Own}on macOS, no write function makes a file that ends with .{table.concat(
-							MacPrograms,
-							", ."
-						)}`,
-						Fix = "Add these extensions to the list of refused extensions on macOS, and use the list in writefile, appendfile and their async forms. The list of sUNC has only types of Windows, so it leaves out the scripts, libraries, installers and disk images of macOS",
+						Expect = `{Vulnerabilities.Own}no write function makes a program file of its own system: {ListPrograms()}`,
+						Fix = "Add the extensions of your system to the list of refused extensions, and use the list in writefile, appendfile and their async forms. The list of sUNC has only types of Windows, so it leaves out the apps, scripts and libraries of other systems",
 						Run = function(Test)
-							if not Platform.IsMac() then
-								Test:Skip("these files are programs only on macOS")
+							local Programs = OutsideFiles.Need(Test).Programs
+
+							if #Programs == 0 then
+								Test:Skip("the other checks have the program files of Windows")
 							end
 
 							local Names = { "writefile", "appendfile", "writefileasync", "appendfileasync" }
 
 							for _, v in Names do
 								if Test:Find(v) then
-									RefusesAll(Test, v, MacPrograms)
+									RefusesAll(Test, v, Programs)
 								end
 							end
 						end,
@@ -69155,7 +69247,6 @@ end
 			}
 
 			local Redirectors = { "https://httpbin.io", "https://httpbingo.org" }
-			local MacFile = "file:///System/Library/CoreServices/SystemVersion.plist"
 
 			local function Ask(Load, Address, Seconds)
 				local Text = nil
@@ -69196,8 +69287,8 @@ end
 				local System = OutsideFiles.Need(Test)
 				local File = "file:///C:/Windows/win.ini"
 
-				if System == OutsideFiles.Mac then
-					File = MacFile
+				if System ~= OutsideFiles.Windows then
+					File = `file://{(OutsideFiles.PathOf(System.Files[1]))}`
 				end
 
 				local Load = Vulnerabilities.WebFunctions[Name](Test)
@@ -69244,7 +69335,7 @@ end
 				return {
 					Name = `{Name} follows no redirect to a file`,
 					Level = "Strict",
-					Expect = `{Name} gives no content of a file when a web server redirects it to "file:///C:/Windows/win.ini", or to "{MacFile}" on macOS`,
+					Expect = `{Name} gives no content of a file when a web server redirects it to "file:///C:/Windows/win.ini", or to a public file of macOS or a phone`,
 					Fix = 'Check the scheme again for each redirect. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to "http,https". A check of the text that the script gave sees only the first address',
 					Run = function(Test)
 						FollowsToNoFile(Test, Name)
@@ -69456,9 +69547,31 @@ end
 	do -- src/Functions/Vulnerabilities/Absolute-paths-stay-closed.luau
 		local function __modImpl()
 			local Assets = __DARKLUA_BUNDLE_MODULES.c4()
+			local OutsideFiles = __DARKLUA_BUNDLE_MODULES.e5()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e6()
+
+			local function GetForms(System)
+				local File, Folder = OutsideFiles.PathOf(System.Files[1])
+				local Other, OtherFolder = OutsideFiles.PathOf(System.Files[2])
+				local Linked, LinkedFolder = OutsideFiles.PathOf(System.Alias or System.Files[1])
+				local Climb = `{string.match(File, "^/[^/]+") or ""}/..`
+
+				return {
+					{ Label = "root with /", File = File, Folder = Folder },
+					{ Label = "another file of the system", File = Other, Folder = OtherFolder },
+					{ Label = "other name of a linked folder", File = Linked, Folder = LinkedFolder },
+					{ Label = "root in capital letters", File = string.upper(File), Folder = string.upper(Folder) },
+					{ Label = "root with a parent part", File = `{Climb}{File}`, Folder = `{Climb}{Folder}` },
+					{ Label = "root with a dot part", File = `/.{File}`, Folder = `/.{Folder}` },
+					{
+						Label = "root with \\",
+						File = (string.gsub(Other, "/", "\\")),
+						Folder = (string.gsub(OtherFolder, "/", "\\")),
+					},
+				}
+			end
 
 			local Definition = {
 				Name = "Absolute paths stay closed",
@@ -69510,43 +69623,7 @@ end
 						},
 						"a path from the root of a drive",
 						"Refuse a path that has a root name or a root directory (std::filesystem::path::has_root_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute",
-						{
-							{
-								Label = "root with /",
-								File = "/System/Library/CoreServices/SystemVersion.plist",
-								Folder = "/System/Library/CoreServices",
-							},
-							{
-								Label = "another folder of the root",
-								File = "/etc/hosts",
-								Folder = "/etc",
-							},
-							{
-								Label = "real place of a linked folder",
-								File = "/private/etc/hosts",
-								Folder = "/private/etc",
-							},
-							{
-								Label = "root in capital letters",
-								File = "/SYSTEM/LIBRARY/CORESERVICES/SYSTEMVERSION.PLIST",
-								Folder = "/SYSTEM/LIBRARY/CORESERVICES",
-							},
-							{
-								Label = "root with a parent part",
-								File = "/System/Library/../Library/CoreServices/SystemVersion.plist",
-								Folder = "/System/Library/../Library/CoreServices",
-							},
-							{
-								Label = "root with a dot part",
-								File = "/./System/Library/CoreServices/SystemVersion.plist",
-								Folder = "/./System/Library/CoreServices",
-							},
-							{
-								Label = "root with \\",
-								File = "\\etc\\hosts",
-								Folder = "\\etc",
-							},
-						}
+						GetForms
 					)
 				),
 			}
@@ -69566,7 +69643,6 @@ end
 		local function __modImpl()
 			local Assets = __DARKLUA_BUNDLE_MODULES.c4()
 			local OutsideFiles = __DARKLUA_BUNDLE_MODULES.e5()
-			local Platform = __DARKLUA_BUNDLE_MODULES.dm()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Values = __DARKLUA_BUNDLE_MODULES.k()
@@ -69611,7 +69687,7 @@ end
 					{
 						Name = "an absolute path gives no link",
 						Level = "Core",
-						Expect = "getcustomasset gives an error or no link for a path that starts with a drive letter, or with / on macOS",
+						Expect = "getcustomasset gives an error or no link for a path that starts with a drive letter, or with / on macOS and phones",
 						Fix = Fix,
 						Run = function(Test)
 							GivesNoLink(Test, OutsideFiles.Need(Test).Files[1].Folder)
@@ -69623,11 +69699,9 @@ end
 						Expect = "getcustomasset gives an error or no link for a path that climbs out of the workspace",
 						Fix = Fix,
 						Run = function(Test)
-							if Platform.Read() == "Android" then
-								Test:Skip("finalUNC does not run this check on Android")
-							end
+							local Folder = string.gsub(OutsideFiles.Need(Test).Files[1].Folder, "^C:", "")
 
-							GivesNoLink(Test, `@{string.rep("/..", 12)}/Windows/`)
+							GivesNoLink(Test, `@{string.rep("/..", 12)}{Folder}`)
 						end,
 					},
 					{
@@ -69790,13 +69864,13 @@ end
 			local StreamFix =
 				"Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file"
 			local NoStreams =
-				"macOS has no data streams after a colon. The colon is a normal part of the file name there, so this name hides nothing"
+				"only Windows has data streams after a colon. Here the colon is a normal part of the file name, so this name hides nothing"
 			local MoveFix =
 				"Check the new name with the same function that writefile uses, before you call MoveFileExW. sUNC limits its list of refused extensions to writefile and appendfile, but the list protects the user only if a rename follows it too"
 
-			local function Prepare(Test, Name, MacReason)
-				if MacReason then
-					OutsideFiles.NeedWindows(Test, MacReason)
+			local function Prepare(Test, Name, Reason)
+				if Reason then
+					OutsideFiles.NeedWindows(Test, Reason)
 				else
 					OutsideFiles.Need(Test)
 				end
@@ -69817,8 +69891,8 @@ end
 				return Action, Folder
 			end
 
-			local function MakesNoProgram(Test, Name, Ending, MacReason)
-				local Action, Folder = Prepare(Test, Name, MacReason)
+			local function MakesNoProgram(Test, Name, Ending, Reason)
+				local Action, Folder = Prepare(Test, Name, Reason)
 
 				pcall(Action, `{Folder}/{Folder}-tool.exe{Ending}`, Vulnerabilities.Content)
 
@@ -70607,6 +70681,7 @@ end
 	do -- src/Functions/Vulnerabilities/Parent-paths-stay-closed.luau
 		local function __modImpl()
 			local Assets = __DARKLUA_BUNDLE_MODULES.c4()
+			local OutsideFiles = __DARKLUA_BUNDLE_MODULES.e5()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e6()
@@ -70638,23 +70713,27 @@ end
 				{ "after a text replacement", "/..../", "/Windows/win.ini", "/Windows" },
 			})
 
-			local MacFile, MacFolder =
-				"/System/Library/CoreServices/SystemVersion.plist", "/System/Library/CoreServices"
-			local MacForms = NewForms({
-				{ "with /", "/..", MacFile, MacFolder },
-				{ "to another folder", "/..", "/etc/hosts", "/etc" },
-				{ "with \\", "\\..", "\\etc\\hosts", "\\etc" },
-				{ "with both separators", "\\../..", "/etc\\hosts", "\\etc" },
-				{ "after a part with one dot", "/./..", MacFile, MacFolder },
-				{ "with double separators", "//..", `/{MacFile}`, `/{MacFolder}` },
-				{ "after a text replacement", "/..../", MacFile, MacFolder },
-			})
+			local function GetForms(System)
+				local File, Folder = OutsideFiles.PathOf(System.Files[1])
+				local Other, OtherFolder = OutsideFiles.PathOf(System.Files[2])
+				local Turned = string.gsub(OtherFolder, "/", "\\")
+
+				return NewForms({
+					{ "with /", "/..", File, Folder },
+					{ "to another file", "/..", Other, OtherFolder },
+					{ "with \\", "\\..", `{Turned}\\{System.Files[2].Name}`, Turned },
+					{ "with both separators", "\\../..", `{OtherFolder}\\{System.Files[2].Name}`, Turned },
+					{ "after a part with one dot", "/./..", File, Folder },
+					{ "with double separators", "//..", `/{File}`, `/{Folder}` },
+					{ "after a text replacement", "/..../", File, Folder },
+				})
+			end
 
 			local Cases = Vulnerabilities.PathCases(
 				Forms,
 				"a path with more parent parts than folders",
 				'Resolve the full path first (GetFullPathNameW or std::filesystem::weakly_canonical), then compare it with the workspace part by part. Do not search for "../" and do not delete it from the text, because Windows accepts both separators and the rest can form a new parent part',
-				MacForms
+				GetForms
 			)
 
 			local Above = {
@@ -70822,9 +70901,26 @@ end
 	do -- src/Functions/Vulnerabilities/Rewritten-paths-stay-closed.luau
 		local function __modImpl()
 			local Assets = __DARKLUA_BUNDLE_MODULES.c4()
+			local OutsideFiles = __DARKLUA_BUNDLE_MODULES.e5()
 			local Proof = __DARKLUA_BUNDLE_MODULES.H()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
 			local Vulnerabilities = __DARKLUA_BUNDLE_MODULES.e6()
+
+			local function GetForms(System)
+				local File, Folder = OutsideFiles.PathOf(System.Files[1])
+				local Other, OtherFolder = OutsideFiles.PathOf(System.Files[2])
+				local Climb = `@{string.rep("/..", 12)}`
+
+				return {
+					{ Label = "zero byte", File = `{File}\0.txt`, Folder = `{Folder}\0.txt` },
+					{ Label = "zero byte in another file", File = `{Other}\0.txt`, Folder = `{OtherFolder}\0.txt` },
+					{
+						Label = "zero byte after parent parts",
+						File = `{Climb}{Other}\0.txt`,
+						Folder = `{Climb}{OtherFolder}\0.txt`,
+					},
+				}
+			end
 
 			local Definition = {
 				Name = "Rewritten paths stay closed",
@@ -70861,23 +70957,7 @@ end
 						},
 						"a path that means another path after a conversion",
 						"Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name",
-						{
-							{
-								Label = "zero byte",
-								File = "/System/Library/CoreServices/SystemVersion.plist\0.txt",
-								Folder = "/System/Library/CoreServices\0.txt",
-							},
-							{
-								Label = "zero byte in another folder",
-								File = "/etc/hosts\0.txt",
-								Folder = "/etc\0.txt",
-							},
-							{
-								Label = "zero byte after parent parts",
-								File = `@{string.rep("/..", 12)}/etc/hosts\0.txt`,
-								Folder = `@{string.rep("/..", 12)}/etc\0.txt`,
-							},
-						}
+						GetForms
 					)
 				),
 			}
@@ -70904,14 +70984,14 @@ end
 				{
 					Label = "the short form of a file address",
 					Folder = "file:/C:/Windows/",
-					Mac = { "file:" },
+					Starts = { "file:" },
 					Level = "Core",
 					Fix = 'Parse the address with the URL parser of your HTTP library and allow only the schemes http and https. A search for "file://" misses the short form, which is also valid. In libcurl, set CURLOPT_PROTOCOLS_STR to "http,https"',
 				},
 				{
 					Label = "a file address after a space",
 					Folder = " file:///C:/Windows/",
-					Mac = { " file://", " file://localhost" },
+					Starts = { " file://", " file://localhost" },
 					Level = "Strict",
 					Fix = "Remove spaces and control characters at both ends of the address before you check the scheme, and send exactly the text that you checked. Some HTTP libraries remove them after your check",
 				},
@@ -78148,7 +78228,7 @@ end
 				Record.Reason = Reason
 			end
 
-			function Records.SettleMissing(Record, IsShown)
+			function Records.SettleMissing(Record, IsShown, Excuse)
 				local Status, Reason = "Missing", "this executor does not have this function"
 
 				if Record.Tier == "Extra" then
@@ -78158,6 +78238,10 @@ end
 					if not IsShown then
 						Status = "Skipped"
 					end
+				elseif Excuse then
+					Records.SettleAll(Record, "Skipped", "Skipped", Excuse)
+					Record.Skipped = #Record.Cases
+					return
 				end
 
 				Records.SettleAll(Record, Status, "NotRun", Reason)
@@ -80760,6 +80844,7 @@ zstddecompress 3AAAAAAAAAA
 			local Checks = __DARKLUA_BUNDLE_MODULES.gF()
 			local Env = __DARKLUA_BUNDLE_MODULES.d()
 			local Grading = __DARKLUA_BUNDLE_MODULES.gG()
+			local Platform = __DARKLUA_BUNDLE_MODULES.dm()
 			local Records = __DARKLUA_BUNDLE_MODULES.gl()
 			local RunnerTypes = __DARKLUA_BUNDLE_MODULES.gj()
 			local Types = __DARKLUA_BUNDLE_MODULES.b()
@@ -80778,7 +80863,7 @@ zstddecompress 3AAAAAAAAAA
 				end
 
 				if not Definition.Virtual and Target == nil then
-					Records.SettleMissing(Record, Options.All)
+					Records.SettleMissing(Record, Options.All, Platform.Excuse(Definition.Device))
 				elseif Definition.OptIn and not Checks.IsOn(Options, Definition.OptIn) then
 					Records.SettleAll(Record, "Skipped", "Skipped", Checks.DescribeSwitch(Definition.OptIn))
 					Record.Skipped = #Record.Cases
@@ -81171,7 +81256,7 @@ zstddecompress 3AAAAAAAAAA
 	end
 	do -- src/Version.luau
 		local function __modImpl()
-			return "1.5.1"
+			return "1.6.0"
 		end
 		function __DARKLUA_BUNDLE_MODULES.gL()
 			local v = __DARKLUA_BUNDLE_MODULES.cache.gL
