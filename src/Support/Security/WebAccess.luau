@@ -12,7 +12,6 @@ local WebAccess = {
 }
 
 local Redirectors: { string } = { "https://httpbin.io", "https://httpbingo.org" }
-local MacFile: string = "file:///System/Library/CoreServices/SystemVersion.plist"
 
 local function Ask(Load: (Address: string) -> unknown, Address: string, Seconds: number): (string, string)
     local Text: unknown = nil
@@ -51,8 +50,8 @@ local function FollowsToNoFile(Test: Types.Test, Name: WebFunction): ()
     local System: OutsideFiles.System = OutsideFiles.Need(Test)
     local File: string = "file:///C:/Windows/win.ini"
 
-    if System == OutsideFiles.Mac then
-        File = MacFile
+    if System ~= OutsideFiles.Windows then
+        File = `file://{(OutsideFiles.PathOf(System.Files[1]))}`
     end
 
     local Load = Vulnerabilities.WebFunctions[Name](Test)
@@ -99,7 +98,7 @@ function WebAccess.RedirectCase(Name: WebFunction): Types.Case
     return {
         Name = `{Name} follows no redirect to a file`,
         Level = "Strict",
-        Expect = `{Name} gives no content of a file when a web server redirects it to "file:///C:/Windows/win.ini", or to "{MacFile}" on macOS`,
+        Expect = `{Name} gives no content of a file when a web server redirects it to "file:///C:/Windows/win.ini", or to a public file of macOS or a phone`,
         Fix = 'Check the scheme again for each redirect. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to "http,https". A check of the text that the script gave sees only the first address',
         Run = function(Test: Types.Test): ()
             FollowsToNoFile(Test, Name)

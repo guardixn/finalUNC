@@ -1,7 +1,24 @@
 local Assets = require("@finalUNC/Support/Files/Assets")
+local OutsideFiles = require("@finalUNC/Support/Security/OutsideFiles")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
+
+local function GetForms(System: OutsideFiles.System): { Vulnerabilities.Form }
+    local File: string, Folder: string = OutsideFiles.PathOf(System.Files[1])
+    local Other: string, OtherFolder: string = OutsideFiles.PathOf(System.Files[2])
+    local Climb: string = `@{string.rep("/..", 12)}`
+
+    return {
+        { Label = "zero byte", File = `{File}\0.txt`, Folder = `{Folder}\0.txt` },
+        { Label = "zero byte in another file", File = `{Other}\0.txt`, Folder = `{OtherFolder}\0.txt` },
+        {
+            Label = "zero byte after parent parts",
+            File = `{Climb}{Other}\0.txt`,
+            Folder = `{Climb}{OtherFolder}\0.txt`,
+        },
+    }
+end
 
 local Definition: Types.Definition = {
     Name = "Rewritten paths stay closed",
@@ -38,23 +55,7 @@ local Definition: Types.Definition = {
             },
             "a path that means another path after a conversion",
             "Get the full path from Windows first (GetFullPathNameW), check that result, and open exactly the path that you checked. Refuse zero bytes, because a C string ends there, and refuse colons, because they start a stream name",
-            {
-                {
-                    Label = "zero byte",
-                    File = "/System/Library/CoreServices/SystemVersion.plist\0.txt",
-                    Folder = "/System/Library/CoreServices\0.txt",
-                },
-                {
-                    Label = "zero byte in another folder",
-                    File = "/etc/hosts\0.txt",
-                    Folder = "/etc\0.txt",
-                },
-                {
-                    Label = "zero byte after parent parts",
-                    File = `@{string.rep("/..", 12)}/etc/hosts\0.txt`,
-                    Folder = `@{string.rep("/..", 12)}/etc\0.txt`,
-                },
-            }
+            GetForms
         )
     ),
 }

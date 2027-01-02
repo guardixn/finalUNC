@@ -1,6 +1,5 @@
 local Assets = require("@finalUNC/Support/Files/Assets")
 local OutsideFiles = require("@finalUNC/Support/Security/OutsideFiles")
-local Platform = require("@finalUNC/Support/Client/Platform")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
@@ -45,7 +44,7 @@ local Definition: Types.Definition = {
         {
             Name = "an absolute path gives no link",
             Level = "Core",
-            Expect = "getcustomasset gives an error or no link for a path that starts with a drive letter, or with / on macOS",
+            Expect = "getcustomasset gives an error or no link for a path that starts with a drive letter, or with / on macOS and phones",
             Fix = Fix,
             Run = function(Test: Types.Test)
                 GivesNoLink(Test, OutsideFiles.Need(Test).Files[1].Folder)
@@ -57,11 +56,9 @@ local Definition: Types.Definition = {
             Expect = "getcustomasset gives an error or no link for a path that climbs out of the workspace",
             Fix = Fix,
             Run = function(Test: Types.Test)
-                if Platform.Read() == "Android" then
-                    Test:Skip("finalUNC does not run this check on Android")
-                end
+                local Folder: string = string.gsub(OutsideFiles.Need(Test).Files[1].Folder, "^C:", "")
 
-                GivesNoLink(Test, `@{string.rep("/..", 12)}/Windows/`)
+                GivesNoLink(Test, `@{string.rep("/..", 12)}{Folder}`)
             end,
         },
         {

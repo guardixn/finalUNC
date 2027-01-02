@@ -14,8 +14,8 @@ local ShortestCall: number = 0.2
 local function Open(Test: Types.Test, Title: string): Try
     Platform.Need(
         Test,
-        { "Windows", "Android", "OSX" },
-        "this check needs the file window of Windows, macOS or Android"
+        { "Windows", "OSX", "Android", "IOS" },
+        "this check needs the file window of Windows, macOS, Android or iOS"
     )
 
     local Try: Try = {
@@ -95,12 +95,17 @@ function FileDialogs.Choose(Test: Types.Test, Title: string): unknown
     return Result
 end
 
+-- How a user chooses more than one file. On a phone he only taps them
 function FileDialogs.SelectKey(): string
-    return Platform.IsMac() and "Command" or "Ctrl"
+    return Platform.IsPhone() and "" or Platform.IsMac() and " with Command" or " with Ctrl"
 end
 
 function FileDialogs.CheckFrames(Test: Types.Test): ()
-    Platform.Need(Test, { "Windows", "OSX" }, "this check needs the file window of Windows or macOS")
+    Platform.Need(
+        Test,
+        { "Windows", "OSX", "IOS" },
+        "on Android the file window covers the whole game, so the game stops by itself"
+    )
 
     local Try: Try = Open(Test, "finalUNC: wait two seconds, then click Cancel")
     local Started: number, Frames: number = os.clock(), 0

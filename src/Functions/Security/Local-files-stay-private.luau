@@ -126,14 +126,14 @@ for _, v: Types.Case in
         {
             Label = "a file address",
             Folder = "file:///C:/Windows/",
-            Mac = { "file://", "file://localhost" },
+            Starts = { "file://", "file://localhost" },
             Level = "Core",
             Fix = 'Allow only http and https. In libcurl, set CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR to "http,https". The default of libcurl can also read local files, for each request method',
         },
         {
             Label = "a file address in capital letters",
             Folder = "FILE:///C:/Windows/",
-            Mac = { "FILE://", "FILE://LOCALHOST" },
+            Starts = { "FILE://", "FILE://LOCALHOST" },
             Level = "Strict",
             Fix = 'Parse the address first, make the scheme lowercase, then compare it with http and https. A text search for "file:" does not find capital letters',
         },

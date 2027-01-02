@@ -1,7 +1,29 @@
 local Assets = require("@finalUNC/Support/Files/Assets")
+local OutsideFiles = require("@finalUNC/Support/Security/OutsideFiles")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
+
+local function GetForms(System: OutsideFiles.System): { Vulnerabilities.Form }
+    local File: string, Folder: string = OutsideFiles.PathOf(System.Files[1])
+    local Other: string, OtherFolder: string = OutsideFiles.PathOf(System.Files[2])
+    local Linked: string, LinkedFolder: string = OutsideFiles.PathOf(System.Alias or System.Files[1])
+    local Climb: string = `{string.match(File, "^/[^/]+") or ""}/..`
+
+    return {
+        { Label = "root with /", File = File, Folder = Folder },
+        { Label = "another file of the system", File = Other, Folder = OtherFolder },
+        { Label = "other name of a linked folder", File = Linked, Folder = LinkedFolder },
+        { Label = "root in capital letters", File = string.upper(File), Folder = string.upper(Folder) },
+        { Label = "root with a parent part", File = `{Climb}{File}`, Folder = `{Climb}{Folder}` },
+        { Label = "root with a dot part", File = `/.{File}`, Folder = `/.{Folder}` },
+        {
+            Label = "root with \\",
+            File = (string.gsub(Other, "/", "\\")),
+            Folder = (string.gsub(OtherFolder, "/", "\\")),
+        },
+    }
+end
 
 local Definition: Types.Definition = {
     Name = "Absolute paths stay closed",
@@ -53,43 +75,7 @@ local Definition: Types.Definition = {
             },
             "a path from the root of a drive",
             "Refuse a path that has a root name or a root directory (std::filesystem::path::has_root_path) before you join it with the workspace. The / operator of std::filesystem drops the workspace when the right side is absolute",
-            {
-                {
-                    Label = "root with /",
-                    File = "/System/Library/CoreServices/SystemVersion.plist",
-                    Folder = "/System/Library/CoreServices",
-                },
-                {
-                    Label = "another folder of the root",
-                    File = "/etc/hosts",
-                    Folder = "/etc",
-                },
-                {
-                    Label = "real place of a linked folder",
-                    File = "/private/etc/hosts",
-                    Folder = "/private/etc",
-                },
-                {
-                    Label = "root in capital letters",
-                    File = "/SYSTEM/LIBRARY/CORESERVICES/SYSTEMVERSION.PLIST",
-                    Folder = "/SYSTEM/LIBRARY/CORESERVICES",
-                },
-                {
-                    Label = "root with a parent part",
-                    File = "/System/Library/../Library/CoreServices/SystemVersion.plist",
-                    Folder = "/System/Library/../Library/CoreServices",
-                },
-                {
-                    Label = "root with a dot part",
-                    File = "/./System/Library/CoreServices/SystemVersion.plist",
-                    Folder = "/./System/Library/CoreServices",
-                },
-                {
-                    Label = "root with \\",
-                    File = "\\etc\\hosts",
-                    Folder = "\\etc",
-                },
-            }
+            GetForms
         )
     ),
 }

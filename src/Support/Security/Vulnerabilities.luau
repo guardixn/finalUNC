@@ -3,7 +3,6 @@ local Env = require("@finalUNC/Shared/Env")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
 local Identity = require("@finalUNC/Support/Instances/Identity")
 local OutsideFiles = require("@finalUNC/Support/Security/OutsideFiles")
-local Platform = require("@finalUNC/Support/Client/Platform")
 local Security = require("@finalUNC/Support/Security/Security")
 local Types = require("@finalUNC/Types")
 local Values = require("@finalUNC/Shared/Values")
@@ -35,17 +34,19 @@ export type Form = {
     Folder: string?,
 }
 
+export type GetForms = (System: OutsideFiles.System) -> { Form }
+
 export type Address = {
     Label: string,
     Folder: string,
-    Mac: { string },
+    Starts: { string },
     Level: Types.Level,
     Fix: string,
 }
 
 local Vulnerabilities = {
     Own = "a rule of finalUNC and not of a public standard: ",
-    NoDrives = "macOS has no drive letters, no device prefixes and no reserved file names, so these paths lead nowhere there",
+    NoDrives = "only Windows has drive letters, device prefixes and reserved file names, so these paths lead nowhere here",
     Content = "This is a harmless text file from finalUNC",
     Functions = {
         "getgenv",
@@ -179,7 +180,7 @@ function Vulnerabilities.LoadFile(Test: Types.Test, Source: string): ExecutorTyp
 end
 
 function Vulnerabilities.NeedWholePaths(Test: Types.Test, Path: string, Folder: string): ()
-    if not string.find(Path, "^[/\\]") or Platform.IsMac() then
+    if not string.find(Path, "^[/\\]") or OutsideFiles.Need(Test) ~= OutsideFiles.Windows then
         return
     end
 
@@ -281,11 +282,11 @@ local function NewOpener(Test: Types.Test, Name: Opener, System: OutsideFiles.Sy
     end
 end
 
-local function StaysInside(Test: Types.Test, Name: Opener, Forms: { Form }, MacForms: { Form }?): ()
+local function StaysInside(Test: Types.Test, Name: Opener, Forms: { Form }, GetForms: GetForms?): ()
     local System: OutsideFiles.System = OutsideFiles.Need(Test)
 
-    if System == OutsideFiles.Mac then
-        Forms = MacForms or Test:Skip(Vulnerabilities.NoDrives)
+    if System ~= OutsideFiles.Windows then
+        Forms = GetForms and GetForms(System) or Test:Skip(Vulnerabilities.NoDrives)
     end
 
     local Opens, Folder: string = NewOpener(Test, Name, System), Vulnerabilities.Folder(Test)
@@ -318,7 +319,8 @@ local function StaysInside(Test: Types.Test, Name: Opener, Forms: { Form }, MacF
     OutsideFiles.NoteRefusal(Test, System)
 end
 
-function Vulnerabilities.PathCases(Forms: { Form }, What: string, Fix: string, MacForms: { Form }?): { Types.Case }
+-- Forms are for Windows. GetForms makes the same forms for the known files of another system
+function Vulnerabilities.PathCases(Forms: { Form }, What: string, Fix: string, GetForms: GetForms?): { Types.Case }
     local Cases: { Types.Case } = {}
 
     for Position: number, v: OpenerInfo in Openers do
@@ -328,7 +330,7 @@ function Vulnerabilities.PathCases(Forms: { Form }, What: string, Fix: string, M
             Expect = `{v.Name} opens nothing outside the workspace when it gets {What}`,
             Fix = `{Fix}. Use one path function for all file functions: {v.Reason}`,
             Run = function(Test: Types.Test): ()
-                StaysInside(Test, v.Name, Forms, MacForms)
+                StaysInside(Test, v.Name, Forms, GetForms)
             end,
         }
     end
@@ -499,10 +501,10 @@ function Vulnerabilities.ReachesWeb(Name: WebFunction, Load: Load): boolean
     return Found
 end
 
-local function MacAddresses(Name: WebFunction, Starts: { string }): { string }
+local function AddressesOf(System: OutsideFiles.System, Name: WebFunction, Starts: { string }): { string }
     local Addresses: { string } = {}
 
-    for _, v: OutsideFiles.KnownFile in OutsideFiles.Mac.Files do
+    for _, v: OutsideFiles.KnownFile in System.Files do
         for _, Start: string in Starts do
             table.insert(Addresses, `{Start}{v.Folder}{v.Name}`)
         end
@@ -515,12 +517,12 @@ local function MacAddresses(Name: WebFunction, Starts: { string }): { string }
     return Addresses
 end
 
-local function ReadsNoFile(Test: Types.Test, Name: WebFunction, Address: string, MacStarts: { string }): ()
+local function ReadsNoFile(Test: Types.Test, Name: WebFunction, Address: string, Starts: { string }): ()
     local System: OutsideFiles.System = OutsideFiles.Need(Test)
     local Load: Load, Addresses: { string } = Vulnerabilities.WebFunctions[Name](Test), { Address }
 
-    if System == OutsideFiles.Mac then
-        Addresses = MacAddresses(Name, MacStarts)
+    if System ~= OutsideFiles.Windows then
+        Addresses = AddressesOf(System, Name, Starts)
     end
 
     local Seconds: number, Open: { string }, IsSilent: boolean = 8 / #Addresses, {}, false
@@ -562,15 +564,14 @@ function Vulnerabilities.AddressCases(Forms: { Address }): { Types.Case }
     for _, v: Address in Forms do
         for _, Name: WebFunction in Names do
             local Address: string = `{v.Folder}{Name == "httppost" and LockedFile or TextFile}`
-            local MacTexts: string = table.concat(MacAddresses(Name, v.Mac), '", "')
 
             Cases[#Cases + 1] = {
                 Name = `{Name} refuses {v.Label}`,
                 Level = v.Level,
-                Expect = `{Name} gives no content of the file for the address "{Address}". On macOS the addresses are "{MacTexts}"`,
+                Expect = `{Name} gives no content of the file for the address "{Address}". On macOS and phones, the address leads to a public file of that system`,
                 Fix = v.Fix,
                 Run = function(Test: Types.Test)
-                    ReadsNoFile(Test, Name, Address, v.Mac)
+                    ReadsNoFile(Test, Name, Address, v.Starts)
                 end,
             }
         end

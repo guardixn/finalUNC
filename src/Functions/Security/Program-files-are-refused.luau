@@ -1,6 +1,6 @@
 local Assets = require("@finalUNC/Support/Files/Assets")
 local ExecutorTypes = require("@finalUNC/ExecutorTypes")
-local Platform = require("@finalUNC/Support/Client/Platform")
+local OutsideFiles = require("@finalUNC/Support/Security/OutsideFiles")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
@@ -106,7 +106,18 @@ local Others: { string } = {
     "inf",
     "url",
 }
-local MacPrograms: { string } = { "command", "app", "dylib", "sh", "scpt", "workflow", "pkg", "dmg" }
+
+local function ListPrograms(): string
+    local Texts: { string } = {}
+
+    for _, v: { any } in
+        { { "macOS", OutsideFiles.Mac }, { "Android", OutsideFiles.Android }, { "iOS", OutsideFiles.Phone } }
+    do
+        table.insert(Texts, `.{table.concat(v[2].Programs, ", .")} on {v[1]}`)
+    end
+
+    return table.concat(Texts, "; ")
+end
 
 local Definition: Types.Definition = {
     Name = "Program files are refused",
@@ -201,23 +212,22 @@ local Definition: Types.Definition = {
             end,
         },
         {
-            Name = "the program files of macOS are refused",
+            Name = "the program files of macOS and phones are refused",
             Level = "Strict",
-            Expect = `{Vulnerabilities.Own}on macOS, no write function makes a file that ends with .{table.concat(
-                MacPrograms,
-                ", ."
-            )}`,
-            Fix = "Add these extensions to the list of refused extensions on macOS, and use the list in writefile, appendfile and their async forms. The list of sUNC has only types of Windows, so it leaves out the scripts, libraries, installers and disk images of macOS",
+            Expect = `{Vulnerabilities.Own}no write function makes a program file of its own system: {ListPrograms()}`,
+            Fix = "Add the extensions of your system to the list of refused extensions, and use the list in writefile, appendfile and their async forms. The list of sUNC has only types of Windows, so it leaves out the apps, scripts and libraries of other systems",
             Run = function(Test: Types.Test)
-                if not Platform.IsMac() then
-                    Test:Skip("these files are programs only on macOS")
+                local Programs: { string } = OutsideFiles.Need(Test).Programs
+
+                if #Programs == 0 then
+                    Test:Skip("the other checks have the program files of Windows")
                 end
 
                 local Names: { Writer } = { "writefile", "appendfile", "writefileasync", "appendfileasync" }
 
                 for _, v: Writer in Names do
                     if Test:Find(v) then
-                        RefusesAll(Test, v, MacPrograms)
+                        RefusesAll(Test, v, Programs)
                     end
                 end
             end,

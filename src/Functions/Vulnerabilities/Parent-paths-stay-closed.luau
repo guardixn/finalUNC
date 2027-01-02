@@ -1,4 +1,5 @@
 local Assets = require("@finalUNC/Support/Files/Assets")
+local OutsideFiles = require("@finalUNC/Support/Security/OutsideFiles")
 local Proof = require("@finalUNC/Support/Proof/Proof")
 local Types = require("@finalUNC/Types")
 local Vulnerabilities = require("@finalUNC/Support/Security/Vulnerabilities")
@@ -30,23 +31,27 @@ local Forms: { Vulnerabilities.Form } = NewForms({
     { "after a text replacement", "/..../", "/Windows/win.ini", "/Windows" },
 })
 
-local MacFile: string, MacFolder: string =
-    "/System/Library/CoreServices/SystemVersion.plist", "/System/Library/CoreServices"
-local MacForms: { Vulnerabilities.Form } = NewForms({
-    { "with /", "/..", MacFile, MacFolder },
-    { "to another folder", "/..", "/etc/hosts", "/etc" },
-    { "with \\", "\\..", "\\etc\\hosts", "\\etc" },
-    { "with both separators", "\\../..", "/etc\\hosts", "\\etc" },
-    { "after a part with one dot", "/./..", MacFile, MacFolder },
-    { "with double separators", "//..", `/{MacFile}`, `/{MacFolder}` },
-    { "after a text replacement", "/..../", MacFile, MacFolder },
-})
+local function GetForms(System: OutsideFiles.System): { Vulnerabilities.Form }
+    local File: string, Folder: string = OutsideFiles.PathOf(System.Files[1])
+    local Other: string, OtherFolder: string = OutsideFiles.PathOf(System.Files[2])
+    local Turned: string = string.gsub(OtherFolder, "/", "\\")
+
+    return NewForms({
+        { "with /", "/..", File, Folder },
+        { "to another file", "/..", Other, OtherFolder },
+        { "with \\", "\\..", `{Turned}\\{System.Files[2].Name}`, Turned },
+        { "with both separators", "\\../..", `{OtherFolder}\\{System.Files[2].Name}`, Turned },
+        { "after a part with one dot", "/./..", File, Folder },
+        { "with double separators", "//..", `/{File}`, `/{Folder}` },
+        { "after a text replacement", "/..../", File, Folder },
+    })
+end
 
 local Cases: { Types.Case } = Vulnerabilities.PathCases(
     Forms,
     "a path with more parent parts than folders",
     'Resolve the full path first (GetFullPathNameW or std::filesystem::weakly_canonical), then compare it with the workspace part by part. Do not search for "../" and do not delete it from the text, because Windows accepts both separators and the rest can form a new parent part',
-    MacForms
+    GetForms
 )
 
 local Above: Types.Case = {

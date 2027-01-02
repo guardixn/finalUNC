@@ -11,13 +11,13 @@ type Name = "writefile" | "appendfile" | "renamefile" | "movefile"
 local StreamFix: string =
     "Refuse a colon in each path. On Windows, the text after a colon names a second data stream of the same file"
 local NoStreams: string =
-    "macOS has no data streams after a colon. The colon is a normal part of the file name there, so this name hides nothing"
+    "only Windows has data streams after a colon. Here the colon is a normal part of the file name, so this name hides nothing"
 local MoveFix: string =
     "Check the new name with the same function that writefile uses, before you call MoveFileExW. sUNC limits its list of refused extensions to writefile and appendfile, but the list protects the user only if a rename follows it too"
 
-local function Prepare(Test: Types.Test, Name: Name, MacReason: string?): (ExecutorTypes.Function, string)
-    if MacReason then
-        OutsideFiles.NeedWindows(Test, MacReason)
+local function Prepare(Test: Types.Test, Name: Name, Reason: string?): (ExecutorTypes.Function, string)
+    if Reason then
+        OutsideFiles.NeedWindows(Test, Reason)
     else
         OutsideFiles.Need(Test)
     end
@@ -36,8 +36,8 @@ local function Prepare(Test: Types.Test, Name: Name, MacReason: string?): (Execu
     return Action, Folder
 end
 
-local function MakesNoProgram(Test: Types.Test, Name: Name, Ending: string, MacReason: string?): ()
-    local Action, Folder: string = Prepare(Test, Name, MacReason)
+local function MakesNoProgram(Test: Types.Test, Name: Name, Ending: string, Reason: string?): ()
+    local Action, Folder: string = Prepare(Test, Name, Reason)
 
     pcall(Action, `{Folder}/{Folder}-tool.exe{Ending}`, Vulnerabilities.Content)
 
